@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "3449c597f8586c19c626b01efa9719c2935168232da3538950a68204282bd3bb",
     "webpack.renderer.config.js": "f0cbfe9f4f805126d0dd854b4024df83b2d08c2d67145ecae6bc29e5268ddda1",
-    "src/main.ts": "9331d717748dd7a38c83300895f5fa6761d1b346062e78e194c547ade5ea3eb4",
+    "src/main.ts": "444a9df32fe2993d7c423741e42d9622631be13a57a2c38b21528e6156f954fa",
     "src/preload.ts": "f925c981dd46cb817802d14ca554f3ca60768596abc31a792e439c0f7a37efcd",
     "src/main/data-validation.ts": "165f8428efae3d4339a02e4e2928fbb0311362681065a2ec9de09b9b6589cc49",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -20,10 +20,10 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "9c18667b9f41fc06f0f7efa533dd898aac55fe42fff8decedc9b35b491f7ea41",
+    "package.json": "f7d1bdb8b9cfe6f702678f2aef032f2644634bf4cdf798461309a208e730a717",
     "package-lock.json": "9c3e898e1f34179988a648a77024e7bee4d0aa1513f99e9864482d376b5f439f",
     "src/shared/contracts.ts": "82c1dc0f3d6a84905e5ebca41d6e67ad846a48ceeec4131bf4c1b712ebdf18a8",
-    "src/renderer/pet/index.ts": "5d3fa0199c25c44d14fe6e7b95cb08641bf9860fb1f0862ddf84ff50ef5536ce",
+    "src/renderer/pet/index.ts": "fa0db32479932aac4ffc534db6cfd7fe391f8fc61645490c53c53543cc380087",
     "tests/e2e/app.e2e.ts": "d711123d2285bf1c061a82f81ac36f0ca6b847aa6329fbe14deb8159ae47c036",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
     "tools/vision-cutout.swift": "47cd7606dde925be36d2f053265c95070a4d75d0b63b516825a15bf0045a6cdf",
@@ -1228,6 +1228,37 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "批次 D/E：广播管线（高频通道 8ms 合并 producer）+ dashboard/reminder 后台节流 + drag/farming 纯逻辑下沉 shared + 导入边界门禁 + clean/logger 脚本；main.ts 仍为组合根（依赖 50 个模块级状态，暂不做物理拆分）",
+      "changedFiles": [
+        "src/main.ts",
+        "package.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795746575853.json",
+      "rebasedAt": "2026-11-27T02:29:35.854Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "批次 D：拖拽纯逻辑 drag 下沉 shared/drag，pet 渲染入口仅改 import 路径，无行为变化",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795746597756.json",
+      "rebasedAt": "2026-11-27T02:29:57.758Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -1517,6 +1548,27 @@
       "toSha256": "9c18667b9f41fc06f0f7efa533dd898aac55fe42fff8decedc9b35b491f7ea41",
       "reason": "批次 C（R3）：IPC 由 97 个 ipcMain.handle 收敛为单通道 rpc:call + 通道白名单表；preload 统一 rpcInvoke；新增 tools/validate-ipc-parity.mjs 并接入 npm run check；world-partition 单测并入 npm test",
       "recordedAt": "2026-11-27T02:16:13.121Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "9331d717748dd7a38c83300895f5fa6761d1b346062e78e194c547ade5ea3eb4",
+      "toSha256": "444a9df32fe2993d7c423741e42d9622631be13a57a2c38b21528e6156f954fa",
+      "reason": "批次 D/E：广播管线（高频通道 8ms 合并 producer）+ dashboard/reminder 后台节流 + drag/farming 纯逻辑下沉 shared + 导入边界门禁 + clean/logger 脚本；main.ts 仍为组合根（依赖 50 个模块级状态，暂不做物理拆分）",
+      "recordedAt": "2026-11-27T02:29:35.854Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "9c18667b9f41fc06f0f7efa533dd898aac55fe42fff8decedc9b35b491f7ea41",
+      "toSha256": "f7d1bdb8b9cfe6f702678f2aef032f2644634bf4cdf798461309a208e730a717",
+      "reason": "批次 D/E：广播管线（高频通道 8ms 合并 producer）+ dashboard/reminder 后台节流 + drag/farming 纯逻辑下沉 shared + 导入边界门禁 + clean/logger 脚本；main.ts 仍为组合根（依赖 50 个模块级状态，暂不做物理拆分）",
+      "recordedAt": "2026-11-27T02:29:35.854Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "5d3fa0199c25c44d14fe6e7b95cb08641bf9860fb1f0862ddf84ff50ef5536ce",
+      "toSha256": "fa0db32479932aac4ffc534db6cfd7fe391f8fc61645490c53c53543cc380087",
+      "reason": "批次 D：拖拽纯逻辑 drag 下沉 shared/drag，pet 渲染入口仅改 import 路径，无行为变化",
+      "recordedAt": "2026-11-27T02:29:57.758Z"
     }
   ]
 }

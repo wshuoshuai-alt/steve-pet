@@ -1,4 +1,4 @@
-import type { Rect } from './drag';
+import type { Rect } from '../shared/drag';
 import type { ForeignWindow } from './windows-bridge';
 
 /** 屁股线压在窗口上沿后，允许的残余误差。 */

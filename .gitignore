@@ -8,3 +8,5 @@ qa/*
 *.log
 .DS_Store
 Thumbs.db
+.backup/
+*.tar.gz

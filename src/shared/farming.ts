@@ -1,6 +1,6 @@
 // 原版作物阶段与桌面世界生长规则。
 // 阶段数、湿润加速、收获物按 1.20.1；唯一的有意偏差是不检查光照。
-import type { CropState, ItemStack } from '../shared/mc-catalog';
+import type { CropState, ItemStack } from './mc-catalog';
 
 export type CropKind = CropState['kind'];
 

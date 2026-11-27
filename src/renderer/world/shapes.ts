@@ -1,6 +1,6 @@
 // 2D 侧面世界的非整格方块：楼梯、台阶、栅栏、门、耕地/作物、营火。
 import { BLOCK_BY_ID, type WorldObject, type WorldSnapshot } from '../../shared/mc-catalog';
-import { cropTexture } from '../../main/farming';
+import { cropTexture } from '../../shared/farming';
 
 export type Texture = HTMLImageElement | HTMLCanvasElement;
 export type ImageLookup = (key: string) => Texture | undefined;

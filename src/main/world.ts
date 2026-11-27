@@ -5,7 +5,7 @@ import { BLOCK_BY_ID, ITEM_CATALOG } from '../shared/mc-catalog';
 import type {
   BlockShape, CropState, ObjectLayer, PetSpecies, PetState, WorldEvent, WorldObject, WorldSelection, WorldSnapshot,
 } from '../shared/mc-catalog';
-import { growCrop, harvestCrop, newCrop, seedCrop, stageDelay } from './farming';
+import { growCrop, harvestCrop, newCrop, seedCrop, stageDelay } from '../shared/farming';
 import {
   carryAffinity, feedAffinity, newBrain, patAffinity, stepBrain, tameAffinity, touchBrain, type PetBrain,
 } from './pet-ai';
@@ -13,7 +13,7 @@ import {
   PET_AFFINITY_MAX, PET_BITE_HEALTH, PET_BITE_HUNGER, PET_MAX_HUNGER, petMaxHealth,
   type PetStatSpecies,
 } from '../shared/pet-stats';
-import type { Rect } from './drag';
+import type { Rect } from '../shared/drag';
 
 type Kind = WorldObject['kind'];
 type Fluid = NonNullable<WorldObject['fluid']>;
