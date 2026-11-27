@@ -611,6 +611,11 @@ function targetCadence(): FrameCadence {
   if (dragState || particles.length > 0) return 'smooth';
   const part = ensurePartition();
   if (part.hasPrimedTnt) return 'smooth';
+  // 宠物正在迈步时按 60fps 画：walkProgress 是按真实时间插值的，
+  // 但 20fps 采样会把连续位移切成明显台阶，看起来就是"走起来卡"。
+  const walking = part.dynamic.some((object) =>
+    object.kind === 'pet' && object.pet?.moveStartedAt && Date.now() - object.pet.moveStartedAt < 800);
+  if (walking) return 'smooth';
   if (part.fluids.length > 0 || part.hasPet || hoverId !== null) return 'active';
   return 'idle';
 }
@@ -640,7 +645,7 @@ function recordFrameCost(startedAt: number): void {
 const legacyRender = (() => {
   try { return window.localStorage.getItem('petWorldRender') === 'legacy'; } catch { return false; }
 })();
-/** 便于真机对比手感：petWorldActiveMs=33 可临时提到 30fps。 */
+/** 安静但有宠物/流体时按 20fps 画（原版节奏）；petWorldActiveMs=33 可整体提到 30fps。 */
 const activeIntervalMs = (() => {
   try {
     const value = Number(window.localStorage.getItem('petWorldActiveMs'));

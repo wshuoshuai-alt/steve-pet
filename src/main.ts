@@ -581,7 +581,7 @@ async function dropFromWindow(reason: string): Promise<void> {
         height: start.height,
       }, false);
       if (t >= 1) { resolve(); return; }
-      setTimeout(step, 20);
+      setTimeout(step, 16);
     };
     step();
   });
@@ -900,17 +900,16 @@ async function walkPetToCell(cell: { col: number; row: number }, token: number):
       }
       const t = Math.min(1, (Date.now() - startedAt) / duration);
       const eased = t * t * (3 - 2 * t);
-      petWindow.setBounds({
-        x: Math.round(start.x + (target.x - start.x) * eased),
-        y: Math.round(start.y + (target.y - start.y) * eased),
-        width: start.width,
-        height: start.height,
-      }, false);
+      petWindow.setPosition(
+        Math.round(start.x + (target.x - start.x) * eased),
+        Math.round(start.y + (target.y - start.y) * eased),
+        false,
+      );
       if (t >= 1) {
         resolve();
         return;
       }
-      setTimeout(step, 24);
+      setTimeout(step, 16);
     };
     step();
   });
