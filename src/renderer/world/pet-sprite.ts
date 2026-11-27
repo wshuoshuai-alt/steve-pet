@@ -1,5 +1,12 @@
 // 用原版 geo.json 骨架渲染宠物，输出透明画布供 2D 世界层 drawImage。
 // 每帧按状态摆骨骼姿态；所有动画都从基准姿态绝对叠加，禁止 += 累积。
+//
+// 性能要点（2026-11 批次 B）：
+// 1) 所有宠物共用一个 WebGLRenderer/画布——原来每只宠物一个 WebGL 上下文，
+//    多养几只猫狗时上下文数量和显存都翻倍；现在渲染完立刻拷进各自的 2D 画布。
+// 2) 姿态按节拍量化后缓存：走路按一步 8 个相位、其余动作按一个周期 24 个相位；
+//    同一相位复用上次画好的 2D 画布，不再重跑骨骼/蒙皮/WebGL。
+//    活动切换后的 250ms 平滑过渡仍逐帧实时渲染，否则过渡会被量化成跳变。
 import * as THREE from 'three';
 import { MC_SKINS } from '../../shared/mc-assets';
 import type { PetState } from '../../shared/mc-catalog';
@@ -19,14 +26,27 @@ const SPRITE_SCALE: Record<PetSpecies, Record<'stand' | 'sit', number>> = {
   cat: { stand: 0.61, sit: 0.64 },
 };
 
+/** 一步走完切成 8 个相位：狼 300ms/步 → 37.5ms 一帧，和 20tps 世界层同拍。 */
+const WALK_PHASES = 8;
+/** 待机/坐姿/开心等周期动画切成 24 个相位，3.6s 周期约 150ms 一帧，呼吸不跳。 */
+const ANIM_PHASES = 24;
+/** 每只宠物最多缓存多少帧（128×128×4 ≈ 64KB/帧，96 帧约 6MB；覆盖坐/站 × 常见活动）。 */
+const FRAME_CACHE_LIMIT = 96;
+/** 诊断开关：petSpriteCache=0 时逐帧实时渲染，用于 A/B 量化缓存收益。 */
+const frameCacheEnabled = (() => {
+  try { return window.localStorage.getItem('petSpriteCache') !== '0'; } catch { return true; }
+})();
+
 interface Entry {
   rig: PetRig;
-  renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   /** 两个斜 45° 相机：脸朝屏幕左 / 右。切换相机而不是旋转模型，避免背对镜头。 */
   cameras: { left: THREE.OrthographicCamera; right: THREE.OrthographicCamera };
+  /** 过渡帧和"贴图还没加载好"的实时帧落在这张画布上。 */
   canvas: HTMLCanvasElement;
   texture: THREE.Texture;
+  /** 按姿态键缓存的 2D 帧。 */
+  frames: Map<string, HTMLCanvasElement>;
   /** 量命中框用的 2D 画布（像素读回要 willReadFrequently）。 */
   scanCanvas: HTMLCanvasElement;
   scanContext: CanvasRenderingContext2D | null;
@@ -40,6 +60,33 @@ interface Entry {
   lastMovedAt: number;
 }
 
+interface SharedRenderer {
+  renderer: THREE.WebGLRenderer;
+  canvas: HTMLCanvasElement;
+}
+
+/** undefined = 还没初始化；null = 初始化失败（没有 WebGL），之后直接降级不重试。 */
+let sharedRendererState: SharedRenderer | null | undefined;
+
+function getSharedRenderer(): SharedRenderer | null {
+  if (sharedRendererState !== undefined) return sharedRendererState;
+  try {
+    const renderer = new THREE.WebGLRenderer({
+      alpha: true,
+      antialias: false,
+      // 世界层要把 WebGL 画布 drawImage 进 2D 画布量命中框/缓存帧，必须保留绘制缓冲。
+      preserveDrawingBuffer: true,
+    });
+    renderer.setPixelRatio(1);
+    renderer.setSize(SIZE, SIZE, false);
+    renderer.setClearColor(0x000000, 0);
+    sharedRendererState = { renderer, canvas: renderer.domElement };
+  } catch {
+    sharedRendererState = null;
+  }
+  return sharedRendererState;
+}
+
 function makeCamera(x: number): THREE.OrthographicCamera {
   const camera = new THREE.OrthographicCamera(-12, 12, 12, -12, 0.1, 200);
   camera.position.set(x, 12, -44);
@@ -48,6 +95,9 @@ function makeCamera(x: number): THREE.OrthographicCamera {
 }
 
 const entries = new Map<string, Entry>();
+/** 排障用计数：缓存命中/实时渲染次数，可从 devtools 读 window.__petSpriteStats。 */
+const spriteStats = { cacheHits: 0, renders: 0 };
+(window as unknown as { __petSpriteStats?: typeof spriteStats }).__petSpriteStats = spriteStats;
 
 function makeTexture(species: PetSpecies, state: PetState): THREE.Texture {
   const key = species === 'wolf'
@@ -63,19 +113,17 @@ function makeTexture(species: PetSpecies, state: PetState): THREE.Texture {
   return texture;
 }
 
+function makeCanvas(): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = SIZE;
+  canvas.height = SIZE;
+  return canvas;
+}
+
 function ensureEntry(id: string, state: PetState): Entry | undefined {
   const existing = entries.get(id);
   if (existing) return existing;
-  let renderer: THREE.WebGLRenderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true });
-  } catch {
-    return undefined;
-  }
-  renderer.setPixelRatio(1);
-  renderer.setSize(SIZE, SIZE, false);
-  renderer.setClearColor(0x000000, 0);
-  const canvas = renderer.domElement;
+  if (!getSharedRenderer()) return undefined;
   const scene = new THREE.Scene();
   // 斜 45° 相机：模型脸朝 -Z，相机在 -X 侧时脸在屏幕左（left），
   // 在 +X 侧时脸在屏幕右（right）。切相机 = 切朝向，模型永远侧面对镜头。
@@ -84,15 +132,16 @@ function ensureEntry(id: string, state: PetState): Entry | undefined {
   const texture = makeTexture(state.species, state);
   const rig = buildPetRig(state.species, texture);
   scene.add(rig.root);
-  const scanCanvas = document.createElement('canvas');
-  scanCanvas.width = SIZE;
-  scanCanvas.height = SIZE;
-  const entry = {
-    rig, renderer, scene, cameras, canvas, texture,
+  const scanCanvas = makeCanvas();
+  const entry: Entry = {
+    rig, scene, cameras,
+    canvas: makeCanvas(),
+    texture,
+    frames: new Map(),
     scanCanvas,
     scanContext: scanCanvas.getContext('2d', { willReadFrequently: true }),
     animation: { activity: 'idle' as PetActivity, startedAt: Date.now(), fromPose: null as RigPose | null },
-    lastPos: null as { x: number; y: number } | null,
+    lastPos: null,
     lastMovedAt: 0,
   };
   entries.set(id, entry);
@@ -153,8 +202,18 @@ function animationDelta(species: PetSpecies, activity: PetActivity, progress: nu
   }
 }
 
+interface PoseFrameInfo {
+  activity: PetActivity;
+  /** 量化后的姿态相位，用于拼缓存键。 */
+  phase: number;
+  /** 走路时腿由步态进度驱动，而不是自由循环。 */
+  stepDriven: boolean;
+  /** 活动切换后的 250ms 平滑过渡：姿态是连续混合的，不能进量化缓存。 */
+  blending: boolean;
+}
+
 /** 每帧按固化姿态 + 动画增量摆骨骼；活动切换时 ease 过渡。静态摆位逐字来自用户四份文件。 */
-function applyPose(entry: Entry, state: PetState, now: number, moving: boolean): void {
+function applyPose(entry: Entry, state: PetState, now: number, moving: boolean): PoseFrameInfo {
   // 待机小动作只在站立、且 AI 说还在演的时候生效；坐姿继续用坐姿呼吸。
   const idle = state.idleAction && state.idleUntil && now < state.idleUntil ? state.idleAction : undefined;
   const activity: PetActivity = state.sitting ? 'sit'
@@ -178,14 +237,34 @@ function applyPose(entry: Entry, state: PetState, now: number, moving: boolean):
     ? undefined
     : Math.max(0, Math.min(1, (Date.now() - state.moveStartedAt) / stepMs));
   let delta = animationDelta(state.species, activity, progress, activity === 'walk' ? stepProgress : undefined);
+  let blending = false;
   if (anim.fromPose) {
     const elapsed = now - anim.startedAt;
-    if (elapsed < 250) delta = blendPose(anim.fromPose, delta, elapsed / 250);
-    else anim.fromPose = null;
+    if (elapsed < 250) {
+      delta = blendPose(anim.fromPose, delta, elapsed / 250);
+      blending = true;
+    } else {
+      anim.fromPose = null;
+    }
   }
   const slot: TunedSlot = state.sitting ? 'sit' : 'stand';
   applyTunedPose(entry.rig, state.species, tunedPose(state.species, slot), delta);
   // 朝向由 render() 切换左右相机实现，模型本体不动，永不背对镜头。
+  const stepDriven = activity === 'walk' && stepProgress !== undefined;
+  const phase = stepDriven
+    ? Math.min(WALK_PHASES - 1, Math.floor(stepProgress * WALK_PHASES))
+    : Math.min(ANIM_PHASES - 1, Math.floor(progress * ANIM_PHASES));
+  return { activity, phase, stepDriven, blending };
+}
+
+function cacheFrame(entry: Entry, key: string, canvas: HTMLCanvasElement): void {
+  if (entry.frames.has(key)) entry.frames.delete(key);
+  entry.frames.set(key, canvas);
+  while (entry.frames.size > FRAME_CACHE_LIMIT) {
+    const oldest = entry.frames.keys().next().value as string | undefined;
+    if (!oldest) break;
+    entry.frames.delete(oldest);
+  }
 }
 
 /** 返回透明画布；调用方 drawImage 到世界层。失败返回 undefined。 */
@@ -198,7 +277,7 @@ export function renderPetSprite(id: string, state: PetState, now: number, pos: {
   entry.lastPos = { x: pos.x, y: pos.y };
   // 走动姿态保持 800ms（宠物每 700ms 迈一步），避免只闪一帧就回待机。
   const moving = now - entry.lastMovedAt < 800 && !state.sitting;
-  applyPose(entry, state, now, moving);
+  const pose = applyPose(entry, state, now, moving);
   // facing=1（col 增大，向屏幕右移动）→ right 相机 → 脸在屏幕右；
   // facing=-1 → left 相机 → 脸在屏幕左。两个相机都从侧面看，永不背对。
   const camera = state.facing === 1 ? entry.cameras.right : entry.cameras.left;
@@ -210,9 +289,38 @@ export function renderPetSprite(id: string, state: PetState, now: number, pos: {
   }
   // 整体缩放：用户在「宠物尺寸调节器」里定的四档（站/坐 × 狼/猫）。
   entry.rig.root.scale.setScalar(SPRITE_SCALE[state.species][state.sitting ? 'sit' : 'stand']);
-  entry.renderer.render(entry.scene, camera);
-  refreshHitBox(entry, state);
-  return entry.canvas;
+
+  const key = `${state.species}|${state.tame ? 1 : 0}|${state.sitting ? 'sit' : 'stand'}`
+    + `|${state.facing ?? 1}|${pose.activity}|${pose.stepDriven ? 1 : 0}|${pose.phase}`;
+  if (frameCacheEnabled && !pose.blending) {
+    const cached = entry.frames.get(key);
+    if (cached) {
+      // Map 的插入顺序当 LRU：命中的帧挪到队尾。
+      entry.frames.delete(key);
+      entry.frames.set(key, cached);
+      spriteStats.cacheHits += 1;
+      return cached;
+    }
+  }
+  const shared = getSharedRenderer();
+  if (!shared) return undefined;
+  spriteStats.renders += 1;
+  shared.renderer.render(entry.scene, camera);
+  if (!frameCacheEnabled) {
+    // 诊断路径沿用原来的"每帧渲染直接返回 WebGL 画布"，命中框仍现量。
+    refreshHitBox(entry, state, shared.canvas);
+    return shared.canvas;
+  }
+
+  const target = pose.blending ? entry.canvas : makeCanvas();
+  const context = target.getContext('2d');
+  if (!context) return undefined;
+  context.clearRect(0, 0, SIZE, SIZE);
+  context.drawImage(shared.canvas, 0, 0);
+  const hasPixels = refreshHitBox(entry, state, target);
+  // 贴图还没加载完的空帧不缓存，否则这只宠物会永远停在"透明"上。
+  if (!pose.blending && hasPixels) cacheFrame(entry, key, target);
+  return target;
 }
 
 /** 精灵里实际有像素的范围（画布坐标 0..128），悬停命中要按这个而不是整张 128 画布。 */
@@ -227,13 +335,14 @@ export function petSpriteHitBox(id: string): SpriteHitBox | undefined {
   return entries.get(id)?.hit;
 }
 
-function refreshHitBox(entry: Entry, state: PetState): void {
+/** 返回这一帧里是否真的有像素（贴图未加载时是空帧）。 */
+function refreshHitBox(entry: Entry, state: PetState, source: HTMLCanvasElement): boolean {
   const signature = `${state.species}|${state.tame}|${state.sitting ? 'sit' : 'stand'}`;
-  if (entry.hitSignature === signature && entry.hit) return;
+  if (entry.hitSignature === signature && entry.hit) return true;
   const context = entry.scanContext;
-  if (!context) return;
+  if (!context) return false;
   context.clearRect(0, 0, SIZE, SIZE);
-  context.drawImage(entry.canvas, 0, 0);
+  context.drawImage(source, 0, 0);
   const pixels = context.getImageData(0, 0, SIZE, SIZE).data;
   let minX = SIZE;
   let minY = SIZE;
@@ -253,17 +362,18 @@ function refreshHitBox(entry: Entry, state: PetState): void {
   // 否则面板会永远飘到画布顶边（比宠物头顶高出一大截）。
   if (maxX < 0) {
     entry.hitSignature = undefined;
-    return;
+    return false;
   }
   entry.hitSignature = signature;
   entry.hit = { left: minX, top: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
+  return true;
 }
 
 export function disposePetSprite(id: string): void {
   const entry = entries.get(id);
   if (!entry) return;
   entry.texture.dispose();
-  entry.renderer.dispose();
+  entry.frames.clear();
   entries.delete(id);
 }
 
