@@ -47,6 +47,7 @@ import {
   describeSitMiss, fallTargetY, followBounds, pickSitTarget, sitTopY, shouldDropSit, type SitSession,
 } from './main/window-sit';
 import { JsonLogger } from './main/logger';
+import { installRpcDispatcher, rpcHandle } from './main/ipc/rpc';
 import { atomicWriteJson, uniqueDestination } from './main/persistence';
 import { TypingListener } from './main/typing-listener';
 import { localDateKey, parsePersistedStats, parseReminders, parseSettings, type PersistedStats } from './main/data-validation';
@@ -2533,16 +2534,16 @@ function setAutoLaunch(enabled: boolean): boolean {
 
 function registerIpc(): void {
   if (process.env.PET_E2E === '1') {
-    ipcMain.handle('runtime:e2e-snapshot', (event) => {
+    rpcHandle('runtime:e2e-snapshot', (event) => {
       assertSender(event, ['pet', 'dashboard', 'reminder', 'world']);
       return (globalThis as typeof globalThis & { __PET_E2E__?: { snapshot: () => unknown } }).__PET_E2E__?.snapshot();
     });
-    ipcMain.handle('runtime:e2e-quit', (event) => {
+    rpcHandle('runtime:e2e-quit', (event) => {
       assertSender(event, ['pet', 'dashboard', 'reminder', 'world']);
       setTimeout(() => { isQuitting = true; app.quit(); }, 0);
     });
   }
-  ipcMain.handle('runtime:renderer-ready', async (event, payload: unknown) => {
+  rpcHandle('runtime:renderer-ready', async (event, payload: unknown) => {
     const role = assertSender(event, ['pet', 'dashboard', 'reminder', 'world']);
     if (!payload || typeof payload !== 'object' || !('role' in payload) || payload.role !== role || !('bootstrapComplete' in payload) || payload.bootstrapComplete !== true) {
       throw new TypeError('Invalid renderer-ready report');
@@ -2550,14 +2551,14 @@ function registerIpc(): void {
     runtimeReadyRenderers.add(role);
     await commitRuntimeReady();
   });
-  ipcMain.handle('runtime:renderer-failed', async (event, payload: unknown) => {
+  rpcHandle('runtime:renderer-failed', async (event, payload: unknown) => {
     const role = assertSender(event, ['pet', 'dashboard', 'reminder', 'world']);
     const message = payload && typeof payload === 'object' && 'message' in payload && typeof payload.message === 'string'
       ? payload.message.slice(0, 2000)
       : 'Unknown renderer bootstrap failure';
     await fatalExit(`${role}-renderer-bootstrap-failed`, new Error(message), { role });
   });
-  ipcMain.handle('runtime:ready', async (event, report: unknown) => {
+  rpcHandle('runtime:ready', async (event, report: unknown) => {
     assertSender(event, ['pet']);
     assertRuntimeReadyReport(report);
     const state = spec.states.find((item) => item.id === report.stateId);
@@ -2567,31 +2568,31 @@ function registerIpc(): void {
     runtimeRendererReport = report;
     await commitRuntimeReady();
   });
-  ipcMain.handle('runtime:fail', async (event, report: unknown) => {
+  rpcHandle('runtime:fail', async (event, report: unknown) => {
     assertSender(event, ['pet']);
     assertRuntimeFailureReport(report);
     await fatalExit('renderer-runtime-failed', new Error(report.message), report as unknown as Record<string, unknown>);
   });
-  ipcMain.handle('settings:get', (event) => { assertSender(event, ['pet', 'reminder', 'dashboard']); return settings; });
-  ipcMain.handle('settings:update', async (event, patch: unknown) => {
+  rpcHandle('settings:get', (event) => { assertSender(event, ['pet', 'reminder', 'dashboard']); return settings; });
+  rpcHandle('settings:update', async (event, patch: unknown) => {
     assertSender(event, ['dashboard']);
     assertSettingsPatch(patch);
     return saveSettings(parseSettings({ ...settings, ...patch }));
   });
-  ipcMain.handle('system:get-auto-launch', (event) => {
+  rpcHandle('system:get-auto-launch', (event) => {
     assertSender(event, ['dashboard']);
     return autoLaunchEnabled();
   });
-  ipcMain.handle('system:set-auto-launch', (event, enabled: unknown) => {
+  rpcHandle('system:set-auto-launch', (event, enabled: unknown) => {
     assertSender(event, ['dashboard']);
     if (typeof enabled !== 'boolean') throw new TypeError('Invalid auto launch value');
     return setAutoLaunch(enabled);
   });
-  ipcMain.handle('profile:get', (event) => {
+  rpcHandle('profile:get', (event) => {
     assertSender(event, ['pet', 'reminder', 'dashboard']);
     return profile;
   });
-  ipcMain.handle('profile:update', async (event, input: unknown) => {
+  rpcHandle('profile:update', async (event, input: unknown) => {
     assertSender(event, ['dashboard']);
     assertProfileInput(input);
     profile = {
@@ -2604,17 +2605,17 @@ function registerIpc(): void {
     refreshTrayMenu();
     return profile;
   });
-  ipcMain.handle('notices:pending', (event) => { assertSender(event, ['reminder', 'dashboard']); return notices; });
-  ipcMain.handle('notices:ack', async (event, id: unknown) => {
+  rpcHandle('notices:pending', (event) => { assertSender(event, ['reminder', 'dashboard']); return notices; });
+  rpcHandle('notices:ack', async (event, id: unknown) => {
     assertSender(event, ['reminder']);
     if (typeof id !== 'string' || id.length < 1 || id.length > 100) throw new TypeError('Invalid notice id');
     return ackNotice(id);
   });
-  ipcMain.handle('companion:get', (event) => {
+  rpcHandle('companion:get', (event) => {
     assertSender(event, ['dashboard']);
     return companion?.snapshot();
   });
-  ipcMain.handle('companion:start-focus', async (event, minutes: unknown, mode: unknown) => {
+  rpcHandle('companion:start-focus', async (event, minutes: unknown, mode: unknown) => {
     assertSender(event, ['dashboard', 'reminder']);
     if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes < 1 || minutes > 60) throw new TypeError('Invalid focus minutes');
     if (mode !== undefined && mode !== 'focus' && mode !== 'break') throw new TypeError('Invalid focus mode');
@@ -2624,19 +2625,19 @@ function registerIpc(): void {
       : { kind: 'action', stateId: 'idle', visual: 'mine', durationMs: 0, visualItem: 'diamond_pickaxe', feedback: `⏱️ 专注 ${Math.round(minutes)} 分钟开始。` });
     return snapshot;
   });
-  ipcMain.handle('companion:cancel-focus', async (event) => {
+  rpcHandle('companion:cancel-focus', async (event) => {
     assertSender(event, ['dashboard', 'reminder']);
     const snapshot = await companion?.cancelFocus();
     if (snapshot) sendActivity({ kind: 'feedback', stateId: 'idle', durationMs: 900, feedback: '⏹️ 这一轮专注已结束。' });
     return snapshot;
   });
-  ipcMain.handle('companion:start-break', async (event) => {
+  rpcHandle('companion:start-break', async (event) => {
     assertSender(event, ['dashboard', 'reminder']);
     const snapshot = await companion?.startBreak();
     sendActivity({ kind: 'action', stateId: 'idle', visual: 'sit', durationMs: 5000, feedback: '☕ 休息 5 分钟，史蒂夫坐下等你。' });
     return snapshot;
   });
-  ipcMain.handle('companion:add-task', async (event, title: unknown, category: unknown, meta: unknown) => {
+  rpcHandle('companion:add-task', async (event, title: unknown, category: unknown, meta: unknown) => {
     assertSender(event, ['dashboard', 'reminder']);
     if (typeof title !== 'string' || title.trim().length < 1 || title.length > 48) throw new TypeError('Invalid task title');
     if (category !== '生存' && category !== '建造' && category !== '探索' && category !== '生活') throw new TypeError('Invalid task category');
@@ -2649,7 +2650,7 @@ function registerIpc(): void {
     if (task) await scheduleTaskCards(task);
     return snapshot;
   });
-  ipcMain.handle('companion:toggle-task', async (event, id: unknown) => {
+  rpcHandle('companion:toggle-task', async (event, id: unknown) => {
     assertSender(event, ['dashboard', 'reminder']);
     if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid task id');
     const snapshot = await companion?.toggleTask(id);
@@ -2658,32 +2659,32 @@ function registerIpc(): void {
     else if (task) await scheduleTaskCards(task);
     return snapshot;
   });
-  ipcMain.handle('companion:remove-task', async (event, id: unknown) => {
+  rpcHandle('companion:remove-task', async (event, id: unknown) => {
     assertSender(event, ['dashboard']);
     if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid task id');
     await dismissCardsForTask(id);
     return companion?.removeTask(id);
   });
-  ipcMain.handle('companion:add-subtask', async (event, taskId: unknown, title: unknown) => {
+  rpcHandle('companion:add-subtask', async (event, taskId: unknown, title: unknown) => {
     assertSender(event, ['dashboard', 'reminder']);
     if (typeof taskId !== 'string' || taskId.length > 100) throw new TypeError('Invalid task id');
     if (typeof title !== 'string' || title.trim().length < 1 || title.length > 48) throw new TypeError('Invalid subtask title');
     return companion?.addSubtask(taskId, title);
   });
-  ipcMain.handle('companion:toggle-subtask', async (event, taskId: unknown, subtaskId: unknown) => {
+  rpcHandle('companion:toggle-subtask', async (event, taskId: unknown, subtaskId: unknown) => {
     assertSender(event, ['dashboard', 'reminder']);
     if (typeof taskId !== 'string' || taskId.length > 100) throw new TypeError('Invalid task id');
     if (typeof subtaskId !== 'string' || subtaskId.length > 100) throw new TypeError('Invalid subtask id');
     return companion?.toggleSubtask(taskId, subtaskId);
   });
-  ipcMain.handle('companion:remove-subtask', async (event, taskId: unknown, subtaskId: unknown) => {
+  rpcHandle('companion:remove-subtask', async (event, taskId: unknown, subtaskId: unknown) => {
     assertSender(event, ['dashboard']);
     if (typeof taskId !== 'string' || taskId.length > 100) throw new TypeError('Invalid task id');
     if (typeof subtaskId !== 'string' || subtaskId.length > 100) throw new TypeError('Invalid subtask id');
     return companion?.removeSubtask(taskId, subtaskId);
   });
-  ipcMain.handle('reminders:list', (event) => { assertSender(event, ['dashboard', 'reminder']); return reminders; });
-  ipcMain.handle('reminders:save', async (event, input: unknown) => {
+  rpcHandle('reminders:list', (event) => { assertSender(event, ['dashboard', 'reminder']); return reminders; });
+  rpcHandle('reminders:save', async (event, input: unknown) => {
     assertSender(event, ['dashboard', 'reminder']);
     assertReminderInput(input);
     const reminder: Reminder = { id: randomUUID(), text: input.text.trim(), dueAt: new Date(input.dueAt).toISOString(), createdAt: new Date().toISOString() };
@@ -2692,7 +2693,7 @@ function registerIpc(): void {
     await pushCard(createCustomCard({ id: reminder.id, text: reminder.text, dueAt: reminder.dueAt, createdAt: reminder.createdAt }));
     return reminder;
   });
-  ipcMain.handle('reminders:remove', async (event, id: unknown) => {
+  rpcHandle('reminders:remove', async (event, id: unknown) => {
     assertSender(event, ['dashboard']);
     if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid reminder id');
     const oldLength = reminders.length;
@@ -2702,25 +2703,25 @@ function registerIpc(): void {
     await finishCard(id, 'dismissed');
     return oldLength !== reminders.length;
   });
-  ipcMain.handle('cards:list', (event) => { assertSender(event, ['dashboard', 'reminder']); return dueCardList(); });
-  ipcMain.handle('cards:complete', async (event, id: unknown) => {
+  rpcHandle('cards:list', (event) => { assertSender(event, ['dashboard', 'reminder']); return dueCardList(); });
+  rpcHandle('cards:complete', async (event, id: unknown) => {
     assertSender(event, ['reminder', 'dashboard']);
     if (typeof id !== 'string' || id.length < 1 || id.length > 100) throw new TypeError('Invalid card id');
     return finishCard(id, 'done');
   });
-  ipcMain.handle('cards:dismiss', async (event, id: unknown) => {
+  rpcHandle('cards:dismiss', async (event, id: unknown) => {
     assertSender(event, ['reminder', 'dashboard']);
     if (typeof id !== 'string' || id.length < 1 || id.length > 100) throw new TypeError('Invalid card id');
     return finishCard(id, 'dismissed');
   });
-  ipcMain.handle('cards:snooze', async (event, id: unknown, minutes: unknown) => {
+  rpcHandle('cards:snooze', async (event, id: unknown, minutes: unknown) => {
     assertSender(event, ['reminder', 'dashboard']);
     if (typeof id !== 'string' || id.length < 1 || id.length > 100) throw new TypeError('Invalid card id');
     if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes < 1 || minutes > 720) throw new TypeError('Invalid snooze minutes');
     return snoozeCardById(id, minutes);
   });
-  ipcMain.handle('prefs:get', (event) => { assertSender(event, ['dashboard', 'reminder']); return reminderPrefs; });
-  ipcMain.handle('prefs:update', async (event, patch: unknown) => {
+  rpcHandle('prefs:get', (event) => { assertSender(event, ['dashboard', 'reminder']); return reminderPrefs; });
+  rpcHandle('prefs:update', async (event, patch: unknown) => {
     assertSender(event, ['dashboard', 'reminder']);
     reminderPrefs = mergeReminderPrefs(reminderPrefs, patch);
     await atomicWriteJson(userFile('reminder-prefs.json'), reminderPrefs);
@@ -2728,25 +2729,25 @@ function registerIpc(): void {
     if (dueCardList().length > 0) surfaceCards();
     return reminderPrefs;
   });
-  ipcMain.handle('interactions:list', (event) => { assertSender(event, ['pet', 'dashboard']); return spec.experience.interactions; });
-  ipcMain.handle('interactions:stats', (event) => { assertSender(event, ['pet', 'dashboard']); normalizeStatsDay(); return publicStats(); });
-  ipcMain.handle('interactions:trigger', async (event, id: unknown) => {
+  rpcHandle('interactions:list', (event) => { assertSender(event, ['pet', 'dashboard']); return spec.experience.interactions; });
+  rpcHandle('interactions:stats', (event) => { assertSender(event, ['pet', 'dashboard']); normalizeStatsDay(); return publicStats(); });
+  rpcHandle('interactions:trigger', async (event, id: unknown) => {
     assertSender(event, ['pet', 'dashboard']);
     assertInteractionId(id);
     return triggerInteraction(id);
   });
-  ipcMain.handle('survival:get', (event) => { assertSender(event, ['pet', 'dashboard']); return survival?.snapshot(); });
-  ipcMain.handle('inventory:get', (event) => { assertSender(event, ['pet', 'dashboard']); return inventory?.snapshot(); });
-  ipcMain.handle('inventory:equipment', (event) => { assertSender(event, ['pet', 'dashboard']); return inventory?.equipment(); });
-  ipcMain.handle('inventory:creative', (event) => { assertSender(event, ['dashboard']); return ITEM_CATALOG; });
-  ipcMain.handle('inventory:take', (event, ref: unknown): CursorDrop => {
+  rpcHandle('survival:get', (event) => { assertSender(event, ['pet', 'dashboard']); return survival?.snapshot(); });
+  rpcHandle('inventory:get', (event) => { assertSender(event, ['pet', 'dashboard']); return inventory?.snapshot(); });
+  rpcHandle('inventory:equipment', (event) => { assertSender(event, ['pet', 'dashboard']); return inventory?.equipment(); });
+  rpcHandle('inventory:creative', (event) => { assertSender(event, ['dashboard']); return ITEM_CATALOG; });
+  rpcHandle('inventory:take', (event, ref: unknown): CursorDrop => {
     assertSender(event, ['dashboard']);
     if (!inventory) throw new Error('Inventory not ready');
     assertSlotRef(ref);
     const result = inventory.take(ref);
     return { stack: result.stack, snapshot: result.snapshot };
   });
-  ipcMain.handle('inventory:put', (event, ref: unknown, stack: unknown) => {
+  rpcHandle('inventory:put', (event, ref: unknown, stack: unknown) => {
     assertSender(event, ['dashboard']);
     if (!inventory) throw new Error('Inventory not ready');
     assertSlotRef(ref);
@@ -2754,77 +2755,77 @@ function registerIpc(): void {
     const result = inventory.put(ref, stack);
     return { remaining: result.remaining, snapshot: result.snapshot };
   });
-  ipcMain.handle('inventory:quick-move', (event, ref: unknown) => {
+  rpcHandle('inventory:quick-move', (event, ref: unknown) => {
     assertSender(event, ['dashboard']);
     if (!inventory) throw new Error('Inventory not ready');
     assertSlotRef(ref);
     return inventory.quickMove(ref);
   });
-  ipcMain.handle('inventory:select', (event, index: unknown) => {
+  rpcHandle('inventory:select', (event, index: unknown) => {
     assertSender(event, ['dashboard']);
     if (!inventory) throw new Error('Inventory not ready');
     if (typeof index !== 'number') throw new TypeError('Invalid hotbar index');
     return inventory.select(index);
   });
-  ipcMain.handle('inventory:give', (event, id: unknown, count: unknown) => {
+  rpcHandle('inventory:give', (event, id: unknown, count: unknown) => {
     assertSender(event, ['dashboard']);
     if (!inventory) throw new Error('Inventory not ready');
     if (typeof id !== 'string') throw new TypeError('Invalid item id');
     return inventory.creativeGive(id, typeof count === 'number' ? count : 1);
   });
-  ipcMain.handle('inventory:destroy-cursor', (event, stack: unknown, count: unknown): ItemDestroyResult => {
+  rpcHandle('inventory:destroy-cursor', (event, stack: unknown, count: unknown): ItemDestroyResult => {
     assertSender(event, ['dashboard']);
     assertItemStack(stack);
     return destroyCursorCore(stack, typeof count === 'number' ? count : stack.count);
   });
-  ipcMain.handle('inventory:destroy-slot', (event, ref: unknown, count: unknown): ItemDestroyResult => {
+  rpcHandle('inventory:destroy-slot', (event, ref: unknown, count: unknown): ItemDestroyResult => {
     assertSender(event, ['dashboard']);
     assertSlotRef(ref);
     return destroySlotCore(ref, typeof count === 'number' ? count : 1);
   });
-  ipcMain.handle('inventory:drop-cursor', (event, stack: unknown, count: unknown): ItemDropResult => {
+  rpcHandle('inventory:drop-cursor', (event, stack: unknown, count: unknown): ItemDropResult => {
     assertSender(event, ['dashboard']);
     assertItemStack(stack);
     return dropCursorCore(stack, typeof count === 'number' ? count : stack.count);
   });
-  ipcMain.handle('inventory:drop-slot', (event, ref: unknown, count: unknown): ItemDropResult => {
+  rpcHandle('inventory:drop-slot', (event, ref: unknown, count: unknown): ItemDropResult => {
     assertSender(event, ['dashboard']);
     assertSlotRef(ref);
     return dropSlotCore(ref, typeof count === 'number' ? count : 1);
   });
-  ipcMain.handle('action:feed', (event, itemId: unknown, slot: unknown) => {
+  rpcHandle('action:feed', (event, itemId: unknown, slot: unknown) => {
     assertSender(event, ['pet', 'dashboard']);
     if (itemId !== undefined && typeof itemId !== 'string') throw new TypeError('Invalid food id');
     if (slot !== undefined) assertSlotRef(slot);
     return actionFeed(itemId as string | undefined, slot as SlotRef | undefined);
   });
-  ipcMain.handle('action:drink', (event, itemId: unknown, slot: unknown) => {
+  rpcHandle('action:drink', (event, itemId: unknown, slot: unknown) => {
     assertSender(event, ['pet', 'dashboard']);
     if (itemId !== undefined && typeof itemId !== 'string') throw new TypeError('Invalid potion id');
     if (slot !== undefined) assertSlotRef(slot);
     return actionDrink(itemId as string | undefined, slot as SlotRef | undefined);
   });
-  ipcMain.handle('action:place-block', (event, blockId: unknown) => {
+  rpcHandle('action:place-block', (event, blockId: unknown) => {
     assertSender(event, ['pet', 'dashboard']);
     if (blockId !== undefined && typeof blockId !== 'string') throw new TypeError('Invalid block id');
     return actionPlaceBlock(blockId as string | undefined);
   });
-  ipcMain.handle('action:place-tnt', (event) => { assertSender(event, ['pet', 'dashboard']); return actionPlaceTnt(); });
-  ipcMain.handle('action:sleep', (event) => { assertSender(event, ['pet', 'dashboard']); return actionSleep(); });
-  ipcMain.handle('action:wake', (event) => { assertSender(event, ['pet', 'dashboard']); return actionWake(); });
-  ipcMain.handle('action:bucket', (event, fluid: unknown) => {
+  rpcHandle('action:place-tnt', (event) => { assertSender(event, ['pet', 'dashboard']); return actionPlaceTnt(); });
+  rpcHandle('action:sleep', (event) => { assertSender(event, ['pet', 'dashboard']); return actionSleep(); });
+  rpcHandle('action:wake', (event) => { assertSender(event, ['pet', 'dashboard']); return actionWake(); });
+  rpcHandle('action:bucket', (event, fluid: unknown) => {
     assertSender(event, ['pet', 'dashboard']);
     if (fluid !== 'water' && fluid !== 'lava' && fluid !== 'empty') throw new TypeError('Invalid bucket fluid');
     return actionBucket(fluid);
   });
-  ipcMain.handle('world:get', (event) => { assertSender(event, ['world', 'dashboard']); return worldEngine?.snapshot(); });
-  ipcMain.handle('world:hover', (event, id: unknown) => {
+  rpcHandle('world:get', (event) => { assertSender(event, ['world', 'dashboard']); return worldEngine?.snapshot(); });
+  rpcHandle('world:hover', (event, id: unknown) => {
     assertSender(event, ['world']);
     if (id !== null && typeof id !== 'string') throw new TypeError('Invalid world hover id');
     worldHovered = Boolean(id) && !settings.clickThrough;
     if (!worldMenuOpen) applyWorldMouse();
   });
-  ipcMain.handle('world:context', (event, id: unknown, x: unknown, y: unknown) => {
+  rpcHandle('world:context', (event, id: unknown, x: unknown, y: unknown) => {
     assertSender(event, ['world']);
     if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid world object id');
     if (x !== undefined && (typeof x !== 'number' || !Number.isFinite(x))) throw new TypeError('Invalid menu x');
@@ -2832,7 +2833,7 @@ function registerIpc(): void {
     if (settings.clickThrough) return;
     showWorldMenu(id, x, y);
   });
-  ipcMain.handle('world:menu-select', async (event, id: unknown) => {
+  rpcHandle('world:menu-select', async (event, id: unknown) => {
     assertSender(event, ['world']);
     if (typeof id !== 'string' || id.length > 120) throw new TypeError('Invalid menu item id');
     const action = worldMenuActions.get(id);
@@ -2852,16 +2853,16 @@ function registerIpc(): void {
       void logger?.write('error', 'menu-action-failed', { id, message: error instanceof Error ? error.message : String(error) });
     }
   });
-  ipcMain.handle('world:menu-close', (event) => {
+  rpcHandle('world:menu-close', (event) => {
     assertSender(event, ['world']);
     closeWorldMenu(false);
   });
-  ipcMain.handle('world:pickup', async (event, id: unknown): Promise<ActionResult> => {
+  rpcHandle('world:pickup', async (event, id: unknown): Promise<ActionResult> => {
     assertSender(event, ['world']);
     if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid world object id');
     return approachAndRun(id, () => pickupItemFromContext(id));
   });
-  ipcMain.handle('world:select-cell', (event, col: unknown, row: unknown) => {
+  rpcHandle('world:select-cell', (event, col: unknown, row: unknown) => {
     assertSender(event, ['world']);
     if (typeof col !== 'number' || !Number.isInteger(col) || typeof row !== 'number' || !Number.isInteger(row)) {
       throw new TypeError('Invalid world cell');
@@ -2873,13 +2874,13 @@ function registerIpc(): void {
     syncWorldSelection(bounds);
     return worldEngine.snapshot();
   });
-  ipcMain.handle('world:clear-selection', (event) => {
+  rpcHandle('world:clear-selection', (event) => {
     assertSender(event, ['world']);
     precisionCell = undefined;
     syncWorldSelection();
     return worldEngine?.snapshot();
   });
-  ipcMain.handle('world:place-block', async (event, blockId: unknown, cell: unknown): Promise<ActionResult> => {
+  rpcHandle('world:place-block', async (event, blockId: unknown, cell: unknown): Promise<ActionResult> => {
     assertSender(event, ['world']);
     if (blockId !== undefined && typeof blockId !== 'string') throw new TypeError('Invalid block id');
     const parsed = parseCell(cell);
@@ -2889,7 +2890,7 @@ function registerIpc(): void {
     if (target && bounds && !await approachCell(target)) return unreachableResult();
     return placeBlockCore(blockId as string | undefined, parsed);
   });
-  ipcMain.handle('world:place-tnt', async (event, cell: unknown): Promise<ActionResult> => {
+  rpcHandle('world:place-tnt', async (event, cell: unknown): Promise<ActionResult> => {
     assertSender(event, ['world']);
     const parsed = parseCell(cell);
     if (cell !== undefined && !parsed) throw new TypeError('Invalid world cell');
@@ -2898,7 +2899,7 @@ function registerIpc(): void {
     if (target && bounds && !await approachCell(target)) return unreachableResult();
     return placeTntCore(parsed);
   });
-  ipcMain.handle('world:place-bed', async (event, cell: unknown): Promise<ActionResult> => {
+  rpcHandle('world:place-bed', async (event, cell: unknown): Promise<ActionResult> => {
     assertSender(event, ['world']);
     const parsed = parseCell(cell);
     if (cell !== undefined && !parsed) throw new TypeError('Invalid world cell');
@@ -2907,39 +2908,39 @@ function registerIpc(): void {
     if (target && bounds && !await approachCell(target)) return unreachableResult();
     return placeBedCore(parsed);
   });
-  ipcMain.handle('world:hoe', async (event, id: unknown): Promise<ActionResult> => {
+  rpcHandle('world:hoe', async (event, id: unknown): Promise<ActionResult> => {
     assertSender(event, ['world']);
     if (typeof id !== 'string') throw new TypeError('Invalid world object id');
     return approachAndRun(id, () => actionHoe(id));
   });
-  ipcMain.handle('world:plant', async (event, id: unknown, seedItemId: unknown): Promise<ActionResult> => {
+  rpcHandle('world:plant', async (event, id: unknown, seedItemId: unknown): Promise<ActionResult> => {
     assertSender(event, ['world']);
     if (typeof id !== 'string' || typeof seedItemId !== 'string') throw new TypeError('Invalid planting request');
     return approachAndRun(id, () => actionPlant(id, seedItemId));
   });
-  ipcMain.handle('world:harvest', async (event, id: unknown): Promise<ActionResult> => {
+  rpcHandle('world:harvest', async (event, id: unknown): Promise<ActionResult> => {
     assertSender(event, ['world']);
     if (typeof id !== 'string') throw new TypeError('Invalid world object id');
     return approachAndRun(id, () => actionHarvest(id));
   });
-  ipcMain.handle('world:bone-meal', async (event, id: unknown): Promise<ActionResult> => {
+  rpcHandle('world:bone-meal', async (event, id: unknown): Promise<ActionResult> => {
     assertSender(event, ['world']);
     if (typeof id !== 'string') throw new TypeError('Invalid world object id');
     return approachAndRun(id, () => actionBoneMeal(id));
   });
-  ipcMain.handle('world:work', async (event, id: unknown): Promise<ActionResult> => {
+  rpcHandle('world:work', async (event, id: unknown): Promise<ActionResult> => {
     assertSender(event, ['world']);
     if (typeof id !== 'string') throw new TypeError('Invalid world object id');
     return approachAndRun(id, () => actionWork(id));
   });
-  ipcMain.handle('world:stop-work', (event) => {
+  rpcHandle('world:stop-work', (event) => {
     // 桌宠窗口拖动/点击史蒂夫时也会停止工作，这是合法的 UI 操作。
     assertSender(event, ['pet', 'world']);
     if (!activeWork) return { ok: true, message: '史蒂夫现在没有在工作' };
     stopActiveWork(true);
     return { ok: true, message: '史蒂夫停下了手里的工作' };
   });
-  ipcMain.handle('world:move-object', (event, id: unknown, cell: unknown) => {
+  rpcHandle('world:move-object', (event, id: unknown, cell: unknown) => {
     assertSender(event, ['world']);
     if (typeof id !== 'string') throw new TypeError('Invalid world object id');
     const parsed = parseCell(cell);
@@ -2949,14 +2950,14 @@ function registerIpc(): void {
     const moved = worldEngine?.moveToCell(id, parsed);
     return moved ? { ok: true, message: '移动成功' } : { ok: false, message: '目标格被挡住了' };
   });
-  ipcMain.handle('world:delete-object', (event, id: unknown) => {
+  rpcHandle('world:delete-object', (event, id: unknown) => {
     assertSender(event, ['world']);
     if (typeof id !== 'string') throw new TypeError('Invalid world object id');
     if (activeWork?.id === id) stopActiveWork(true);
     const deleted = worldEngine?.deleteById(id);
     return deleted ? { ok: true, message: '删除成功' } : { ok: false, message: '这个物体已经不存在了' };
   });
-  ipcMain.handle('world:spawn-pet', (event, species: unknown, cell: unknown): ActionResult => {
+  rpcHandle('world:spawn-pet', (event, species: unknown, cell: unknown): ActionResult => {
     assertSender(event, ['world', 'dashboard']);
     if (species !== 'wolf' && species !== 'cat') throw new TypeError('Invalid pet species');
     const parsed = cell === undefined ? undefined : parseCell(cell);
@@ -2973,7 +2974,7 @@ function registerIpc(): void {
       ? { ok: true, message: `生成了一只${species === 'wolf' ? '狼' : '猫'}` }
       : { ok: false, message: '这一格放不下宠物' };
   });
-  ipcMain.handle('world:feed-pet', (event, id: unknown, itemId: unknown): ActionResult => {
+  rpcHandle('world:feed-pet', (event, id: unknown, itemId: unknown): ActionResult => {
     assertSender(event, ['world']);
     if (typeof id !== 'string' || typeof itemId !== 'string') throw new TypeError('Invalid feed arguments');
     const result = worldEngine?.feedPet(id, itemId);
@@ -2981,19 +2982,19 @@ function registerIpc(): void {
     if (!result.ate) return { ok: false, message: '它不吃这个' };
     return { ok: true, message: result.tamed ? '驯服成功！' : '它吃了，再喂一次试试' };
   });
-  ipcMain.handle('world:sit-pet', (event, id: unknown, sitting: unknown): ActionResult => {
+  rpcHandle('world:sit-pet', (event, id: unknown, sitting: unknown): ActionResult => {
     assertSender(event, ['world']);
     if (typeof id !== 'string' || typeof sitting !== 'boolean') throw new TypeError('Invalid sit arguments');
     const ok = worldEngine?.setPetSitting(id, sitting);
     return ok ? { ok: true, message: sitting ? '坐下了' : '站起来了' } : { ok: false, message: '只有驯服的宠物会听指令' };
   });
-  ipcMain.handle('world:pet-follow', (event, id: unknown, follow: unknown): ActionResult => {
+  rpcHandle('world:pet-follow', (event, id: unknown, follow: unknown): ActionResult => {
     assertSender(event, ['world']);
     if (typeof id !== 'string' || typeof follow !== 'boolean') throw new TypeError('Invalid follow arguments');
     const ok = worldEngine?.setPetFollow(id, follow);
     return ok ? { ok: true, message: follow ? '开始跟随' : '改为自己游荡' } : { ok: false, message: '只有驯服的宠物听得懂' };
   });
-  ipcMain.handle('world:pet-layer', (event, id: unknown, layer: unknown): ActionResult => {
+  rpcHandle('world:pet-layer', (event, id: unknown, layer: unknown): ActionResult => {
     assertSender(event, ['world']);
     if (typeof id !== 'string') throw new TypeError('Invalid pet layer id');
     if (layer !== 'desktop' && layer !== 'top') throw new TypeError('Invalid pet layer');
@@ -3010,11 +3011,11 @@ function registerIpc(): void {
         : '层级没有变化',
     };
   });
-  ipcMain.handle('world:mask-snapshot', (event): DesktopMaskPayload => {
+  rpcHandle('world:mask-snapshot', (event): DesktopMaskPayload => {
     assertSender(event, ['world', 'dashboard', 'pet']);
     return { rects: desktopMaskRects(), available: bridgeReady };
   });
-  ipcMain.handle('world:pet-interact', (event: IpcMainInvokeEvent, id: unknown, action: unknown, itemId: unknown): ActionResult => {
+  rpcHandle('world:pet-interact', (event: IpcMainInvokeEvent, id: unknown, action: unknown, itemId: unknown): ActionResult => {
     assertSender(event, ['world', 'dashboard']);
     if (typeof id !== 'string') throw new TypeError('Invalid pet interaction id');
     if (action !== 'feed' && action !== 'pet' && action !== 'carry' && action !== 'putdown') {
@@ -3023,7 +3024,7 @@ function registerIpc(): void {
     if (itemId !== undefined && typeof itemId !== 'string') throw new TypeError('Invalid pet interaction item');
     return runPetInteraction(id, action, itemId);
   });
-  ipcMain.handle('files:put', async (event, paths: unknown) => {
+  rpcHandle('files:put', async (event, paths: unknown) => {
     assertSender(event, ['pet']);
     if (!spec.features.filePocket) throw new Error('File pocket is disabled');
     assertStringArray(paths);
@@ -3042,8 +3043,8 @@ function registerIpc(): void {
     }
     return result;
   });
-  ipcMain.handle('files:open-pocket', async (event) => { assertSender(event, ['pet', 'dashboard']); await openPocket(); });
-  ipcMain.handle('window:drag-begin', (event) => {
+  rpcHandle('files:open-pocket', async (event) => { assertSender(event, ['pet', 'dashboard']); await openPocket(); });
+  rpcHandle('window:drag-begin', (event) => {
     assertSender(event, ['pet']);
     if (!petWindow || !spec.features.drag) return;
     // 拖动史蒂夫等于打断当前交互：停止工作循环、收起世界菜单、取消寻路；
@@ -3057,12 +3058,12 @@ function registerIpc(): void {
     cancelSit();
     dragSession = { bounds: petWindow.getBounds(), cursor: screen.getCursorScreenPoint() };
   });
-  ipcMain.handle('window:drag-update', (event) => {
+  rpcHandle('window:drag-update', (event) => {
     assertSender(event, ['pet']);
     if (!petWindow || !dragSession) return;
     petWindow.setBounds(draggedBounds(dragSession.bounds, dragSession.cursor, screen.getCursorScreenPoint()), false);
   });
-  ipcMain.handle('window:drag-end', (event) => {
+  rpcHandle('window:drag-end', (event) => {
     assertSender(event, ['pet']);
     if (!petWindow || !dragSession) return;
     dragSession = undefined;
@@ -3081,31 +3082,31 @@ function registerIpc(): void {
       sendActivity({ kind: 'edge-snap', stateId: state?.id, durationMs: 900 });
     }
   });
-  ipcMain.handle('window:dashboard-drag-begin', (event) => {
+  rpcHandle('window:dashboard-drag-begin', (event) => {
     assertSender(event, ['dashboard']);
     if (!dashboardWindow) return;
     dashboardDragSession = { bounds: dashboardWindow.getBounds(), cursor: screen.getCursorScreenPoint() };
   });
-  ipcMain.handle('window:dashboard-drag-update', (event) => {
+  rpcHandle('window:dashboard-drag-update', (event) => {
     assertSender(event, ['dashboard']);
     if (!dashboardWindow || !dashboardDragSession) return;
     dashboardWindow.setBounds(draggedBounds(dashboardDragSession.bounds, dashboardDragSession.cursor, screen.getCursorScreenPoint()), false);
   });
-  ipcMain.handle('window:dashboard-drag-end', (event) => {
+  rpcHandle('window:dashboard-drag-end', (event) => {
     assertSender(event, ['dashboard']);
     dashboardDragSession = undefined;
   });
-  ipcMain.handle('window:show-context-menu', (event, x: unknown, y: unknown) => {
+  rpcHandle('window:show-context-menu', (event, x: unknown, y: unknown) => {
     assertSender(event, ['pet']);
     if (x !== undefined && (typeof x !== 'number' || !Number.isFinite(x))) throw new TypeError('Invalid menu x');
     if (y !== undefined && (typeof y !== 'number' || !Number.isFinite(y))) throw new TypeError('Invalid menu y');
     showPetMenu(x, y);
   });
-  ipcMain.handle('window:show-reminder', (event) => { assertSender(event, ['pet', 'dashboard']); showReminderComposer(); });
-  ipcMain.handle('window:show-dashboard', (event) => { assertSender(event, ['pet']); showDashboard(); });
-  ipcMain.handle('window:hide-reminder', (event) => { assertSender(event, ['reminder']); reminderWindow?.hide(); });
-  ipcMain.handle('window:hide-dashboard', (event) => { assertSender(event, ['dashboard']); dashboardWindow?.hide(); });
-  ipcMain.handle('window:set-dashboard-height', (event, height: unknown) => {
+  rpcHandle('window:show-reminder', (event) => { assertSender(event, ['pet', 'dashboard']); showReminderComposer(); });
+  rpcHandle('window:show-dashboard', (event) => { assertSender(event, ['pet']); showDashboard(); });
+  rpcHandle('window:hide-reminder', (event) => { assertSender(event, ['reminder']); reminderWindow?.hide(); });
+  rpcHandle('window:hide-dashboard', (event) => { assertSender(event, ['dashboard']); dashboardWindow?.hide(); });
+  rpcHandle('window:set-dashboard-height', (event, height: unknown) => {
     assertSender(event, ['dashboard']);
     if (typeof height !== 'number' || !Number.isFinite(height) || height < 560 || height > 1200) throw new TypeError('Invalid dashboard height');
     if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
@@ -3115,7 +3116,9 @@ function registerIpc(): void {
     const nextY = Math.min(bounds.y, workArea.y + workArea.height - nextHeight);
     dashboardWindow.setBounds({ x: bounds.x, y: Math.max(workArea.y, nextY), width: bounds.width, height: nextHeight }, false);
   });
-  ipcMain.handle('window:hide-pet', (event) => { assertSender(event, ['pet', 'dashboard']); hidePet(); });
+  rpcHandle('window:hide-pet', (event) => { assertSender(event, ['pet', 'dashboard']); hidePet(); });
+  // 97 个处理器全部登记进 RPC 表后，只向 Electron 注册一个真通道。
+  installRpcDispatcher();
 }
 
 function wireSurvivalAndWorld(): void {

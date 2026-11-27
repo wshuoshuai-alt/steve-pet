@@ -5,8 +5,8 @@
   "criticalFileHashes": {
     "forge.config.js": "3449c597f8586c19c626b01efa9719c2935168232da3538950a68204282bd3bb",
     "webpack.renderer.config.js": "f0cbfe9f4f805126d0dd854b4024df83b2d08c2d67145ecae6bc29e5268ddda1",
-    "src/main.ts": "3897084afcde809ceaf2baff60865f0d4c597c00fd21fea8d38b3bea25416366",
-    "src/preload.ts": "bf32a4188bcfebf627080683c1b2e465b665062f04c663fa9b10581c19ed5733",
+    "src/main.ts": "9331d717748dd7a38c83300895f5fa6761d1b346062e78e194c547ade5ea3eb4",
+    "src/preload.ts": "f925c981dd46cb817802d14ca554f3ca60768596abc31a792e439c0f7a37efcd",
     "src/main/data-validation.ts": "165f8428efae3d4339a02e4e2928fbb0311362681065a2ec9de09b9b6589cc49",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
@@ -20,7 +20,7 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "40890c6cc625142a8f2e7cd5c1e40cf47c38fa690f7f0b60f19cc1f8f5e31158",
+    "package.json": "9c18667b9f41fc06f0f7efa533dd898aac55fe42fff8decedc9b35b491f7ea41",
     "package-lock.json": "9c3e898e1f34179988a648a77024e7bee4d0aa1513f99e9864482d376b5f439f",
     "src/shared/contracts.ts": "82c1dc0f3d6a84905e5ebca41d6e67ad846a48ceeec4131bf4c1b712ebdf18a8",
     "src/renderer/pet/index.ts": "5d3fa0199c25c44d14fe6e7b95cb08641bf9860fb1f0862ddf84ff50ef5536ce",
@@ -1211,6 +1211,23 @@
       "rebasedAt": "2026-11-25T04:45:50.507Z",
       "addedModules": [],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "批次 C（R3）：IPC 由 97 个 ipcMain.handle 收敛为单通道 rpc:call + 通道白名单表；preload 统一 rpcInvoke；新增 tools/validate-ipc-parity.mjs 并接入 npm run check；world-partition 单测并入 npm test",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "package.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795745773119.json",
+      "rebasedAt": "2026-11-27T02:16:13.121Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -1479,6 +1496,27 @@
       "toSha256": "7d0d7b04730248d6bd0ce5e0601e27432026f377ba9d74bc3a7b0af5a15bc7a8",
       "reason": "坐窗口拖动仍一卡一卡：窗口桥 16Hz 采样直接 setBounds 是逐格跳，改成 16ms 补间循环按目标点逼近（每帧 55%）+ 采样 40ms；坐下开循环，跳下/拎起来关。",
       "recordedAt": "2026-11-25T04:45:50.507Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "3897084afcde809ceaf2baff60865f0d4c597c00fd21fea8d38b3bea25416366",
+      "toSha256": "9331d717748dd7a38c83300895f5fa6761d1b346062e78e194c547ade5ea3eb4",
+      "reason": "批次 C（R3）：IPC 由 97 个 ipcMain.handle 收敛为单通道 rpc:call + 通道白名单表；preload 统一 rpcInvoke；新增 tools/validate-ipc-parity.mjs 并接入 npm run check；world-partition 单测并入 npm test",
+      "recordedAt": "2026-11-27T02:16:13.121Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "bf32a4188bcfebf627080683c1b2e465b665062f04c663fa9b10581c19ed5733",
+      "toSha256": "f925c981dd46cb817802d14ca554f3ca60768596abc31a792e439c0f7a37efcd",
+      "reason": "批次 C（R3）：IPC 由 97 个 ipcMain.handle 收敛为单通道 rpc:call + 通道白名单表；preload 统一 rpcInvoke；新增 tools/validate-ipc-parity.mjs 并接入 npm run check；world-partition 单测并入 npm test",
+      "recordedAt": "2026-11-27T02:16:13.121Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "40890c6cc625142a8f2e7cd5c1e40cf47c38fa690f7f0b60f19cc1f8f5e31158",
+      "toSha256": "9c18667b9f41fc06f0f7efa533dd898aac55fe42fff8decedc9b35b491f7ea41",
+      "reason": "批次 C（R3）：IPC 由 97 个 ipcMain.handle 收敛为单通道 rpc:call + 通道白名单表；preload 统一 rpcInvoke；新增 tools/validate-ipc-parity.mjs 并接入 npm run check；world-partition 单测并入 npm test",
+      "recordedAt": "2026-11-27T02:16:13.121Z"
     }
   ]
 }
