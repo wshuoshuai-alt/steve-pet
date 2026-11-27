@@ -26,8 +26,8 @@ const SPRITE_SCALE: Record<PetSpecies, Record<'stand' | 'sit', number>> = {
   cat: { stand: 0.61, sit: 0.64 },
 };
 
-/** 一步走完切成 8 个相位：狼 300ms/步 → 37.5ms 一帧，和 20tps 世界层同拍。 */
-const WALK_PHASES = 8;
+/** 一步走完切成 16 个相位：狼 300ms/步 → 18.75ms 一帧，和 60fps 世界层同拍。 */
+const WALK_PHASES = 16;
 /** 待机/坐姿/开心等周期动画切成 24 个相位，3.6s 周期约 150ms 一帧，呼吸不跳。 */
 const ANIM_PHASES = 24;
 /** 每只宠物最多缓存多少帧（128×128×4 ≈ 64KB/帧，96 帧约 6MB；覆盖坐/站 × 常见活动）。 */
