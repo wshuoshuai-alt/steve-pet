@@ -7,6 +7,9 @@ import { drawBed as drawVanillaBed } from './bed';
 import { drawSpecialBlock } from './shapes';
 import { renderPetSprite, prunePetSprites, petSpriteHitBox } from './pet-sprite';
 import { PetHud, type PetHudAction } from './pet-hud';
+import { FrameScheduler, type FrameCadence } from './frame-scheduler';
+import { StaticLayer } from './static-layer';
+import { partitionWorldObjects, type WorldPartition } from './world-partition';
 import { walkLagPx, walkProgress } from '../../shared/pet-walk';
 import './index.css';
 
@@ -40,6 +43,8 @@ type Particle = {
 
 const particles: Particle[] = [];
 let lastPetPruneVersion = -1;
+/** 贴图异步加载完成会 +1：静态层缓存靠它失效，否则首帧加载前画的方块会一直缺贴图。 */
+let textureEpoch = 0;
 
 /**
  * 别的软件窗口盖住桌面的矩形（屏幕坐标）。
@@ -51,11 +56,13 @@ let frameMask: Array<{ x: number; y: number; w: number; h: number }> = [];
 
 window.petAPI?.events.onDesktopMask?.((payload) => {
   desktopMask = Array.isArray(payload?.rects) ? payload.rects : [];
+  markDirty();
 });
 // 主进程只在遮罩内容变化时才推送；窗口一直不动的会话里首帧可能在监听挂上之前就发完了，
 // 这里启动时主动要一次，避免整局都拿不到遮罩（方块就会浮在所有窗口上面）。
 void window.petAPI?.world.maskSnapshot?.().then((payload) => {
   desktopMask = Array.isArray(payload?.rects) ? payload.rects : [];
+  markDirty();
 }).catch(() => {});
 
 async function loadTexture(key: string): Promise<HTMLImageElement | undefined> {
@@ -77,6 +84,7 @@ async function loadTexture(key: string): Promise<HTMLImageElement | undefined> {
     images.delete(key);
     return undefined;
   }
+  textureEpoch += 1;
   return image;
 }
 
@@ -154,6 +162,8 @@ function resize(): void {
   canvas.height = Math.max(1, Math.round(height * dpr));
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
+  staticLayer.resize(width, height, dpr);
+  markDirty();
 }
 
 function localObject(object: WorldObject): WorldObject {
@@ -175,12 +185,14 @@ function tileRect(x: number, y: number, cells = 1): { left: number; top: number;
 }
 
 function drawFlatTexture(
+  target: CanvasRenderingContext2D,
   texture: Texture | undefined,
   rect: { left: number; top: number; width: number; height: number },
   alpha = 1,
   hover = false,
 ): void {
   if (!texture || rect.width <= 0 || rect.height <= 0) return;
+  const ctx = target;
   ctx.save();
   // 方块是网格贴边铺开的：不画内缩、投影和逐格描边，否则相邻 64px 方块之间会出现缝。
   // hover 才画一圈白色高亮，方便右键时确认目标。
@@ -197,6 +209,7 @@ function drawFlatTexture(
 }
 
 function drawFlatBlock(
+  target: CanvasRenderingContext2D,
   block: string | undefined,
   x: number,
   y: number,
@@ -210,7 +223,7 @@ function drawFlatBlock(
   }
   const def = block ? BLOCK_BY_ID[block] : undefined;
   const alpha = options.alpha ?? (def?.transparent ? 0.72 : 1);
-  drawFlatTexture(image, tileRect(x, y), alpha, options.hover);
+  drawFlatTexture(target, image, tileRect(x, y), alpha, options.hover);
 }
 
 function fluidGroups(objects: WorldObject[]): WorldObject[][] {
@@ -240,17 +253,17 @@ function fluidGroups(objects: WorldObject[]): WorldObject[][] {
   return groups;
 }
 
-function drawTnt(object: WorldObject, now: number, hover: boolean): void {
+function drawTnt(target: CanvasRenderingContext2D, object: WorldObject, now: number, hover: boolean): void {
   const local = localObject(object);
-  drawFlatBlock('tnt', local.x, local.y, { texture: 'block/tnt_side', hover });
+  drawFlatBlock(target, 'tnt', local.x, local.y, { texture: 'block/tnt_side', hover });
   if (object.primedAt) {
     const pulse = Math.floor((now - object.primedAt) / 500) % 2 === 0 ? 0.5 : 0.12;
     const rect = tileRect(local.x, local.y);
-    ctx.save();
-    ctx.globalAlpha = pulse;
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(rect.left, rect.top, rect.width, rect.height);
-    ctx.restore();
+    target.save();
+    target.globalAlpha = pulse;
+    target.fillStyle = '#fff';
+    target.fillRect(rect.left, rect.top, rect.width, rect.height);
+    target.restore();
   }
 }
 
@@ -259,7 +272,7 @@ function itemTextureKey(itemId: string): string | undefined {
   return def ? `${def.texture}.png` : undefined;
 }
 
-function drawItem(object: WorldObject, hover: boolean): void {
+function drawItem(target: CanvasRenderingContext2D, object: WorldObject, hover: boolean): void {
   const local = localObject(object);
   const itemId = object.item;
   if (!itemId) return;
@@ -269,6 +282,7 @@ function drawItem(object: WorldObject, hover: boolean): void {
     if (key) void loadTexture(key);
     return;
   }
+  const ctx = target;
   const cell = snapshot?.cell ?? 64;
   const icon = 42;
   const cx = local.x + cell / 2;
@@ -320,12 +334,12 @@ function petDrawPos(object: WorldObject): { x: number; y: number } {
   };
 }
 
-function drawObject(object: WorldObject, now: number): void {
+function drawObject(target: CanvasRenderingContext2D, object: WorldObject, now: number): void {
   const hover = object.id === hoverId;
-  if (object.kind === 'tnt') { drawTnt(object, now, hover); return; }
+  if (object.kind === 'tnt') { drawTnt(target, object, now, hover); return; }
   if (object.kind === 'fluid') { return; }
-  if (object.kind === 'bed') { drawVanillaBed(ctx, localObject(object), snapshot, images, hover); return; }
-  if (object.kind === 'item') { drawItem(object, hover); return; }
+  if (object.kind === 'bed') { drawVanillaBed(target, localObject(object), snapshot, images, hover); return; }
+  if (object.kind === 'item') { drawItem(target, object, hover); return; }
   if (object.kind === 'pet' && object.pet) {
     // 互动期间宠物在 pet 窗口的前景层演出，世界层必须让位，否则会出现两只。
     if (object.pet.interaction) return;
@@ -335,21 +349,21 @@ function drawObject(object: WorldObject, now: number): void {
       // 宠物与方块共用同一坐标系：snapshot.objects 的 x/y 已是屏幕绝对坐标，
       // 与 drawSelectionGrid 的 originX/originY + col*cell 对齐；不能再减 origin。
       const bottomY = pos.y + (snapshot?.cell ?? 64);
-      ctx.save();
+      target.save();
       if (hover) {
-        ctx.shadowColor = 'rgba(110,255,85,0.9)';
-        ctx.shadowBlur = 14;
+        target.shadowColor = 'rgba(110,255,85,0.9)';
+        target.shadowBlur = 14;
       }
-      ctx.drawImage(sprite, pos.x - 32, bottomY - 128, 128, 128);
-      ctx.restore();
+      target.drawImage(sprite, pos.x - 32, bottomY - 128, 128, 128);
+      target.restore();
       return;
     }
   }
   const def = object.block ? BLOCK_BY_ID[object.block] : undefined;
   const local = localObject(object);
-  if (!def) { drawFlatBlock('stone', local.x, local.y, { hover }); return; }
-  if (snapshot && drawSpecialBlock(ctx, object, snapshot, (key) => images.get(key), hover)) return;
-  drawFlatBlock(object.block, local.x, local.y, {
+  if (!def) { drawFlatBlock(target, 'stone', local.x, local.y, { hover }); return; }
+  if (snapshot && drawSpecialBlock(target, object, snapshot, (key) => images.get(key), hover)) return;
+  drawFlatBlock(target, object.block, local.x, local.y, {
     alpha: def.transparent ? 0.72 : 1,
     hover,
   });
@@ -482,7 +496,7 @@ function workParticles(x: number, y: number, kind: string): void {
   }
 }
 
-function drawParticles(dt: number): void {
+function drawParticles(target: CanvasRenderingContext2D, dt: number): void {
   for (const particle of particles) {
     particle.age += dt;
     particle.x += particle.vx * dt;
@@ -492,6 +506,7 @@ function drawParticles(dt: number): void {
   for (let index = particles.length - 1; index >= 0; index -= 1) {
     if (particles[index]!.age >= particles[index]!.life) particles.splice(index, 1);
   }
+  const ctx = target;
   for (const particle of particles) {
     const alpha = Math.max(0, 1 - particle.age / particle.life);
     ctx.save();
@@ -511,7 +526,6 @@ function drawParticles(dt: number): void {
 }
 
 let lastFrame = performance.now();
-let lastAnimation = 0;
 
 /** 屏幕坐标的遮罩矩形转成画布坐标（世界窗口铺满工作区，减去 origin 即可）。 */
 function maskRectsClient(): Array<{ x: number; y: number; w: number; h: number }> {
@@ -531,58 +545,200 @@ function maskAt(clientX: number, clientY: number): boolean {
 /** 桌面层这一遍画完，把被窗口盖住的矩形整片擦掉。
  *  用 clearRect 而不是 clip：别人的窗口经常互相叠（最大化窗口上再放一个小窗），
  *  evenodd 裁剪在重叠处会把洞重新填上，逐块擦才是真的"后面"。 */
-function clearMasked(rects: Array<{ x: number; y: number; w: number; h: number }>): void {
+function clearMasked(target: CanvasRenderingContext2D, rects: Array<{ x: number; y: number; w: number; h: number }>): void {
   for (const rect of rects) {
     if (rect.w <= 0 || rect.h <= 0) continue;
-    ctx.clearRect(rect.x, rect.y, rect.w, rect.h);
+    target.clearRect(rect.x, rect.y, rect.w, rect.h);
   }
 }
 
-function drawObjectLayer(objects: WorldObject[], now: number): void {
+function drawObjectLayer(target: CanvasRenderingContext2D, objects: WorldObject[], now: number): void {
   if (objects.length === 0) return;
   for (const group of fluidGroups(objects)) {
-    drawVanillaFluidGroup(ctx, group, snapshot!, images, now, group.some((object) => object.id === hoverId));
+    drawVanillaFluidGroup(target, group, snapshot!, images, now, group.some((object) => object.id === hoverId));
   }
   for (const object of objects) {
     if (object.kind === 'fluid') continue;
-    drawObject(object, now);
+    drawObject(target, object, now);
   }
 }
 
-function render(now: number): void {
-  const dt = Math.min(0.05, (now - lastFrame) / 1000);
-  lastFrame = now;
+/** 排序结果按 snapshot.version 缓存：宠物每迈一步版本才变（约 3Hz），
+ *  不必在 60/20fps 的每帧里都对上百个物件重排。 */
+let cachedSortVersion = -1;
+let sortedAll: WorldObject[] = [];
+let sortedDepth: WorldObject[] = [];
+
+function ensureSorted(): void {
+  if (!snapshot || cachedSortVersion === snapshot.version) return;
+  cachedSortVersion = snapshot.version;
+  sortedAll = [...snapshot.objects].sort((a, b) => (a.y - b.y) || (a.x - b.x));
+  sortedDepth = [...snapshot.objects].sort((a, b) => (b.y - a.y) || (b.x - a.x));
+}
+
+let partitionKey = '';
+let partition: WorldPartition = {
+  top: [], fluids: [], staticObjects: [], dynamic: [],
+  minPetY: Number.POSITIVE_INFINITY, hasPet: false, hasPrimedTnt: false,
+};
+
+function ensurePartition(): WorldPartition {
+  ensureSorted();
+  const key = `${snapshot?.version ?? -1}`;
+  if (key === partitionKey) return partition;
+  partitionKey = key;
+  partition = partitionWorldObjects(sortedAll);
+  return partition;
+}
+
+function staticSignature(): string {
+  const part = ensurePartition();
+  const chunks: Array<string | number> = [width, height, dpr, textureEpoch, hoverId ?? '-'];
+  for (const object of part.staticObjects) {
+    chunks.push(
+      object.id, object.x, object.y, object.size,
+      object.block ?? '', object.item ?? '', object.count ?? 0,
+      object.open ? 1 : 0, object.crop?.stage ?? -1,
+      object.facing ?? 0, object.shape ?? '', object.wet ? 1 : 0,
+      object.burningAt ?? 0, object.distance ?? 0, object.originId ?? '',
+      object.layer ?? '', object.heightCells ?? 1,
+    );
+  }
+  return chunks.join(',');
+}
+
+function targetCadence(): FrameCadence {
+  if (dragState || particles.length > 0) return 'smooth';
+  const part = ensurePartition();
+  if (part.hasPrimedTnt) return 'smooth';
+  if (part.fluids.length > 0 || part.hasPet || hoverId !== null) return 'active';
+  return 'idle';
+}
+
+/** 仅在 localStorage.petWorldPerf === '1' 时开启，默认零开销（只多一次布尔判断）。 */
+const perfEnabled = (() => {
+  try { return window.localStorage.getItem('petWorldPerf') === '1'; } catch { return false; }
+})();
+const perfState = { frames: 0, lastMs: 0, windowFrames: 0, windowTotalMs: 0, avgMs: 0 };
+if (perfEnabled) (window as unknown as Record<string, unknown>).__worldPerf = perfState;
+
+function recordFrameCost(startedAt: number): void {
+  if (!perfEnabled) return;
+  const cost = performance.now() - startedAt;
+  perfState.frames += 1;
+  perfState.lastMs = cost;
+  perfState.windowFrames += 1;
+  perfState.windowTotalMs += cost;
+  perfState.avgMs = perfState.windowTotalMs / perfState.windowFrames;
+  if (perfState.windowFrames >= 100) {
+    console.info(`[world] ${perfState.windowFrames} frames, avg ${perfState.avgMs.toFixed(2)}ms`);
+    perfState.windowFrames = 0;
+    perfState.windowTotalMs = 0;
+  }
+}
+
+const legacyRender = (() => {
+  try { return window.localStorage.getItem('petWorldRender') === 'legacy'; } catch { return false; }
+})();
+/** 便于真机对比手感：petWorldActiveMs=33 可临时提到 30fps。 */
+const activeIntervalMs = (() => {
+  try {
+    const value = Number(window.localStorage.getItem('petWorldActiveMs'));
+    return Number.isFinite(value) && value >= 16 && value <= 100 ? value : 50;
+  } catch { return 50; }
+})();
+/** 诊断开关：petWorldStatic=0 时跳过静态层，逐帧全量排序绘制，用于和缓存路径做像素对比。 */
+const staticDisabled = (() => {
+  try { return window.localStorage.getItem('petWorldStatic') === '0'; } catch { return false; }
+})();
+
+const staticLayer = new StaticLayer();
+
+/** 回退开关下的原始行为：每帧全量排序、无静态缓存，用于 A/B 对比和出问题时兜底。 */
+function drawLegacyFrame(now: number, deltaMs: number): void {
+  const dt = Math.min(0.05, deltaMs / 1000);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  if (!snapshot) return;
+  frameMask = maskRectsClient();
+  const objects = [...snapshot.objects].sort((a, b) => (a.y - b.y) || (a.x - b.x));
+  drawObjectLayer(ctx, objects.filter((object) => object.layer !== 'top'), now);
+  clearMasked(ctx, frameMask);
+  drawSelectionGrid();
+  clearMasked(ctx, frameMask);
+  drawObjectLayer(ctx, objects.filter((object) => object.layer === 'top'), now);
+  drawHoverLabel();
+  updatePetHud();
+  drawParticles(ctx, dt);
+  if (lastPetPruneVersion !== snapshot.version) {
+    lastPetPruneVersion = snapshot.version;
+    prunePetSprites(new Set(objects.filter((object) => object.kind === 'pet').map((object) => object.id)));
+  }
+}
+
+function drawFrame(now: number, deltaMs: number): void {
+  const startedAt = performance.now();
+  if (legacyRender) {
+    drawLegacyFrame(now, deltaMs);
+    recordFrameCost(startedAt);
+    return;
+  }
+  const dt = Math.min(0.05, deltaMs / 1000);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
   if (!snapshot) {
-    requestAnimationFrame(render);
+    recordFrameCost(startedAt);
     return;
   }
   frameMask = maskRectsClient();
-  const objects = [...snapshot.objects].sort((a, b) => (a.y - b.y) || (a.x - b.x));
+  ensureSorted();
+  const part = ensurePartition();
+  // 1) 流体：原逻辑就先把所有流体组铺在非流体对象之下。
+  if (part.fluids.length > 0) drawObjectLayer(ctx, part.fluids, now);
+  if (staticDisabled) {
+    // 诊断路径：和旧版一样整屏 y 排序，不经过静态层。
+    const merged = [...part.staticObjects, ...part.dynamic].sort((a, b) => (a.y - b.y) || (a.x - b.x));
+    drawObjectLayer(ctx, merged, now);
+  } else {
+    // 2) 静态层：y 在所有宠物之上的方块，缓存命中时只是一次 drawImage。
+    const cached = staticLayer.render(staticSignature(), (layerCtx) => {
+      drawObjectLayer(layerCtx, part.staticObjects, now);
+    });
+    if (cached) ctx.drawImage(cached, 0, 0, width, height);
+    // 3) 动态层：宠物、被宠物压住的方块、点燃的 TNT，仍按 y 排序逐帧绘制。
+    drawObjectLayer(ctx, part.dynamic, now);
+  }
   // 桌面层先画，随后擦掉被窗口盖住的部分（视觉上等于"在窗口后面"）；置顶层后画，永远压在最上面。
-  drawObjectLayer(objects.filter((object) => object.layer !== 'top'), now);
-  clearMasked(frameMask);
+  clearMasked(ctx, frameMask);
   drawSelectionGrid();
-  clearMasked(frameMask);
-  drawObjectLayer(objects.filter((object) => object.layer === 'top'), now);
+  clearMasked(ctx, frameMask);
+  drawObjectLayer(ctx, part.top, now);
   drawHoverLabel();
   updatePetHud();
-  drawParticles(dt);
+  drawParticles(ctx, dt);
   // 版本变化时才检查，避免每帧遍历。
   if (lastPetPruneVersion !== snapshot.version) {
     lastPetPruneVersion = snapshot.version;
-    prunePetSprites(new Set(objects.filter((o) => o.kind === 'pet').map((o) => o.id)));
+    prunePetSprites(new Set(snapshot.objects.filter((object) => object.kind === 'pet').map((object) => object.id)));
   }
-  lastAnimation = now;
-  requestAnimationFrame(render);
+  recordFrameCost(startedAt);
+}
+
+const scheduler = new FrameScheduler(drawFrame, targetCadence, {
+  smooth: 16,
+  active: activeIntervalMs,
+  idle: 250,
+});
+
+function markDirty(): void {
+  scheduler.markDirty();
 }
 
 function hitTest(clientX: number, clientY: number): WorldObject | null {
   if (!snapshot) return null;
   const masked = maskAt(clientX, clientY);
-  const sorted = [...snapshot.objects].sort((a, b) => (b.y - a.y) || (b.x - a.x));
-  for (const object of sorted) {
+  ensureSorted();
+  for (const object of sortedDepth) {
     // 被窗口盖住的桌面上，桌面层物体看不见也点不到，指针直接穿给下面的窗口。
     if (masked && object.layer !== 'top') continue;
     const height = snapshot.cell * Math.max(1, object.heightCells ?? 1);
@@ -630,9 +786,9 @@ function petHitTest(clientX: number, clientY: number): WorldObject | null {
         && clientY >= panel.top - 8 && clientY <= panel.top + panel.height + 8) return hovered;
     }
   }
-  const sorted = [...snapshot.objects].sort((a, b) => (b.y - a.y) || (b.x - a.x));
   const masked = maskAt(clientX, clientY);
-  for (const object of sorted) {
+  ensureSorted();
+  for (const object of sortedDepth) {
     if (object.kind !== 'pet' || !object.pet || object.pet.interaction) continue;
     if (masked && object.layer !== 'top') continue;
     for (const box of petSpriteBox(object)) {
@@ -658,6 +814,7 @@ function setClickThrough(value: boolean): void {
   if (hoverId) {
     hoverId = null;
     lastHoverSent = 0;
+    markDirty();
     void window.petAPI?.world.hover(null);
   }
 }
@@ -668,6 +825,7 @@ function updateHover(clientX: number, clientY: number): void {
     if (hoverId) {
       hoverId = null;
       lastHoverSent = 0;
+      markDirty();
       void window.petAPI?.world.hover(null);
     }
     return;
@@ -683,6 +841,7 @@ function updateHover(clientX: number, clientY: number): void {
   const next = object?.id ?? null;
   if (next === hoverId) return;
   hoverId = next;
+  markDirty();
   (window as unknown as { __debugWorldHover?: string | null }).__debugWorldHover = hoverId;
   if (hoverPending) return;
   hoverPending = true;
@@ -840,6 +999,7 @@ window.addEventListener('mouseout', (event) => {
   if (hoverId) {
     hoverId = null;
     lastHoverSent = 0;
+    markDirty();
     void window.petAPI?.world.hover(null);
   }
 });
@@ -876,6 +1036,7 @@ function closeMenu(notify = true): void {
   if (!menuOpen) return;
   menuOpen = false;
   contextMenu.hidden = true;
+  markDirty();
   if (notify) void window.petAPI?.world.menuClose();
 }
 
@@ -1049,6 +1210,7 @@ function showMenu(payload: WorldMenuPayload): void {
   contextMenu.style.visibility = 'visible';
   contextMenu.classList.toggle('reverse', left > width * 0.55);
   menuOpen = true;
+  markDirty();
 }
 
 window.addEventListener('mousedown', (event) => {
@@ -1076,11 +1238,13 @@ window.petAPI?.events.onClickThrough((value) => setClickThrough(value));
 
 window.petAPI?.events.onWorld((state) => {
   snapshot = state;
+  markDirty();
   if (dragState && !state.objects.some((object) => object.id === dragState!.id)) endDrag(dragState.pointerId);
   preloadObjectTextures(state.objects);
   if (hoverId && !state.objects.some((object) => object.id === hoverId)) {
     hoverId = null;
     lastHoverSent = 0;
+    markDirty();
     void window.petAPI?.world.hover(null);
   }
 });
@@ -1093,6 +1257,7 @@ window.petAPI?.events.onWorldEvent((event: WorldEvent) => {
   else if (event.type === 'splash') splashParticles(x, y);
   else if (event.type === 'fluid') splashParticles(x, y);
   else if (event.type === 'work') workParticles(x, y, event.source ?? '');
+  markDirty();
 });
 
 function preloadObjectTextures(objects: WorldObject[]): void {
@@ -1111,7 +1276,18 @@ async function init(): Promise<void> {
     (window as unknown as { __debugWorldSnapshot?: unknown }).__debugWorldSnapshot = snapshot;
     preloadObjectTextures(snapshot.objects);
   }
-  requestAnimationFrame(render);
+  if (legacyRender) {
+    // 回退开关：localStorage.petWorldRender = 'legacy' 恢复成每帧都画的老行为，便于对比。
+    const loop = (now: number): void => {
+      const delta = Math.min(50, Math.max(0, now - lastFrame));
+      lastFrame = now;
+      drawFrame(now, delta);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+    return;
+  }
+  scheduler.start();
 }
 
 void init();

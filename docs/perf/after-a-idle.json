@@ -1,0 +1,83 @@
+﻿{
+    "startedAt":  "2026-11-27T09:26:23",
+    "elapsedSec":  240.3,
+    "logicalCores":  16,
+    "cpuSeconds":  134.1,
+    "avgCpuPercentOfTotal":  3.49,
+    "workingSetStartMB":  668.3,
+    "workingSetEndMB":  706.5,
+    "samples":  [
+                    {
+                        "t":  20.1,
+                        "cpuDelta":  10.4,
+                        "wsMB":  668.3,
+                        "procs":  7
+                    },
+                    {
+                        "t":  40.2,
+                        "cpuDelta":  20.6,
+                        "wsMB":  669.4,
+                        "procs":  7
+                    },
+                    {
+                        "t":  60.2,
+                        "cpuDelta":  32,
+                        "wsMB":  695.9,
+                        "procs":  7
+                    },
+                    {
+                        "t":  80.2,
+                        "cpuDelta":  43.7,
+                        "wsMB":  696.4,
+                        "procs":  7
+                    },
+                    {
+                        "t":  100.2,
+                        "cpuDelta":  55.1,
+                        "wsMB":  699.2,
+                        "procs":  7
+                    },
+                    {
+                        "t":  120.2,
+                        "cpuDelta":  66.2,
+                        "wsMB":  700.8,
+                        "procs":  7
+                    },
+                    {
+                        "t":  140.2,
+                        "cpuDelta":  78.2,
+                        "wsMB":  701.5,
+                        "procs":  7
+                    },
+                    {
+                        "t":  160.3,
+                        "cpuDelta":  89.5,
+                        "wsMB":  702.6,
+                        "procs":  7
+                    },
+                    {
+                        "t":  180.3,
+                        "cpuDelta":  100.5,
+                        "wsMB":  704.7,
+                        "procs":  7
+                    },
+                    {
+                        "t":  200.3,
+                        "cpuDelta":  111.8,
+                        "wsMB":  705.4,
+                        "procs":  7
+                    },
+                    {
+                        "t":  220.3,
+                        "cpuDelta":  122.9,
+                        "wsMB":  706.5,
+                        "procs":  7
+                    },
+                    {
+                        "t":  240.3,
+                        "cpuDelta":  134.1,
+                        "wsMB":  706.5,
+                        "procs":  7
+                    }
+                ]
+}
