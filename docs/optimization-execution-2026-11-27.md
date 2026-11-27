@@ -41,7 +41,8 @@
 - **纯逻辑下沉 shared**：`drag.ts`、`farming.ts` 从 `src/main` 移到 `src/shared`，渲染层不再反向依赖主进程目录；新增 `tools/validate-import-boundaries.mjs` 并接入 `check`。
 - **日志轮转**：`JsonLogger` 默认 2MB × 2 份，新增 `clear()` 与单测。
 - **仓库卫生**：28 个 `.doubao-pet-builder.pre-*.json` 归档到 `.backup/provenance/` 并从版本库移除；`rebind-provenance.mjs` 以后直接写 `.backup/`；新增 `npm run clean` / `clean:all`；补 `README.md`。
-- **1 小时 soak**：`tests/e2e/soak.e2e.ts --duration-ms=3600000`，断言 RSS 增长 <128MiB；结果见 `docs/perf/soak-1h.log`。
+- **1 小时 soak**：`tests/e2e/soak.e2e.ts --duration-ms=3600000`，结果 **PASS（3600s，5677 轮交互，RSS 增长 19 MiB < 128 MiB）**，日志 `docs/perf/soak-1h.txt`。
+- **最终空闲复测**（批次 D 广播/节流后，240s）：CPU **125.7s / 3.27%**，WS 680.6→693.3MB；相对原始基线 CPU **-47.3%**，数据 `docs/perf/after-d-idle.json`，采样脚本 `tools/measure-idle.ps1`。
 
 ## 评估后未执行（附原因）
 
