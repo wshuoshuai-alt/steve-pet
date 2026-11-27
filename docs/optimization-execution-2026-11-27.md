@@ -37,6 +37,7 @@
 ### 其他优化
 
 - **广播管线** `src/main/ipc/broadcast.ts`：窗口来源集中注册；world/inventory/equipment/survival 高频通道 8ms 合并，同一 key 只保留最后一次 producer，减少重复 snapshot + JSON + send。
+- **慢 IPC 观测**：RPC 分发器记录超过 50ms 的调用（`ipc-slow` 日志，含通道名与耗时）；只观测，不改变返回或异常。
 - **窗口节流分级**：pet/world 保持 `backgroundThrottling:false`；dashboard/reminder 隐藏时允许 Chromium 降频。
 - **纯逻辑下沉 shared**：`drag.ts`、`farming.ts` 从 `src/main` 移到 `src/shared`，渲染层不再反向依赖主进程目录；新增 `tools/validate-import-boundaries.mjs` 并接入 `check`。
 - **日志轮转**：`JsonLogger` 默认 2MB × 2 份，新增 `clear()` 与单测。

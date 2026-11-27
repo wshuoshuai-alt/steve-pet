@@ -721,6 +721,37 @@ export class WorldEngine {
     const minCol = 0;
     const maxRow = Math.max(0, Math.floor(this.bounds.height / CELL) - 1);
     const minRow = 0;
+    // 宠物 AI 的 occupied 查询原来对每只宠物、每个候选格都全表扫一遍；这里每拍建一次
+    // 占格表（O(物件格数)），让 occupied 变成 O(1)。流体不参与占位，和原判定一致。
+    const occupancy = new Map<string, Set<string>>();
+    const paintOccupancy = (id: string, col: number, row: number, width: number, height: number, add: boolean): void => {
+      const left = col;
+      const right = col + width - 1;
+      const bottom = row;
+      const top = row - height + 1;
+      for (let x = left; x <= right; x += 1) {
+        for (let y = top; y <= bottom; y += 1) {
+          const key = `${x}:${y}`;
+          const ids = occupancy.get(key);
+          if (add) {
+            if (ids) ids.add(id); else occupancy.set(key, new Set([id]));
+          } else if (ids) {
+            ids.delete(id);
+            if (ids.size === 0) occupancy.delete(key);
+          }
+        }
+      }
+    };
+    for (const other of this.objects.values()) {
+      if (other.kind === 'fluid') continue;
+      paintOccupancy(other.id, other.col, other.row, widthOf(other), heightOf(other), true);
+    }
+    const occupiedAt = (col: number, row: number, selfId: string): boolean => {
+      const ids = occupancy.get(`${col}:${row}`);
+      if (!ids) return false;
+      for (const id of ids) if (id !== selfId) return true;
+      return false;
+    };
     let changed = false;
     for (const object of [...this.objects.values()]) {
       if (object.kind !== 'pet' || !object.brain || !object.pet) continue;
@@ -739,14 +770,18 @@ export class WorldEngine {
         maxCol,
         minRow,
         maxRow,
-        occupied: (col, row) => [...this.objects.values()].some((other) =>
-          other.id !== object.id && other.kind !== 'fluid' && this.objectAtCellFor(other, col, row)),
+        occupied: (col, row) => occupiedAt(col, row, object.id),
       });
       if (!moved) continue;
+      const oldCol = object.col;
+      const oldRow = object.row;
       object.col = brain.col;
       object.row = brain.row;
       object.facing = brain.facing;
       object.pet = this.petFromBrain(brain);
+      // 同一拍里后面的宠物要看到前一只的新位置，占格表必须跟着移动。
+      paintOccupancy(object.id, oldCol, oldRow, widthOf(object), heightOf(object), false);
+      paintOccupancy(object.id, object.col, object.row, widthOf(object), heightOf(object), true);
       changed = true;
     }
     return changed;
