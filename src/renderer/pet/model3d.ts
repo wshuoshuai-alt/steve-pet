@@ -872,7 +872,7 @@ export class PetModel {
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({
-      canvas, alpha: true, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true,
+      canvas, alpha: true, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false,
     });
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
