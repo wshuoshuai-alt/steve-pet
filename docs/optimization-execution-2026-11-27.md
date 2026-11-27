@@ -44,6 +44,16 @@
 - **1 小时 soak**：`tests/e2e/soak.e2e.ts --duration-ms=3600000`，结果 **PASS（3600s，5677 轮交互，RSS 增长 19 MiB < 128 MiB）**，日志 `docs/perf/soak-1h.txt`。
 - **最终空闲复测**（批次 D 广播/节流后，240s）：CPU **125.7s / 3.27%**，WS 680.6→693.3MB；相对原始基线 CPU **-47.3%**，数据 `docs/perf/after-d-idle.json`，采样脚本 `tools/measure-idle.ps1`。
 
+### 追加：行走卡顿修复
+
+用户实测反馈"走起来挺卡顿"，定位到三处采样不足：
+
+1. **史蒂夫窗口位移**：`walkPetToCell` 原来 24ms 一次 `setBounds`（约 32–41fps，且带尺寸参数）；改为 16ms 一次 `setPosition`（约 60fps，尺寸不变，减少窗口重排）。
+2. **世界层采样**：狼/猫的 `walkProgress` 本来按真实时间连续插值，但世界层 50ms 才画一帧，把连续位移切成台阶；现在只要任一宠物 `moveStartedAt` 在 800ms 内，`targetCadence` 直接返回 `smooth`（16ms），走完自动回到 20fps 的 active 档，静止时 CPU 不变。
+3. **步态相位**：世界层精灵走路从 8 相位/步提到 16 相位/步（300ms 一步约 18.75ms 一相位），和 60fps 刷新同拍；待机/坐姿仍 24 相位。
+
+兼容开关：`localStorage.petWorldActiveMs=50` 可恢复整体 20fps；`petSpriteCache=0` 可关帧缓存。追加验证：`npm test` 141/141、`app.e2e`、`pets.e2e` 通过；10 分钟 soak 见 `docs/perf/soak-10min-walkfix.txt`。
+
 ## 评估后未执行（附原因）
 
 | 计划项 | 结论 | 原因 |
