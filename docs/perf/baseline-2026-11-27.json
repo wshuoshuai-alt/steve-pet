@@ -1,0 +1,83 @@
+{
+  "startedAt": "2026-11-27T09:07:05",
+  "elapsedSec": 240.0,
+  "logicalCores": 16,
+  "cpuSeconds": 238.5,
+  "avgCpuPercentOfTotal": 6.21,
+  "workingSetStartMB": 726.1,
+  "workingSetEndMB": 731.2,
+  "samples": [
+    {
+      "t": 20.0,
+      "cpuDelta": 20.4,
+      "wsMB": 729.2,
+      "procs": 7
+    },
+    {
+      "t": 40.0,
+      "cpuDelta": 40.7,
+      "wsMB": 719.0,
+      "procs": 7
+    },
+    {
+      "t": 60.0,
+      "cpuDelta": 60.6,
+      "wsMB": 717.4,
+      "procs": 7
+    },
+    {
+      "t": 80.0,
+      "cpuDelta": 80.2,
+      "wsMB": 719.1,
+      "procs": 7
+    },
+    {
+      "t": 100.0,
+      "cpuDelta": 100.2,
+      "wsMB": 718.7,
+      "procs": 7
+    },
+    {
+      "t": 120.0,
+      "cpuDelta": 120.8,
+      "wsMB": 718.4,
+      "procs": 7
+    },
+    {
+      "t": 140.0,
+      "cpuDelta": 140.1,
+      "wsMB": 720.6,
+      "procs": 7
+    },
+    {
+      "t": 160.0,
+      "cpuDelta": 159.5,
+      "wsMB": 720.7,
+      "procs": 7
+    },
+    {
+      "t": 180.0,
+      "cpuDelta": 179.1,
+      "wsMB": 722.1,
+      "procs": 7
+    },
+    {
+      "t": 200.0,
+      "cpuDelta": 199.6,
+      "wsMB": 724.5,
+      "procs": 7
+    },
+    {
+      "t": 220.0,
+      "cpuDelta": 218.9,
+      "wsMB": 730.6,
+      "procs": 7
+    },
+    {
+      "t": 240.0,
+      "cpuDelta": 238.5,
+      "wsMB": 731.2,
+      "procs": 7
+    }
+  ]
+}
