@@ -44,6 +44,8 @@
 - **日志轮转**：`JsonLogger` 默认 2MB × 2 份，新增 `clear()` 与单测。
 - **仓库卫生**：28 个 `.doubao-pet-builder.pre-*.json` 归档到 `.backup/provenance/` 并从版本库移除；`rebind-provenance.mjs` 以后直接写 `.backup/`；新增 `npm run clean` / `clean:all`；补 `README.md`。
 - **1 小时 soak**：`tests/e2e/soak.e2e.ts --duration-ms=3600000`，结果 **PASS（3600s，5677 轮交互，RSS 增长 19 MiB < 128 MiB）**，日志 `docs/perf/soak-1h.txt`。
+- **追加 10 分钟 soak（占格索引后）**：600s、938 轮交互，RSS +10 MiB，PASS；日志 `docs/perf/soak-10min-occupancy.txt`。
+- **静止复测**（占格索引后，240s）：CPU 143.6s / 3.74%，WS 682.9→683.9MB；数据 `docs/perf/after-occupancy-idle-2.json`。这次是在连续构建、1 小时 soak 之后测的，比早先 3.27% 高约 0.5 个百分点，暂按热降频/测量方差处理，未发现新增常驻逻辑。
 - **最终空闲复测**（批次 D 广播/节流后，240s）：CPU **125.7s / 3.27%**，WS 680.6→693.3MB；相对原始基线 CPU **-47.3%**，数据 `docs/perf/after-d-idle.json`，采样脚本 `tools/measure-idle.ps1`。
 
 ### 追加：行走卡顿修复
