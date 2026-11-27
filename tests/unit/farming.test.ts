@@ -9,7 +9,7 @@ import {
   newCrop,
   seedCrop,
   stageDelay,
-} from '../../src/main/farming';
+} from '../../src/shared/farming';
 
 test('crops follow vanilla stage counts and seed mapping', () => {
   assert.equal(CROP_DEFS.wheat.maxStage, 7);

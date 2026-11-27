@@ -41,13 +41,14 @@ import {
   assertInteractionId, assertItemStack, assertProfileInput, assertReminderInput, assertRuntimeFailureReport,
   assertRuntimeReadyReport, assertSettingsPatch, assertSlotRef, assertStringArray,
 } from './shared/contracts';
-import { draggedBounds, snapBounds, type Point, type Rect } from './main/drag';
+import { draggedBounds, snapBounds, type Point, type Rect } from './shared/drag';
 import { WindowsBridge } from './main/windows-bridge';
 import {
   describeSitMiss, fallTargetY, followBounds, pickSitTarget, sitTopY, shouldDropSit, type SitSession,
 } from './main/window-sit';
 import { JsonLogger } from './main/logger';
 import { installRpcDispatcher, rpcHandle } from './main/ipc/rpc';
+import { BroadcastPipeline } from './main/ipc/broadcast';
 import { atomicWriteJson, uniqueDestination } from './main/persistence';
 import { TypingListener } from './main/typing-listener';
 import { localDateKey, parsePersistedStats, parseReminders, parseSettings, type PersistedStats } from './main/data-validation';
@@ -84,7 +85,7 @@ import { petMaxHealth } from './shared/pet-stats';
 import { planFeed } from './shared/pet-feeding';
 import { ITEM_CATALOG, BLOCK_BY_ID, type ItemStack, type ObjectLayer, type ToolKind, type WorldObject } from './shared/mc-catalog';
 import { workSpecForBlock, type WorkSpec } from './main/work-blocks';
-import { seedCrop } from './main/farming';
+import { seedCrop } from './shared/farming';
 import trayIconPath from './assets/tray/tray-icon.png';
 
 const spec = specData as PetSpec;
@@ -157,6 +158,11 @@ let worldTimer: ReturnType<typeof setInterval> | undefined;
 let survivalTimer: ReturnType<typeof setInterval> | undefined;
 let maskTimer: ReturnType<typeof setInterval> | undefined;
 const roles = new Map<number, Role>();
+const broadcaster = new BroadcastPipeline(8);
+broadcaster.register('pet', () => petWindow);
+broadcaster.register('reminder', () => reminderWindow);
+broadcaster.register('dashboard', () => dashboardWindow);
+broadcaster.register('world', () => worldWindow);
 const reminderTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const cardTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const typingListener = new TypingListener();
@@ -228,9 +234,7 @@ function currentTitle(): string { return profile.title || '方块世界居民'; 
 async function persistProfile(): Promise<void> { await atomicWriteJson(userFile('profile.json'), profile); }
 
 function broadcastProfile(): void {
-  for (const window of [petWindow, reminderWindow, dashboardWindow]) {
-    if (window && !window.isDestroyed()) window.webContents.send('profile:changed', profile);
-  }
+  broadcaster.send(['pet', 'reminder', 'dashboard'], 'profile:changed', profile);
   dashboardWindow?.setTitle(`${currentName()}的小屋`);
 }
 
@@ -354,8 +358,9 @@ function secureWindow(options: Electron.BrowserWindowConstructorOptions, role: R
       nodeIntegration: false,
       sandbox: true,
       devTools: !app.isPackaged,
-      // 桌宠窗口常年不聚焦；不禁用后台节流会让水纹/人物动画掉到 1fps。
-      backgroundThrottling: false,
+      // pet/world 常年不聚焦，必须关掉后台节流；dashboard/reminder 隐藏时允许 Chromium 降到 1Hz，
+      // 重新显示会自动恢复，省掉"面板开着但没看"时的常驻绘制。
+      backgroundThrottling: role === 'reminder' || role === 'dashboard',
     },
   }), role);
 }
@@ -370,8 +375,7 @@ function applyWorldMouse(): void {
 
 /** 把"鼠标穿透"状态推给世界层：猫狗和史蒂夫吃同一份设置，生成/切换后都要同步。 */
 function broadcastClickThrough(): void {
-  if (!worldWindow || worldWindow.isDestroyed()) return;
-  worldWindow.webContents.send('settings:click-through', settings.clickThrough);
+  broadcaster.send(['world'], 'settings:click-through', settings.clickThrough);
 }
 
 function applyPetSettings(): void {
@@ -449,7 +453,7 @@ function broadcastDesktopMask(force = false): void {
   if (!force && signature === desktopMaskSignature) return;
   const changed = signature !== desktopMaskSignature;
   desktopMaskSignature = signature;
-  worldWindow.webContents.send('world:desktop-mask', payload);
+  broadcaster.send(['world'], 'world:desktop-mask', payload);
   // 只在矩形真的变了才记一行（强制重发不算），排查"遮罩把离得远的物体也擦了"时用。
   if (changed && process.env.STEVEPET_TRACE_MASK) {
     void logger?.write('info', 'desktop-mask', { rects: payload.rects, worldBounds, available: payload.available });
@@ -790,50 +794,37 @@ function requestQuit(): void {
 }
 
 function broadcastStats(): void {
-  const value = publicStats();
-  for (const window of [petWindow, reminderWindow, dashboardWindow]) {
-    if (window && !window.isDestroyed()) window.webContents.send('pet:stats', value);
-  }
+  broadcaster.send(['pet', 'reminder', 'dashboard'], 'pet:stats', publicStats());
 }
 
 function sendActivity(activity: StateActivity): void {
-  if (petWindow && !petWindow.isDestroyed()) petWindow.webContents.send('state:activity', activity);
+  broadcaster.send(['pet'], 'state:activity', activity);
 }
 
 function sendReaction(reaction: PetReaction): void {
-  if (petWindow && !petWindow.isDestroyed()) petWindow.webContents.send('pet:reaction', reaction);
+  broadcaster.send(['pet'], 'pet:reaction', reaction);
 }
 
 function sendPetInteraction(event: PetInteractionEvent): void {
-  if (petWindow && !petWindow.isDestroyed()) petWindow.webContents.send('pet:interaction', event);
+  broadcaster.send(['pet'], 'pet:interaction', event);
 }
 
 function broadcastInventory(): void {
   if (!inventory) return;
-  const snapshot = inventory.snapshot();
-  const equipment = inventory.equipment();
   const armor = inventory.armorSummary();
   survival?.setArmor(armor.points, armor.toughness);
-  for (const window of [petWindow, dashboardWindow]) {
-    if (window && !window.isDestroyed()) {
-      window.webContents.send('inventory:changed', snapshot);
-      window.webContents.send('equipment:changed', equipment);
-    }
-  }
+  broadcaster.schedule('inventory', ['pet', 'dashboard'], 'inventory:changed', () => inventory?.snapshot());
+  broadcaster.schedule('equipment', ['pet', 'dashboard'], 'equipment:changed', () => inventory?.equipment());
 }
 
 function broadcastSurvival(): void {
   if (!survival) return;
-  const snapshot = survival.snapshot();
-  for (const window of [petWindow, dashboardWindow]) {
-    if (window && !window.isDestroyed()) window.webContents.send('survival:changed', snapshot);
-  }
+  broadcaster.schedule('survival', ['pet', 'dashboard'], 'survival:changed', () => survival?.snapshot());
 }
 
 function broadcastWorld(): void {
   if (!worldEngine) return;
-  const snapshot = worldEngine.snapshot();
-  if (worldWindow && !worldWindow.isDestroyed()) worldWindow.webContents.send('world:state', snapshot);
+  broadcaster.schedule('world', ['world'], 'world:state', () => worldEngine?.snapshot());
 }
 
 function petBounds(): Rect | undefined {

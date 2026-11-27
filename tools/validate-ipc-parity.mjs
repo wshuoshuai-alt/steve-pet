@@ -39,6 +39,12 @@ for (const channel of directInvokes) {
   if (channel !== 'rpc:call') errors.push(`preload.ts 绕过 RPC 直接 invoke: ${channel}`);
 }
 
+// 每个处理器都必须先做窗口来源校验；漏一个就是权限缺口。
+for (const part of mainText.split(/rpcHandle\('/).slice(1)) {
+  const channel = part.slice(0, part.indexOf("'"));
+  if (!part.includes('assertSender(event')) errors.push(`handler 缺少 assertSender: ${channel}`);
+}
+
 if (errors.length) {
   console.error('IPC parity failed:');
   for (const error of errors) console.error(`  - ${error}`);

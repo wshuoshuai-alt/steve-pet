@@ -1,7 +1,7 @@
 import spec from '../../../pet-spec.json';
 import type { EquipmentSnapshot, PetInteractionEvent, PetReaction, PetSpec, StateActivity, SurvivalSnapshot } from '../../shared/contracts';
 import { MC_GUI_TEXTURES, MC_SKINS } from '../../shared/mc-assets';
-import { exceedsDragThreshold } from '../../main/drag';
+import { exceedsDragThreshold } from '../../shared/drag';
 import { PetStateMachine } from './state-machine';
 import { PetModel } from './model3d';
 import { greetingCategory, pickChatter, type ChatterCategory } from './chatter';

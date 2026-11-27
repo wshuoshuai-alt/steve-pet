@@ -17,7 +17,9 @@ if (!reason || files.length === 0) {
 }
 
 const provenance = JSON.parse(fs.readFileSync(provenancePath, 'utf8'));
-const backupPath = path.join(root, `.doubao-pet-builder.pre-${Date.now()}.json`);
+const backupDir = path.join(root, '.backup', 'provenance');
+fs.mkdirSync(backupDir, { recursive: true });
+const backupPath = path.join(backupDir, `.doubao-pet-builder.pre-${Date.now()}.json`);
 fs.writeFileSync(backupPath, `${JSON.stringify(provenance, null, 2)}\n`, 'utf8');
 
 provenance.customizations = provenance.customizations || [];

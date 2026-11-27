@@ -2,7 +2,7 @@ import { BrowserWindow, Menu, screen } from 'electron';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { Rect } from './drag';
+import type { Rect } from '../shared/drag';
 import { isBlockKind, blockMarkup, pickKind, type BlockKind } from './block-textures';
 
 export type { BlockKind } from './block-textures';

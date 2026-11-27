@@ -1,7 +1,7 @@
 import { MC_BLOCK_TEXTURES, MC_GUI_TEXTURES, MC_ITEM_TEXTURES, MC_SKINS } from '../../shared/mc-assets';
 import { BLOCK_BY_ID, ITEM_CATALOG, type WorldEvent, type WorldObject, type WorldSnapshot } from '../../shared/mc-catalog';
 import type { WorldMenuItem, WorldMenuPayload } from '../../shared/contracts';
-import { cropTexture, CROP_DEFS } from '../../main/farming';
+import { cropTexture, CROP_DEFS } from '../../shared/farming';
 import { drawFluidGroup as drawVanillaFluidGroup } from './fluid';
 import { drawBed as drawVanillaBed } from './bed';
 import { drawSpecialBlock } from './shapes';
