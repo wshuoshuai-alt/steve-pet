@@ -38,6 +38,7 @@
 
 - **广播管线** `src/main/ipc/broadcast.ts`：窗口来源集中注册；world/inventory/equipment/survival 高频通道 8ms 合并，同一 key 只保留最后一次 producer，减少重复 snapshot + JSON + send。
 - **慢 IPC 观测**：RPC 分发器记录超过 50ms 的调用（`ipc-slow` 日志，含通道名与耗时）；只观测，不改变返回或异常。
+- **世界占格索引**：宠物 AI 的 `occupied` 查询原来对每只宠物、每个候选格全表扫描；现在每拍构建一次占格表（床等 2 格物件按实际 footprint），`occupied` 变 O(1)，同拍内宠物移动会同步更新索引。放置/碰撞判定语义不变。
 - **窗口节流分级**：pet/world 保持 `backgroundThrottling:false`；dashboard/reminder 隐藏时允许 Chromium 降频。
 - **纯逻辑下沉 shared**：`drag.ts`、`farming.ts` 从 `src/main` 移到 `src/shared`，渲染层不再反向依赖主进程目录；新增 `tools/validate-import-boundaries.mjs` 并接入 `check`。
 - **日志轮转**：`JsonLogger` 默认 2MB × 2 份，新增 `clear()` 与单测。
@@ -61,7 +62,7 @@
 | --- | --- | --- |
 | O1 `main.ts` 物理拆分 14 模块 | 暂不做 | 3,134 行里有 50 个模块级可变状态 + 97 个闭包 handler；物理拆分必须把所有状态改成 context/accessor 或全局 store，属于"为拆而拆"的高风险大改，运行收益为零。已用 IPC 表/广播管线/纯模块下沉把可独立的部分拿走。 |
 | O2 handler 统一包装 | 部分完成 | 已用 `rpcHandle` 单入口 + parity 脚本强制 97/97 `assertSender`；没有再把角色数组搬进签名，避免 45 个单行 handler 的机械改动引入回归。 |
-| O5 world 空间索引 | 暂不做 | 对象以 `Map<id, object>` O(1) 取；门/床等多格物体使"按格索引"需要维护占格集合，而当前世界对象量级很小，收益低于维护成本。 |
+| O5 world 空间索引 | 部分完成 | 已做宠物 AI 占格索引（见上）；门/床/多格物体的全量空间哈希没有继续做，因为对象以 `Map<id, object>` O(1) 取、当前对象量级下 tick 扫描不是瓶颈。 |
 | O6 贴图资源分包 | 暂不做 | `mc-assets.ts` 是生成的单文件资产表，9 个渲染入口共用；强行拆包会碰资产流水线，且 base64 总量仅 ~280KB，收益有限。 |
 | O8 renderer 面板拆文件 | 暂不做 | dashboard/world 的绘制与 DOM 状态强耦合，拆文件需要大规模传参，视觉回归风险高于结构收益；已拆出 static-layer/world-partition/pet-sprite/frame-scheduler。 |
 | O9 动作反馈文案集中 | 暂不做 | 全项目 120 条文案，E2E 对"驯服/饱"等子串有断言；集中化需要同步改测试与所有调用点，收益是可维护性而非性能，留待下次文案迭代。 |
