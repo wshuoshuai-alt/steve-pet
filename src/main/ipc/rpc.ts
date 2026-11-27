@@ -20,14 +20,28 @@ export function rpcHandle(channel: IpcChannel, listener: RpcListener): void {
   handlers.set(channel, listener);
 }
 
+export interface DispatcherOptions {
+  /** 超过该毫秒数的调用会触发 onSlow；默认 50ms。 */
+  slowMs?: number;
+  onSlow?: (channel: IpcChannel, durationMs: number) => void;
+}
+
 /** 注册唯一真通道。必须在所有 rpcHandle 之后调用一次。 */
-export function installRpcDispatcher(): void {
+export function installRpcDispatcher(options: DispatcherOptions = {}): void {
+  const slowMs = options.slowMs ?? 50;
   ipcMain.handle(RPC_CALL_CHANNEL, async (event, channel: unknown, args: unknown) => {
     if (!isIpcChannel(channel)) throw new TypeError('Unknown IPC channel');
     const handler = handlers.get(channel);
     if (!handler) throw new Error(`No IPC handler registered: ${channel}`);
     if (!Array.isArray(args)) throw new TypeError('Invalid IPC arguments');
-    return await handler(event, ...args);
+    const startedAt = performance.now();
+    try {
+      return await handler(event, ...args);
+    } finally {
+      // 只观测，不改返回值/异常；慢调用写到主进程日志，便于定位卡顿来源。
+      const durationMs = performance.now() - startedAt;
+      if (durationMs >= slowMs) options.onSlow?.(channel, durationMs);
+    }
   });
 }
 
