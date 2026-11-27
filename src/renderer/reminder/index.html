@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>史蒂夫的提醒</title>
+</head>
+<body>
+  <div class="mc-window">
+    <div class="mc-titlebar">
+      <span class="mc-title" id="window-title">史蒂夫的提醒</span>
+      <button class="mc-close" id="close-btn" aria-label="关闭">×</button>
+    </div>
+
+    <div class="mc-content">
+      <div id="notice-panel" class="card-stack hidden"></div>
+
+      <form id="compose-panel" class="mc-panel panel hidden">
+        <div class="mc-panel-title">⏰ 添加提醒</div>
+        <label class="mc-field">
+          <span>提醒内容</span>
+          <input type="text" id="reminder-text" maxlength="80" placeholder="例如：起来喝口水" autocomplete="off">
+        </label>
+        <label class="mc-field">
+          <span>提醒时间</span>
+          <input type="datetime-local" id="reminder-time">
+        </label>
+        <div class="mc-buttons">
+          <button type="button" class="mc-button" id="cancel-btn">取消</button>
+          <button type="submit" class="mc-button primary" id="save-btn">保存</button>
+        </div>
+      </form>
+
+      <div class="compose-bar">
+        <button type="button" class="mc-button mc-button-quiet" id="new-btn">＋ 新建提醒</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

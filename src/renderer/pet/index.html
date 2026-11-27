@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>桌宠</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+    }
+    #pet-container {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    /* 动作全部交给 3D 模型里的骨骼动画；这里不再叠加整体摇摆/上下浮动，
+       否则会和动作叠加成“飘着走”的假感。 */
+    :root { --hud-scale: 1; --hud-space: 20px; }
+    #pet-stage {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: calc(100% - var(--hud-space, 20px));
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      transform-origin: bottom center;
+      will-change: transform;
+      backface-visibility: hidden;
+    }
+    #pet-sway {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      transform-origin: bottom center;
+      backface-visibility: hidden;
+    }
+    #pet-bob {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      transform-origin: bottom center;
+      backface-visibility: hidden;
+    }
+    #pet-frames {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-origin: bottom center;
+      will-change: transform;
+    }
+    #pet-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .squash {
+      animation: squash var(--squash-duration, 0.38s) ease-out;
+    }
+    @keyframes squash {
+      0% { transform: scale(1, 1); }
+      50% { transform: scale(calc(1 + var(--squash-intensity, 0.09)), calc(1 - var(--squash-intensity, 0.09))); }
+      100% { transform: scale(1, 1); }
+    }
+    #feedback-bubble {
+      position: absolute;
+      top: 6%;
+      left: 50%;
+      transform: translateX(-50%) scale(var(--hud-scale, 1));
+      transform-origin: top center;
+      background: white;
+      padding: 6px 10px;
+      border-radius: 14px;
+      font-size: 11px;
+      line-height: 1.3;
+      color: #333;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+      opacity: 0;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      pointer-events: none;
+      /* 桌宠窗口很窄：提醒文字最多两行，超出用省略号，避免气泡糊住整只史蒂夫 */
+      max-width: 84%;
+      white-space: normal;
+      overflow-wrap: break-word;
+      word-break: break-word;
+      text-align: center;
+      /* 只留两行的高度，第三行直接裁掉，气泡不会糊住整只史蒂夫 */
+      max-height: 40px;
+      overflow: hidden;
+    }
+    #feedback-bubble.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-10px) scale(var(--hud-scale, 1));
+    }
+    #pet-hud {
+      position: absolute;
+      left: 50%;
+      bottom: 1px;
+      transform: translateX(-50%) scale(var(--hud-scale, 1));
+      transform-origin: bottom center;
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      width: max-content;
+      gap: 4px;
+      max-width: calc(100% - 4px);
+      padding: 2px 4px;
+      background: rgba(0, 0, 0, 0.62);
+      border: 1px solid #1b1b1b;
+      box-shadow: inset 0 0 0 1px #555;
+      pointer-events: none;
+      z-index: 3;
+      image-rendering: pixelated;
+    }
+    #pet-hud[hidden] { display: none !important; }
+    /* 宠物互动的爱心/音符粒子：只做前景提示，不吃鼠标事件。 */
+    #pet-particles {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .pet-particle {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      image-rendering: pixelated;
+      animation: pet-particle-rise 1.15s ease-out forwards;
+    }
+    .pet-particle.note {
+      width: auto;
+      height: auto;
+      color: #7ad26f;
+      font-size: 11px;
+      font-weight: 700;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+    @keyframes pet-particle-rise {
+      0% { opacity: 0; transform: translate(-50%, 4px) scale(0.7); }
+      18% { opacity: 1; }
+      100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), -46px) scale(1.1); }
+    }
+    #pet-hud [hidden] { display: none !important; }
+    .hud-row {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      height: 6px;
+    }
+    .hud-row img {
+      width: 6px;
+      height: 6px;
+      image-rendering: pixelated;
+    }
+    #hud-armor {
+      display: grid;
+      grid-template-columns: repeat(5, 6px);
+      grid-auto-rows: 6px;
+      width: 30px;
+      height: 12px;
+    }
+    #hud-effects {
+      display: grid;
+      grid-template-columns: repeat(3, 7px);
+      grid-auto-rows: 7px;
+      width: 21px;
+      height: 14px;
+    }
+    #hud-effects img {
+      width: 7px;
+      height: 7px;
+    }
+  </style>
+</head>
+<body>
+  <div id="pet-container">
+    <div id="pet-stage">
+      <div id="pet-sway">
+        <div id="pet-bob">
+          <div id="pet-frames">
+            <canvas id="pet-canvas" width="512" height="512"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="pet-hud" hidden>
+      <div class="hud-row" id="hud-hearts"></div>
+      <div class="hud-row" id="hud-hunger"></div>
+      <div class="hud-row" id="hud-armor"></div>
+      <div class="hud-row" id="hud-effects"></div>
+    </div>
+    <div id="feedback-bubble"></div>
+    <div id="pet-particles"></div>
+  </div>
+</body>
+</html>

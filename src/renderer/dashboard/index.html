@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>桌宠小屋</title>
+</head>
+<body>
+  <div id="dashboard">
+    <div class="mc-window">
+      <div class="mc-titlebar" id="drag-bar">
+        <div class="mc-title-wrap">
+          <span class="mc-title" id="window-title">史蒂夫的小屋</span>
+          <span class="mc-subtitle">MINECRAFT DESKTOP COMPANION</span>
+        </div>
+        <button class="mc-close" id="close-btn" title="关闭">×</button>
+      </div>
+
+      <nav class="mc-tabs" id="tabs">
+        <button class="mc-tab active" data-tab="status">状态</button>
+        <button class="mc-tab" data-tab="companion">陪伴</button>
+        <button class="mc-tab" data-tab="inventory">背包</button>
+        <button class="mc-tab" data-tab="settings">设置</button>
+      </nav>
+
+      <div class="mc-body">
+        <section class="mc-tab-page" id="tab-status">
+          <div class="mc-profile">
+            <canvas class="mc-avatar" id="avatar" width="64" height="64"></canvas>
+            <div class="mc-profile-text">
+              <h2 id="pet-name">史蒂夫</h2>
+              <div class="mc-profile-title" id="pet-title">方块世界居民</div>
+              <p id="pet-personality">话痨、爱挖矿、靠得住</p>
+            </div>
+          </div>
+
+          <div class="mc-vitals">
+            <div class="mc-vital-row">
+              <span class="mc-vital-label">生命</span>
+              <div class="mc-icon-row" id="hearts"></div>
+              <span class="mc-vital-value" id="health-value">20 / 20</span>
+            </div>
+            <div class="mc-vital-row">
+              <span class="mc-vital-label">饥饿</span>
+              <div class="mc-icon-row" id="hunger"></div>
+              <span class="mc-vital-value" id="hunger-value">20 / 20</span>
+            </div>
+            <div class="mc-vital-row">
+              <span class="mc-vital-label">护甲</span>
+              <div class="mc-icon-row" id="armor-bar"></div>
+              <span class="mc-vital-value" id="armor-value">0</span>
+            </div>
+            <div class="mc-vital-row" id="air-row">
+              <span class="mc-vital-label">氧气</span>
+              <div class="mc-icon-row" id="air-bar"></div>
+              <span class="mc-vital-value" id="air-value">15.0s</span>
+            </div>
+          </div>
+
+          <div class="mc-section">
+            <div class="mc-section-title">状态效果</div>
+            <div class="mc-effects" id="effects"></div>
+          </div>
+
+          <div class="mc-slot-grid">
+            <div class="mc-slot">
+              <span class="mc-slot-label">❤ 好感度</span>
+              <span class="mc-slot-value" id="affection">0</span>
+            </div>
+            <div class="mc-slot">
+              <span class="mc-slot-label">☺ 心情</span>
+              <span class="mc-slot-value" id="mood">80</span>
+            </div>
+            <div class="mc-slot">
+              <span class="mc-slot-label">⛏ 今日互动</span>
+              <span class="mc-slot-value" id="today-interactions">0</span>
+            </div>
+            <div class="mc-slot">
+              <span class="mc-slot-label">⌛ 陪伴时长</span>
+              <span class="mc-slot-value" id="companion-minutes">0<small>分钟</small></span>
+            </div>
+          </div>
+
+          <div class="mc-section">
+            <div class="mc-section-title">史蒂夫的基本信息</div>
+            <div class="mc-form-row">
+              <label class="mc-form-label" for="name-input">昵称</label>
+              <input class="mc-input" id="name-input" maxlength="16" spellcheck="false" autocomplete="off">
+            </div>
+            <div class="mc-form-row">
+              <label class="mc-form-label" for="title-input">称号</label>
+              <input class="mc-input" id="title-input" maxlength="24" spellcheck="false" autocomplete="off">
+            </div>
+            <div class="mc-form-row">
+              <label class="mc-form-label" for="personality-input">性格</label>
+              <input class="mc-input" id="personality-input" maxlength="80" spellcheck="false" autocomplete="off" placeholder="用、分隔，最多 8 个词">
+            </div>
+            <div class="mc-form-actions">
+              <span class="mc-hint" id="profile-hint">修改后点保存，桌宠气泡和台词会跟着更新</span>
+              <button class="mc-button" id="save-profile">保存基本信息</button>
+            </div>
+          </div>
+
+        </section>
+
+        <section class="mc-tab-page" id="tab-companion" hidden>
+          <div class="mc-page-head">
+            <div>
+              <div class="mc-section-title">陪伴</div>
+              <div class="mc-hint">专注、任务、成就共用同一套记录；右侧的“⏰ 自定义提醒”仍然保留。</div>
+            </div>
+            <div class="mc-hand" id="companion-summary">今天还没有专注记录</div>
+          </div>
+
+          <div class="companion-grid">
+            <div class="mc-section companion-card focus-card">
+              <div class="companion-card-head">
+                <div class="mc-section-title">⏱️ 专注陪跑</div>
+                <span class="mc-hint" id="focus-mode-label">25 分钟一轮</span>
+              </div>
+              <div class="focus-clock" id="focus-clock">25:00</div>
+              <div class="focus-sub" id="focus-sub">史蒂夫会进入工作状态，结束后常驻提醒你。</div>
+              <div class="mc-progress"><div class="mc-progress-fill" id="focus-progress" style="width:0%"></div></div>
+              <div class="mc-row mc-row-wrap focus-presets" id="focus-presets">
+                <button class="mc-button" data-focus-minutes="25">25 分钟</button>
+                <button class="mc-button" data-focus-minutes="45">45 分钟</button>
+                <button class="mc-button" data-focus-minutes="60">60 分钟</button>
+              </div>
+              <div class="mc-row mc-row-wrap focus-actions" id="focus-actions">
+                <button class="mc-button" id="focus-start">开始专注</button>
+                <button class="mc-button mc-button-quiet" id="focus-break" hidden>休息 5 分钟</button>
+                <button class="mc-button mc-button-danger" id="focus-cancel" hidden>结束这一轮</button>
+              </div>
+              <div class="focus-stats">
+                <span>已完成 <b id="focus-count">0</b> 轮</span>
+                <span>连续 <b id="focus-streak">0</b> 天</span>
+              </div>
+            </div>
+
+            <div class="mc-section companion-card task-card">
+              <div class="companion-card-head">
+                <div class="mc-section-title">📋 Minecraft 任务板</div>
+                <span class="mc-hint" id="task-progress-label">0 / 0</span>
+              </div>
+              <form class="task-form" id="task-form">
+                <input class="mc-input" id="task-input" maxlength="48" placeholder="例如：搭一个下界传送门" autocomplete="off">
+                <select class="mc-input task-category" id="task-category">
+                  <option value="生存">生存</option>
+                  <option value="建造">建造</option>
+                  <option value="探索">探索</option>
+                  <option value="生活">生活</option>
+                </select>
+                <button class="mc-button" type="submit">添加</button>
+              </form>
+              <div class="task-meta-row">
+                <input class="mc-input" id="task-due" type="datetime-local" title="截止时间（可选）">
+                <select class="mc-input task-priority" id="task-priority" title="优先级">
+                  <option value="normal">普通</option>
+                  <option value="high">高</option>
+                  <option value="low">低</option>
+                </select>
+                <input class="mc-input" id="task-note" maxlength="40" placeholder="备注（可选）" autocomplete="off">
+              </div>
+              <div class="task-tabs" id="task-tabs">
+                <button type="button" class="task-tab active" data-filter="all">全部</button>
+                <button type="button" class="task-tab" data-filter="today">今日</button>
+                <button type="button" class="task-tab" data-filter="done">已完成</button>
+              </div>
+              <div class="mc-progress"><div class="mc-progress-fill" id="task-progress" style="width:0%"></div></div>
+              <div class="task-list" id="task-list"></div>
+              <div class="task-suggestions" id="task-suggestions"></div>
+            </div>
+
+            <div class="mc-section companion-card achievement-card">
+              <div class="companion-card-head">
+                <div class="mc-section-title">🏆 轻量成就</div>
+                <span class="mc-hint" id="achievement-count">0 / 9</span>
+              </div>
+              <div class="achievement-grid" id="achievement-grid"></div>
+            </div>
+
+            <div class="mc-section companion-card reminder-card">
+              <div class="companion-card-head">
+                <div class="mc-section-title">⏰ 自定义提醒</div>
+                <button class="mc-button mc-button-quiet" id="new-reminder">新建提醒</button>
+              </div>
+              <div class="mc-hint">像游戏里的告示牌一样，到点史蒂夫会举着提醒站到你面前，需要点“收到”。</div>
+              <div class="reminder-list" id="reminder-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="mc-tab-page" id="tab-inventory" hidden>
+          <div class="mc-page-head">
+            <div>
+              <div class="mc-section-title">背包</div>
+              <div class="mc-hint">左键拿起/放下，右键半组，Shift 快速转移；拿着物品点下方背包/创造区的空白处，整组销毁</div>
+            </div>
+            <div class="mc-hand" id="hand-summary">主手：空</div>
+          </div>
+          <div class="inventory-wrap">
+            <div class="inventory-panel" id="inventory-panel">
+              <div class="inv-head">
+                <div class="inv-portrait" aria-hidden="true"></div>
+                <span>史蒂夫</span>
+              </div>
+              <div class="inv-label inv-label-armor">护甲</div>
+              <div class="inv-label inv-label-offhand">副手</div>
+              <div class="inv-label inv-label-main">背包</div>
+              <div class="inv-label inv-label-hotbar">快捷栏</div>
+              <div id="inventory-slots"></div>
+            </div>
+            <aside class="inventory-side">
+              <div class="mc-section-title">装备</div>
+              <div class="mc-equipment" id="equipment-summary"></div>
+              <div class="mc-section-title">主手快捷栏</div>
+              <div class="hotbar-selector" id="hotbar-selector"></div>
+              <div class="mc-section-title">光标</div>
+              <div class="mc-cursor-info" id="cursor-info">空</div>
+              <div class="mc-hint">拿着物品时，点背包面板或创造物品区的空白处会整组销毁；不会掉到桌面，也无法捡回。</div>
+              <div class="mc-hint">护甲槽只接受对应部位的护甲；副手可以放盾、火把或任何物品。</div>
+            </aside>
+          </div>
+          <section class="creative-section" id="creative-section">
+            <div class="creative-head">
+              <div>
+                <div class="mc-section-title">创造物品</div>
+                <div class="mc-hint">左键拿起一整组，右键拿 1 个；拿着物品点空白处销毁整组</div>
+              </div>
+              <input class="mc-input mc-search" id="creative-search" placeholder="搜索物品..." spellcheck="false">
+            </div>
+            <div class="creative-tabs" id="creative-tabs"></div>
+            <div class="creative-grid-wrap">
+              <div class="creative-grid" id="creative-grid"></div>
+            </div>
+            <div class="creative-detail" id="creative-detail">把鼠标移到物品上查看名称和分类</div>
+            <div class="inventory-drop-zone" id="inventory-drop-zone" aria-hidden="true"><span>把整组物品丢到这里销毁</span></div>
+          </section>
+        </section>
+
+        <section class="mc-tab-page" id="tab-settings" hidden>
+          <div class="mc-section">
+            <div class="mc-section-title">窗口与桌宠</div>
+            <div class="mc-row">
+              <div class="mc-row-text">
+                <div class="mc-row-label">置顶显示</div>
+                <div class="mc-row-desc">开：史蒂夫浮在所有窗口之上；关：只待桌面层，被窗口挡住（猫狗同样默认桌面层）</div>
+              </div>
+              <button class="mc-button mc-toggle active" id="toggle-always-on-top">开</button>
+            </div>
+            <div class="mc-row">
+              <div class="mc-row-text">
+                <div class="mc-row-label">开机自启动</div>
+                <div class="mc-row-desc">登录 Windows 后自动打开史蒂夫的小屋；关闭后不会写入启动项</div>
+              </div>
+              <button class="mc-button mc-toggle" id="toggle-auto-launch">关</button>
+            </div>
+            <div class="mc-row">
+              <div class="mc-row-text">
+                <div class="mc-row-label">鼠标穿透</div>
+                <div class="mc-row-desc">开启后点击会穿透到后面的窗口，方块世界也会停止接收右键</div>
+              </div>
+              <button class="mc-button mc-toggle" id="toggle-click-through">关</button>
+            </div>
+            <div class="mc-row">
+              <div class="mc-row-text">
+                <div class="mc-row-label">精准放置</div>
+                <div class="mc-row-desc">开启后放置方块、TNT、床都落在选中的格子；普通模式始终优先落在史蒂夫脚下</div>
+              </div>
+              <button class="mc-button mc-toggle" id="toggle-precision-placement">关</button>
+            </div>
+            <div class="mc-row">
+              <div class="mc-row-text">
+                <div class="mc-row-label">显示放置范围</div>
+                <div class="mc-row-desc">在史蒂夫脚边显示 9×5 的可放置网格；关闭只隐藏网格，不影响放置</div>
+              </div>
+              <button class="mc-button mc-toggle active" id="toggle-placement-grid">开</button>
+            </div>
+            <div class="mc-row mc-row-column">
+              <div class="mc-row-text">
+                <div class="mc-row-label">桌宠大小</div>
+                <div class="mc-row-desc">四档都可以双向调整，脚底位置不会跳</div>
+              </div>
+              <div class="mc-size-row" id="size-selector">
+                <button class="mc-button size-btn" data-scale="0.65">迷你</button>
+                <button class="mc-button size-btn" data-scale="0.8">小</button>
+                <button class="mc-button size-btn active" data-scale="1">标准</button>
+                <button class="mc-button size-btn" data-scale="1.2">大</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mc-section">
+            <div class="mc-section-title">快捷键说明</div>
+            <div class="mc-info-block">拖动史蒂夫时，已经放下的方块、TNT、水和岩浆都固定在原来的桌面位置。史蒂夫走到别处后再搭方块，之前的方块不会跟着移动。</div>
+            <div class="mc-info-block">右键方块：挖掉；右键 TNT：只有史蒂夫靠近且快捷栏/背包里有打火石时才出现点燃，否则只能挖掉；右键水/岩浆源：只有靠近且快捷栏里有空桶时才出现收起。TNT 默认 4 秒后爆炸，水下只造成冲击，不破坏方块。</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="mc-cursor-stack" id="cursor-stack" hidden>
+        <img id="cursor-icon" alt="">
+        <span id="cursor-count"></span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

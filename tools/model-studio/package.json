@@ -1,0 +1,10 @@
+{
+  "name": "model-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "3D 方块模型工作台 · 通用 Bedrock geo.json 骨骼/姿态/动画编辑器",
+  "scripts": {
+    "start": "node serve.mjs"
+  }
+}

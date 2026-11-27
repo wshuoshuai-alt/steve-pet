@@ -1,0 +1,13 @@
+import { chromium } from "@playwright/test";
+const target = "file:///C:/Users/wangshuoshuai/Doubao/chats/2026-11-17/new-chat/宠物建模工作台.html";
+const browser = await chromium.launch({ channel: "msedge", args: ["--enable-unsafe-swiftshader"] });
+const page = await browser.newPage({ viewport: { width: 1440, height: 980 } });
+page.on("pageerror", (e) => console.log("[pageerror]", e.message));
+await page.goto(target, { waitUntil: "load" });
+await page.waitForTimeout(1200);
+console.log("示例下拉", await page.evaluate(() => [...document.querySelectorAll("#sampleSel option")].map((o) => o.value + ":" + o.textContent)));
+await page.selectOption("#sampleSel", "cat");
+await page.waitForTimeout(1200);
+console.log("项目名", await page.evaluate(() => document.body.innerText.slice(0, 160).replace(/\n+/g, " | ")));
+await page.screenshot({ path: "C:/temp/tuner/studio-cat.png" });
+await browser.close();

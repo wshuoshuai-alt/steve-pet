@@ -1,0 +1,1432 @@
+{
+  "builder": "doubao-desktop-pet-builder",
+  "templateContractVersion": 5,
+  "specSchemaVersion": 5,
+  "criticalFileHashes": {
+    "forge.config.js": "3449c597f8586c19c626b01efa9719c2935168232da3538950a68204282bd3bb",
+    "webpack.renderer.config.js": "f0cbfe9f4f805126d0dd854b4024df83b2d08c2d67145ecae6bc29e5268ddda1",
+    "src/main.ts": "eb68398a3d14e95ec2ac139d85bd749d86c48672363748482218e721db2b429e",
+    "src/preload.ts": "7e9326adf8c14743ef6d7b0589a4abf04f6df0e79a9feab0969fcb470f3a077c",
+    "src/main/data-validation.ts": "165f8428efae3d4339a02e4e2928fbb0311362681065a2ec9de09b9b6589cc49",
+    "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
+    "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
+    "tools/process-assets.mjs": "b250726741cc1cd68127ad989b5c925be8a7338c62a98efaf20464a2166671e4",
+    "tools/qa-assets.mjs": "d8aeaa1810da1499db89e39c00a29336587d27c2ad828d97f7bf34f4c14be980",
+    "tools/run-build.mjs": "8f9f44e36834c4d2b1477ca73dc81a60991d8eb3ce45dfbbfb5bfcaa1ffebebe",
+    "tools/run-dev.mjs": "17850e7ad9c0abe0866d8164c2e2d1d301418ea697c3282fd45ce9afbcea81f7",
+    "tools/dev-smoke-client.mjs": "a2640ab83d5f28e46fd6a43db187f37fc333f32513068affb03b5aa93d91e437",
+    "tools/validate-dev-contract.mjs": "65a35e1bc95525080d790e7c3b37273ecbe3db1c20b6bda345ca1764651ee347",
+    "tools/preflight.mjs": "6610db5da77d9bc221f11cbbb0ef74b4474ce2e77e02ed0a2fe37fd778ec8d7b",
+    "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
+    "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
+    "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
+    "package.json": "a1a6813c7f118d4fcdde7a00db21c3094342d69096a7413cc287af309a99beaf",
+    "package-lock.json": "9c3e898e1f34179988a648a77024e7bee4d0aa1513f99e9864482d376b5f439f",
+    "src/shared/contracts.ts": "84cb4e30bf1ac52ccd8566bb8882a4e802411c10295cffaddaac39395283f16f",
+    "src/renderer/pet/index.ts": "5d3fa0199c25c44d14fe6e7b95cb08641bf9860fb1f0862ddf84ff50ef5536ce",
+    "tests/e2e/app.e2e.ts": "1d2862da09c9480226dacd3b1e785eedde8463539dd427910dbaf1f7462774ae",
+    "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
+    "tools/vision-cutout.swift": "47cd7606dde925be36d2f053265c95070a4d75d0b63b516825a15bf0045a6cdf",
+    "tools/validate-spec.mjs": "4d38bbf46c0f4ece77d26e1ca0834b6bc3406ab70babb3eae8477071ed8a1f4a",
+    "tools/validate-asset-links.mjs": "f4af80b3fb2ea9a5050b97cfbb71b83281d9685960c5d828bcda41f5128450c4",
+    "tools/qa-ui.mjs": "2fc8417689023714595de148ba9fb8de73ea5b0648ef97c69efe55977995324f",
+    "tools/qa-experience.mjs": "580d5f83aa4dac97cc568b3b340407f7cef426875be03f3dde596c4021a11300"
+  },
+  "contractExtension": {
+    "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；并在 2026-11-21 一次性扩展精准放置、建筑形状方块、耕地作物、8 个工作方块循环动作、狼/猫与驯服跟随。",
+    "changedFiles": [],
+    "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+    "rebasedAt": "2026-11-21T09:16:16.128Z",
+    "addedModules": [
+      "src/main/world.ts",
+      "src/main/inventory.ts",
+      "src/main/survival.ts",
+      "src/main/farming.ts",
+      "src/main/work-blocks.ts",
+      "src/main/pets.ts",
+      "src/renderer/world/index.html",
+      "src/renderer/world/index.ts",
+      "src/renderer/world/index.css",
+      "src/renderer/world/shapes.ts",
+      "src/renderer/world/mobs.ts",
+      "src/shared/mc-catalog.ts"
+    ],
+    "renderedWorldWindow": true
+  },
+  "contractExtensions": [
+    {
+      "reason": "用户要求：桌面真实方块世界（材质对齐我的世界、更多种类）+ 豆包任务信号提醒（任务结束/等回复/等授权）",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-blocks.json",
+      "rebasedAt": "2026-11-18T19:22:28.654677+08:00",
+      "addedModules": [
+        "src/main/blocks.ts",
+        "src/main/signals.ts"
+      ]
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "forge.config.js",
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-18T13:50:56.947Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts",
+        "tests/e2e/app.e2e.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-18T13:53:56.759Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "tests/e2e/app.e2e.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-18T14:28:46.935Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-18T14:40:19.684Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-18T14:54:33.825Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-18T14:57:41.167Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-18T15:07:50.314Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-18T15:11:36.095Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-18T15:12:49.445Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-18T15:14:09.715Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-18T15:30:26.381Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-18T15:32:28.297Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-20T04:03:15.159Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "tests/e2e/app.e2e.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-20T04:14:05.005Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-20T06:58:15.337Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-20T13:22:38.68Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-20T13:45:42.251Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-20T14:59:12.535Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-20T15:02:19.399Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-20T15:05:46.606Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts",
+        "package.json",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-20T15:10:37.408Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-20T15:13:22.201Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T02:50:18.768Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts",
+        "src/shared/contracts.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T03:34:36.446Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T03:50:57.152Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T03:53:53.056Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T04:35:46.735Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T06:35:14.182Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T06:39:38.298Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T06:41:47.993Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T06:43:24.742Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T06:45:06.289Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T06:46:41.117Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T06:48:37.374Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T06:50:16.174Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T06:53:32.126Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T07:08:06.808Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；世界层使用独立 renderer 入口。",
+      "changedFiles": [],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T07:11:13.998Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；并在 2026-11-21 一次性扩展精准放置、建筑形状方块、耕地作物、8 个工作方块循环动作、狼/猫与驯服跟随。",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/main/data-validation.ts",
+        "src/shared/contracts.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T08:29:28.11Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/main/farming.ts",
+        "src/main/work-blocks.ts",
+        "src/main/pets.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/renderer/world/shapes.ts",
+        "src/renderer/world/mobs.ts",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；并在 2026-11-21 一次性扩展精准放置、建筑形状方块、耕地作物、8 个工作方块循环动作、狼/猫与驯服跟随。",
+      "changedFiles": [
+        "package.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T08:48:40.863Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/main/farming.ts",
+        "src/main/work-blocks.ts",
+        "src/main/pets.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/renderer/world/shapes.ts",
+        "src/renderer/world/mobs.ts",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；并在 2026-11-21 一次性扩展精准放置、建筑形状方块、耕地作物、8 个工作方块循环动作、狼/猫与驯服跟随。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T08:56:12.238Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/main/farming.ts",
+        "src/main/work-blocks.ts",
+        "src/main/pets.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/renderer/world/shapes.ts",
+        "src/renderer/world/mobs.ts",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；并在 2026-11-21 一次性扩展精准放置、建筑形状方块、耕地作物、8 个工作方块循环动作、狼/猫与驯服跟随。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T09:03:50.75Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/main/farming.ts",
+        "src/main/work-blocks.ts",
+        "src/main/pets.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/renderer/world/shapes.ts",
+        "src/renderer/world/mobs.ts",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；并在 2026-11-21 一次性扩展精准放置、建筑形状方块、耕地作物、8 个工作方块循环动作、狼/猫与驯服跟随。",
+      "changedFiles": [],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T09:08:46.475Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/main/farming.ts",
+        "src/main/work-blocks.ts",
+        "src/main/pets.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/renderer/world/shapes.ts",
+        "src/renderer/world/mobs.ts",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：在原版史蒂夫桌宠上加入单画布方块世界、TNT、生命/饥饿、食物/药水、水/岩浆、床、背包/护甲/副手、创造背包、60fps 3D 动作与常驻提醒；并在 2026-11-21 一次性扩展精准放置、建筑形状方块、耕地作物、8 个工作方块循环动作、狼/猫与驯服跟随。",
+      "changedFiles": [],
+      "originalHashesBackup": ".doubao-pet-builder.pre-expansion-v2.json",
+      "rebasedAt": "2026-11-21T09:12:49.284Z",
+      "addedModules": [
+        "src/main/world.ts",
+        "src/main/inventory.ts",
+        "src/main/survival.ts",
+        "src/main/farming.ts",
+        "src/main/work-blocks.ts",
+        "src/main/pets.ts",
+        "src/renderer/world/index.html",
+        "src/renderer/world/index.ts",
+        "src/renderer/world/index.css",
+        "src/renderer/world/shapes.ts",
+        "src/renderer/world/mobs.ts",
+        "src/shared/mc-catalog.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求接手 A 功能：狼猫互动只做喂食/摸头/抱起/放下，优先喂食和摸头。",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-interactions.json",
+      "rebasedAt": "2026-11-23T13:02:44.913Z",
+      "addedModules": [
+        "src/renderer/pet/foreground-pet.ts"
+      ]
+    },
+    {
+      "reason": "用户反馈摸头/抱起/喂食是三条独立动画、没有接触；改为按宠物与史蒂夫当前位置实时解算骨骼（接触锚点 + 两段链 IK + 单膝跪地托抱），事件补带宠物世界相对位置。",
+      "changedFiles": [
+        "src/main.ts",
+        "src/shared/contracts.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795442061308.json",
+      "rebasedAt": "2026-11-23T13:54:21.310Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "互动接触系统：宠物/史蒂夫按实时位置解算骨骼与手部 IK，摸头改为单膝跪地、抱起改为竖抱入臂弯、喂食食物贴手",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795443475659.json",
+      "rebasedAt": "2026-11-23T14:17:55.660Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "宠物互动改到悬停面板：右键菜单只留信息，互动走 world/pet-hud 悬停按钮",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795447205156.json",
+      "rebasedAt": "2026-11-23T15:20:05.157Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "npm test 脚本追加 pet-interaction 单测文件（早前遗留的 package.json 哈希漂移）",
+      "changedFiles": [
+        "package.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795447216253.json",
+      "rebasedAt": "2026-11-23T15:20:16.255Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "新增一次喂饱的批量喂食逻辑，测试脚本注册 pet-feed-batch",
+      "changedFiles": [
+        "package.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795499900664.json",
+      "rebasedAt": "2026-11-24T05:58:20.666Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "喂食改为一次喂到饱：runPetInteraction 批量消耗背包食物并按份数结算",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795499910911.json",
+      "rebasedAt": "2026-11-24T05:58:30.913Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "喂食计划抽成 shared/pet-feeding 的 planFeed，main.ts 按计划执行",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795500113032.json",
+      "rebasedAt": "2026-11-24T06:01:53.034Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "桌宠宠物亲密度、待机小动作与行走补间：单测脚本登记两条新测试（package.json test 列表）",
+      "changedFiles": [
+        "package.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795511913618.json",
+      "rebasedAt": "2026-11-24T09:18:33.620Z",
+      "addedModules": [
+        "src/shared/pet-walk.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "桌宠跟随开关（站立跟随/游荡）与临时动作预览入口：新增 world:pet-follow、world:pet-idle 两个 IPC",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts",
+        "package.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795515375508.json",
+      "rebasedAt": "2026-11-24T10:16:15.515Z",
+      "addedModules": [
+        "tests/unit/pet-follow.test.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "桌宠宠物二维移动（上下左右 + 斜向）：单测列表登记 tests/unit/pet-move2d.test.ts",
+      "changedFiles": [
+        "package.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795517850874.json",
+      "rebasedAt": "2026-11-24T10:57:30.877Z",
+      "addedModules": [
+        "tests/unit/pet-move2d.test.ts",
+        "tests/unit/pet-follow.test.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "桌宠去掉\"动作预览（临时）\"入口：删除 world:pet-idle IPC、preload/contracts 的 petIdle 字段",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795519470337.json",
+      "rebasedAt": "2026-11-24T11:24:30.346Z",
+      "addedModules": [],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "桌宠鼠标穿透同步：新增 settings:click-through 事件，世界层据此停止响应鼠标（猫狗跟随史蒂夫设置）",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795520276381.json",
+      "rebasedAt": "2026-11-24T11:37:56.388Z",
+      "addedModules": [],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：桌宠可坐在小窗窗口上沿、窗口变全屏/最大化时自动跳下并落到整只可见的位置；无生命物体（方块/流体/掉落物等）默认只在桌面层、被别的窗口遮挡，右键单个物体可切到置顶显示；史蒂夫与猫狗等生物可单独切换\"置顶显示/只置于桌面\"，猫狗默认置底。新增窗口桥（Win32 只读窗口矩形与 z 序）与 window-sit 纯逻辑模块。",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts",
+        "src/renderer/pet/index.ts",
+        "package.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795523881407.json",
+      "rebasedAt": "2026-11-24T12:38:01.410Z",
+      "addedModules": [
+        "src/main/windows-bridge.ts",
+        "src/main/window-sit.ts",
+        "tests/unit/window-sit.test.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "窗口层级第二轮：坐上窗口的 sit_edge/fall/land 姿态不再被拖拽静默吞掉；桌面层改用逐块擦除（窗口重叠时 evenodd 会把洞填回去）；悬停面板/右键层级文案统一为「置顶显示 / 只留桌面」；新增 world:mask-snapshot 诊断 IPC 供打包版 E2E 校验窗口桥。",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts",
+        "src/renderer/pet/index.ts",
+        "tests/e2e/app.e2e.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795524150209.json",
+      "rebasedAt": "2026-11-24T12:42:30.211Z",
+      "addedModules": [],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "E2E 环境下关闭桌面遮罩：E2E 的四个窗口都是 opacity 0 的隐形窗，遮罩没有视觉意义，却会让\"悬停猫狗弹面板\"的断言在真实桌面窗口遮挡下随机失败。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795524626045.json",
+      "rebasedAt": "2026-11-24T12:50:26.049Z",
+      "addedModules": [],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "窗口桥 E2E 断言改成轮询 15 秒再判 available，避免 PowerShell 首帧慢导致的偶发失败。",
+      "changedFiles": [
+        "tests/e2e/app.e2e.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795525069764.json",
+      "rebasedAt": "2026-11-24T12:57:49.767Z",
+      "addedModules": [],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "修复遮罩首帧竞态：世界层启动时主动 maskSnapshot 取一次遮罩，主进程每 5 拍（2 秒）强制重发一次，避免\"窗口一直不动\"的会话里桌面层物体浮在所有窗口之上。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795526121999.json",
+      "rebasedAt": "2026-11-24T13:15:22.002Z",
+      "addedModules": [],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "修正窗口桥坐标单位：探针显式设为 per-monitor DPI 感知，DWM 物理像素矩形按 DPI 缩放换算成 DIP，解决 150% 缩放下遮罩矩形整体放大 1.5 倍、窗口离得远却把桌面层猫狗/方块擦掉的问题。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795526900271.json",
+      "rebasedAt": "2026-11-24T13:28:20.275Z",
+      "addedModules": [],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "修正窗口桥坐标单位：探针显式设为 per-monitor DPI 感知，DWM 物理像素矩形按 DPI 缩放换算成 DIP，解决 150% 缩放下遮罩矩形整体放大 1.5 倍、窗口离得远却把桌面层猫狗/方块擦掉的问题。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795528092380.json",
+      "rebasedAt": "2026-11-24T13:48:12.383Z",
+      "addedModules": [],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "修正坐窗口几何：屁股压在别人窗口上沿、小腿耷拉到窗口外，坐下落点按窗口高度换算（SIT_HIP_RATIO），窗口上沿太靠屏幕顶部时只允许探出头顶空白，不再整条坐不上。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795531195266.json",
+      "rebasedAt": "2026-11-24T14:39:55.268Z",
+      "addedModules": [],
+      "renderedWorldWindow": true
+    }
+  ],
+  "customizations": [
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "4c0ef6f19e4d7f5a71879161899fcde18d75798d82399d8d7768b1582a82e8d9",
+      "toSha256": "6a10b0dd5e819f2c386e51641052bd9d14ff1189da6031e282bce531a66ef70f",
+      "reason": "3D Steve renderer entry, HUD, action debug hooks and desktop-pet UI integration are intentional product features, not template drift.",
+      "recordedAt": "2026-11-22T11:30:45.7447+08:00"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "606bba334404130034409ec03c6756b8574cdbbb27c448ded019273acdfa66cb",
+      "toSha256": "aa21550e6f12983964cf17b95ac9c60baf27661c386cec721dd444d2b7dd9edb",
+      "reason": "World window orchestration, entity context menus, drag/crash repair, survival/feed/bone-meal IPC and dashboard first-open lazy path are intentional product behavior.",
+      "recordedAt": "2026-11-22T15:05:00+08:00"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "e8710e14bbfaa5be06c0f4f42280108c0b429ab5d425a44c194c2909c55a7f8e",
+      "toSha256": "7a2a36c8a1dc37d383e16dfe8dd80e312b81cf03aafb96895959884657a9ae7a",
+      "reason": "Bone meal / feed / sit IPC bridge for the requested world features.",
+      "recordedAt": "2026-11-22T15:12:00+08:00"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "261e8e773e77c4c553fb6518b8aefef8efd49c2cee2d913b79f2381f010a1393",
+      "toSha256": "76f7b2fd532a7c4288b90053a7422d678efb261aa2979a894fca4cd97ae93156",
+      "reason": "Typed bone-meal contract for the requested farming feature.",
+      "recordedAt": "2026-11-22T15:12:00+08:00"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "aa21550e6f12983964cf17b95ac9c60baf27661c386cec721dd444d2b7dd9edb",
+      "toSha256": "f760e245efdbf034e705aae80a0691c01053c1225d16a81e453ff6db0f9abd9d",
+      "reason": "Door open drawing reference alignment, no-overlap menu drill, interaction-range fallbacks and dashboard first-open prewarm are intentional product behavior.",
+      "recordedAt": "2026-11-22T16:25:55.771931+08:00"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "f760e245efdbf034e705aae80a0691c01053c1225d16a81e453ff6db0f9abd9d",
+      "toSha256": "c191c4af0f5aec6f1823b4a56ee6af8d57e433e0d6349da0175422ea3aea6333",
+      "reason": "Bed sleep now requires walking close and snaps the pet window onto the mattress with head on the white pillow; dragging while sleeping wakes the pet, dragging while working stops work, and the dashboard prewarm/menu/door behavior remains intentional.",
+      "recordedAt": "2026-11-22T18:28:51.699767+08:00"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "e99056bc7dcc59ce4f255820204da2170153214f68bf66ac759597cd2deba9bc",
+      "toSha256": "6b4135a38191a68d1fc0c9c3bfe2b518c9918ca97994f4a655822cbe641440c1",
+      "reason": "用户要求接手 A 功能：狼猫互动只做喂食/摸头/抱起/放下，新增状态、IPC、前景宠物与双端动画。",
+      "recordedAt": "2026-11-23T13:02:44.913Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "a3d975fb6f30bea60c1ac05f0a877c401ef972ff86c37bf35a508c33cbe1fe6b",
+      "toSha256": "82676184fd515ca4e29dbc179ed4ce430b2a516e46937bf3fbea2aa7a738bc1b",
+      "reason": "用户要求接手 A 功能：狼猫互动只做喂食/摸头/抱起/放下，新增状态、IPC、前景宠物与双端动画。",
+      "recordedAt": "2026-11-23T13:02:44.913Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "2531e69cdf9adf6c8aa0d0fcc8e0b6955bb636cd2715b81d52a69b1cde563cdd",
+      "toSha256": "c1c5c9f0abe82dcb46e4745fd2e32acf460a4b4f34c54c27950987140f6e6294",
+      "reason": "用户要求接手 A 功能：狼猫互动只做喂食/摸头/抱起/放下，新增状态、IPC、前景宠物与双端动画。",
+      "recordedAt": "2026-11-23T13:02:44.913Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "afd9b43abb3b4287e6b950158cf6893c25d9d3c5f5c0fd9ffb63d8809652af9d",
+      "toSha256": "83cbdcd2b4f4f07be730d8401eac9277f99570db82c60cb0d4e36a75a24e2448",
+      "reason": "用户要求接手 A 功能：狼猫互动只做喂食/摸头/抱起/放下，新增状态、IPC、前景宠物与双端动画。",
+      "recordedAt": "2026-11-23T13:02:44.913Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "6b4135a38191a68d1fc0c9c3bfe2b518c9918ca97994f4a655822cbe641440c1",
+      "toSha256": "552b7297fa83fb818aff0bf4ebd6fba29a6635a6b3abe380ffbccd2da2a556f5",
+      "reason": "用户反馈摸头/抱起/喂食是三条独立动画、没有接触；改为按宠物与史蒂夫当前位置实时解算骨骼（接触锚点 + 两段链 IK + 单膝跪地托抱），事件补带宠物世界相对位置。",
+      "recordedAt": "2026-11-23T13:54:21.310Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "c1c5c9f0abe82dcb46e4745fd2e32acf460a4b4f34c54c27950987140f6e6294",
+      "toSha256": "f0e7b45513b7347229857cc012ed2bebcb95eb0108569c7b84a10e799f5b4020",
+      "reason": "用户反馈摸头/抱起/喂食是三条独立动画、没有接触；改为按宠物与史蒂夫当前位置实时解算骨骼（接触锚点 + 两段链 IK + 单膝跪地托抱），事件补带宠物世界相对位置。",
+      "recordedAt": "2026-11-23T13:54:21.310Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "83cbdcd2b4f4f07be730d8401eac9277f99570db82c60cb0d4e36a75a24e2448",
+      "toSha256": "d1afd2e82632410455a2b7df5a79d98d38c90dbbdf7e606d75daa975792a1e29",
+      "reason": "用户反馈摸头/抱起/喂食是三条独立动画、没有接触；改为按宠物与史蒂夫当前位置实时解算骨骼（接触锚点 + 两段链 IK + 单膝跪地托抱），事件补带宠物世界相对位置。",
+      "recordedAt": "2026-11-23T13:54:21.310Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "d1afd2e82632410455a2b7df5a79d98d38c90dbbdf7e606d75daa975792a1e29",
+      "toSha256": "0ec63e1d39914f41e3d3ec1c13f4e5a116cab2ef2945059ed80b6152bf696fce",
+      "reason": "互动接触系统：宠物/史蒂夫按实时位置解算骨骼与手部 IK，摸头改为单膝跪地、抱起改为竖抱入臂弯、喂食食物贴手",
+      "recordedAt": "2026-11-23T14:17:55.660Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "552b7297fa83fb818aff0bf4ebd6fba29a6635a6b3abe380ffbccd2da2a556f5",
+      "toSha256": "b6e50a9189f10a49389a6aa7a64fc4c97930c0b78649dc915151961dd5f6a3cf",
+      "reason": "宠物互动改到悬停面板：右键菜单只留信息，互动走 world/pet-hud 悬停按钮",
+      "recordedAt": "2026-11-23T15:20:05.157Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "349e78664084bde99a89971fbaee65916c1359595831898bb54a477f0ea0689f",
+      "toSha256": "66561c9db7c07b13c3c02355b67cb5743a5cca5da89042dfbc4af90ba0f4b9aa",
+      "reason": "npm test 脚本追加 pet-interaction 单测文件（早前遗留的 package.json 哈希漂移）",
+      "recordedAt": "2026-11-23T15:20:16.255Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "66561c9db7c07b13c3c02355b67cb5743a5cca5da89042dfbc4af90ba0f4b9aa",
+      "toSha256": "8950045e2ac85a156ac6e2e813261ae23c1341ba79a70dd0843b60019d689e7b",
+      "reason": "新增一次喂饱的批量喂食逻辑，测试脚本注册 pet-feed-batch",
+      "recordedAt": "2026-11-24T05:58:20.666Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "b6e50a9189f10a49389a6aa7a64fc4c97930c0b78649dc915151961dd5f6a3cf",
+      "toSha256": "137c899983981f56b79139d1da6677b3d4d958c2bdc60edcbb39d2b716e48863",
+      "reason": "喂食改为一次喂到饱：runPetInteraction 批量消耗背包食物并按份数结算",
+      "recordedAt": "2026-11-24T05:58:30.913Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "137c899983981f56b79139d1da6677b3d4d958c2bdc60edcbb39d2b716e48863",
+      "toSha256": "ab335afcb45737c18cea9dadf007885cf1ca8d85f3b318853028f848aaa9b799",
+      "reason": "喂食计划抽成 shared/pet-feeding 的 planFeed，main.ts 按计划执行",
+      "recordedAt": "2026-11-24T06:01:53.034Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "57c9211f61031ee90c17c2b6d8844a3768970014af1e191258d118517cf225d5",
+      "toSha256": "0e4b8b6cbf8b3d3d0ef26456298995ff92073bc05d75b154dad3533a6b833ba2",
+      "reason": "用户要求：桌宠可坐在小窗窗口上沿、窗口变全屏/最大化时自动跳下并落到整只可见的位置；无生命物体（方块/流体/掉落物等）默认只在桌面层、被别的窗口遮挡，右键单个物体可切到置顶显示；史蒂夫与猫狗等生物可单独切换\"置顶显示/只置于桌面\"，猫狗默认置底。新增窗口桥（Win32 只读窗口矩形与 z 序）与 window-sit 纯逻辑模块。",
+      "recordedAt": "2026-11-24T12:38:01.410Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "486bbf561f3993cd5bd397116e614f7a332213561572cfbca9f90391c8c9a4dd",
+      "toSha256": "267cb7ec6c780969b3cbedb0508631a12b9c1c3af9c5b453280a9f0d721ce0f9",
+      "reason": "用户要求：桌宠可坐在小窗窗口上沿、窗口变全屏/最大化时自动跳下并落到整只可见的位置；无生命物体（方块/流体/掉落物等）默认只在桌面层、被别的窗口遮挡，右键单个物体可切到置顶显示；史蒂夫与猫狗等生物可单独切换\"置顶显示/只置于桌面\"，猫狗默认置底。新增窗口桥（Win32 只读窗口矩形与 z 序）与 window-sit 纯逻辑模块。",
+      "recordedAt": "2026-11-24T12:38:01.410Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "954084d220ea5e3bae6b12def01519f26c2dd50d57bdd1afb71689f3455f0cf3",
+      "toSha256": "2b4b391d3cbe6e99a57acfbe3157615a00fe6f898246eef21664b8f146d5930b",
+      "reason": "用户要求：桌宠可坐在小窗窗口上沿、窗口变全屏/最大化时自动跳下并落到整只可见的位置；无生命物体（方块/流体/掉落物等）默认只在桌面层、被别的窗口遮挡，右键单个物体可切到置顶显示；史蒂夫与猫狗等生物可单独切换\"置顶显示/只置于桌面\"，猫狗默认置底。新增窗口桥（Win32 只读窗口矩形与 z 序）与 window-sit 纯逻辑模块。",
+      "recordedAt": "2026-11-24T12:38:01.410Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "0ec63e1d39914f41e3d3ec1c13f4e5a116cab2ef2945059ed80b6152bf696fce",
+      "toSha256": "b1fd471902da2f7f210b7ded9d37244531c289b36400924329b7e729e0e74aad",
+      "reason": "用户要求：桌宠可坐在小窗窗口上沿、窗口变全屏/最大化时自动跳下并落到整只可见的位置；无生命物体（方块/流体/掉落物等）默认只在桌面层、被别的窗口遮挡，右键单个物体可切到置顶显示；史蒂夫与猫狗等生物可单独切换\"置顶显示/只置于桌面\"，猫狗默认置底。新增窗口桥（Win32 只读窗口矩形与 z 序）与 window-sit 纯逻辑模块。",
+      "recordedAt": "2026-11-24T12:38:01.410Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "f6e093b263fa9ef184af62788d2f4c2f59cf12b1b7bccbd22c9976c5cb9a5165",
+      "toSha256": "a1a6813c7f118d4fcdde7a00db21c3094342d69096a7413cc287af309a99beaf",
+      "reason": "用户要求：桌宠可坐在小窗窗口上沿、窗口变全屏/最大化时自动跳下并落到整只可见的位置；无生命物体（方块/流体/掉落物等）默认只在桌面层、被别的窗口遮挡，右键单个物体可切到置顶显示；史蒂夫与猫狗等生物可单独切换\"置顶显示/只置于桌面\"，猫狗默认置底。新增窗口桥（Win32 只读窗口矩形与 z 序）与 window-sit 纯逻辑模块。",
+      "recordedAt": "2026-11-24T12:38:01.410Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "0e4b8b6cbf8b3d3d0ef26456298995ff92073bc05d75b154dad3533a6b833ba2",
+      "toSha256": "8aad42a3fbba18c3b79d4b22a7a8976af0601b7e8ce3984a07a5a362e55952f7",
+      "reason": "窗口层级第二轮：坐上窗口的 sit_edge/fall/land 姿态不再被拖拽静默吞掉；桌面层改用逐块擦除（窗口重叠时 evenodd 会把洞填回去）；悬停面板/右键层级文案统一为「置顶显示 / 只留桌面」；新增 world:mask-snapshot 诊断 IPC 供打包版 E2E 校验窗口桥。",
+      "recordedAt": "2026-11-24T12:42:30.211Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "267cb7ec6c780969b3cbedb0508631a12b9c1c3af9c5b453280a9f0d721ce0f9",
+      "toSha256": "7e9326adf8c14743ef6d7b0589a4abf04f6df0e79a9feab0969fcb470f3a077c",
+      "reason": "窗口层级第二轮：坐上窗口的 sit_edge/fall/land 姿态不再被拖拽静默吞掉；桌面层改用逐块擦除（窗口重叠时 evenodd 会把洞填回去）；悬停面板/右键层级文案统一为「置顶显示 / 只留桌面」；新增 world:mask-snapshot 诊断 IPC 供打包版 E2E 校验窗口桥。",
+      "recordedAt": "2026-11-24T12:42:30.211Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "2b4b391d3cbe6e99a57acfbe3157615a00fe6f898246eef21664b8f146d5930b",
+      "toSha256": "84cb4e30bf1ac52ccd8566bb8882a4e802411c10295cffaddaac39395283f16f",
+      "reason": "窗口层级第二轮：坐上窗口的 sit_edge/fall/land 姿态不再被拖拽静默吞掉；桌面层改用逐块擦除（窗口重叠时 evenodd 会把洞填回去）；悬停面板/右键层级文案统一为「置顶显示 / 只留桌面」；新增 world:mask-snapshot 诊断 IPC 供打包版 E2E 校验窗口桥。",
+      "recordedAt": "2026-11-24T12:42:30.211Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "b1fd471902da2f7f210b7ded9d37244531c289b36400924329b7e729e0e74aad",
+      "toSha256": "5d3fa0199c25c44d14fe6e7b95cb08641bf9860fb1f0862ddf84ff50ef5536ce",
+      "reason": "窗口层级第二轮：坐上窗口的 sit_edge/fall/land 姿态不再被拖拽静默吞掉；桌面层改用逐块擦除（窗口重叠时 evenodd 会把洞填回去）；悬停面板/右键层级文案统一为「置顶显示 / 只留桌面」；新增 world:mask-snapshot 诊断 IPC 供打包版 E2E 校验窗口桥。",
+      "recordedAt": "2026-11-24T12:42:30.211Z"
+    },
+    {
+      "file": "tests/e2e/app.e2e.ts",
+      "fromSha256": "b197e3697add27af284e44efdeba4c70cde1070af38536d3ffbeb598ab2a97fa",
+      "toSha256": "352904deafb1f9a4abfc6affb989d30eb81b568f7ad4fd56b01fec74b72a96e9",
+      "reason": "窗口层级第二轮：坐上窗口的 sit_edge/fall/land 姿态不再被拖拽静默吞掉；桌面层改用逐块擦除（窗口重叠时 evenodd 会把洞填回去）；悬停面板/右键层级文案统一为「置顶显示 / 只留桌面」；新增 world:mask-snapshot 诊断 IPC 供打包版 E2E 校验窗口桥。",
+      "recordedAt": "2026-11-24T12:42:30.211Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "8aad42a3fbba18c3b79d4b22a7a8976af0601b7e8ce3984a07a5a362e55952f7",
+      "toSha256": "5fd459cdc01349082b5c35b42d87f3b4f3770c8a264a86dc211551e032a3be48",
+      "reason": "E2E 环境下关闭桌面遮罩：E2E 的四个窗口都是 opacity 0 的隐形窗，遮罩没有视觉意义，却会让\"悬停猫狗弹面板\"的断言在真实桌面窗口遮挡下随机失败。",
+      "recordedAt": "2026-11-24T12:50:26.049Z"
+    },
+    {
+      "file": "tests/e2e/app.e2e.ts",
+      "fromSha256": "352904deafb1f9a4abfc6affb989d30eb81b568f7ad4fd56b01fec74b72a96e9",
+      "toSha256": "1d2862da09c9480226dacd3b1e785eedde8463539dd427910dbaf1f7462774ae",
+      "reason": "窗口桥 E2E 断言改成轮询 15 秒再判 available，避免 PowerShell 首帧慢导致的偶发失败。",
+      "recordedAt": "2026-11-24T12:57:49.767Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "5fd459cdc01349082b5c35b42d87f3b4f3770c8a264a86dc211551e032a3be48",
+      "toSha256": "bf50b3188725b1d16c211cb27917c4089f2e6f925ccb01097ea080425981bdd5",
+      "reason": "修复遮罩首帧竞态：世界层启动时主动 maskSnapshot 取一次遮罩，主进程每 5 拍（2 秒）强制重发一次，避免\"窗口一直不动\"的会话里桌面层物体浮在所有窗口之上。",
+      "recordedAt": "2026-11-24T13:15:22.002Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "bf50b3188725b1d16c211cb27917c4089f2e6f925ccb01097ea080425981bdd5",
+      "toSha256": "f9135c053b011414d6e9dc01f48c16a0b797bcb6b2ac08e5bb7e31e10b97478c",
+      "reason": "修正窗口桥坐标单位：探针显式设为 per-monitor DPI 感知，DWM 物理像素矩形按 DPI 缩放换算成 DIP，解决 150% 缩放下遮罩矩形整体放大 1.5 倍、窗口离得远却把桌面层猫狗/方块擦掉的问题。",
+      "recordedAt": "2026-11-24T13:28:20.275Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "f9135c053b011414d6e9dc01f48c16a0b797bcb6b2ac08e5bb7e31e10b97478c",
+      "toSha256": "e3f85b5642dd216029f4680cd4017b6868bdf1f41704f32695b3d436be92f2f8",
+      "reason": "修正窗口桥坐标单位：探针显式设为 per-monitor DPI 感知，DWM 物理像素矩形按 DPI 缩放换算成 DIP，解决 150% 缩放下遮罩矩形整体放大 1.5 倍、窗口离得远却把桌面层猫狗/方块擦掉的问题。",
+      "recordedAt": "2026-11-24T13:48:12.383Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "e3f85b5642dd216029f4680cd4017b6868bdf1f41704f32695b3d436be92f2f8",
+      "toSha256": "eb68398a3d14e95ec2ac139d85bd749d86c48672363748482218e721db2b429e",
+      "reason": "修正坐窗口几何：屁股压在别人窗口上沿、小腿耷拉到窗口外，坐下落点按窗口高度换算（SIT_HIP_RATIO），窗口上沿太靠屏幕顶部时只允许探出头顶空白，不再整条坐不上。",
+      "recordedAt": "2026-11-24T14:39:55.268Z"
+    }
+  ]
+}
