@@ -3108,7 +3108,12 @@ function registerIpc(): void {
   });
   rpcHandle('window:hide-pet', (event) => { assertSender(event, ['pet', 'dashboard']); hidePet(); });
   // 97 个处理器全部登记进 RPC 表后，只向 Electron 注册一个真通道。
-  installRpcDispatcher();
+  installRpcDispatcher({
+    slowMs: 50,
+    onSlow: (channel, durationMs) => {
+      void logger?.write('warn', 'ipc-slow', { channel, durationMs: Math.round(durationMs) });
+    },
+  });
 }
 
 function wireSurvivalAndWorld(): void {

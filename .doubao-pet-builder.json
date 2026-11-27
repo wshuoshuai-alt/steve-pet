@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "3449c597f8586c19c626b01efa9719c2935168232da3538950a68204282bd3bb",
     "webpack.renderer.config.js": "f0cbfe9f4f805126d0dd854b4024df83b2d08c2d67145ecae6bc29e5268ddda1",
-    "src/main.ts": "c5e8100c171dbca9609ebf181971bffcb2268c513d688aa6bd4bc8f0526e35da",
+    "src/main.ts": "32aee8f052e0232631e067c56f608cf4c1e423cbd4db50bf6c1aa06e467136c2",
     "src/preload.ts": "f925c981dd46cb817802d14ca554f3ca60768596abc31a792e439c0f7a37efcd",
     "src/main/data-validation.ts": "165f8428efae3d4339a02e4e2928fbb0311362681065a2ec9de09b9b6589cc49",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -1274,6 +1274,21 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "O2：RPC 分发器增加慢调用观测（>50ms 写 ipc-slow 日志），不改变返回/异常",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795753252599.json",
+      "rebasedAt": "2026-11-27T04:20:52.601Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -1591,6 +1606,13 @@
       "toSha256": "c5e8100c171dbca9609ebf181971bffcb2268c513d688aa6bd4bc8f0526e35da",
       "reason": "行走手感修复：pet 窗口行走从 24ms/setBounds 改为 16ms/setPosition；下落步进同步 16ms",
       "recordedAt": "2026-11-27T04:04:42.536Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "c5e8100c171dbca9609ebf181971bffcb2268c513d688aa6bd4bc8f0526e35da",
+      "toSha256": "32aee8f052e0232631e067c56f608cf4c1e423cbd4db50bf6c1aa06e467136c2",
+      "reason": "O2：RPC 分发器增加慢调用观测（>50ms 写 ipc-slow 日志），不改变返回/异常",
+      "recordedAt": "2026-11-27T04:20:52.601Z"
     }
   ]
 }
