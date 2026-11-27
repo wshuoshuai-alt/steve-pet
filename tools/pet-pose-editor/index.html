@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>宠物姿态编辑器 v2 · StevePet</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:system-ui,"Microsoft YaHei",sans-serif; background:#1e1e24; color:#e8e8ef; }
+  header { padding:8px 14px; background:#2b2b36; border-bottom:1px solid #3a3a48; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0 6px 0 0; font-weight:600; }
+  .grp { display:flex; align-items:center; gap:5px; padding-right:10px; border-right:1px solid #454555; }
+  .grp:last-child { border-right:0; }
+  button { background:#4a6cf7; color:#fff; border:0; padding:6px 11px; border-radius:5px; cursor:pointer; font-size:12px; }
+  button:hover { background:#5b7bff; }
+  button.sec { background:#3a3a48; }
+  button.sec:hover { background:#484858; }
+  button.active { background:#2f8f5b; }
+  button.tiny { background:#45455a; padding:0 6px; line-height:22px; min-width:22px; }
+  select, input[type=number] { background:#2b2b36; color:#e8e8ef; border:1px solid #4a4a5a; padding:4px 6px; border-radius:4px; font-size:12px; }
+  #main { display:flex; height:calc(100vh - 88px); }
+  #view { flex:1; position:relative; background:#d8d8dc; overflow:hidden; }
+  #view canvas { display:block; width:100%; height:100%; }
+  #vtip { position:absolute; left:10px; bottom:10px; background:#0009; color:#fff; padding:6px 10px; border-radius:5px; font-size:11px; line-height:1.5; pointer-events:none; }
+  #panel { width:500px; overflow-y:auto; background:#25252e; border-left:1px solid #3a3a48; padding:12px; }
+  .hint { background:#33333f; padding:8px 10px; border-radius:5px; font-size:12px; line-height:1.6; color:#c7c7d2; margin-bottom:10px; }
+  details.bone { border:1px solid #3a3a48; border-radius:6px; margin-bottom:8px; background:#2b2b36; }
+  details.bone > summary { cursor:pointer; padding:7px 10px; font-size:13px; color:#8fb0ff; font-weight:600; user-select:none; }
+  details.cube { border-top:1px solid #3a3a48; margin:0 8px 6px; }
+  details.cube > summary { cursor:pointer; padding:6px 4px; font-size:12px; color:#7fd6a8; user-select:none; }
+  .bodybox { padding:2px 10px 8px; }
+  .row { display:flex; align-items:center; gap:4px; margin:3px 0; font-size:12px; }
+  .row label { width:64px; color:#bbb; flex:none; }
+  .row input[type=number] { width:66px; flex:none; text-align:right; }
+  .row input[type=range] { flex:1; min-width:40px; accent-color:#4a6cf7; }
+  .row .cb { margin-left:auto; color:#ccc; }
+  .secttl { font-size:11px; color:#888; margin:8px 0 3px; letter-spacing:.5px; }
+  #status { font-size:12px; color:#8fd48f; margin-left:auto; }
+  textarea { width:100%; height:150px; background:#1b1b22; color:#9fe0b0; border:1px solid #4a4a5a; font-family:monospace; font-size:11px; border-radius:4px; padding:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>宠物姿态编辑器 v2</h1>
+  <div class="grp">
+    <label>模型 <select id="species"><option value="wolf">狼 / 狗</option><option value="cat">猫</option></select></label>
+    <label>姿态 <select id="slot"><option value="sit">坐姿</option><option value="stand">站姿</option></select></label>
+  </div>
+  <div class="grp">
+    <button class="sec vbtn" data-v="iso">斜视</button>
+    <button class="sec vbtn" data-v="side">侧视</button>
+    <button class="sec vbtn" data-v="front">正视</button>
+    <button class="sec vbtn" data-v="top">俯视</button>
+  </div>
+  <div class="grp">
+    <label>步长 <select id="step"><option value="0.1">0.1</option><option value="0.5" selected>0.5</option><option value="1">1</option><option value="2">2</option><option value="5">5</option></select></label>
+    <button id="resetview" class="sec">复位视角</button>
+  </div>
+  <div class="grp">
+    <button id="resetpreset" class="sec">重置本槽为预设</button>
+    <button id="exportcur">导出当前</button>
+    <button id="exportall" class="sec">导出全部</button>
+    <button id="import" class="sec">导入</button>
+    <button id="copy" class="sec">复制</button>
+  </div>
+  <span id="status">就绪</span>
+</header>
+<div id="main">
+  <div id="view"><div id="vtip">左键拖拽 = 旋转　滚轮 = 缩放　右键拖拽 = 平移<br>预设视角按钮可快速回到固定机位</div></div>
+  <div id="panel">
+    <div class="hint">
+      每个数值可用 <b>数字框直接键入</b>、<b>± 按钮</b>按步长微调、<b>滑块</b>粗调；数字框聚焦时 <b>↑/↓</b> 也可微调。<br>
+      <b>骨骼</b>=整体关节；<b>部件</b>=骨骼内的单块几何（耳朵、口鼻、逐节尾巴都能单独调）。<br>
+      所有修改<b>自动存到本地</b>，切换模型 / 姿态 / 刷新都不会丢。四个槽位（狼坐/狼站/猫坐/猫站）各自独立。
+    </div>
+    <div id="bones"></div>
+    <details style="margin-top:10px"><summary style="cursor:pointer;color:#8fb0ff;font-size:12px">JSON（可编辑，用于导入 / 发给我固化）</summary><textarea id="json" spellcheck="false"></textarea></details>
+  </div>
+</div>
+<script type="module">
+import * as THREE from './three.module.js';
+import { DATA } from './data.js';
+import { PRESETS } from './presets.js';
+
+const $ = id => document.getElementById(id);
+const D = Math.PI / 180;
+const LS_KEY = 'stevepet.poseeditor.v2';
+const SPECIES = ['wolf', 'cat'];
+const SLOTS = ['stand', 'sit'];
+
+const BONE_CN = {
+  head:'头', body:'躯干', upperBody:'上躯 / 鬃毛',
+  leg0:'腿 0（后左）', leg1:'腿 1（后右）', leg2:'腿 2（前左）', leg3:'腿 3（前右）',
+  tail:'尾巴', tail1:'尾节 1', tail2:'尾节 2',
+  backLegL:'后腿 L', backLegR:'后腿 R', frontLegL:'前腿 L', frontLegR:'前腿 R',
+};
+function cubeLabel(sp, bone, i) {
+  const m = {
+    wolf: { head:['头部主体','左耳','右耳','口鼻'] },
+    cat:  { head:['头部主体','口鼻','左耳','右耳'] },
+  };
+  return (m[sp] && m[sp][bone] && m[sp][bone][i]) || (BONE_CN[bone] || bone) + ' · 块' + i;
+}
+const CUBE_COLORS = [0xff9f7f,0x6fa8ff,0x9b7bff,0x6fdc9a,0xffd166,0xff6fd8,0x5fd6c8,0xf08fb0];
+
+/* ---------- 状态与持久化 ---------- */
+// 数据形状：state[species][slot] = { bones:{ [name]: { p:[x,y,z], r:[rx,ry,rz], hidden, cubes:[{off,rot,scale,hidden}] } } }
+let state = null;
+let species = 'wolf';
+let slot = 'sit';
+
+function migrateBone(sp, name, old) {
+  const gb = DATA[sp].bones.find(b => b.name === name);
+  // 已是 v2 结构（r 为数组、带 cubes）：逐字保留 off/rot/scale/hidden
+  if (old && Array.isArray(old.r) && Array.isArray(old.cubes)) {
+    return {
+      p: [...old.p],
+      r: [...old.r],
+      hidden: !!old.hidden,
+      cubes: (gb ? gb.cubes : []).map((_c, i) => {
+        const c = old.cubes[i] || {};
+        return {
+          off: c.off ? [...c.off] : [0,0,0],
+          rot: c.rot ? [...c.rot] : [0,0,0],
+          scale: c.scale ? [...c.scale] : [1,1,1],
+          hidden: !!c.hidden,
+        };
+      }),
+    };
+  }
+  // 旧格式（r/meshRot 为单值）：meshRot 落到每块 cube 的 rot.x
+  const cubes = (gb ? gb.cubes : []).map(() => ({
+    off: [0,0,0],
+    rot: [+(old && old.meshRot ? old.meshRot : 0), 0, 0],
+    scale: [1,1,1],
+    hidden: false,
+  }));
+  return {
+    p: old && old.p ? [...old.p] : (gb ? [...gb.pivot] : [0,0,0]),
+    r: [+(old && old.r ? old.r : 0), 0, 0],
+    hidden: !!(old && old.hidden),
+    cubes,
+  };
+}
+function migrateAll(sp, oldMap) {
+  const out = { bones: {} };
+  for (const gb of DATA[sp].bones) out.bones[gb.name] = migrateBone(sp, gb.name, oldMap && oldMap[gb.name]);
+  return out;
+}
+function blankAll() {
+  const out = {};
+  for (const sp of SPECIES) {
+    out[sp] = {};
+    for (const sl of SLOTS) out[sp][sl] = migrateAll(sp, PRESETS[sp][sl]);
+  }
+  return out;
+}
+function ensureShape() {
+  for (const sp of SPECIES) {
+    if (!state[sp]) state[sp] = {};
+    for (const sl of SLOTS) {
+      const cur = state[sp][sl];
+      if (!cur || !cur.bones) { state[sp][sl] = migrateAll(sp, PRESETS[sp][sl]); continue; }
+      for (const gb of DATA[sp].bones) {
+        const b = cur.bones[gb.name];
+        if (!b) { cur.bones[gb.name] = migrateBone(sp, gb.name, PRESETS[sp][sl][gb.name]); continue; }
+        if (!Array.isArray(b.p) || b.p.length !== 3) b.p = [...gb.pivot];
+        if (!Array.isArray(b.r) || b.r.length !== 3) b.r = [+(b.r)||0, 0, 0];
+        b.hidden = !!b.hidden;
+        if (!Array.isArray(b.cubes)) b.cubes = [];
+        while (b.cubes.length < gb.cubes.length) b.cubes.push({ off:[0,0,0], rot:[0,0,0], scale:[1,1,1], hidden:false });
+        b.cubes.length = gb.cubes.length;
+        for (const c of b.cubes) {
+          if (!Array.isArray(c.off) || c.off.length !== 3) c.off = [0,0,0];
+          if (!Array.isArray(c.rot) || c.rot.length !== 3) c.rot = [0,0,0];
+          if (!Array.isArray(c.scale) || c.scale.length !== 3) c.scale = [1,1,1];
+          c.hidden = !!c.hidden;
+        }
+      }
+    }
+  }
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.format === 'v2' && parsed.data) { state = parsed.data; ensureShape(); return; }
+    }
+  } catch (e) { console.warn('读取本地存档失败，使用预设', e); }
+  state = blankAll();
+}
+let saveTimer = null;
+function saveNow() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify({ format:'v2', data:state })); }
+  catch (e) { $('status').textContent = '保存失败：' + e.message; return; }
+  $('status').textContent = '已自动保存 · ' + new Date().toLocaleTimeString();
+}
+function scheduleSave() {
+  $('status').textContent = '编辑中…';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNow, 250);
+}
+const cur = () => state[species][slot];
+
+/* ---------- 3D 场景 ---------- */
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(1);
+renderer.setSize(view.clientWidth, view.clientHeight);
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xd8d8dc);
+scene.add(new THREE.AmbientLight(0xffffff, 2.0));
+const dir = new THREE.DirectionalLight(0xffffff, 1.1);
+dir.position.set(-20, 30, 20);
+scene.add(dir);
+const grid = new THREE.GridHelper(48, 48, 0x999999, 0xcccccc);
+grid.position.y = -0.1;
+scene.add(grid);
+const axes = new THREE.AxesHelper(6);
+axes.position.set(-16, 0, 0);
+scene.add(axes);
+
+const camera = new THREE.OrthographicCamera(-16,16,16,-16,0.1,500);
+let yaw = -135 * D, pitch = 12 * D, zoom = 1;
+const target = new THREE.Vector3(0, 8, 0);
+function updateCamera() {
+  const cp = Math.cos(pitch);
+  const dirV = new THREE.Vector3(cp*Math.cos(yaw), Math.sin(pitch), cp*Math.sin(yaw));
+  camera.position.copy(target).addScaledVector(dirV, 70);
+  camera.lookAt(target);
+  camera.zoom = zoom;
+  camera.updateProjectionMatrix();
+}
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h);
+  const hh = 20, aspect = w / h;
+  camera.left = -hh*aspect; camera.right = hh*aspect; camera.top = hh; camera.bottom = -hh;
+  updateCamera();
+}
+const VIEWS = {
+  iso:   { yaw:-135*D, pitch:12*D },
+  side:  { yaw:180*D,  pitch:8*D },
+  front: { yaw:-90*D,  pitch:8*D },
+  top:   { yaw:-135*D, pitch:72*D },
+};
+function setView(v) { const p = VIEWS[v]; if (p) { yaw=p.yaw; pitch=p.pitch; updateCamera(); } }
+
+/* 自由轨道：左键旋转 / 滚轮缩放 / 右键平移 */
+let drag = null, lastX = 0, lastY = 0;
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+renderer.domElement.addEventListener('pointerdown', e => {
+  drag = e.button === 2 ? 'pan' : 'orbit';
+  lastX = e.clientX; lastY = e.clientY;
+  renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener('pointerup', e => {
+  drag = null;
+  try { renderer.domElement.releasePointerCapture(e.pointerId); } catch(err) {}
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  if (drag === 'orbit') {
+    yaw -= dx * 0.012;
+    pitch = Math.max(-80*D, Math.min(85*D, pitch + dy * 0.012));
+    updateCamera();
+  } else {
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+    const k = (40 / view.clientHeight) / zoom;
+    target.addScaledVector(right, -dx*k).addScaledVector(up, dy*k);
+    updateCamera();
+  }
+});
+renderer.domElement.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoom = Math.max(0.35, Math.min(5, zoom * (e.deltaY < 0 ? 1.1 : 1/1.1)));
+  updateCamera();
+}, { passive:false });
+
+/* 骨架：每个 bone 一个 Group（绝对定位），每个 cube 一个 Mesh */
+let rig = null;
+function buildRig(sp) {
+  const geo = DATA[sp];
+  const root = new THREE.Group();
+  const bones = new Map(), cubes = new Map();
+  for (const b of geo.bones) {
+    const g = new THREE.Group(); g.name = b.name;
+    bones.set(b.name, g); root.add(g);
+    const list = [];
+    b.cubes.forEach((c, i) => {
+      const mat = new THREE.MeshLambertMaterial({ color: CUBE_COLORS[i % CUBE_COLORS.length], side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...c.size), mat);
+      mesh.userData.base = new THREE.Vector3(
+        c.origin[0] + c.size[0]/2 - b.pivot[0],
+        c.origin[1] + c.size[1]/2 - b.pivot[1],
+        c.origin[2] + c.size[2]/2 - b.pivot[2]);
+      g.add(mesh); list.push(mesh);
+    });
+    cubes.set(b.name, list);
+  }
+  return { root, bones, cubes, geo };
+}
+function applyState() {
+  if (!rig) return;
+  const s = cur();
+  for (const b of rig.geo.bones) {
+    const bs = s.bones[b.name]; if (!bs) continue;
+    const g = rig.bones.get(b.name);
+    g.position.set(bs.p[0], bs.p[1], bs.p[2]);
+    g.rotation.set(bs.r[0]*D, bs.r[1]*D, bs.r[2]*D);
+    g.visible = !bs.hidden;
+    const list = rig.cubes.get(b.name) || [];
+    list.forEach((mesh, i) => {
+      const cs = bs.cubes[i]; if (!cs) return;
+      mesh.visible = !cs.hidden;
+      const base = mesh.userData.base;
+      mesh.position.set(base.x + cs.off[0], base.y + cs.off[1], base.z + cs.off[2]);
+      mesh.rotation.set(cs.rot[0]*D, cs.rot[1]*D, cs.rot[2]*D);
+      mesh.scale.set(cs.scale[0], cs.scale[1], cs.scale[2]);
+    });
+  }
+}
+
+/* ---------- 面板 ---------- */
+function numRow(label, get, set, min, max) {
+  const row = document.createElement('div'); row.className = 'row';
+  const lab = document.createElement('label'); lab.textContent = label;
+  const minus = document.createElement('button'); minus.className='tiny'; minus.textContent='−'; minus.title='减小一个步长';
+  const num = document.createElement('input'); num.type='number'; num.step='any';
+  const plus = document.createElement('button'); plus.className='tiny'; plus.textContent='+'; plus.title='增大一个步长';
+  const rng = document.createElement('input'); rng.type='range'; rng.min=min; rng.max=max; rng.step=stepSize();
+  row.append(lab, minus, num, plus, rng);
+
+  const refresh = () => { num.value = (+get()).toFixed(2); rng.value = get(); };
+  const commit = v => {
+    v = Math.max(+min, Math.min(+max, v));
+    set(+v.toFixed(3)); refresh(); applyState(); updateJSON(); scheduleSave();
+  };
+  minus.onclick = () => commit(get() - stepSize());
+  plus.onclick  = () => commit(get() + stepSize());
+  num.onchange = () => commit(parseFloat(num.value) || 0);
+  num.onkeydown = e => {
+    if (e.key === 'ArrowUp') { e.preventDefault(); commit(get() + stepSize()); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); commit(get() - stepSize()); }
+  };
+  rng.oninput = () => commit(parseFloat(rng.value));
+  refresh();
+  return row;
+}
+function stepSize() { return parseFloat($('step').value) || 0.5; }
+function cbRow(label, get, set) {
+  const row = document.createElement('div'); row.className='row';
+  const lab = document.createElement('label'); lab.textContent = label;
+  const cb = document.createElement('input'); cb.type='checkbox'; cb.className='cb'; cb.checked = get();
+  const wrap = document.createElement('label'); wrap.style.cssText='display:flex;align-items:center;gap:4px;margin-left:auto;color:#ccc';
+  wrap.append(cb, document.createTextNode('隐藏'));
+  cb.onchange = () => { set(cb.checked); applyState(); updateJSON(); scheduleSave(); };
+  row.append(lab, wrap);
+  return row;
+}
+function buildPanel() {
+  const host = $('bones'); host.innerHTML = '';
+  const s = cur();
+  for (const b of rig.geo.bones) {
+    const bs = s.bones[b.name]; if (!bs) continue;
+    const det = document.createElement('details'); det.className='bone'; det.open = true;
+    const sum = document.createElement('summary'); sum.textContent = (BONE_CN[b.name] || b.name);
+    det.appendChild(sum);
+    const box = document.createElement('div'); box.className='bodybox';
+
+    const t1 = document.createElement('div'); t1.className='secttl'; t1.textContent='骨骼整体（组）'; box.appendChild(t1);
+    box.appendChild(numRow('位置 X', ()=>bs.p[0], v=>bs.p[0]=v, -25, 25));
+    box.appendChild(numRow('位置 Y', ()=>bs.p[1], v=>bs.p[1]=v, -5, 25));
+    box.appendChild(numRow('位置 Z', ()=>bs.p[2], v=>bs.p[2]=v, -25, 25));
+    box.appendChild(numRow('旋转 X°', ()=>bs.r[0], v=>bs.r[0]=v, -180, 180));
+    box.appendChild(numRow('旋转 Y°', ()=>bs.r[1], v=>bs.r[1]=v, -180, 180));
+    box.appendChild(numRow('旋转 Z°', ()=>bs.r[2], v=>bs.r[2]=v, -180, 180));
+    box.appendChild(cbRow('骨骼', ()=>bs.hidden, v=>bs.hidden=v));
+
+    const t2 = document.createElement('div'); t2.className='secttl'; t2.textContent='独立部件（每块几何）'; box.appendChild(t2);
+    b.cubes.forEach((gc, i) => {
+      const cs = bs.cubes[i];
+      const cd = document.createElement('details'); cd.className='cube';
+      const csu = document.createElement('summary'); csu.textContent = cubeLabel(species, b.name, i);
+      cd.appendChild(csu);
+      const cbox = document.createElement('div'); cbox.className='bodybox';
+      const mk = (txt, get, set, mn, mx) => cbox.appendChild(numRow(txt, get, set, mn, mx));
+      mk('偏移 X', ()=>cs.off[0], v=>cs.off[0]=v, -15, 15);
+      mk('偏移 Y', ()=>cs.off[1], v=>cs.off[1]=v, -15, 15);
+      mk('偏移 Z', ()=>cs.off[2], v=>cs.off[2]=v, -15, 15);
+      mk('自转 X°', ()=>cs.rot[0], v=>cs.rot[0]=v, -180, 180);
+      mk('自转 Y°', ()=>cs.rot[1], v=>cs.rot[1]=v, -180, 180);
+      mk('自转 Z°', ()=>cs.rot[2], v=>cs.rot[2]=v, -180, 180);
+      mk('缩放 X', ()=>cs.scale[0], v=>cs.scale[0]=v, 0.1, 3);
+      mk('缩放 Y', ()=>cs.scale[1], v=>cs.scale[1]=v, 0.1, 3);
+      mk('缩放 Z', ()=>cs.scale[2], v=>cs.scale[2]=v, 0.1, 3);
+      cbox.appendChild(cbRow('部件', ()=>cs.hidden, v=>cs.hidden=v));
+      cd.appendChild(cbox); box.appendChild(cd);
+    });
+    det.appendChild(box); host.appendChild(det);
+  }
+}
+function round(v, n=2) { return +(+v).toFixed(n); }
+function serializeCurrent() {
+  const out = { bones: {} };
+  for (const [name, bs] of Object.entries(cur().bones)) {
+    out.bones[name] = {
+      p: bs.p.map(v=>round(v)), r: bs.r.map(v=>round(v)), hidden: !!bs.hidden,
+      cubes: bs.cubes.map(cs => ({
+        off: cs.off.map(v=>round(v)), rot: cs.rot.map(v=>round(v)), scale: cs.scale.map(v=>round(v,3)), hidden: !!cs.hidden,
+      })),
+    };
+  }
+  return { format:'v2', species, slot, bones: out.bones };
+}
+function updateJSON() { $('json').value = JSON.stringify(serializeCurrent(), null, 2); }
+function loadCurrent(rebuildPanel=true) {
+  if (rig) scene.remove(rig.root);
+  rig = buildRig(species); scene.add(rig.root);
+  if (rebuildPanel) buildPanel();
+  applyState(); updateJSON();
+  $('species').value = species; $('slot').value = slot;
+}
+function setStatus(t) { $('status').textContent = t; }
+
+/* ---------- 交互 ---------- */
+$('species').onchange = e => { flushSave(); species = e.target.value; loadCurrent(); setStatus('已切换 · ' + species + '/' + slot); };
+$('slot').onchange = e => { flushSave(); slot = e.target.value; loadCurrent(); setStatus('已切换 · ' + species + '/' + slot); };
+function flushSave() { clearTimeout(saveTimer); saveNow(); }
+$('step').onchange = () => { buildPanel(); setStatus('步长 ' + stepSize()); };
+document.querySelectorAll('.vbtn').forEach(btn => btn.onclick = () => setView(btn.dataset.v));
+$('resetview').onclick = () => { yaw=-135*D; pitch=12*D; zoom=1; target.set(0,8,0); updateCamera(); };
+$('resetpreset').onclick = () => {
+  state[species][slot] = migrateAll(species, PRESETS[species][slot]);
+  saveNow(); loadCurrent(); setStatus('本槽已重置为预设');
+};
+$('exportcur').onclick = () => { updateJSON(); selectJSON(); setStatus('已导出当前（下方 JSON，可复制）'); };
+$('exportall').onclick = () => {
+  $('json').value = JSON.stringify({ format:'v2-all', data:state }, null, 2);
+  selectJSON(); setStatus('已导出全部四套');
+};
+$('copy').onclick = async () => {
+  const t = $('json').value;
+  try { await navigator.clipboard.writeText(t); setStatus('已复制到剪贴板'); }
+  catch (e) { selectJSON(); setStatus('请按 Ctrl+C 复制'); }
+};
+function selectJSON() { const t=$('json'); t.focus(); t.select(); }
+$('import').onclick = () => {
+  const txt = $('json').value.trim();
+  if (!txt) { setStatus('JSON 为空'); return; }
+  let obj;
+  try { obj = JSON.parse(txt); } catch (e) { setStatus('JSON 解析失败'); alert('JSON 解析失败：' + e.message); return; }
+  try {
+    if (obj.format === 'v2-all' && obj.data) {
+      state = obj.data; ensureShape(); saveNow(); loadCurrent(); setStatus('已导入全部四套');
+    } else if (obj.format === 'v2' && obj.bones) {
+      const sp = obj.species || species, sl = obj.slot || slot;
+      state[sp][sl] = { bones: obj.bones }; ensureShape(); saveNow();
+      species = sp; slot = sl; loadCurrent(); setStatus('已导入 ' + sp + '/' + sl);
+    } else if (obj.bones) {
+      state[species][slot] = { bones: obj.bones }; ensureShape(); saveNow(); loadCurrent(); setStatus('已导入骨骼数据到当前槽');
+    } else if (obj.wolf || obj.cat) {
+      // 兼容用户原来的四个 txt：{ species, wolf/cat: {...} }
+      const sp = obj.species && DATA[obj.species] ? obj.species : species;
+      state[sp][slot] = migrateAll(sp, obj[sp] || {}); ensureShape(); saveNow();
+      species = sp; loadCurrent(); setStatus('已导入旧格式 → ' + sp + '/' + slot);
+    } else { setStatus('未识别的 JSON 结构'); return; }
+  } catch (e) { setStatus('导入失败：' + e.message); alert('导入失败：' + e.message); }
+};
+window.addEventListener('resize', resize);
+
+loadState();
+resize();
+loadCurrent();
+setView('iso');
+setStatus('就绪 · 修改将自动保存');
+
+function loop() { requestAnimationFrame(loop); renderer.render(scene, camera); }
+loop();
+</script>
+</body>
+</html>

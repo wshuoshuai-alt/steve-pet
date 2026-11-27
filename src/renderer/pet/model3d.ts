@@ -1,0 +1,1728 @@
+// 真正的 3D 史蒂夫：六个体素盒子 + 原版 64×64 皮肤 UV，逐帧由 requestAnimationFrame 驱动。
+// 这里不存在“动作 PNG 轮播”：所有动作都是连续关节插值，默认跟随显示器 60fps。
+// 手里拿的物品、副手物品和四层护甲全部使用本机客户端的原版贴图。
+import * as THREE from 'three';
+import { MC_BLOCK_TEXTURES, MC_ITEM_TEXTURES, MC_SKINS } from '../../shared/mc-assets';
+import { BLOCK_DEFS, ITEM_CATALOG, type ItemDef, type ItemStack } from '../../shared/mc-catalog';
+import { QUARK_EMOTES } from './quarkEmotes';
+import { ForegroundPet, type ForegroundPetMode, type PetPlacement, type ChestFrame } from './foreground-pet';
+import type { PetAnchors } from './pet-anchors';
+import {
+  armTargets, lookAtPet, solveArms, stanceKneel, type SteveRigRefs,
+} from './steve-interaction';
+
+type Rect = { x: number; y: number; w: number; h: number };
+
+const SKIN_SIZE = 64;
+
+const HEAD: Record<string, Rect> = {
+  top: { x: 8, y: 0, w: 8, h: 8 }, bottom: { x: 16, y: 0, w: 8, h: 8 },
+  right: { x: 0, y: 8, w: 8, h: 8 }, front: { x: 8, y: 8, w: 8, h: 8 },
+  left: { x: 16, y: 8, w: 8, h: 8 }, back: { x: 24, y: 8, w: 8, h: 8 },
+};
+const BODY: Record<string, Rect> = {
+  top: { x: 20, y: 16, w: 8, h: 4 }, bottom: { x: 28, y: 16, w: 8, h: 4 },
+  right: { x: 16, y: 20, w: 4, h: 12 }, front: { x: 20, y: 20, w: 8, h: 12 },
+  left: { x: 28, y: 20, w: 4, h: 12 }, back: { x: 32, y: 20, w: 8, h: 12 },
+};
+const ARM_RIGHT: Record<string, Rect> = {
+  top: { x: 44, y: 16, w: 4, h: 4 }, bottom: { x: 48, y: 16, w: 4, h: 4 },
+  right: { x: 40, y: 20, w: 4, h: 12 }, front: { x: 44, y: 20, w: 4, h: 12 },
+  left: { x: 48, y: 20, w: 4, h: 12 }, back: { x: 52, y: 20, w: 4, h: 12 },
+};
+const ARM_LEFT: Record<string, Rect> = {
+  top: { x: 36, y: 48, w: 4, h: 4 }, bottom: { x: 40, y: 48, w: 4, h: 4 },
+  right: { x: 32, y: 52, w: 4, h: 12 }, front: { x: 36, y: 52, w: 4, h: 12 },
+  left: { x: 40, y: 52, w: 4, h: 12 }, back: { x: 44, y: 52, w: 4, h: 12 },
+};
+const LEG_RIGHT: Record<string, Rect> = {
+  top: { x: 4, y: 16, w: 4, h: 4 }, bottom: { x: 8, y: 16, w: 4, h: 4 },
+  right: { x: 0, y: 20, w: 4, h: 12 }, front: { x: 4, y: 20, w: 4, h: 12 },
+  left: { x: 8, y: 20, w: 4, h: 12 }, back: { x: 12, y: 20, w: 4, h: 12 },
+};
+const LEG_LEFT: Record<string, Rect> = {
+  top: { x: 20, y: 48, w: 4, h: 4 }, bottom: { x: 24, y: 48, w: 4, h: 4 },
+  right: { x: 16, y: 52, w: 4, h: 12 }, front: { x: 20, y: 52, w: 4, h: 12 },
+  left: { x: 24, y: 52, w: 4, h: 12 }, back: { x: 28, y: 52, w: 4, h: 12 },
+};
+
+function armPartUv(base: Record<string, Rect>, lower: boolean): Record<string, Rect> {
+  const offset = lower ? 6 : 0;
+  const result: Record<string, Rect> = { top: base.top!, bottom: base.bottom! };
+  for (const side of ['right', 'front', 'left', 'back'] as const) {
+    const rect = base[side]!;
+    result[side] = { x: rect.x, y: rect.y + offset, w: rect.w, h: 6 };
+  }
+  return result;
+}
+
+function skinBox(
+  width: number,
+  height: number,
+  depth: number,
+  uv: Record<string, Rect>,
+  skipFaces: number[] = [],
+  textureHeight = SKIN_SIZE,
+): THREE.BufferGeometry {
+  const hw = width / 2;
+  const hh = height / 2;
+  const hd = depth / 2;
+  const faceRects = [uv.right!, uv.left!, uv.top!, uv.bottom!, uv.front!, uv.back!];
+  const corners: Array<Array<[number, number, number]>> = [
+    [[hw, hh, hd], [hw, hh, -hd], [hw, -hh, hd], [hw, -hh, -hd]],
+    [[-hw, hh, -hd], [-hw, hh, hd], [-hw, -hh, -hd], [-hw, -hh, hd]],
+    [[-hw, hh, hd], [hw, hh, hd], [-hw, hh, -hd], [hw, hh, -hd]],
+    [[-hw, -hh, -hd], [hw, -hh, -hd], [-hw, -hh, hd], [hw, -hh, hd]],
+    [[-hw, hh, hd], [hw, hh, hd], [-hw, -hh, hd], [hw, -hh, hd]],
+    [[hw, hh, -hd], [-hw, hh, -hd], [hw, -hh, -hd], [-hw, -hh, -hd]],
+  ];
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const FACE_SHADE = [0.86, 0.86, 1.0, 0.55, 1.0, 0.74];
+  let base = 0;
+  faceRects.forEach((rect, face) => {
+    if (skipFaces.includes(face)) return;
+    const u1 = rect.x / SKIN_SIZE;
+    const u2 = (rect.x + rect.w) / SKIN_SIZE;
+    const v1 = 1 - (rect.y + rect.h) / textureHeight;
+    const v2 = 1 - rect.y / textureHeight;
+    const uvCoords = [[u1, v2], [u2, v2], [u1, v1], [u2, v1]];
+    const shade = FACE_SHADE[face] ?? 1;
+    corners[face]!.forEach((corner, index) => {
+      positions.push(corner[0], corner[1], corner[2]);
+      uvs.push(uvCoords[index]![0]!, uvCoords[index]![1]!);
+      colors.push(shade, shade, shade);
+    });
+    // 顶面和底面的顶点绕序与其余四面相反，必须单独反向，否则会被单面材质剔除。
+    if (face === 2 || face === 3) {
+      indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+    } else {
+      indices.push(base, base + 2, base + 1, base + 2, base + 3, base + 1);
+    }
+    base += 4;
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+export type Pose = {
+  bob: number;
+  lean: number;
+  roll: number;
+  headX: number;
+  headY: number;
+  headZ: number;
+  armLx: number;
+  armLy: number;
+  armLz: number;
+  armLElbow: number;
+  armLElbowZ: number;
+  armRx: number;
+  armRy: number;
+  armRz: number;
+  armRElbow: number;
+  armRElbowZ: number;
+  legLx: number;
+  legLy: number;
+  legLz: number;
+  legRx: number;
+  legRy: number;
+  legRz: number;
+  legKnee: number;
+  kneeLz: number;
+  kneeRz: number;
+  legSpread: number;
+  breathe: number;
+  itemRot: number;
+  /** undefined = 跟随装备主手；null = 空手；字符串 = 动作临时显示该物品 */
+  itemOverride?: string | null;
+};
+
+const ZERO: Pose = {
+  bob: 0, lean: 0, roll: 0, headX: 0, headY: 0, headZ: 0,
+  armLx: 0, armLy: 0, armLz: 0, armLElbow: 0, armLElbowZ: 0,
+  armRx: 0, armRy: 0, armRz: 0, armRElbow: 0, armRElbowZ: 0,
+  legLx: 0, legLy: 0, legLz: 0, legRx: 0, legRy: 0, legRz: 0, legKnee: 0, kneeLz: 0, kneeRz: 0, legSpread: 0,
+  breathe: 0, itemRot: 0, itemOverride: undefined,
+};
+
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+// 所有表情/姿势动作期间收起主手和副手物品，动作结束自动恢复。
+// 否则钻石镐、盾牌会跟着手臂动作打脸或穿模，看起来像在举镐而不是做动作。
+const EMOTE_HIDES_ITEMS = new Set([
+  'wave', 'yes', 'no', 'cheer', 'clap', 'think', 'point', 'shrug', 'headbang',
+  'weep', 'facepalm', 'dance', 'dab', 'tpose', 'zombie', 'jet', 'exorcist', 'heavy_punch', 'sit', 'sleep',
+  // 抱起/放下/抱持/摸头期间收起镐、盾和方块，避免和宠物、手臂打架。
+  'pickup', 'putdown', 'carry', 'carry_walk', 'pet_head', 'shoulder',
+]);
+
+type Key = { t: number; pose: Partial<Pose> };
+
+const STATES: Record<string, { cycleMs: number; keys: Key[] }> = {
+  ...QUARK_EMOTES,
+  // 走向目标时用的短步态：手臂与对侧腿反向摆，膝盖轻微屈伸。
+  walk: {
+    cycleMs: 560,
+    keys: [
+      { t: 0, pose: { lean: 4, headX: 4, legLx: -22, legRx: 22, armLx: 16, armRx: -16, legKnee: 4, bob: 0 } },
+      { t: 0.25, pose: { lean: 5, headX: 5, legLx: 0, legRx: 0, armLx: 0, armRx: 0, legKnee: 10, bob: -0.7 } },
+      { t: 0.5, pose: { lean: 4, headX: 4, legLx: 22, legRx: -22, armLx: -16, armRx: 16, legKnee: 4, bob: 0 } },
+      { t: 0.75, pose: { lean: 5, headX: 5, legLx: 0, legRx: 0, armLx: 0, armRx: 0, legKnee: 10, bob: -0.7 } },
+      { t: 1, pose: { lean: 4, headX: 4, legLx: -22, legRx: 22, armLx: 16, armRx: -16, legKnee: 4, bob: 0 } },
+    ],
+  },
+  // 8 个工作方块的循环待机动作。正对镜头时把上臂向外展开、肘部折到 110° 以上，
+  // 前臂从肘部斜向上收，双手落在胸口而不是缩在腰侧；道具始终在脸下方可见。
+  // 各状态首尾姿态保持一致，避免循环接缝跳变。
+  work_crafting: {
+    cycleMs: 1150,
+    keys: [
+      { t: 0, pose: { lean: 6, headX: 15, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -4, armLz: 2, armLElbow: -5, armLElbowZ: 0, legKnee: 3, itemRot: 6 } },
+      { t: 0.2, pose: { lean: 9, headX: 18, armRx: -36, armRz: -10, armRElbow: -42, armRElbowZ: 8, armLx: -4, armLz: 2, armLElbow: -5, armLElbowZ: 0, bob: -0.5, itemRot: 18 } },
+      { t: 0.36, pose: { lean: 12, headX: 21, armRx: -33, armRz: -9, armRElbow: -38, armRElbowZ: 7, armLx: -4, armLz: 2, armLElbow: -5, armLElbowZ: 0, bob: -0.9, itemRot: 28, legKnee: 6 } },
+      { t: 0.52, pose: { lean: 7, headX: 16, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -4, armLz: 2, armLElbow: -5, armLElbowZ: 0, bob: 0.1, itemRot: 10, legKnee: 4 } },
+      { t: 0.74, pose: { lean: 5, headX: 13, armRx: -39, armRz: -10, armRElbow: -46, armRElbowZ: 8, armLx: -4, armLz: 2, armLElbow: -5, armLElbowZ: 0, bob: 0.2, itemRot: 4, legKnee: 3 } },
+      { t: 1, pose: { lean: 6, headX: 15, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -4, armLz: 2, armLElbow: -5, armLElbowZ: 0, legKnee: 3, itemRot: 6 } },
+    ],
+  },
+  work_furnace: {
+    cycleMs: 1500,
+    keys: [
+      { t: 0, pose: { lean: 12, headX: 18, legKnee: 10, armRx: -30, armRz: -14, armRElbow: -35, armRElbowZ: 5, armLx: -2, armLz: 2, armLElbow: -4, itemRot: 0 } },
+      { t: 0.2, pose: { lean: 17, headX: 23, legKnee: 14, armRx: -34, armRz: -13, armRElbow: -40, armRElbowZ: 5, armLx: -2, armLz: 2, armLElbow: -4, bob: -0.7, itemRot: 16 } },
+      { t: 0.4, pose: { lean: 10, headX: 16, legKnee: 9, armRx: -28, armRz: -14, armRElbow: -32, armRElbowZ: 5, armLx: -2, armLz: 2, armLElbow: -4, bob: -0.2, itemRot: 4 } },
+      { t: 0.62, pose: { lean: 16, headX: 22, legKnee: 13, armRx: -32, armRz: -14, armRElbow: -38, armRElbowZ: 5, armLx: -2, armLz: 2, armLElbow: -4, bob: -0.5, itemRot: 12 } },
+      { t: 0.82, pose: { lean: 13, headX: 19, legKnee: 11, armRx: -30, armRz: -14, armRElbow: -35, armRElbowZ: 5, armLx: -2, armLz: 2, armLElbow: -4, itemRot: 6 } },
+      { t: 1, pose: { lean: 12, headX: 18, legKnee: 10, armRx: -30, armRz: -14, armRElbow: -35, armRElbowZ: 5, armLx: -2, armLz: 2, armLElbow: -4, itemRot: 0 } },
+    ],
+  },
+  work_anvil: {
+    cycleMs: 1050,
+    keys: [
+      // 右手单手横向抡斧：斧头始终在身体左侧、腰到胸口高度，抬起和砸下都不会横过脸。
+      { t: 0, pose: { lean: 8, headX: 16, armRx: -34, armRz: -10, armRElbow: -22, armRElbowZ: 0, armLx: -5, armLz: 2, armLElbow: -6, legKnee: 5, itemRot: 72 } },
+      { t: 0.16, pose: { lean: 4, headX: 10, armRx: -55, armRz: -8, armRElbow: -30, armRElbowZ: 2, armLx: -5, armLz: 2, armLElbow: -6, bob: 0.3, itemRot: 82 } },
+      { t: 0.3, pose: { lean: 5, headX: 11, armRx: -50, armRz: -8, armRElbow: -28, armRElbowZ: 2, armLx: -5, armLz: 2, armLElbow: -6, bob: 0.2, itemRot: 78 } },
+      { t: 0.46, pose: { lean: 14, headX: 20, armRx: -26, armRz: -11, armRElbow: -16, armRElbowZ: 0, armLx: -5, armLz: 2, armLElbow: -6, bob: -0.8, legKnee: 8, itemRot: 65 } },
+      { t: 0.6, pose: { lean: 11, headX: 17, armRx: -29, armRz: -11, armRElbow: -18, armRElbowZ: 0, armLx: -5, armLz: 2, armLElbow: -6, bob: -0.3, itemRot: 68 } },
+      { t: 0.8, pose: { lean: 9, headX: 16, armRx: -32, armRz: -10, armRElbow: -20, armRElbowZ: 0, armLx: -5, armLz: 2, armLElbow: -6, itemRot: 70 } },
+      { t: 1, pose: { lean: 8, headX: 16, armRx: -34, armRz: -10, armRElbow: -22, armRElbowZ: 0, armLx: -5, armLz: 2, armLElbow: -6, legKnee: 5, itemRot: 72 } },
+    ],
+  },
+  work_enchanting: {
+    cycleMs: 1800,
+    keys: [
+      { t: 0, pose: { headX: 10, lean: 2, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, itemRot: -8 } },
+      { t: 0.22, pose: { headX: 15, lean: 5, armRx: -36, armRz: -10, armRElbow: -42, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, bob: -0.3, itemRot: 4 } },
+      { t: 0.45, pose: { headX: 8, lean: 1, armRx: -40, armRz: -10, armRElbow: -47, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, bob: 0.2, itemRot: -4 } },
+      { t: 0.68, pose: { headX: 16, lean: 6, armRx: -37, armRz: -10, armRElbow: -43, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, bob: -0.4, itemRot: 6 } },
+      { t: 0.88, pose: { headX: 11, lean: 3, armRx: -39, armRz: -10, armRElbow: -46, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, itemRot: -2 } },
+      { t: 1, pose: { headX: 10, lean: 2, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, itemRot: -8 } },
+    ],
+  },
+  work_bookshelf: {
+    cycleMs: 1600,
+    keys: [
+      { t: 0, pose: { headX: 14, headY: -4, lean: 3, armRx: -40, armRz: -10, armRElbow: -48, armRElbowZ: 8, armLx: -16, armLz: 4, armLElbow: -20, armLElbowZ: 6, itemRot: -6 } },
+      { t: 0.26, pose: { headX: 18, headY: -6, lean: 6, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -18, armLz: 4, armLElbow: -22, armLElbowZ: 6, bob: 0.1, itemRot: 8 } },
+      { t: 0.5, pose: { headX: 11, headY: -2, lean: 2, armRx: -41, armRz: -10, armRElbow: -49, armRElbowZ: 8, armLx: -14, armLz: 4, armLElbow: -18, armLElbowZ: 6, bob: -0.1, itemRot: -10 } },
+      { t: 0.74, pose: { headX: 16, headY: -5, lean: 5, armRx: -39, armRz: -10, armRElbow: -46, armRElbowZ: 8, armLx: -17, armLz: 4, armLElbow: -21, armLElbowZ: 6, itemRot: 4 } },
+      { t: 1, pose: { headX: 14, headY: -4, lean: 3, armRx: -40, armRz: -10, armRElbow: -48, armRElbowZ: 8, armLx: -16, armLz: 4, armLElbow: -20, armLElbowZ: 6, itemRot: -6 } },
+    ],
+  },
+  work_brewing: {
+    cycleMs: 1400,
+    keys: [
+      { t: 0, pose: { lean: 2, headX: 12, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, itemRot: -14 } },
+      { t: 0.2, pose: { lean: 3, headX: 15, armRx: -36, armRz: -10, armRElbow: -42, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, bob: 0.2, itemRot: 18 } },
+      { t: 0.42, pose: { lean: 1, headX: 9, armRx: -40, armRz: -10, armRElbow: -47, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, bob: -0.2, itemRot: -20 } },
+      { t: 0.64, pose: { lean: 3, headX: 16, armRx: -37, armRz: -10, armRElbow: -43, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, bob: 0.2, itemRot: 20 } },
+      { t: 0.84, pose: { lean: 2, headX: 13, armRx: -39, armRz: -10, armRElbow: -46, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, itemRot: -6 } },
+      { t: 1, pose: { lean: 2, headX: 12, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, itemRot: -14 } },
+    ],
+  },
+  work_loom: {
+    cycleMs: 900,
+    keys: [
+      // 线团始终举在胸前的右手外侧，左右推收时不会被手臂或裤腿挡住。
+      { t: 0, pose: { lean: 4, headX: 9, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, itemRot: -4 } },
+      { t: 0.22, pose: { lean: 8, headX: 13, armRx: -36, armRz: -10, armRElbow: -42, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, bob: -0.3, itemRot: 22 } },
+      { t: 0.5, pose: { lean: 4, headX: 9, armRx: -40, armRz: -10, armRElbow: -47, armRElbowZ: 8, armLx: -5, armLz: 2, armLElbow: -7, bob: 0.1, itemRot: -6 } },
+      { t: 0.72, pose: { lean: 8, headX: 13, armRx: -36, armRz: -10, armRElbow: -42, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, bob: -0.3, itemRot: -22 } },
+      { t: 1, pose: { lean: 4, headX: 9, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, itemRot: -4 } },
+    ],
+  },
+  work_campfire: {
+    cycleMs: 1500,
+    keys: [
+      { t: 0, pose: { lean: 18, headX: 24, legKnee: 8, legSpread: 4, armRx: -20, armRz: -12, armRElbow: -40, armRElbowZ: 5, armLx: -10, armLz: 2, armLElbow: -12, itemRot: 112 } },
+      { t: 0.24, pose: { lean: 23, headX: 29, legKnee: 11, legSpread: 4, armRx: -24, armRz: -12, armRElbow: -44, armRElbowZ: 5, armLx: -12, armLz: 2, armLElbow: -14, bob: -1.0, itemRot: 128 } },
+      { t: 0.46, pose: { lean: 16, headX: 22, legKnee: 7, legSpread: 4, armRx: -18, armRz: -12, armRElbow: -37, armRElbowZ: 5, armLx: -9, armLz: 2, armLElbow: -11, bob: -0.3, itemRot: 106 } },
+      { t: 0.68, pose: { lean: 21, headX: 27, legKnee: 10, legSpread: 4, armRx: -23, armRz: -12, armRElbow: -43, armRElbowZ: 5, armLx: -11, armLz: 2, armLElbow: -13, bob: -0.8, itemRot: 120 } },
+      { t: 0.86, pose: { lean: 19, headX: 25, legKnee: 8, legSpread: 4, armRx: -21, armRz: -12, armRElbow: -41, armRElbowZ: 5, armLx: -10, armLz: 2, armLElbow: -12, itemRot: 116 } },
+      { t: 1, pose: { lean: 18, headX: 24, legKnee: 8, legSpread: 4, armRx: -20, armRz: -12, armRElbow: -40, armRElbowZ: 5, armLx: -10, armLz: 2, armLElbow: -12, itemRot: 112 } },
+    ],
+  },
+  idle: {
+    cycleMs: 3600,
+    keys: [
+      { t: 0, pose: { bob: 0, breathe: 0, armLz: 2, armRz: -2, armLElbow: -3, armRElbow: -3 } },
+      { t: 0.28, pose: { bob: 0.2, breathe: 1, armLz: 2.8, armRz: -2.8, armLElbow: -4, armRElbow: -4, headX: 1.5 } },
+      { t: 0.55, pose: { bob: 0.45, breathe: 1.35, armLz: 3.2, armRz: -3.2, armLElbow: -4, armRElbow: -4, headX: 3, headY: 1.5 } },
+      { t: 0.8, pose: { bob: 0.1, breathe: 0.4, armLz: 2.2, armRz: -2.2, armLElbow: -3, armRElbow: -3, headX: 0.5 } },
+      { t: 1, pose: { bob: 0, breathe: 0, armLz: 2, armRz: -2, armLElbow: -3, armRElbow: -3 } },
+    ],
+  },
+  // 抱起宠物：弯腰 → 双手前伸 → 合拢到胸前 → 起身。收尾姿态与 carry 对齐。
+  pickup: {
+    cycleMs: 1500,
+    keys: [
+      { t: 0, pose: { lean: 2, headX: 6, armLx: -3, armRx: -3, legKnee: 2, armLz: 2, armRz: -2 } },
+      { t: 0.22, pose: { lean: 14, headX: 18, bob: -1.6, legKnee: 40, armRx: -50, armRz: 10, armRElbow: -18, armLx: -50, armLz: 10, armLElbow: -18 } },
+      { t: 0.46, pose: { lean: 26, headX: 28, bob: -3.4, legKnee: 62, armRx: -66, armRz: 12, armRElbow: -10, armLx: -66, armLz: 12, armLElbow: -10 } },
+      { t: 0.68, pose: { lean: 12, headX: 12, bob: -1.4, legKnee: 32, armRx: -64, armRz: 21, armRElbow: -58, armLx: -64, armLz: 21, armLElbow: -58 } },
+      { t: 0.86, pose: { lean: 4, headX: 5, bob: -0.2, legKnee: 4, armRx: -62, armRz: 19, armRElbow: -52, armLx: -62, armLz: 19, armLElbow: -52 } },
+      { t: 1, pose: { lean: 3, headX: 3, armRx: -62, armRz: 19, armRElbow: -52, armRElbowZ: 6, armLx: -62, armLz: 19, armLElbow: -52, armLElbowZ: 6, legKnee: 2 } },
+    ],
+  },
+  // 放下宠物：弯腰 → 双臂向前展开 → 松手 → 起身。
+  putdown: {
+    cycleMs: 1300,
+    keys: [
+      { t: 0, pose: { lean: 3, headX: 3, armRx: -62, armRz: 19, armRElbow: -52, armLx: -62, armLz: 19, armLElbow: -52, legKnee: 2 } },
+      { t: 0.24, pose: { lean: 16, headX: 16, bob: -1.8, legKnee: 38, armRx: -70, armRz: 20, armRElbow: -30, armLx: -70, armLz: 20, armLElbow: -30 } },
+      { t: 0.5, pose: { lean: 28, headX: 26, bob: -3.6, legKnee: 60, armRx: -76, armRz: -4, armRElbow: -4, armLx: -76, armLz: -4, armLElbow: -4 } },
+      { t: 0.72, pose: { lean: 20, headX: 20, bob: -2.4, legKnee: 44, armRx: -58, armRz: 2, armRElbow: -6, armLx: -58, armLz: 2, armLElbow: -6 } },
+      { t: 1, pose: { lean: 1, headX: 6, armRx: -4, armLx: -3, legKnee: 2 } },
+    ],
+  },
+  // 抱在怀里：双臂环在胸前，轻微呼吸；宠物由前景层单独渲染。
+  carry: {
+    cycleMs: 3200,
+    keys: [
+      { t: 0, pose: { lean: 3, headX: 3, armRx: -18, armRz: 6, armRElbow: -82, armRElbowZ: 8, armLx: -18, armLz: 6, armLElbow: -82, armLElbowZ: 8, legKnee: 2 } },
+      { t: 0.5, pose: { lean: 4, headX: 5, bob: -0.24, armRx: -20, armRz: 7, armRElbow: -85, armRElbowZ: 8, armLx: -20, armLz: 7, armLElbow: -85, armLElbowZ: 8, legKnee: 3 } },
+      { t: 1, pose: { lean: 3, headX: 3, armRx: -18, armRz: 6, armRElbow: -82, armRElbowZ: 8, armLx: -18, armLz: 6, armLElbow: -82, armLElbowZ: 8, legKnee: 2 } },
+    ],
+  },
+  // 抱着走：手臂不摆，只交替迈腿，避免宠物在怀里上下晃。
+  carry_walk: {
+    cycleMs: 560,
+    keys: [
+      { t: 0, pose: { lean: 4, headX: 4, legLx: -20, legRx: 20, legKnee: 4, armRx: -18, armRz: 6, armRElbow: -82, armLx: -18, armLz: 6, armLElbow: -82, bob: 0 } },
+      { t: 0.25, pose: { lean: 5, headX: 5, legLx: 0, legRx: 0, legKnee: 10, armRx: -18, armRz: 6, armRElbow: -82, armLx: -18, armLz: 6, armLElbow: -82, bob: -0.6 } },
+      { t: 0.5, pose: { lean: 4, headX: 4, legLx: 20, legRx: -20, legKnee: 4, armRx: -18, armRz: 6, armRElbow: -82, armLx: -18, armLz: 6, armLElbow: -82, bob: 0 } },
+      { t: 0.75, pose: { lean: 5, headX: 5, legLx: 0, legRx: 0, legKnee: 10, armRx: -18, armRz: 6, armRElbow: -82, armLx: -18, armLz: 6, armLElbow: -82, bob: -0.6 } },
+      { t: 1, pose: { lean: 4, headX: 4, legLx: -20, legRx: 20, legKnee: 4, armRx: -18, armRz: 6, armRElbow: -82, armLx: -18, armLz: 6, armLElbow: -82, bob: 0 } },
+    ],
+  },
+  // 喂食：半蹲、右手把食物递到宠物嘴边；食物仍显示在手里。
+  feed_pet: {
+    cycleMs: 1500,
+    keys: [
+      { t: 0, pose: { lean: 2, headX: 5, armLx: -3, armRx: -4, legKnee: 2 } },
+      { t: 0.2, pose: { lean: 10, headX: 16, bob: -1.2, legKnee: 26, armRx: -46, armRz: 12, armRElbow: -14, armLx: -6, armLz: 2, armLElbow: -6 } },
+      { t: 0.42, pose: { lean: 16, headX: 22, bob: -2.2, legKnee: 40, armRx: -54, armRz: 10, armRElbow: -16, armLx: -6, armLz: 2, armLElbow: -6 } },
+      { t: 0.7, pose: { lean: 14, headX: 20, bob: -2.0, legKnee: 36, armRx: -50, armRz: 11, armRElbow: -14, armLx: -6, armLz: 2, armLElbow: -6 } },
+      { t: 0.88, pose: { lean: 7, headX: 10, bob: -0.8, legKnee: 16, armRx: -30, armRz: 8, armRElbow: -10, armLx: -4, armLz: 2, armLElbow: -5 } },
+      { t: 1, pose: { lean: 2, headX: 5, armLx: -3, armRx: -4, legKnee: 2 } },
+    ],
+  },
+  // 摸头/撸下巴：蹲下，右手伸到宠物头顶来回抚两下。
+  pet_head: {
+    cycleMs: 1600,
+    keys: [
+      { t: 0, pose: { lean: 2, headX: 5, armLx: -3, armRx: -4, legKnee: 2 } },
+      { t: 0.18, pose: { lean: 12, headX: 18, bob: -1.4, legKnee: 30, armRx: -24, armRz: 8, armRElbow: -10, armLx: -6, armLz: 2, armLElbow: -6 } },
+      { t: 0.34, pose: { lean: 18, headX: 24, bob: -2.4, legKnee: 46, armRx: -46, armRz: 10, armRElbow: -30, armLx: -8, armLz: 2, armLElbow: -8 } },
+      { t: 0.5, pose: { lean: 17, headX: 23, bob: -2.3, legKnee: 44, armRx: -42, armRz: 10, armRElbow: -24, armLx: -8, armLz: 2, armLElbow: -8 } },
+      { t: 0.66, pose: { lean: 18, headX: 24, bob: -2.4, legKnee: 46, armRx: -46, armRz: 10, armRElbow: -30, armLx: -8, armLz: 2, armLElbow: -8 } },
+      { t: 0.8, pose: { lean: 10, headX: 16, bob: -1.2, legKnee: 26, armRx: -28, armRz: 7, armRElbow: -12, armLx: -5, armLz: 2, armLElbow: -5 } },
+      { t: 1, pose: { lean: 2, headX: 5, armLx: -3, armRx: -4, legKnee: 2 } },
+    ],
+  },
+  // 猫坐在肩上：站直，手自然下垂，只留呼吸和轻微侧头。
+  shoulder: {
+    cycleMs: 3200,
+    keys: [
+      { t: 0, pose: { lean: 1, headX: 2, headY: 22, armLx: -3, armRx: -4, legKnee: 2 } },
+      { t: 0.5, pose: { lean: 2, headX: 3, headY: 26, bob: -0.2, armLx: -4, armRx: -5, legKnee: 3 } },
+      { t: 1, pose: { lean: 1, headX: 2, headY: 22, armLx: -3, armRx: -4, legKnee: 2 } },
+    ],
+  },
+  blink: { cycleMs: 460, keys: [{ t: 0, pose: {} }, { t: 1, pose: {} }] },
+  drag: {
+    cycleMs: 900,
+    keys: [
+      { t: 0, pose: { bob: -1.2, lean: -5, roll: -2, armLz: -16, armRz: 18, armLElbow: -4, armRElbow: -4, legLx: -6, legRx: 6, legLz: 7, legRz: 5, legKnee: 10, legSpread: 2, headX: -4, headY: 4 } },
+      { t: 0.33, pose: { bob: 0.1, lean: -2, roll: 1, armLz: -22, armRz: 24, armLElbow: -8, armRElbow: -8, legLx: 5, legRx: -4, legLz: -5, legRz: -7, legKnee: 16, legSpread: 3, headX: 2, headY: -3 } },
+      { t: 0.66, pose: { bob: -1.4, lean: -6, roll: 2, armLz: -12, armRz: 14, armLElbow: -2, armRElbow: -2, legLx: -3, legRx: 4, legLz: 5, legRz: 3, legKnee: 8, legSpread: 2, headX: -6, headY: 2 } },
+      { t: 1, pose: { bob: -1.2, lean: -5, roll: -2, armLz: -16, armRz: 18, armLElbow: -4, armRElbow: -4, legLx: -6, legRx: 6, legLz: 7, legRz: 5, legKnee: 10, legSpread: 2, headX: -4, headY: 4 } },
+    ],
+  },
+  happy: {
+    cycleMs: 1200,
+    keys: [
+      { t: 0, pose: {} },
+      { t: 0.16, pose: { bob: -1.4, armLz: 8, armRz: 35, armLElbow: -4, armRElbow: -8, legRz: 5, breathe: -1 } },
+      { t: 0.42, pose: { bob: 2.6, armLz: 8, armRz: 100, armLElbow: -4, armRElbow: -12, legRz: 15, headX: -7, breathe: 2 } },
+      { t: 0.62, pose: { bob: 2.2, armLz: 6, armRz: 110, armLElbow: -4, armRElbow: -6, legRz: 11, headX: -5, headY: 4 } },
+      { t: 0.82, pose: { bob: 0.2, armLz: 4, armRz: 40, armLElbow: -3, armRElbow: -4, legRz: 3 } },
+      { t: 1, pose: {} },
+    ],
+  },
+  notify: {
+    cycleMs: 1500,
+    keys: [
+      { t: 0, pose: {} },
+      { t: 0.16, pose: { bob: 0.5, armRz: -125, armRx: -18, armRElbow: -28, headX: -6, headY: -8 } },
+      { t: 0.3, pose: { bob: 0.7, armRz: -88, armRx: -12, armRElbow: -18, headX: -4, headY: -4 } },
+      { t: 0.45, pose: { bob: 0.6, armRz: -132, armRx: -22, armRElbow: -32, headX: -7, headY: -10 } },
+      { t: 0.62, pose: { bob: 0.5, armRz: -92, armRx: -14, armRElbow: -20, headX: -5, headY: -4 } },
+      { t: 0.84, pose: { bob: 0.1, armRz: -36, armRElbow: -8, headY: -1 } },
+      { t: 1, pose: {} },
+    ],
+  },
+  peek: {
+    cycleMs: 1500,
+    keys: [
+      { t: 0, pose: {} },
+      { t: 0.28, pose: { headY: 16, headX: 2, lean: 6, armLz: 22, bob: -0.2 } },
+      { t: 0.52, pose: { headY: 21, headX: 3, lean: 8, armLz: 24, bob: -0.1 } },
+      { t: 0.72, pose: { headY: 12, headX: 1, lean: 4, armLz: 12 } },
+      { t: 0.88, pose: { headY: 4, lean: 1, armLz: 4 } },
+      { t: 1, pose: {} },
+    ],
+  },
+  mine: {
+    cycleMs: 1400,
+    keys: [
+      { t: 0, pose: { lean: 4, headX: 6, armRx: -24, armRz: 60, armRElbow: -18, armLx: 8, armLElbow: -10, itemRot: 0 } },
+      { t: 0.16, pose: { lean: -7, headX: -7, armRx: -14, armRz: 94, armRElbow: -50, armLx: 13, armLElbow: -16, bob: -0.4, itemRot: 34 } },
+      { t: 0.3, pose: { lean: -9, headX: -9, armRx: -8, armRz: 102, armRElbow: -62, armLx: 9, armLElbow: -13, bob: -0.2, itemRot: 48 } },
+      { t: 0.46, pose: { lean: 12, headX: 12, armRx: -30, armRz: 56, armRElbow: -14, armLx: 4, armLElbow: -6, bob: 0.5, itemRot: 80 } },
+      { t: 0.6, pose: { lean: 10, headX: 10, armRx: -26, armRz: 58, armRElbow: -22, armLx: 6, armLElbow: -10, bob: 0.3, itemRot: 58 } },
+      { t: 0.78, pose: { lean: 6, headX: 5, armRx: -24, armRz: 60, armRElbow: -26, armLx: 10, armLElbow: -14, bob: -0.2, itemRot: 26 } },
+      { t: 0.92, pose: { lean: 4, headX: 6, armRx: -24, armRz: 56, armRElbow: -18, armLx: 8, armLElbow: -10, itemRot: 0 } },
+      { t: 1, pose: { lean: 4, headX: 6, armRx: -24, armRz: 56, armRElbow: -18, armLx: 8, armLElbow: -10, itemRot: 0 } },
+    ],
+  },
+  place: {
+    cycleMs: 1320,
+    keys: [
+      { t: 0, pose: { armRx: -70, armRz: -10, armRElbow: -30, lean: 2, headX: 4 } },
+      { t: 0.2, pose: { armRx: -42, armRz: -8, armRElbow: -16, lean: 6, headX: 8, bob: 0.2 } },
+      { t: 0.44, pose: { armRx: -16, armRz: -4, armRElbow: -5, lean: 14, headX: 16, bob: -0.4 } },
+      { t: 0.58, pose: { armRx: -4, armRz: -2, armRElbow: -2, lean: 18, headX: 18, bob: -0.8 } },
+      { t: 0.68, pose: { armRx: -8, armRz: -3, armRElbow: -4, lean: 16, headX: 16, bob: -0.6, itemOverride: null } },
+      { t: 0.84, pose: { armRx: -26, armRz: -8, armRElbow: -15, lean: 6, headX: 8, itemOverride: null } },
+      { t: 1, pose: {} },
+    ],
+  },
+  eat: {
+    cycleMs: 1400,
+    keys: [
+      { t: 0, pose: { armRx: -42, armRz: 6, armRElbow: -24 } },
+      { t: 0.16, pose: { armRx: -54, armRz: 8, armRElbow: -30, headX: 3 } },
+      { t: 0.34, pose: { armRx: -60, armRz: 10, armRElbow: -36, headX: 6, bob: 0.1 } },
+      { t: 0.5, pose: { armRx: -62, armRz: 10, armRElbow: -38, headX: 7, bob: 0.15 } },
+      { t: 0.66, pose: { armRx: -60, armRz: 10, armRElbow: -36, headX: 5, bob: 0.1 } },
+      { t: 0.84, pose: { armRx: -40, armRz: 5, armRElbow: -20, headX: 2 } },
+      { t: 1, pose: { armRx: 0, armRz: 0, armRElbow: 0, headX: 0, bob: 0 } },
+    ],
+  },
+  drink: {
+    cycleMs: 1600,
+    keys: [
+      { t: 0, pose: { armRx: -55, armRz: 10, armRElbow: -30 } },
+      { t: 0.2, pose: { armRx: -78, armRz: 14, armRElbow: -44, headX: -5 } },
+      { t: 0.45, pose: { armRx: -84, armRz: 15, armRElbow: -48, headX: -10, bob: 0.1 } },
+      { t: 0.62, pose: { armRx: -82, armRz: 15, armRElbow: -46, headX: -12, bob: 0.15 } },
+      { t: 0.82, pose: { armRx: -50, armRz: 8, armRElbow: -24, headX: -3 } },
+      { t: 1, pose: {} },
+    ],
+  },
+  hurt: {
+    cycleMs: 900,
+    keys: [
+      { t: 0, pose: {} },
+      { t: 0.12, pose: { lean: -16, roll: -6, headX: -14, armLz: 42, armRz: -22, armLElbow: -30, armRElbow: -12, legLx: -8, legRz: -5 } },
+      { t: 0.3, pose: { lean: -10, roll: -3, headX: -9, armLz: 24, armRz: -12, armLElbow: -18, armRElbow: -6, legLx: -4 } },
+      { t: 0.62, pose: { lean: -2, roll: 0, headX: -1, armLz: 8, armRz: -3 } },
+      { t: 1, pose: {} },
+    ],
+  },
+  die: {
+    cycleMs: 1800,
+    keys: [
+      { t: 0, pose: {} },
+      { t: 0.2, pose: { lean: -18, roll: -14, headX: -18, armLz: 75, armRz: -40, legLx: -6 } },
+      { t: 0.55, pose: { lean: -8, roll: -82, headX: -22, armLz: 100, armRz: -55, legLx: -3, bob: -4 } },
+      { t: 0.82, pose: { lean: -4, roll: -90, headX: -20, armLz: 95, armRz: -48, legLx: -2, bob: -5.5 } },
+      { t: 1, pose: { lean: -4, roll: -90, headX: -20, armLz: 95, armRz: -48, legLx: -2, bob: -5.5 } },
+    ],
+  },
+  respawn: {
+    cycleMs: 900,
+    keys: [
+      { t: 0, pose: { roll: -90, lean: -4, headX: -20, armLz: 95, armRz: -48, legLx: -2, bob: -5.5 } },
+      { t: 0.45, pose: { roll: -20, lean: -10, headX: -12, armLz: 30, armRz: -16, legLx: 4, bob: -1.5 } },
+      { t: 0.75, pose: { roll: 4, lean: 2, headX: 2, armLz: 6, armRz: -3 } },
+      { t: 1, pose: {} },
+    ],
+  },
+  sleep: {
+    cycleMs: 5200,
+    keys: [
+      // 正 88° 让头顶朝向床的白色枕头一侧，脚落在红色床尾；
+      // 负角度会把头压到红被上，和原版床的头尾方向相反。
+      { t: 0, pose: { roll: 88, lean: -2, headX: -12, armLz: 22, armRz: -10, armLElbow: -10, armRElbow: -6, legLx: 3, bob: -5 } },
+      { t: 0.5, pose: { roll: 90, lean: -2, headX: -13, armLz: 24, armRz: -11, armLElbow: -12, armRElbow: -7, legLx: 4, bob: -5.6, breathe: 1.2 } },
+      { t: 1, pose: { roll: 88, lean: -2, headX: -12, armLz: 22, armRz: -10, armLElbow: -10, armRElbow: -6, legLx: 3, bob: -5 } },
+    ],
+  },
+  wake: {
+    cycleMs: 1200,
+    keys: [
+      { t: 0, pose: { roll: 88, headX: -12, armLz: 22, armRz: -10, legLx: 3, bob: -5 } },
+      { t: 0.3, pose: { roll: 55, headX: -6, armLz: 18, armRz: -8, legLx: 2, bob: -3 } },
+      { t: 0.58, pose: { roll: 12, headX: 4, armLz: 26, armLElbow: -20, armRz: -12, bob: -0.5 } },
+      { t: 0.8, pose: { roll: 0, headX: 0, armLz: 12, armLElbow: -6, armRz: -4, breathe: 1 } },
+      { t: 1, pose: {} },
+    ],
+  },
+  ignite: {
+    cycleMs: 1200,
+    keys: [
+      { t: 0, pose: { armRx: -20, armRz: -5, armRElbow: -12 } },
+      { t: 0.2, pose: { armRx: -58, armRz: 10, armRElbow: -28, lean: 4 } },
+      { t: 0.42, pose: { armRx: -78, armRz: 14, armRElbow: -40, lean: 14, headX: 10 } },
+      { t: 0.58, pose: { armRx: -70, armRz: 12, armRElbow: -34, lean: 8, headX: 6 } },
+      { t: 0.78, pose: { armRx: -28, armRz: 4, armRElbow: -16, lean: 2 } },
+      { t: 1, pose: {} },
+    ],
+  },
+  swim: {
+    cycleMs: 1400,
+    keys: [
+      { t: 0, pose: { lean: 28, headX: 6, armLx: 20, armRx: 20, armLz: 18, armRz: -18, legLx: 12 } },
+      { t: 0.33, pose: { lean: 30, armLx: 6, armRx: 34, armLz: 12, armRz: -26, legLx: -8 } },
+      { t: 0.66, pose: { lean: 28, armLx: 34, armRx: 6, armLz: 26, armRz: -12, legLx: 12 } },
+      { t: 1, pose: { lean: 28, headX: 6, armLx: 20, armRx: 20, armLz: 18, armRz: -18, legLx: 12 } },
+    ],
+  },
+  wave: {
+    cycleMs: 1500,
+    keys: [
+      { t: 0, pose: { armRz: -18, armRx: -6, armRElbow: -4 } },
+      { t: 0.18, pose: { armRz: 96, armRx: -6, armRElbow: -6, headY: -5, bob: 0.3 } },
+      { t: 0.35, pose: { armRz: 112, armRx: -6, armRElbow: -10, headY: 4, bob: 0.5 } },
+      { t: 0.52, pose: { armRz: 98, armRx: -6, armRElbow: -6, headY: -3, bob: 0.2 } },
+      { t: 0.69, pose: { armRz: 112, armRx: -6, armRElbow: -10, headY: 4, bob: 0.5 } },
+      { t: 0.86, pose: { armRz: 70, armRx: -6, armRElbow: -4, headY: 0 } },
+      { t: 1, pose: { armRz: -18, armRx: -6, armRElbow: -4 } },
+    ],
+  },
+  sit: {
+    cycleMs: 8000,
+    keys: [
+      { t: 0, pose: {} },
+      { t: 0.14, pose: { bob: -9.8, lean: 5, legLx: -14, legRx: -14, legSpread: 71, legLz: -3, legRz: 3, legKnee: -168, kneeLz: 13, kneeRz: -13, armLx: -22, armRx: -22, armLz: -28, armRz: 28, armLElbow: -30, armRElbow: -30, headX: 4 } },
+      { t: 0.38, pose: { bob: -10.6, lean: 6, legLx: -14, legRx: -6, legSpread: 75, legKnee: -170, kneeLz: 15, kneeRz: -15, armLx: -24, armRx: -24, armLz: -30, armRz: 30, armLElbow: -34, armRElbow: -34, headX: 5 } },
+      { t: 0.72, pose: { bob: -10.6, lean: 6, legLx: -14, legRx: -6, legSpread: 75, legKnee: -170, kneeLz: 15, kneeRz: -15, armLx: -24, armRx: -24, armLz: -30, armRz: 30, armLElbow: -34, armRElbow: -34, headX: 4, breathe: 1.2 } },
+      { t: 0.9, pose: { bob: -10.2, lean: 5, legLx: -14, legRx: -10, legSpread: 73, legKnee: -169, kneeLz: 14, kneeRz: -14, armLx: -23, armRx: -23, armLz: -29, armRz: 29, armLElbow: -32, armRElbow: -32, headX: 3 } },
+      { t: 1, pose: {} },
+    ],
+  },
+  // 坐在窗口上沿：和盘腿坐姿同一套动作，只是脚底贴在别人窗口的顶边上。
+  // 坐在窗口上沿：屁股压在这条沿上，大腿朝镜头前伸、膝盖弯曲，小腿垂到窗口外面。
+  // 一直坐着，所以整圈都保持同一个姿态，只在呼吸幅度上起伏，不能在中途回到站姿。
+  sit_edge: {
+    cycleMs: 8000,
+    keys: [
+      { t: 0, pose: { bob: 0, lean: 4, legLx: -72, legRx: -72, legKnee: 78, legSpread: 3, kneeLz: 6, kneeRz: -6, armLx: -16, armRx: -16, armLz: -8, armRz: 8, armLElbow: -20, armRElbow: -20, headX: 3 } },
+      { t: 0.5, pose: { bob: -0.6, lean: 5, legLx: -70, legRx: -72, legKnee: 80, legSpread: 3, kneeLz: 6, kneeRz: -6, armLx: -17, armRx: -17, armLz: -8, armRz: 8, armLElbow: -21, armRElbow: -21, headX: 3, breathe: 1.2 } },
+      { t: 1, pose: { bob: 0, lean: 4, legLx: -72, legRx: -72, legKnee: 78, legSpread: 3, kneeLz: 6, kneeRz: -6, armLx: -16, armRx: -16, armLz: -8, armRz: 8, armLElbow: -20, armRElbow: -20, headX: 3 } },
+    ],
+  },
+  // 从窗口上沿掉下去：双腿分开找落点，两臂向外张开保持平衡。
+  fall: {
+    cycleMs: 620,
+    keys: [
+      { t: 0, pose: { lean: 5, headX: 6, armLx: -26, armLz: -46, armRx: -26, armRz: 46, armLElbow: -14, armRElbow: -14, legLx: -8, legRx: 8, legKnee: 12 } },
+      { t: 0.5, pose: { lean: 2, headX: 3, bob: -0.8, armLx: -32, armLz: -58, armRx: -32, armRz: 58, armLElbow: -18, armRElbow: -18, legLx: 8, legRx: -8, legKnee: 18 } },
+      { t: 1, pose: { lean: 5, headX: 6, armLx: -26, armLz: -46, armRx: -26, armRz: 46, armLElbow: -14, armRElbow: -14, legLx: -8, legRx: 8, legKnee: 12 } },
+    ],
+  },
+  // 落地缓冲：屈膝、身体前倾，再一口气站直。
+  land: {
+    cycleMs: 420,
+    keys: [
+      { t: 0, pose: { bob: -6.2, lean: 16, headX: 12, legKnee: 66, legSpread: 24, armLx: -32, armLz: -20, armRx: -32, armRz: 20, armLElbow: -18, armRElbow: -18 } },
+      { t: 0.55, pose: { bob: -3.6, lean: 9, headX: 7, legKnee: 38, legSpread: 14, armLx: -18, armLz: -12, armRx: -18, armRz: 12, armLElbow: -8, armRElbow: -8 } },
+      { t: 1, pose: { bob: -0.3, lean: 2, headX: 2, legKnee: 4 } },
+    ],
+  },
+  heavy_punch: {
+    cycleMs: 1500,
+    keys: [
+      { t: 0, pose: { armLx: -6, armRx: -8, armLElbow: -6, armRElbow: -8 } },
+      // 蓄力：右拳收到胸前，左臂抬起护住面部，身体后仰、屈膝下沉。
+      { t: 0.18, pose: { lean: -9, headX: -6, roll: 3, armLx: -30, armLz: 28, armLElbow: -68, armRz: -28, armRx: 10, armRElbow: -95, bob: -0.8, legKnee: 8 } },
+      { t: 0.4, pose: { lean: -14, headX: -8, roll: 4, armLx: -33, armLz: 30, armLElbow: -74, armRz: -38, armRx: 16, armRElbow: -108, bob: -1.2, legKnee: 12, legRz: -8 } },
+      // 重击：右拳向身体右前方横抡出去，左臂继续护脸；不再把双臂举过头顶。
+      { t: 0.55, pose: { lean: 20, headX: 12, roll: -5, armLx: -35, armLz: 20, armLElbow: -72, armRz: 82, armRx: -18, armRElbow: -8, bob: 1.1, legKnee: 6, legRz: 8 } },
+      { t: 0.7, pose: { lean: 13, headX: 8, roll: -3, armLx: -24, armLz: 14, armLElbow: -48, armRz: 58, armRx: -28, armRElbow: -20, bob: 0.4, legKnee: 4, legRz: 4 } },
+      { t: 0.86, pose: { lean: 4, headX: 2, roll: -1, armLx: -10, armLz: 6, armLElbow: -18, armRz: 18, armRx: -16, armRElbow: -16, bob: 0.1 } },
+      { t: 1, pose: { armLx: -6, armRx: -8, armLElbow: -6, armRElbow: -8 } },
+    ],
+  },
+};
+
+function poseAt(stateId: string, cycleProgress: number): Pose {
+  const definition = STATES[stateId] ?? STATES.idle!;
+  const keys = definition.keys;
+  let from = keys[0]!;
+  let to = keys[keys.length - 1]!;
+  for (let index = 0; index < keys.length - 1; index += 1) {
+    if (cycleProgress >= keys[index]!.t && cycleProgress <= keys[index + 1]!.t) {
+      from = keys[index]!;
+      to = keys[index + 1]!;
+      break;
+    }
+  }
+  const span = to.t - from.t || 1;
+  const local = smooth(Math.max(0, Math.min(1, (cycleProgress - from.t) / span)));
+  const pose: Pose = { ...ZERO };
+  for (const key of ['bob', 'lean', 'roll', 'headX', 'headY', 'headZ', 'armLx', 'armLy', 'armLz', 'armLElbow', 'armLElbowZ', 'armRx', 'armRy', 'armRz', 'armRElbow', 'armRElbowZ', 'legLx', 'legLy', 'legLz', 'legRx', 'legRy', 'legRz', 'legKnee', 'kneeLz', 'kneeRz', 'legSpread', 'breathe', 'itemRot'] as const) {
+    pose[key] = lerp(from.pose[key] ?? 0, to.pose[key] ?? 0, local);
+  }
+  pose.itemOverride = Object.prototype.hasOwnProperty.call(to.pose, 'itemOverride')
+    ? to.pose.itemOverride
+    : from.pose.itemOverride;
+  return pose;
+}
+
+function blendPose(from: Pose, to: Pose, t: number): Pose {
+  const result: Pose = { ...ZERO };
+  for (const key of ['bob', 'lean', 'roll', 'headX', 'headY', 'headZ', 'armLx', 'armLy', 'armLz', 'armLElbow', 'armLElbowZ', 'armRx', 'armRy', 'armRz', 'armRElbow', 'armRElbowZ', 'legLx', 'legLy', 'legLz', 'legRx', 'legRy', 'legRz', 'legKnee', 'kneeLz', 'kneeRz', 'legSpread', 'breathe', 'itemRot'] as const) {
+    result[key] = lerp(from[key], to[key], t);
+  }
+  result.itemOverride = t >= 0.55 ? to.itemOverride : from.itemOverride;
+  return result;
+}
+
+const textureCache = new Map<string, THREE.Texture>();
+
+function textureFor(url: string | undefined): THREE.Texture | null {
+  if (!url) return null;
+  const cached = textureCache.get(url);
+  if (cached) return cached;
+  const texture = new THREE.TextureLoader().load(url);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  textureCache.set(url, texture);
+  return texture;
+}
+
+function itemTexture(id: string | null | undefined): THREE.Texture | null {
+  if (!id) return null;
+  const def = ITEM_CATALOG[id];
+  if (!def) return null;
+  const texture = `${def.texture}.png`;
+  return textureFor(MC_ITEM_TEXTURES[texture] ?? MC_BLOCK_TEXTURES[texture] ?? MC_SKINS[texture]);
+}
+
+function blockTexture(id: string | null | undefined, face: 'top' | 'side' | 'bottom'): THREE.Texture | null {
+  if (!id) return null;
+  const def = BLOCK_DEFS.find((entry) => entry.id === id);
+  if (!def) return itemTexture(id);
+  const path = face === 'top' ? def.top : face === 'bottom' ? def.bottom : def.side;
+  return textureFor(MC_BLOCK_TEXTURES[`${path}.png`]);
+}
+
+function armorTexture(layer: string, layerNumber: 1 | 2): THREE.Texture | null {
+  return textureFor(MC_SKINS[`models/armor/${layer}_layer_${layerNumber}.png`]);
+}
+
+// 原版非方块物品不是一张永远正对镜头的贴纸：它有一层很薄的体素厚度。
+// 这里按原版像素轮廓挤出真实几何，正面/背面保留原贴图，侧面用相邻像素颜色，
+// 手持或挥动时会像原版物品模型一样出现遮挡和厚度。
+function buildItemVoxelGeometry(
+  image: HTMLImageElement | HTMLCanvasElement,
+  itemSize: number,
+  gripBottom = false,
+): THREE.BufferGeometry | null {
+  const width = 'naturalWidth' in image ? (image.naturalWidth || image.width) : image.width;
+  const height = 'naturalHeight' in image ? (image.naturalHeight || image.height) : image.height;
+  if (!width || !height) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.imageSmoothingEnabled = false;
+  context.drawImage(image, 0, 0, width, height);
+  let pixels: Uint8ClampedArray;
+  try {
+    pixels = context.getImageData(0, 0, width, height).data;
+  } catch {
+    return null;
+  }
+  const pixel = itemSize / Math.max(width, height);
+  const depth = Math.max(0.55, Math.min(1.6, pixel * 2.2));
+  const halfWidth = width * pixel / 2;
+  const halfHeight = height * pixel / 2;
+  let bottomPixelY = 0;
+  let bottomPixelX = Math.floor(width / 2);
+  let hasBottomPixel = false;
+  const alphaAt = (x: number, y: number): number => {
+    if (x < 0 || y < 0 || x >= width || y >= height) return 0;
+    return pixels[(y * width + x) * 4 + 3] ?? 0;
+  };
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  let vertex = 0;
+  const pushQuad = (
+    points: Array<[number, number, number]>,
+    coords: Array<[number, number]>,
+    color: [number, number, number],
+  ): void => {
+    points.forEach((point, index) => {
+      positions.push(point[0], point[1], point[2]);
+      uvs.push(coords[index]![0]!, coords[index]![1]!);
+      colors.push(color[0], color[1], color[2]);
+    });
+    indices.push(vertex, vertex + 2, vertex + 1, vertex + 1, vertex + 2, vertex + 3);
+    vertex += 4;
+  };
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (alphaAt(x, y) < 24) continue;
+      if (!hasBottomPixel || y > bottomPixelY) {
+        hasBottomPixel = true;
+        bottomPixelY = y;
+        bottomPixelX = x;
+      }
+      const u0 = x / width;
+      const u1 = (x + 1) / width;
+      const v0 = 1 - y / height;
+      const v1 = 1 - (y + 1) / height;
+      const x0 = x * pixel - halfWidth;
+      const x1 = x0 + pixel;
+      const y1 = halfHeight - y * pixel;
+      const y0 = y1 - pixel;
+      const z0 = -depth / 2;
+      const z1 = depth / 2;
+      const index = (y * width + x) * 4;
+      const shade = [pixels[index]! / 255, pixels[index + 1]! / 255, pixels[index + 2]! / 255] as [number, number, number];
+      const faceUv: Array<[number, number]> = [[u0, v0], [u1, v0], [u0, v1], [u1, v1]];
+      // 正面朝镜头，背面反向；正面和背面都使用原版像素的 UV。
+      pushQuad([[x0, y1, z1], [x1, y1, z1], [x0, y0, z1], [x1, y0, z1]], faceUv, [1, 1, 1]);
+      pushQuad([[x0, y1, z0], [x0, y0, z0], [x1, y1, z0], [x1, y0, z0]], [[u0, v0], [u0, v1], [u1, v0], [u1, v1]], [1, 1, 1]);
+      // 只给轮廓外沿生成侧面，内部相邻像素不产生多余面，网格更轻也更干净。
+      const sideUv: Array<[number, number]> = [[u0, v0], [u0, v0], [u0, v0], [u0, v0]];
+      if (alphaAt(x, y - 1) < 24) {
+        pushQuad([[x0, y1, z0], [x1, y1, z0], [x0, y1, z1], [x1, y1, z1]], sideUv, [shade[0] * 1.05, shade[1] * 1.05, shade[2] * 1.05]);
+      }
+      if (alphaAt(x, y + 1) < 24) {
+        pushQuad([[x0, y0, z0], [x0, y0, z1], [x1, y0, z0], [x1, y0, z1]], sideUv, [shade[0] * 0.55, shade[1] * 0.55, shade[2] * 0.55]);
+      }
+      if (alphaAt(x - 1, y) < 24) {
+        pushQuad([[x0, y1, z0], [x0, y0, z0], [x0, y1, z1], [x0, y0, z1]], sideUv, [shade[0] * 0.82, shade[1] * 0.82, shade[2] * 0.82]);
+      }
+      if (alphaAt(x + 1, y) < 24) {
+        pushQuad([[x1, y1, z0], [x1, y1, z1], [x1, y0, z0], [x1, y0, z1]], sideUv, [shade[0] * 0.68, shade[1] * 0.68, shade[2] * 0.68]);
+      }
+    }
+  }
+  if (indices.length === 0) return null;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  if (gripBottom && hasBottomPixel) {
+    const gripX = bottomPixelX * pixel - halfWidth + pixel / 2;
+    const gripY = halfHeight - bottomPixelY * pixel - pixel / 2;
+    geometry.translate(-gripX, -gripY, 0);
+  }
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+function itemSizeFor(id: string): number {
+  const def = ITEM_CATALOG[id];
+  if (def?.shield) return 10.8;
+  if (def?.kind === 'tool' || def?.kind === 'weapon') return 13.6;
+  return 8.2;
+}
+
+function croppedTexture(image: HTMLImageElement, x: number, y: number, width: number, height: number): THREE.Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (context) {
+    context.imageSmoothingEnabled = false;
+    context.drawImage(image, x, y, width, height, 0, 0, width, height);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const itemGeometryCache = new Map<string, THREE.BufferGeometry>();
+const itemGeometryLoading = new Set<string>();
+
+
+function itemKind(id: string | null | undefined): ItemDef['kind'] | 'none' {
+  return id ? ITEM_CATALOG[id]?.kind ?? 'misc' : 'none';
+}
+
+export class PetModel {
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  /** 前景宠物挂点：被抱起的猫狗和史蒂夫共用同一个 3D 场景，深度排序才正确。 */
+  readonly companionRoot = new THREE.Group();
+  private readonly foregroundPet = new ForegroundPet(this.companionRoot);
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly skinTexture: THREE.Texture;
+  private readonly skinMaterial: THREE.MeshBasicMaterial;
+  private sleepSkinTexture: THREE.Texture | null = null;
+  private skinSleeping = false;
+  private readonly bodyGroup = new THREE.Group();
+  private readonly headPivot = new THREE.Group();
+  private readonly armLeftPivot = new THREE.Group();
+  private readonly armRightPivot = new THREE.Group();
+  private readonly elbowLeftPivot = new THREE.Group();
+  private readonly elbowRightPivot = new THREE.Group();
+  private readonly legLeftPivot = new THREE.Group();
+  private readonly legRightPivot = new THREE.Group();
+  private readonly kneeLeftPivot = new THREE.Group();
+  private readonly kneeRightPivot = new THREE.Group();
+  private readonly sitChair = new THREE.Group();
+  private readonly legSeam: THREE.Mesh;
+  private readonly itemAnchor = new THREE.Group();
+  private readonly offhandAnchor = new THREE.Group();
+  private readonly eyelids = new THREE.Group();
+
+  private readonly cardMaterial: THREE.MeshBasicMaterial;
+  private debugPoseOverride: Pose | null = null;
+  private steveRefsCache: SteveRigRefs | undefined;
+  private readonly cardMesh: THREE.Mesh;
+  private readonly cardGroup = new THREE.Group();
+  private readonly blockGroup = new THREE.Group();
+  private readonly doorGroup = new THREE.Group();
+  private readonly doorFaces: THREE.Mesh[] = [];
+  private readonly blockMaterials: THREE.MeshBasicMaterial[] = [];
+  private readonly offhandMaterial: THREE.MeshBasicMaterial;
+  private readonly offhandMesh: THREE.Mesh;
+  private readonly offhandBlockGroup = new THREE.Group();
+  private readonly offhandBlockMaterials: THREE.MeshBasicMaterial[] = [];
+  private readonly itemPlaceholderGeometry = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+  private readonly shieldBackMain: THREE.Mesh;
+  private readonly shieldBackOffhand: THREE.Mesh;
+  private readonly shieldGroupMain = new THREE.Group();
+  private readonly shieldGroupOffhand = new THREE.Group();
+  private readonly shieldPlateMain: THREE.Mesh;
+  private readonly shieldPlateBackMain: THREE.Mesh;
+  private readonly shieldPlateOffhand: THREE.Mesh;
+  private readonly shieldPlateBackOffhand: THREE.Mesh;
+  private shieldTextureLoading = false;
+
+  private readonly armorMeshes: Record<'head' | 'chest' | 'legs' | 'feet', THREE.Mesh[]> = {
+    head: [], chest: [], legs: [], feet: [],
+  };
+  private readonly armorMaterials: Record<'head' | 'chest' | 'legs' | 'feet', THREE.MeshBasicMaterial[]> = {
+    head: [], chest: [], legs: [], feet: [],
+  };
+
+  private heldItemId: string | null = null;
+  private offhandItemId: string | null = null;
+  private actionItemId: string | null = null;
+  private renderedItemKey = '__unset__';
+  private renderedOffhandKey = '__unset__';
+  private armorKey = '';
+  private stateId = 'idle';
+  private stateStartedAt = 0;
+  private cycleMs = 3600;
+  private blinkUntil = 0;
+  private renderedPose: Pose = { ...ZERO };
+  private transitionFrom: Pose | null = null;
+  private transitionStartedAt = 0;
+
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({
+      canvas, alpha: true, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true,
+    });
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    this.camera = new THREE.PerspectiveCamera(30, 1, 1, 500);
+    this.camera.position.set(0, 20.5, 92);
+    this.camera.lookAt(0, 18, 0);
+
+    this.skinTexture = textureFor(MC_SKINS['entity/player/wide/steve.png'])!;
+    this.skinMaterial = new THREE.MeshBasicMaterial({ map: this.skinTexture, vertexColors: true });
+    const skinMaterial = this.skinMaterial;
+    const make = (w: number, h: number, d: number, uv: Record<string, Rect>) => new THREE.Mesh(skinBox(w, h, d, uv), skinMaterial);
+
+    const body = make(8, 12, 4, BODY);
+    body.position.y = 6;
+    this.bodyGroup.position.y = 12;
+    this.bodyGroup.add(body);
+
+    this.headPivot.position.y = 12;
+    const head = make(8, 8, 8, HEAD);
+    head.position.y = 4;
+    this.headPivot.add(head);
+    const eyelidMaterial = new THREE.MeshBasicMaterial({ color: 0xb98265 });
+    const sleepLineMaterial = new THREE.MeshBasicMaterial({ color: 0x3b2118 });
+    for (const side of [-1, 1]) {
+      // 原版 Steve 的眼睛在脸部贴图第 12–14 行；这里把整块眼皮盖到眼睛上，
+      // 再用一条深色睫毛线表示闭眼，不能只盖额头。
+      const lid = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.6), eyelidMaterial);
+      lid.position.set(side * 1.65, -0.5, 4.5);
+      this.eyelids.add(lid);
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.3), sleepLineMaterial);
+      line.position.set(side * 1.65, -1.2, 4.55);
+      this.eyelids.add(line);
+    }
+    this.eyelids.visible = false;
+    this.headPivot.add(this.eyelids);
+    this.bodyGroup.add(this.headPivot);
+
+    for (const [side, pivot, elbow, uvBase] of [
+      [-1, this.armLeftPivot, this.elbowLeftPivot, ARM_LEFT] as const,
+      [1, this.armRightPivot, this.elbowRightPivot, ARM_RIGHT] as const,
+    ]) {
+      pivot.position.set(-side * 5.5, 12, 0);
+      const upper = make(4, 6, 4, armPartUv(uvBase, false));
+      upper.position.y = -3;
+      elbow.position.y = -6;
+      const lower = make(4, 6, 4, armPartUv(uvBase, true));
+      lower.position.y = -3;
+      elbow.add(lower);
+      pivot.add(upper);
+      pivot.add(elbow);
+      this.bodyGroup.add(pivot);
+    }
+
+    this.itemAnchor.position.set(0, 8, 2);
+    this.bodyGroup.add(this.itemAnchor);
+    this.offhandAnchor.position.set(0, 8, 2);
+    this.bodyGroup.add(this.offhandAnchor);
+
+    // 主手非方块物品：真正的体素挤出网格，正面/背面用原版物品像素，侧面有厚度。
+    this.cardMaterial = new THREE.MeshBasicMaterial({
+      transparent: false, alphaTest: 0.1, side: THREE.DoubleSide, depthTest: true, depthWrite: true, vertexColors: true,
+    });
+    this.cardMesh = new THREE.Mesh(this.itemPlaceholderGeometry, this.cardMaterial);
+    this.cardMesh.renderOrder = 20;
+    this.cardMesh.position.set(0.1, -1.1, 2.2);
+    this.cardMesh.visible = false;
+    this.cardGroup.add(this.cardMesh);
+    // 盾牌背面是一块深色木板；正面盾面有厚度，侧转时能看见木质背板和边缘。
+    this.shieldBackMain = new THREE.Mesh(this.itemPlaceholderGeometry, new THREE.MeshBasicMaterial({ color: 0x6b4a2f, side: THREE.DoubleSide }));
+    this.shieldBackMain.position.set(0, 0, -0.55);
+    this.shieldBackMain.visible = false;
+    this.cardMesh.add(this.shieldBackMain);
+    this.itemAnchor.add(this.cardGroup);
+
+    // 门是两格高、一格薄的物品，不能塞进 7.4×7.4×7.4 的方块立方体。
+    // 这里用上下两块真正的门板平面拼成 2 格高，背面加一块深色背板；
+    // 手持时能看见门板的厚度和高度，而不是被压成一张正方形图标。
+    for (let index = 0; index < 2; index += 1) {
+      const face = new THREE.Mesh(
+        new THREE.PlaneGeometry(7.2, 7.2),
+        new THREE.MeshBasicMaterial({ transparent: false, side: THREE.DoubleSide }),
+      );
+      face.position.set(0, index === 0 ? 3.6 : -3.6, 0.55);
+      const back = new THREE.Mesh(
+        new THREE.PlaneGeometry(7.2, 7.2),
+        new THREE.MeshBasicMaterial({ color: 0x6b4a2f, side: THREE.DoubleSide }),
+      );
+      back.position.set(0, index === 0 ? 3.6 : -3.6, -0.55);
+      back.rotation.y = Math.PI;
+      this.doorGroup.add(face, back);
+      this.doorFaces.push(face);
+    }
+    this.doorGroup.position.set(0, -1.1, 2.2);
+    this.doorGroup.visible = false;
+    this.itemAnchor.add(this.doorGroup);
+
+    // 主手方块：六个面使用原版方块顶/侧/底材质。
+    for (let index = 0; index < 6; index += 1) {
+      const material = new THREE.MeshBasicMaterial({
+        transparent: false, side: THREE.DoubleSide,
+        color: index === 2 ? 0xffffff : index === 3 ? 0x5c5c5c : index === 1 ? 0xb5b5b5 : 0xe2e2e2,
+      });
+      this.blockMaterials.push(material);
+    }
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(7.4, 7.4, 7.4), this.blockMaterials);
+    cube.position.set(0, -0.8, 2.2);
+    this.blockGroup.add(cube);
+    this.blockGroup.visible = false;
+    this.itemAnchor.add(this.blockGroup);
+
+    this.offhandMaterial = new THREE.MeshBasicMaterial({
+      transparent: false, alphaTest: 0.1, side: THREE.DoubleSide, depthTest: true, depthWrite: true, vertexColors: true,
+    });
+    this.offhandMesh = new THREE.Mesh(this.itemPlaceholderGeometry, this.offhandMaterial);
+    this.offhandMesh.renderOrder = 20;
+    this.offhandMesh.position.set(-0.2, -1.2, 2.0);
+    this.offhandMesh.visible = false;
+    this.offhandAnchor.add(this.offhandMesh);
+    this.shieldBackOffhand = new THREE.Mesh(this.itemPlaceholderGeometry, new THREE.MeshBasicMaterial({ color: 0x6b4a2f, side: THREE.DoubleSide }));
+    this.shieldBackOffhand.position.set(0, 0, -0.55);
+    this.shieldBackOffhand.visible = false;
+    this.offhandMesh.add(this.shieldBackOffhand);
+
+    // 原版 ShieldModel：plate 是 12×22×1，handle 是 2×6×6；这里保留真正的竖向盾牌比例，
+    // 用原版 entity/shield_base 图集裁正面/背面，而不是把物品栏图标当作盾牌贴纸。
+    const makeShieldPlate = (color: number): THREE.Mesh => new THREE.Mesh(
+      new THREE.PlaneGeometry(12, 22),
+      new THREE.MeshBasicMaterial({ color, transparent: true, alphaTest: 0.1, side: THREE.DoubleSide }),
+    );
+    this.shieldPlateMain = makeShieldPlate(0xb08a5a);
+    this.shieldPlateMain.position.set(0, 0, 0.5);
+    this.shieldPlateBackMain = makeShieldPlate(0x846341);
+    this.shieldPlateBackMain.position.set(0, 0, -0.5);
+    this.shieldPlateBackMain.rotation.y = Math.PI;
+    this.shieldPlateOffhand = makeShieldPlate(0xb08a5a);
+    this.shieldPlateOffhand.position.set(0, 0, 0.5);
+    this.shieldPlateBackOffhand = makeShieldPlate(0x846341);
+    this.shieldPlateBackOffhand.position.set(0, 0, -0.5);
+    this.shieldPlateBackOffhand.rotation.y = Math.PI;
+    const makeShieldHandle = (): THREE.Mesh => {
+      const handle = new THREE.Mesh(
+        new THREE.BoxGeometry(2, 6, 6),
+        new THREE.MeshBasicMaterial({ color: 0x4a3222, side: THREE.DoubleSide }),
+      );
+      handle.position.set(0, 0, -2.4);
+      return handle;
+    };
+    this.shieldGroupMain.add(this.shieldPlateMain, this.shieldPlateBackMain, makeShieldHandle());
+    this.shieldGroupOffhand.add(this.shieldPlateOffhand, this.shieldPlateBackOffhand, makeShieldHandle());
+    this.shieldGroupMain.visible = false;
+    this.shieldGroupOffhand.visible = false;
+    this.itemAnchor.add(this.shieldGroupMain);
+    this.offhandAnchor.add(this.shieldGroupOffhand);
+    this.loadShieldModel();
+
+    // 副手方块也使用真正的六面立方体；盾牌等非方块才走体素物品网格。
+    for (let index = 0; index < 6; index += 1) {
+      this.offhandBlockMaterials.push(new THREE.MeshBasicMaterial({
+        transparent: false, side: THREE.DoubleSide,
+        color: index === 2 ? 0xffffff : index === 3 ? 0x5c5c5c : index === 1 ? 0xb5b5b5 : 0xe2e2e2,
+      }));
+    }
+    const offhandCube = new THREE.Mesh(new THREE.BoxGeometry(5.6, 5.6, 5.6), this.offhandBlockMaterials);
+    offhandCube.position.set(-0.1, -1.0, 2.0);
+    this.offhandBlockGroup.add(offhandCube);
+    this.offhandBlockGroup.visible = false;
+    this.offhandAnchor.add(this.offhandBlockGroup);
+
+    for (const [side, pivot, knee] of [[-1, this.legLeftPivot, this.kneeLeftPivot], [1, this.legRightPivot, this.kneeRightPivot]] as const) {
+      pivot.position.set(side * 2.15, 0, 0);
+      const legUv = side < 0 ? LEG_LEFT : LEG_RIGHT;
+      // 关节面：原版皮肤在腿"底面"上拍的是鞋底，只要弯膝就会把一块近黑的鞋底转到镜头前，
+      // 看起来像膝盖破了个洞。膝盖处的断面按裤腿色取，弯曲时就是一道自然的折痕。
+      const joint: Rect = legUv.top!;
+      const upper = make(4, 6, 4, { ...armPartUv(legUv, false), bottom: joint });
+      upper.position.y = -3;
+      knee.position.y = -6;
+      const lower = make(4, 6, 4, { ...armPartUv(legUv, true), top: joint });
+      lower.position.y = -3;
+      // 膝盖补块：原版腿是一整根 4×6×4 的方柱，弯膝时两段之间会露出一整面断面。
+      // 在关节点塞一个略大 0.06 的裤腿色方块，直腿时完全藏在腿里，弯腿时它就成了膝盖本身。
+      const kneeCap = make(4.06, 4.06, 4.06, {
+        top: joint, bottom: joint, front: joint, back: joint, left: joint, right: joint,
+      });
+      knee.add(kneeCap);
+      knee.add(lower);
+      pivot.add(upper);
+      pivot.add(knee);
+      this.bodyGroup.add(pivot);
+    }
+    this.legSeam = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.34, 11.8),
+      new THREE.MeshBasicMaterial({ color: 0x23235e }),
+    );
+    this.legSeam.position.set(0, -6, -2.04);
+    this.bodyGroup.add(this.legSeam);
+
+    this.buildArmorMeshes();
+    this.bodyGroup.position.y = 12;
+    this.scene.add(this.bodyGroup);
+    this.buildSitChair();
+    this.scene.add(this.sitChair);
+
+    this.scene.add(this.companionRoot);
+
+    this.scene.add(new THREE.AmbientLight(0xffffff, 1.25));
+    const key = new THREE.DirectionalLight(0xffffff, 0.9);
+    key.position.set(4, 20, 14);
+    this.scene.add(key);
+
+    // 预解码原版物品/方块贴图，避免第一次切手持物品时闪一下白块。
+    for (const url of Object.values(MC_ITEM_TEXTURES)) textureFor(url);
+    for (const url of Object.values(MC_BLOCK_TEXTURES)) textureFor(url);
+  }
+
+  private buildSitChair(): void {
+    // 盘腿坐地不再需要椅子；保留空组让旧的 sit 状态显隐逻辑无副作用。
+    this.sitChair.visible = false;
+  }
+
+  private buildArmorMeshes(): void {
+    const addShell = (
+      parent: THREE.Object3D,
+      position: [number, number, number],
+      size: [number, number, number],
+      uv: Record<string, Rect>,
+      slot: 'head' | 'chest' | 'legs' | 'feet',
+      skipFaces: number[] = [],
+    ) => {
+      const material = new THREE.MeshBasicMaterial({
+        transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, depthWrite: true, vertexColors: true,
+      });
+      const mesh = new THREE.Mesh(skinBox(...size, uv, skipFaces, 32), material);
+      mesh.position.set(...position);
+      mesh.visible = false;
+      parent.add(mesh);
+      this.armorMeshes[slot].push(mesh);
+      this.armorMaterials[slot].push(material);
+    };
+
+    // 原版盔甲层是 64×32 的旧版玩家皮肤布局：头部在左上、身体在中下、右腿在左下、右臂在右下。
+    // 左臂/左腿在旧格式里由右侧镜像，不能再用 64×64 皮肤的 y=48 左肢区域。
+    const armorArm = ARM_RIGHT;
+    const armorLeg = LEG_RIGHT;
+
+    // 头盔保留顶、两侧、后脑和正面：原版头盔贴图的正面只有额头/护目条是不透明的，
+    // 眼睛和下半张脸本来就是透明区域，直接渲染不会把史蒂夫的脸盖住。
+    addShell(this.headPivot, [0, 4, 0], [8.7, 8.7, 8.7], HEAD, 'head');
+    // 胸甲
+    addShell(this.bodyGroup, [0, 6, 0], [8.8, 12.35, 4.75], BODY, 'chest');
+    // 胸甲覆盖上臂
+    for (const pivot of [this.armLeftPivot, this.armRightPivot]) {
+      addShell(pivot, [0, -3, 0], [4.45, 6.15, 4.45], armorArm, 'chest');
+    }
+    // 护腿按膝盖拆成上下两段，坐下弯膝时不会整条腿变成一块斜板。
+    for (const [pivot, knee] of [[this.legLeftPivot, this.kneeLeftPivot], [this.legRightPivot, this.kneeRightPivot]] as const) {
+      addShell(pivot, [0, -3, 0], [4.5, 6.2, 4.5], armPartUv(armorLeg, false), 'legs');
+      addShell(knee, [0, -3, 0], [4.5, 6.2, 4.5], armPartUv(armorLeg, true), 'legs');
+    }
+    // 靴子覆盖小腿下半段
+    for (const knee of [this.kneeLeftPivot, this.kneeRightPivot]) {
+      addShell(knee, [0, -4.7, 0], [4.62, 3.1, 4.62], armPartUv(armorLeg, true), 'feet');
+    }
+  }
+
+  setState(stateId: string, startedAt: number, durationMs?: number): void {
+    this.transitionFrom = { ...this.renderedPose };
+    this.transitionStartedAt = startedAt;
+    this.stateId = stateId in STATES ? stateId : 'idle';
+    this.stateStartedAt = startedAt;
+    const definition = STATES[this.stateId]!;
+    this.cycleMs = durationMs && durationMs > 0 && durationMs < definition.cycleMs ? durationMs : definition.cycleMs;
+    if (this.stateId === 'blink') this.blinkUntil = startedAt + 180;
+  }
+
+  /** 互动前景宠物：由 pet 窗口收到主进程事件后驱动，和史蒂夫共用场景深度。
+   *  placement 来自宠物在世界层的真实相对位置；startedAt 允许把动作定格到某一进度截图核对。 */
+  showForegroundPet(
+    species: 'wolf' | 'cat',
+    tame: boolean,
+    mode: ForegroundPetMode,
+    durationMs = 0,
+    placement?: PetPlacement,
+    startedAt = performance.now(),
+  ): void {
+    const fallback: PetPlacement = {
+      side: 1, offsetPx: 5 * this.unitsPerPixel(), facing: 1, sitting: false,
+    };
+    this.foregroundPet.begin(
+      species, tame, mode, durationMs,
+      placement ?? fallback,
+      startedAt,
+      this.unitsPerPixel(),
+    );
+  }
+
+  hideForegroundPet(): void {
+    this.foregroundPet.hide();
+  }
+
+  /** 排障：隐藏宠物模型但保留互动姿态，用于单独核对史蒂夫的跪姿和手位。 */
+  setForegroundVisible(visible: boolean): void {
+    this.foregroundPet.setVisible(visible);
+  }
+
+  /** 互动排障读数：宠物根节点、锚点、两只手的实际位置与误差。 */
+  debugInteraction(): Record<string, unknown> {
+    const pet = this.foregroundPet.debugInfo();
+    this.bodyGroup.updateMatrixWorld(true);
+    const handOf = (elbow: THREE.Object3D): number[] => elbow.localToWorld(new THREE.Vector3(0, -6, 0))
+      .toArray().map((n) => Math.round(n * 100) / 100);
+    const toScreen = (point: THREE.Vector3): number[] => {
+      const ndc = point.clone().project(this.camera);
+      const w = this.canvas.clientWidth || 264;
+      const h = this.canvas.clientHeight || 264;
+      return [
+        Math.round((ndc.x * 0.5 + 0.5) * w),
+        Math.round((-ndc.y * 0.5 + 0.5) * h),
+      ];
+    };
+    const headTopWorld = this.bodyGroup.localToWorld(new THREE.Vector3(0, 20, 0));
+    const feetWorld = this.bodyGroup.localToWorld(new THREE.Vector3(0, -12, 0));
+    const petHeadWorld = this.foregroundPet.anchors()?.headTop;
+    return {
+      pet,
+      screen: {
+        steveHeadTop: toScreen(headTopWorld),
+        steveFeet: toScreen(feetWorld),
+        petHead: petHeadWorld ? toScreen(petHeadWorld) : null,
+        handLeft: toScreen(this.elbowLeftPivot.localToWorld(new THREE.Vector3(0, -6, 0))),
+      },
+      shoulders: {
+        left: this.armLeftPivot.getWorldPosition(new THREE.Vector3()).toArray().map((n) => Math.round(n * 100) / 100),
+        right: this.armRightPivot.getWorldPosition(new THREE.Vector3()).toArray().map((n) => Math.round(n * 100) / 100),
+      },
+      hands: { left: handOf(this.elbowLeftPivot), right: handOf(this.elbowRightPivot) },
+      body: this.bodyGroup.position.toArray().map((n) => Math.round(n * 100) / 100),
+      feet: {
+        left: this.kneeLeftPivot.localToWorld(new THREE.Vector3(0, -6, 0)).toArray().map((n) => Math.round(n * 100) / 100),
+        right: this.kneeRightPivot.localToWorld(new THREE.Vector3(0, -6, 0)).toArray().map((n) => Math.round(n * 100) / 100),
+      },
+    };
+  }
+
+  get foregroundActive(): boolean {
+    return this.foregroundPet.isActive;
+  }
+
+  /** 场景单位 / 屏幕像素：世界层 1 格 64px，收进 3D 时不能按 64 个单位硬算。 */
+  private unitsPerPixel(): number {
+    const height = this.canvas.clientHeight || this.canvas.height || 264;
+    const distance = this.camera.position.distanceTo(new THREE.Vector3(0, 18, 0));
+    const visible = 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * distance;
+    return visible / Math.max(1, height);
+  }
+
+  private get steveRefs(): SteveRigRefs {
+    this.steveRefsCache ??= {
+      body: this.bodyGroup,
+      head: this.headPivot,
+      armLeft: this.armLeftPivot,
+      elbowLeft: this.elbowLeftPivot,
+      armRight: this.armRightPivot,
+      elbowRight: this.elbowRightPivot,
+      legLeft: this.legLeftPivot,
+      kneeLeft: this.kneeLeftPivot,
+      legRight: this.legRightPivot,
+      kneeRight: this.kneeRightPivot,
+    };
+    return this.steveRefsCache;
+  }
+
+  private chestFrame(): ChestFrame {
+    this.bodyGroup.updateWorldMatrix(true, false);
+    return {
+      position: this.bodyGroup.getWorldPosition(new THREE.Vector3()),
+      quaternion: this.bodyGroup.getWorldQuaternion(new THREE.Quaternion()),
+    };
+  }
+
+  /** 互动编排：跪姿 → 宠物落点/姿态 → 锚点 → 可达性收紧 → 看宠物 → 双臂 IK。
+   *  全部基于同一帧的真实位置，不是预录动画。 */
+  private applyInteraction(now: number): void {
+    const pet = this.foregroundPet;
+    if (!pet.isActive) return;
+    const mode = pet.mode;
+    if (!mode) return;
+    const refs = this.steveRefs;
+    const side = pet.side;
+    const progress = pet.progress(now);
+
+    // 1) 身体：摸头/喂食单膝跪地（腿钉在地面）；抱起/放下沿用原有弯腰曲线。
+    if (mode === 'pet' || mode === 'feed') {
+      stanceKneel(refs, side, 6.2);
+      // 跨腿之间的那根黑色缝线在跪姿里会露成一根竖直的黑杠。
+      this.legSeam.visible = false;
+    }
+    this.bodyGroup.updateMatrixWorld(true);
+
+    // 2) 接触点：由手该够到的高度反推——宠物被摆到头/嘴正好在手边，
+    //    而不是先给宠物找个位置、再让它和手互相将就。
+    const arm: 'left' | 'right' = mode === 'feed' ? 'right' : (side > 0 ? 'left' : 'right');
+    const armSign = arm === 'left' ? 1 : -1;
+    const shoulder = (arm === 'left' ? refs.armLeft : refs.armRight)
+      .getWorldPosition(new THREE.Vector3());
+    const contact = mode === 'pet'
+      ? {
+        point: new THREE.Vector3(shoulder.x + armSign * 4.0, 0, shoulder.z + 6.2),
+        anchor: 'headTop' as const,
+        yaw: armSign * 105 * Math.PI / 180,
+      }
+      : mode === 'feed'
+        ? {
+          // 喂食：让宠物侧身把嘴尖递到史蒂夫身前偏外侧，右手（持食物）从侧上方递过去。
+          // z 要够前，否则狼身横在自己的膝盖上，画面里分不清是喂食还是蹭腿。
+          point: new THREE.Vector3(-5.4, 0, shoulder.z + 7.4),
+          anchor: 'mouth' as const,
+          yaw: -104 * Math.PI / 180,
+        }
+        : undefined;
+
+    // 3) 宠物落点 + 骨骼姿态（抱持时挂在躯干矩阵上）。
+    const chest = (mode === 'carry' || mode === 'putdown') ? this.chestFrame() : undefined;
+    const anchors: PetAnchors | undefined = pet.frame(now, chest, contact);
+    if (!anchors) return;
+
+    // 4) 头看宠物（喂食看嘴，其余看脸），双手落到锚点上。
+    lookAtPet(refs, mode === 'feed' ? anchors.mouth : anchors.headCenter);
+    const release = mode === 'putdown' ? Math.max(0, Math.min(1, (progress - 0.68) / 0.24)) : 0;
+    solveArms(refs, armTargets(mode, anchors, side, release));
+    this.bodyGroup.updateMatrixWorld(true);
+  }
+
+  /** 本地排障用：临时覆盖成任意姿势，不参与正式动作状态。 */
+  setDebugPose(pose: Partial<Pose> | null): void {
+    this.debugPoseOverride = pose ? { ...ZERO, ...pose } : null;
+  }
+
+  setHeldItem(id: string | null): void {
+    this.heldItemId = id;
+  }
+
+  debugPose(): Pose {
+    return { ...this.renderedPose };
+  }
+
+  debugLegs(): Record<string, number[]> {
+    this.bodyGroup.updateMatrixWorld(true);
+    const point = new THREE.Vector3();
+    return {
+      leftHip: this.legLeftPivot.getWorldPosition(point.clone()).toArray(),
+      leftKnee: this.kneeLeftPivot.getWorldPosition(point.clone()).toArray(),
+      leftFoot: this.kneeLeftPivot.localToWorld(new THREE.Vector3(0, -6, 0)).toArray(),
+      rightHip: this.legRightPivot.getWorldPosition(point.clone()).toArray(),
+      rightKnee: this.kneeRightPivot.getWorldPosition(point.clone()).toArray(),
+      rightFoot: this.kneeRightPivot.localToWorld(new THREE.Vector3(0, -6, 0)).toArray(),
+    };
+  }
+
+  setActionItem(id: string | null): void {
+    this.actionItemId = id;
+  }
+
+  setOffhandItem(id: string | null): void {
+    this.offhandItemId = id;
+  }
+
+  setArmor(armor: Array<ItemStack | null>): void {
+    const key = armor.map((entry) => entry?.id ?? '').join('|');
+    if (key === this.armorKey) return;
+    this.armorKey = key;
+    const slots = ['head', 'chest', 'legs', 'feet'] as const;
+    slots.forEach((slot, index) => {
+      const stack = armor[index];
+      const def = stack ? ITEM_CATALOG[stack.id] : undefined;
+      const layer = def?.armor?.layer;
+      for (const mesh of this.armorMeshes[slot]) mesh.visible = Boolean(def?.armor);
+      if (!layer) return;
+      const layerNumber: 1 | 2 = slot === 'legs' ? 2 : 1;
+      const material = armorTexture(layer, layerNumber);
+      for (const entry of this.armorMaterials[slot]) {
+        entry.map = material;
+        // 皮革盔甲层是灰度图，原版会在运行时叠加默认皮革色；否则会显示成一套白甲。
+        entry.color.setHex(layer === 'leather' ? 0xa06540 : 0xffffff);
+        entry.needsUpdate = true;
+      }
+    });
+  }
+
+  private loadShieldModel(): void {
+    if (this.shieldTextureLoading) return;
+    const url = MC_SKINS['entity/shield_base.png'];
+    if (!url) return;
+    this.shieldTextureLoading = true;
+    const image = new Image();
+    image.onload = () => {
+      this.shieldTextureLoading = false;
+      // 原版 ShieldModel 的 plate UV：正面 12×22 在 (1,1)，背面用同一图集的另一块木板。
+      const front = croppedTexture(image, 1, 1, 12, 22);
+      const back = croppedTexture(image, 14, 1, 12, 22);
+      for (const [mesh, texture] of [
+        [this.shieldPlateMain, front],
+        [this.shieldPlateOffhand, front],
+        [this.shieldPlateBackMain, back],
+        [this.shieldPlateBackOffhand, back],
+      ] as Array<[THREE.Mesh, THREE.Texture]>) {
+        const material = mesh.material as THREE.MeshBasicMaterial;
+        material.map = texture;
+        material.color.setHex(0xffffff);
+        material.needsUpdate = true;
+      }
+    };
+    image.onerror = () => { this.shieldTextureLoading = false; };
+    image.src = url;
+  }
+
+  private ensureItemGeometry(id: string): void {
+    if (itemGeometryCache.has(id) || itemGeometryLoading.has(id)) return;
+    const def = ITEM_CATALOG[id];
+    if (!def) return;
+    const gripBottom = def.kind === 'tool';
+    const textureKey = `${def.texture}.png`;
+    const url = MC_ITEM_TEXTURES[textureKey] ?? MC_BLOCK_TEXTURES[textureKey] ?? MC_SKINS[textureKey];
+    if (!url) return;
+    itemGeometryLoading.add(id);
+    const image = new Image();
+    image.onload = () => {
+      itemGeometryLoading.delete(id);
+      const geometry = buildItemVoxelGeometry(image, itemSizeFor(id), gripBottom);
+      if (!geometry) return;
+      itemGeometryCache.set(id, geometry);
+      // 贴图加载是异步的；如果玩家已经切到别的物品，不要把旧几何塞回当前手里的网格。
+      if (this.renderedItemKey === id && this.cardGroup.visible) this.cardMesh.geometry = geometry;
+      if (this.renderedOffhandKey === id && this.offhandMesh.visible) this.offhandMesh.geometry = geometry;
+      if (this.renderedItemKey === id && this.shieldBackMain.visible) this.shieldBackMain.geometry = geometry;
+      if (this.renderedOffhandKey === id && this.shieldBackOffhand.visible) this.shieldBackOffhand.geometry = geometry;
+    };
+    image.onerror = () => { itemGeometryLoading.delete(id); };
+    image.src = url;
+  }
+
+  private applyHeldItem(id: string | null): void {
+    const key = id ?? '';
+    if (key === this.renderedItemKey) return;
+    this.renderedItemKey = key;
+    const def = id ? ITEM_CATALOG[id] : undefined;
+    const kind = itemKind(id);
+    if (!id || !def) {
+      this.cardGroup.visible = false;
+      this.blockGroup.visible = false;
+      this.doorGroup.visible = false;
+      this.shieldGroupMain.visible = false;
+      this.shieldBackMain.visible = false;
+      return;
+    }
+    const doorDef = def.block ? BLOCK_DEFS.find((entry) => entry.id === def.block && entry.shape === 'door') : undefined;
+    if (doorDef) {
+      this.cardGroup.visible = false;
+      this.blockGroup.visible = false;
+      this.doorGroup.visible = true;
+      this.shieldGroupMain.visible = false;
+      this.shieldBackMain.visible = false;
+      const topTexture = textureFor(doorDef.doorTop ? MC_BLOCK_TEXTURES[`${doorDef.doorTop}.png`] : undefined);
+      const bottomTexture = textureFor(doorDef.doorBottom ? MC_BLOCK_TEXTURES[`${doorDef.doorBottom}.png`] : undefined);
+      [topTexture, bottomTexture].forEach((texture, index) => {
+        const face = this.doorFaces[index];
+        const material = face?.material as THREE.MeshBasicMaterial | undefined;
+        if (!face || !material) return;
+        material.map = texture;
+        material.needsUpdate = true;
+      });
+      return;
+    }
+    if (kind === 'block') {
+      this.doorGroup.visible = false;
+      this.cardGroup.visible = false;
+      this.blockGroup.visible = true;
+      this.shieldGroupMain.visible = false;
+      this.shieldBackMain.visible = false;
+      const blockId = def.block ?? null;
+      const faces: Array<'top' | 'side' | 'bottom'> = ['side', 'side', 'top', 'bottom', 'side', 'side'];
+      faces.forEach((face, index) => {
+        const material = this.blockMaterials[index]!;
+        material.map = blockTexture(blockId, face);
+        material.needsUpdate = true;
+      });
+      return;
+    }
+    if (def.shield) {
+      this.cardGroup.visible = false;
+      this.blockGroup.visible = false;
+      this.doorGroup.visible = false;
+      this.shieldGroupMain.visible = true;
+      this.shieldBackMain.visible = false;
+      this.loadShieldModel();
+      return;
+    }
+    this.blockGroup.visible = false;
+    this.doorGroup.visible = false;
+    this.shieldGroupMain.visible = false;
+    this.cardGroup.visible = true;
+    this.cardMesh.visible = true;
+    this.shieldBackMain.visible = false;
+    this.cardMaterial.map = itemTexture(id);
+    this.cardMaterial.needsUpdate = true;
+    const cached = itemGeometryCache.get(id);
+    if (cached) {
+      this.cardMesh.geometry = cached;
+      if (def.shield) this.shieldBackMain.geometry = cached;
+    } else {
+      this.cardMesh.geometry = this.itemPlaceholderGeometry;
+      if (def.shield) this.shieldBackMain.geometry = this.itemPlaceholderGeometry;
+      this.ensureItemGeometry(id);
+    }
+  }
+
+  private applyOffhandItem(id: string | null): void {
+    const key = id ?? '';
+    if (key === this.renderedOffhandKey) return;
+    this.renderedOffhandKey = key;
+    const def = id ? ITEM_CATALOG[id] : undefined;
+    const kind = itemKind(id);
+    if (!id || !def) {
+      this.offhandMesh.visible = false;
+      this.offhandBlockGroup.visible = false;
+      this.shieldGroupOffhand.visible = false;
+      this.shieldBackOffhand.visible = false;
+      return;
+    }
+    if (kind === 'block') {
+      this.offhandMesh.visible = false;
+      this.offhandBlockGroup.visible = true;
+      this.shieldGroupOffhand.visible = false;
+      this.shieldBackOffhand.visible = false;
+      const blockId = def.block ?? null;
+      const faces: Array<'top' | 'side' | 'bottom'> = ['side', 'side', 'top', 'bottom', 'side', 'side'];
+      faces.forEach((face, index) => {
+        const material = this.offhandBlockMaterials[index]!;
+        material.map = blockTexture(blockId, face);
+        material.needsUpdate = true;
+      });
+      return;
+    }
+    if (def.shield) {
+      this.offhandMesh.visible = false;
+      this.offhandBlockGroup.visible = false;
+      this.shieldGroupOffhand.visible = true;
+      this.shieldBackOffhand.visible = false;
+      this.loadShieldModel();
+      return;
+    }
+    this.offhandBlockGroup.visible = false;
+    this.shieldGroupOffhand.visible = false;
+    this.offhandMesh.visible = true;
+    this.shieldBackOffhand.visible = false;
+    this.offhandMaterial.map = itemTexture(id);
+    this.offhandMaterial.needsUpdate = true;
+    const cached = itemGeometryCache.get(id);
+    if (cached) {
+      this.offhandMesh.geometry = cached;
+      if (def.shield) this.shieldBackOffhand.geometry = cached;
+    } else {
+      this.offhandMesh.geometry = this.itemPlaceholderGeometry;
+      if (def.shield) this.shieldBackOffhand.geometry = this.itemPlaceholderGeometry;
+      this.ensureItemGeometry(id);
+    }
+  }
+
+  /** 睡眠用同一张 Steve 皮肤，只把正脸第 12 行眼睛改成肤色、13 行加闭眼线。 */
+  private sleepSkin(): THREE.Texture | null {
+    if (this.sleepSkinTexture) return this.sleepSkinTexture;
+    const image = this.skinTexture.image as CanvasImageSource & { width?: number; height?: number };
+    if (!image || !image.width || !image.height) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.imageSmoothingEnabled = false;
+    context.drawImage(image, 0, 0);
+    // 正脸贴图区域是 (8,8,8,8)；眼睛在第 12 行的 x=9..10 与 x=13..14。
+    context.fillStyle = 'rgb(155,99,73)';
+    context.fillRect(9, 12, 2, 1);
+    context.fillRect(13, 12, 2, 1);
+    context.fillStyle = 'rgb(59,33,24)';
+    context.fillRect(9, 13, 2, 1);
+    context.fillRect(13, 13, 2, 1);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.magFilter = THREE.NearestFilter;
+    texture.minFilter = THREE.NearestFilter;
+    texture.generateMipmaps = false;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    this.sleepSkinTexture = texture;
+    return texture;
+  }
+
+  resize(width: number, height: number, pixelRatio: number): void {
+    this.renderer.setPixelRatio(Math.min(pixelRatio, 2));
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+  }
+
+  update(now: number): void {
+    const elapsed = now - this.stateStartedAt;
+    const progress = this.cycleMs > 0 ? (elapsed % this.cycleMs) / this.cycleMs : 0;
+    const target = poseAt(this.stateId, progress);
+    let pose = target;
+    if (this.transitionFrom) {
+      const transitionMs = this.stateId === 'die' || this.stateId === 'respawn' ? 320 : 240;
+      const t = Math.max(0, Math.min(1, (now - this.transitionStartedAt) / transitionMs));
+      pose = blendPose(this.transitionFrom, target, easeOut(t));
+      if (t >= 1) this.transitionFrom = null;
+    }
+    if (this.debugPoseOverride) pose = { ...this.debugPoseOverride };
+    this.renderedPose = { ...pose };
+
+    const override = this.stateId === 'sit' ? null : pose.itemOverride;
+    const shownItem = EMOTE_HIDES_ITEMS.has(this.stateId) ? null : (override === undefined ? (this.actionItemId ?? this.heldItemId) : override);
+    this.applyHeldItem(shownItem);
+    this.applyOffhandItem(this.offhandItemId);
+    const workState = this.stateId.startsWith('work_');
+    this.offhandAnchor.visible = !EMOTE_HIDES_ITEMS.has(this.stateId) && !workState;
+    const shownKind = itemKind(shownItem);
+    const shownShield = Boolean(shownItem && ITEM_CATALOG[shownItem]?.shield);
+    const offhandShield = Boolean(this.offhandItemId && ITEM_CATALOG[this.offhandItemId]?.shield);
+    const holdingTool = shownKind === 'tool' || shownKind === 'weapon';
+
+    this.bodyGroup.position.y = 12 + pose.bob;
+    this.bodyGroup.position.x = 0;
+    this.bodyGroup.rotation.x = THREE.MathUtils.degToRad(pose.lean * 0.35);
+    this.bodyGroup.rotation.z = THREE.MathUtils.degToRad(pose.roll);
+    // 互动时会侧转身子对着宠物，退出后必须归零。
+    this.bodyGroup.rotation.y = 0;
+    this.headPivot.rotation.x = THREE.MathUtils.degToRad(pose.headX);
+    this.headPivot.rotation.y = THREE.MathUtils.degToRad(pose.headY);
+    this.headPivot.rotation.z = THREE.MathUtils.degToRad(pose.headZ);
+    this.armLeftPivot.rotation.x = THREE.MathUtils.degToRad(pose.armLx);
+    this.armLeftPivot.rotation.y = THREE.MathUtils.degToRad(pose.armLy);
+    // 持盾/持工具时手臂略向外让开身体，物品才是“握在手里”，不是贴在胸口。
+    // 盾牌不能跟着欢呼动作抬到头顶，否则会出画；有盾时这条手臂保持自然下垂。
+    // 双手动作期间副手盾牌已经收起，左臂不能再按持盾状态锁死，否则 T 姿/耸肩会变成单手。
+    const offhandCovered = offhandShield && !EMOTE_HIDES_ITEMS.has(this.stateId) && !workState;
+    const cheerfulLeft = offhandCovered ? 0 : pose.armLz;
+    const cheerfulRight = shownShield ? 0 : pose.armRz;
+    this.armLeftPivot.rotation.z = THREE.MathUtils.degToRad(-cheerfulLeft + (offhandCovered ? 9 : 0));
+    this.elbowLeftPivot.rotation.x = THREE.MathUtils.degToRad(pose.armLElbow);
+    this.elbowLeftPivot.rotation.z = THREE.MathUtils.degToRad(pose.armLElbowZ);
+    this.armRightPivot.rotation.x = THREE.MathUtils.degToRad(pose.armRx);
+    this.armRightPivot.rotation.y = THREE.MathUtils.degToRad(pose.armRy);
+    this.armRightPivot.rotation.z = THREE.MathUtils.degToRad(-cheerfulRight - (holdingTool ? 7 : 0));
+    this.elbowRightPivot.rotation.x = THREE.MathUtils.degToRad(pose.armRElbow);
+    this.elbowRightPivot.rotation.z = THREE.MathUtils.degToRad(pose.armRElbowZ);
+    this.legLeftPivot.rotation.x = THREE.MathUtils.degToRad(pose.legLx);
+    this.legLeftPivot.rotation.y = THREE.MathUtils.degToRad(pose.legLy);
+    this.legRightPivot.rotation.x = THREE.MathUtils.degToRad(pose.legRx !== 0 ? pose.legRx : pose.legLx * -0.4);
+    this.legRightPivot.rotation.y = THREE.MathUtils.degToRad(pose.legRy);
+    this.kneeLeftPivot.rotation.x = THREE.MathUtils.degToRad(pose.legKnee);
+    this.kneeRightPivot.rotation.x = THREE.MathUtils.degToRad(pose.legKnee);
+    this.kneeLeftPivot.rotation.z = THREE.MathUtils.degToRad(pose.kneeLz);
+    this.kneeRightPivot.rotation.z = THREE.MathUtils.degToRad(pose.kneeRz);
+    this.legLeftPivot.visible = true;
+    this.legRightPivot.visible = true;
+    this.kneeLeftPivot.visible = true;
+    this.kneeRightPivot.visible = true;
+    this.legSeam.visible = this.stateId !== 'sit' && this.stateId !== 'sit_edge';
+    this.legLeftPivot.rotation.z = THREE.MathUtils.degToRad(-pose.legSpread + pose.legLz);
+    this.legRightPivot.rotation.z = THREE.MathUtils.degToRad(pose.legSpread + pose.legRz);
+
+    // 手持物跟随手腕的世界位置，但不跟着前臂一起翻转，避免卡片侧对镜头。
+    this.bodyGroup.updateMatrixWorld(true);
+    this.applyInteraction(now);
+    const handLocal = new THREE.Vector3(0, -6, 0);
+    this.itemAnchor.position.copy(
+      this.bodyGroup.worldToLocal(this.elbowRightPivot.localToWorld(handLocal.clone())),
+    );
+    this.offhandAnchor.position.copy(
+      this.bodyGroup.worldToLocal(this.elbowLeftPivot.localToWorld(handLocal.clone())),
+    );
+
+    this.blockGroup.scale.setScalar(workState ? 0.8 : 1);
+    this.blockGroup.position.z = workState ? 1.0 : 0;
+    // 工作道具在前景里始终压在身体和手臂之上：手臂摆动幅度大时，
+    // 木板/线团/斧头不会被胸腹或前臂的深度缓冲吃掉。
+    for (const material of this.blockMaterials) material.depthTest = !workState;
+    this.cardMaterial.depthTest = !workState;
+    this.cardMesh.renderOrder = workState ? 31 : 20;
+    this.blockGroup.traverse((object) => { object.renderOrder = workState ? 31 : 0; });
+
+    if (this.cardGroup.visible) {
+      // 工具按原版 16×16 物品的底部手柄作为握点：手柄落在右手，镐头自然朝左上。
+      const tool = shownKind === 'tool';
+      const weapon = shownKind === 'weapon';
+      const food = shownKind === 'food' || shownKind === 'potion';
+      this.cardMesh.position.set(
+        shownShield ? 0.4 : tool ? -0.8 : weapon ? -1.0 : food ? 0.2 : 0,
+        shownShield ? -2.2 : tool ? 0.0 : weapon ? 2.4 : food ? 0 : -1.1,
+        (shownShield ? 1.9 : 2.25) + (workState ? 1.0 : 0),
+      );
+      this.cardMesh.rotation.set(
+        shownShield ? 0.04 : tool ? 0.04 : weapon ? -0.06 : 0.05,
+        shownShield ? 0.5 : tool ? -0.40 : weapon ? -0.35 : 0.15,
+        (tool ? THREE.MathUtils.degToRad(55) : 0) + THREE.MathUtils.degToRad(pose.itemRot) + (shownShield ? 0.12 : weapon ? 0.1 : 0),
+      );
+      this.cardMesh.scale.set(
+        shownShield ? 0.78 : tool ? 0.80 : weapon ? -1.0 : food ? 0.62 : 0.9,
+        shownShield ? 0.78 : tool ? 0.80 : 1.0,
+        shownShield ? 0.78 : 1,
+      );
+    }
+    if (this.doorGroup.visible) {
+      this.doorGroup.position.set(-0.3, -1.1, 2.15);
+      this.doorGroup.rotation.set(0.04, -0.32, 0.12);
+      this.doorGroup.scale.setScalar(workState ? 0.66 : 0.76);
+      for (const face of this.doorFaces) (face.material as THREE.MeshBasicMaterial).depthTest = !workState;
+    }
+    // 喂食：食物要贴在手心里。默认卡片会往镜头方向浮 2.25 个单位，
+    // 交互时手伸到宠物嘴边，那点偏移会让肉悬在史蒂夫肚子前面，所以单独收紧。
+    if (this.foregroundPet.mode === 'feed' && this.cardGroup.visible) {
+      this.cardMesh.position.set(0.35, -0.15, 1.0);
+      this.cardMesh.rotation.set(0.02, 0.12, -0.12);
+      this.cardMesh.scale.set(0.52, 0.52, 1);
+    }
+    this.offhandMesh.position.set(offhandShield ? -0.8 : -0.2, offhandShield ? -2.3 : -1.2, offhandShield ? 2.1 : 2.0);
+    this.offhandMesh.rotation.set(0.02, offhandShield ? -0.55 : 0.12, 0.06);
+    this.offhandMesh.scale.set(offhandShield ? 0.78 : 1, offhandShield ? 0.78 : 1, 1);
+
+    // 原版 ShieldModel：12×22 的竖向 plate，正面朝镜头并侧转，挂在左手外侧。
+    this.shieldGroupMain.position.set(-1.2, 4.0, 2.35);
+    this.shieldGroupMain.rotation.set(0.05, -0.45, -0.2);
+    this.shieldGroupMain.scale.setScalar(0.58);
+    this.shieldGroupOffhand.position.set(1.2, 4.0, 2.35);
+    this.shieldGroupOffhand.rotation.set(0.05, 0.45, 0.2);
+    this.shieldGroupOffhand.scale.setScalar(0.58);
+
+    this.bodyGroup.scale.set(
+      1 + pose.breathe * 0.004,
+      1 + pose.breathe * 0.010,
+      1 + pose.breathe * 0.004,
+    );
+    this.eyelids.visible = false;
+    const sleeping = this.stateId === 'sleep';
+    if (sleeping !== this.skinSleeping) {
+      this.skinSleeping = sleeping;
+      this.skinMaterial.map = sleeping ? (this.sleepSkin() ?? this.skinTexture) : this.skinTexture;
+      this.skinMaterial.needsUpdate = true;
+    }
+    this.sitChair.visible = this.stateId === 'sit';
+    if (this.foregroundPet.finished(now)) this.foregroundPet.hide();
+    this.renderer.render(this.scene, this.camera);
+  }
+}

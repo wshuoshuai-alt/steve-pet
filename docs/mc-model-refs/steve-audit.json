@@ -1,0 +1,40 @@
+{
+  "project": ".",
+  "scannedFiles": 84,
+  "checks": {
+    "packageJson": true,
+    "lockFile": true,
+    "petSpec": true,
+    "tests": true
+  },
+  "findings": [
+    {
+      "severity": "medium",
+      "rule": "primary-display-only",
+      "message": "primary-display-only positioning may break multi-monitor behavior",
+      "file": "src\\main.ts",
+      "line": 338
+    },
+    {
+      "severity": "medium",
+      "rule": "primary-display-only",
+      "message": "primary-display-only positioning may break multi-monitor behavior",
+      "file": "src\\main.ts",
+      "line": 1769
+    },
+    {
+      "severity": "high",
+      "rule": "unsafe-html",
+      "message": "innerHTML assignment requires taint review",
+      "file": "tools-local\\preview-shot.cjs",
+      "line": 61
+    },
+    {
+      "severity": "high",
+      "rule": "unsafe-html",
+      "message": "innerHTML assignment requires taint review",
+      "file": "tools-local\\preview-shot.cjs",
+      "line": 68
+    }
+  ]
+}

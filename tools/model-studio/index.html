@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>3D 方块模型工作台 · Model Studio</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:system-ui,"Microsoft YaHei",sans-serif; background:#1e1e24; color:#e8e8ef; font-size:13px; }
+  header { padding:8px 12px; background:#2b2b36; border-bottom:1px solid #3a3a48; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0 8px 0 0; font-weight:600; }
+  button { background:#4a6cf7; color:#fff; border:0; padding:6px 11px; border-radius:5px; cursor:pointer; font-size:12px; }
+  button:hover { background:#5b7bff; }
+  button.sec { background:#3a3a48; } button.sec:hover { background:#484858; }
+  button.tiny { background:#45455a; padding:0 6px; line-height:20px; min-width:20px; font-size:12px; }
+  button.active { background:#2f8f5b; }
+  select, input[type=number], input[type=text] { background:#2b2b36; color:#e8e8ef; border:1px solid #4a4a5a; padding:4px 6px; border-radius:4px; font-size:12px; }
+  input[type=number] { width:62px; }
+  .grp { display:flex; align-items:center; gap:5px; padding-right:8px; border-right:1px solid #454555; }
+  .grp:last-child { border-right:0; }
+  #main { display:flex; height:calc(100vh - 84px); }
+  #left { width:230px; background:#25252e; border-right:1px solid #3a3a48; overflow-y:auto; padding:10px; flex:none; }
+  #center { flex:1; min-width:0; position:relative; background:#d8d8dc; display:flex; flex-direction:column; }
+  #view { flex:1; position:relative; min-height:0; }
+  #view canvas { display:block; width:100%; height:100%; }
+  #right { width:400px; background:#25252e; border-left:1px solid #3a3a48; overflow-y:auto; padding:10px; flex:none; }
+  #left h3, #right h3 { margin:0 0 8px; font-size:13px; color:#8fb0ff; }
+  .sect { border:1px solid #3a3a48; border-radius:6px; margin-bottom:10px; background:#2b2b36; padding:8px; }
+  .sect > .title { font-weight:600; color:#8fb0ff; margin-bottom:6px; font-size:12px; }
+  .bone-item, .cube-item { display:flex; align-items:center; gap:4px; padding:4px 6px; border-radius:4px; cursor:pointer; font-size:12px; }
+  .bone-item { background:#33334a; margin-bottom:3px; color:#cdd8ff; }
+  .cube-item { background:#2f3f36; margin:2px 0 2px 14px; color:#bfe8ce; }
+  .sel { outline:2px solid #ffd166; }
+  .dropTarget { outline:2px dashed #7ee787; }
+  .bone-item[draggable], .cube-item[draggable] { user-select:none; }
+  .bone-item span, .cube-item span { flex:1; }
+  .row { display:flex; align-items:center; gap:5px; margin:4px 0; font-size:12px; }
+  .row label { width:56px; color:#bbb; flex:none; }
+  .row .val { width:42px; text-align:right; font-family:monospace; color:#ffd479; }
+  .row input[type=range] { flex:1; min-width:30px; accent-color:#4a6cf7; }
+  .row.wide label { width:74px; }
+  .tabs { display:flex; gap:4px; margin-bottom:8px; }
+  .tabs button { flex:1; background:#33334a; }
+  .tabs button.active { background:#4a6cf7; }
+  .hint { background:#33333f; padding:7px 9px; border-radius:5px; font-size:11px; line-height:1.6; color:#c7c7d2; margin-bottom:8px; }
+  #status { font-size:12px; color:#8fd48f; margin-left:auto; }
+  #vtip { position:absolute; left:10px; bottom:10px; background:#0009; color:#fff; padding:6px 9px; border-radius:5px; font-size:11px; line-height:1.5; pointer-events:none; }
+  #animbar { height:52px; background:#2b2b36; border-top:1px solid #3a3a48; display:flex; align-items:center; gap:6px; padding:6px 10px; overflow-x:auto; }
+  .step { background:#3a3a48; padding:5px 9px; border-radius:5px; cursor:pointer; white-space:nowrap; font-size:12px; border:2px solid transparent; }
+  .step.active { border-color:#ffd166; }
+  .step small { color:#9fd; }
+  textarea { width:100%; height:130px; background:#1b1b22; color:#9fe0b0; border:1px solid #4a4a5a; font-family:monospace; font-size:11px; border-radius:4px; padding:6px; }
+  .kv { color:#888; font-size:11px; }
+  .del { color:#ff8b8b; }
+  .canvasbox { position:relative; }
+  #uvCanvas { width:100%; image-rendering:pixelated; background:#1b1b22; border:1px solid #4a4a5a; border-radius:4px; cursor:grab; touch-action:none; display:block; }
+  #uvCanvas.drag { cursor:grabbing; }
+  .uvlegend { display:flex; flex-wrap:wrap; gap:5px 10px; margin-top:5px; font-size:10px; color:#bbb; }
+  .uvlegend i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:3px; vertical-align:-1px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>3D 方块模型工作台</h1>
+  <div class="grp">
+    <label>工程 <select id="projectSel"></select></label>
+    <button id="newProj" class="sec">新建</button>
+    <button id="renameProj" class="sec">重命名</button>
+    <button id="delProj" class="sec">删除</button>
+  </div>
+  <div class="grp">
+    <button id="undoBtn" class="sec" title="撤销 (Ctrl+Z)">↶ 撤销</button>
+    <button id="redoBtn" class="sec" title="重做 (Ctrl+Shift+Z)">↷ 重做</button>
+  </div>
+  <div class="grp">
+    <button id="addBone" class="sec">+ 骨骼</button>
+    <button id="loadGeo" class="sec">导入 geo.json</button>
+    <select id="sampleSel" title="载入内置示例模型（可选，非默认）"><option value="">加载示例…</option><option value="wolf">狼 / 狗</option><option value="cat">猫</option></select>
+  </div>
+  <div class="grp">
+    <button class="sec vbtn" data-v="iso">斜视</button>
+    <button class="sec vbtn" data-v="side">侧视</button>
+    <button class="sec vbtn" data-v="front">正视</button>
+    <button class="sec vbtn" data-v="top">俯视</button>
+    <button id="resetView" class="sec">复位</button>
+  </div>
+  <div class="grp">
+    <button id="toggleWire" class="sec">线框</button>
+    <button id="toggleTex" class="sec">贴图</button>
+    <button id="loadTex" class="sec">载入贴图</button>
+  </div>
+  <div class="grp">
+    <button id="exportProj">导出工程</button>
+    <button id="exportPose" class="sec">导出姿态</button>
+    <button id="exportGeo" class="sec">导出 geo</button>
+    <button id="doImport" class="sec">导入 JSON</button>
+    <button id="copyJson" class="sec">复制</button>
+  </div>
+  <span id="status">就绪</span>
+</header>
+<div id="main">
+  <div id="left">
+    <h3>模型树</h3>
+    <div class="hint">点骨骼/方块选中编辑。姿态与模型分离：模型树管结构，右侧「姿态」页管摆位。</div>
+    <div id="tree"></div>
+  </div>
+  <div id="center">
+    <div id="view"><div id="vtip">左键拖拽=旋转　滚轮=缩放　右键拖拽=平移</div></div>
+    <div id="animbar"></div>
+  </div>
+  <div id="right">
+    <div class="tabs">
+      <button data-tab="model" class="active">模型</button>
+      <button data-tab="pose">姿态</button>
+      <button data-tab="anim">动画</button>
+      <button data-tab="io">JSON</button>
+    </div>
+    <div id="panel"></div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from './three.module.js';
+import { BUILTIN_LIST } from './builtin.js';
+import { normalizeProject, defaultPose, parseGeoJson, buildRig, applyPose, lerpPose, boneWorldMatrices, faceRects, EASINGS, ease, mergePose, lerpPosePartial, clamp, smooth } from './core.js';
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const LS_KEY = 'model-studio.projects.v1';
+const store = { projects: {}, active: '' };
+let P = null;            // 当前工程（规范化）
+let rig = null;          // Three 骨架
+let texture = null;
+let slot = 'stand';      // 当前姿态槽
+let sel = { bone: null, cube: 0 };  // 选中骨骼名 / cube 索引
+let rightTab = 'model';
+let viewMode = { wireframe: false, textured: true, grid: true };
+let anim = { steps: [], i: 0, t: 0, playing: false, last: 0, loop: null };
+let stepSize = 0.5;
+
+/* ---------------- 存储 ---------------- */
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.projects && Object.keys(parsed.projects).length) {
+        store.projects = parsed.projects; store.active = parsed.active || Object.keys(parsed.projects)[0];
+        return;
+      }
+    }
+  } catch (e) { console.warn('读取存档失败', e); }
+  store.projects = { model: emptyProject() };
+  store.active = 'model';
+}
+function emptyProject() {
+  return normalizeProject({
+    name: '未命名模型',
+    textureWidth: 64, textureHeight: 32,
+    model: {
+      identifier: 'geometry.custom', textureWidth: 64, textureHeight: 32,
+      bones: [{ name: 'root', parent: null, pivot: [0, 8, 0], cubes: [{ origin: [-1, 0, -1], size: [2, 8, 2], uv: [0, 0], mirror: false }] }],
+    },
+  });
+}
+let saveTimer = null;
+const HISTORY_KEY = 'model-studio.history.v1';
+const history = { undo: [], redo: [], last: null, limit: 60, muted: false };
+function snapshot() { return JSON.stringify({ projects: store.projects, active: store.active, slot }); }
+function pushHistory(prev) {
+  if (prev === null) return;
+  history.undo.push(prev);
+  if (history.undo.length > history.limit) history.undo.shift();
+  history.redo.length = 0;
+  updateHistoryButtons();
+}
+function saveNow() {
+  if (P) { P.animations = anim.steps; P.animationLoop = anim.loop || null; store.projects[store.active] = P; }
+  const before = history.last === null ? null : history.last;
+  const after = snapshot();
+  if (!history.muted && before !== after) pushHistory(before);
+  history.last = after;
+  try { localStorage.setItem(LS_KEY, JSON.stringify(store)); }
+  catch (e) { setStatus('保存失败：' + e.message, true); return; }
+  if (!history.muted) setStatus('已保存 · ' + new Date().toLocaleTimeString());
+}
+function scheduleSave() { setStatus('编辑中…'); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 250); }
+function setStatus(t, bad) { $('#status').textContent = t; $('#status').style.color = bad ? '#ff9b9b' : '#8fd48f'; }
+function updateHistoryButtons() {
+  if ($('#undoBtn')) $('#undoBtn').disabled = !history.undo.length;
+  if ($('#redoBtn')) $('#redoBtn').disabled = !history.redo.length;
+}
+function restoreSnapshot(json) {
+  const s = JSON.parse(json);
+  store.projects = s.projects; store.active = s.active;
+  clearTimeout(saveTimer);
+  history.muted = true;
+  P = normalizeProject(store.projects[store.active]);
+  anim.steps = Array.isArray(P.animations) ? P.animations : []; P.animations = anim.steps;
+  anim.loop = P.animationLoop || null;
+  slot = s.slot && P.slots[s.slot] ? s.slot : Object.keys(P.slots)[0];
+  sel.bone = P.model.bones[0]?.name || null; sel.cube = 0;
+  anim.i = 0; anim.t = 0;
+  rebuildRig(); renderTree(); renderPanel(); renderAnimBar(); renderProjectSel();
+  try { localStorage.setItem(LS_KEY, JSON.stringify(store)); } catch (_) {}
+  history.last = snapshot();
+  history.muted = false;
+  updateHistoryButtons();
+}
+function undo() {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; saveNow(); }
+  if (!history.undo.length) { setStatus('没有可撤销的操作', true); return; }
+  history.redo.push(history.last);
+  const prev = history.undo.pop();
+  restoreSnapshot(prev);
+  setStatus('已撤销');
+}
+function redo() {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; saveNow(); }
+  if (!history.redo.length) { setStatus('没有可重做的操作', true); return; }
+  history.undo.push(history.last);
+  const next = history.redo.pop();
+  restoreSnapshot(next);
+  setStatus('已重做');
+}
+$('#undoBtn').onclick = undo;
+$('#redoBtn').onclick = redo;
+window.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  e.preventDefault();
+  if (e.shiftKey) redo(); else undo();
+});
+
+/* ---------------- 3D 场景 ---------------- */
+const view = $('#view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(1);
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xd8d8dc);
+scene.add(new THREE.AmbientLight(0xffffff, 2.0));
+const light = new THREE.DirectionalLight(0xffffff, 1.0); light.position.set(-20, 30, 20); scene.add(light);
+const grid = new THREE.GridHelper(48, 48, 0x999999, 0xcccccc); grid.position.y = -0.05; scene.add(grid);
+const axes = new THREE.AxesHelper(6); axes.position.set(-16, 0, 0); scene.add(axes);
+const camera = new THREE.OrthographicCamera(-16, 16, 16, -16, 0.1, 500);
+let yaw = -135 * Math.PI / 180, pitch = 12 * Math.PI / 180, zoom = 1;
+const target = new THREE.Vector3(0, 8, 0);
+function updateCamera() {
+  const cp = Math.cos(pitch);
+  const dir = new THREE.Vector3(cp * Math.cos(yaw), Math.sin(pitch), cp * Math.sin(yaw));
+  camera.position.copy(target).addScaledVector(dir, 70);
+  camera.lookAt(target); camera.zoom = zoom; camera.updateProjectionMatrix();
+}
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h); const hh = 20, a = w / h;
+  camera.left = -hh * a; camera.right = hh * a; camera.top = hh; camera.bottom = -hh; updateCamera();
+}
+const VIEWS = { iso: [-135, 12], side: [180, 8], front: [-90, 8], top: [-135, 72] };
+function setView(v) { const p = VIEWS[v]; if (p) { yaw = p[0] * Math.PI / 180; pitch = p[1] * Math.PI / 180; updateCamera(); } }
+let drag = null, lx = 0, ly = 0;
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+renderer.domElement.addEventListener('pointerdown', (e) => { drag = e.button === 2 ? 'pan' : 'orbit'; lx = e.clientX; ly = e.clientY; renderer.domElement.setPointerCapture(e.pointerId); });
+renderer.domElement.addEventListener('pointerup', (e) => { drag = null; try { renderer.domElement.releasePointerCapture(e.pointerId); } catch (_) {} });
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
+  if (drag === 'orbit') { yaw -= dx * 0.012; pitch = clamp(pitch + dy * 0.012, -1.4, 1.48); updateCamera(); }
+  else {
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+    const k = (40 / view.clientHeight) / zoom;
+    target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k); updateCamera();
+  }
+});
+renderer.domElement.addEventListener('wheel', (e) => { e.preventDefault(); zoom = clamp(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), 0.3, 6); updateCamera(); }, { passive: false });
+window.addEventListener('resize', resize);
+
+let outlineMat = null;
+function rebuildRig() {
+  if (rig) { scene.remove(rig.root); rig.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); if (rig.material) rig.material.dispose(); rig.colorMats.forEach((m) => m.dispose()); }
+  texture = P.textureDataUrl ? (() => { const t = new THREE.TextureLoader().load(P.textureDataUrl); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t; })() : null;
+  rig = buildRig(P, viewMode.textured ? texture : null);
+  // 选中高亮描边：每个方块挂一个 EdgesGeometry 线框，默认隐藏，共用单一材质
+  if (!outlineMat) outlineMat = new THREE.LineBasicMaterial({ color: 0xffd166, depthTest: false, transparent: true, opacity: 1 });
+  rig.outlines = new Map();
+  rig.bones.forEach((g, name) => {
+    const arr = [];
+    g.children.forEach((mesh) => {
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), outlineMat);
+      edges.renderOrder = 999; edges.visible = false;
+      mesh.add(edges); arr.push(edges);
+    });
+    rig.outlines.set(name, arr);
+  });
+  scene.add(rig.root);
+  grid.visible = viewMode.grid;
+  renderFrame();
+}
+function updateHighlight() {
+  if (!rig?.outlines) return;
+  rig.outlines.forEach((arr, name) => {
+    arr.forEach((edges, i) => { edges.visible = name === sel.bone && (sel.cube === i || sel.cube < 0); });
+  });
+}
+function renderFrame() {
+  const delta = anim.playing ? animDelta() : null;
+  applyPose(rig, P, P.slots[slot], delta, viewMode);
+  updateHighlight();
+}
+function animDelta() {
+  // 时间轴：在相邻步骤的姿态之间 smoothstep 补间，返回 {bones:{n:{dr:[x,y,z]}}} 形式的微小旋转增量
+  // 这里采用整姿态补间：直接返回目标姿态供 renderFrame 使用（见 tick 中替换 slot pose）。
+  return null;
+}
+
+/* ---------------- 渲染 UI ---------------- */
+let dragSrc = null; // {kind:'bone'|'cube', bone, index}
+function moveBone(fromName, toName) {
+  if (fromName === toName) return;
+  const from = P.model.bones.findIndex((b) => b.name === fromName);
+  const to = P.model.bones.findIndex((b) => b.name === toName);
+  if (from < 0 || to < 0) return;
+  const [item] = P.model.bones.splice(from, 1);
+  P.model.bones.splice(to, 0, item);
+  scheduleSave(); renderTree(); setStatus('骨骼已重排');
+}
+function moveCube(boneName, from, to) {
+  if (from === to) return;
+  const b = P.model.bones.find((x) => x.name === boneName); if (!b) return;
+  const [cube] = b.cubes.splice(from, 1); b.cubes.splice(to, 0, cube);
+  for (const sl of Object.values(P.slots)) {
+    const bs = sl.bones[boneName]; if (!bs?.cubes) continue;
+    const [cs] = bs.cubes.splice(from, 1); if (cs) bs.cubes.splice(to, 0, cs);
+  }
+  sel.bone = boneName; sel.cube = to;
+  rebuildRig(); scheduleSave(); renderTree(); renderPanel(); setStatus('方块已重排');
+}
+function attachDrag(el, data, onDrop) {
+  el.draggable = true;
+  el.addEventListener('dragstart', (e) => { dragSrc = data; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'x'); el.style.opacity = '0.5'; });
+  el.addEventListener('dragend', () => { dragSrc = null; el.style.opacity = ''; document.querySelectorAll('.dropTarget').forEach((n) => n.classList.remove('dropTarget')); });
+  el.addEventListener('dragover', (e) => {
+    if (!dragSrc || dragSrc.kind !== data.kind) return;
+    if (dragSrc.kind === 'bone' || (dragSrc.kind === 'cube' && dragSrc.bone === data.bone)) { e.preventDefault(); el.classList.add('dropTarget'); }
+  });
+  el.addEventListener('dragleave', () => el.classList.remove('dropTarget'));
+  el.addEventListener('drop', (e) => {
+    e.preventDefault(); el.classList.remove('dropTarget');
+    if (!dragSrc || dragSrc.kind !== data.kind) return;
+    if (dragSrc.kind === 'bone') moveBone(dragSrc.name, data.name);
+    else if (dragSrc.bone === data.bone) moveCube(data.bone, dragSrc.index, data.index);
+    dragSrc = null;
+  });
+}
+function renderTree() {
+  const host = $('#tree'); host.innerHTML = '';
+  for (const b of P.model.bones) {
+    const div = document.createElement('div');
+    div.className = 'bone-item' + (sel.bone === b.name ? ' sel' : '');
+    div.innerHTML = `<span>⋮⋮ ◆ ${esc(b.name)}</span>`;
+    const add = document.createElement('button'); add.className = 'tiny'; add.textContent = '+'; add.title = '加方块';
+    add.onclick = (e) => { e.stopPropagation(); addCube(b.name); };
+    const cp = document.createElement('button'); cp.className = 'tiny'; cp.textContent = '⧉'; cp.title = '复制骨骼';
+    cp.onclick = (e) => { e.stopPropagation(); copyBone(b.name); };
+    const del = document.createElement('button'); del.className = 'tiny del'; del.textContent = '×'; del.title = '删骨骼';
+    del.onclick = (e) => { e.stopPropagation(); delBone(b.name); };
+    div.append(add, cp, del);
+    div.onclick = () => { sel.bone = b.name; sel.cube = 0; renderTree(); renderPanel(); renderFrame(); };
+    attachDrag(div, { kind: 'bone', name: b.name }, null);
+    host.appendChild(div);
+    b.cubes.forEach((c, i) => {
+      const cd = document.createElement('div');
+      cd.className = 'cube-item' + (sel.bone === b.name && sel.cube === i ? ' sel' : '');
+      cd.innerHTML = `<span>⋮⋮ ▫ 块${i} ${c.size.join('×')}</span>`;
+      const cp2 = document.createElement('button'); cp2.className = 'tiny'; cp2.textContent = '⧉'; cp2.title = '复制方块';
+      cp2.onclick = (e) => { e.stopPropagation(); copyCube(b.name, i); };
+      const x = document.createElement('button'); x.className = 'tiny del'; x.textContent = '×'; x.title = '删方块';
+      x.onclick = (e) => { e.stopPropagation(); delCube(b.name, i); };
+      cd.append(cp2, x);
+      cd.onclick = (e) => { e.stopPropagation(); sel.bone = b.name; sel.cube = i; renderTree(); renderPanel(); renderFrame(); };
+      attachDrag(cd, { kind: 'cube', bone: b.name, index: i }, null);
+      host.appendChild(cd);
+    });
+  }
+  const paste = document.createElement('div'); paste.className = 'hint'; paste.style.marginTop = '6px';
+  paste.textContent = '拖动 ⋮⋮ 可重排骨骼/方块（方块限同一骨骼内）；⧉ 复制，点骨骼行后 Ctrl+V 粘贴。';
+  host.appendChild(paste);
+}
+function esc(s) { return String(s).replace(/[<>]/g, ''); }
+function numRow(label, get, set, min, max, stepv = stepSize) {
+  const row = document.createElement('div'); row.className = 'row';
+  const lab = document.createElement('label'); lab.textContent = label;
+  const minus = document.createElement('button'); minus.className = 'tiny'; minus.textContent = '−';
+  const num = document.createElement('input'); num.type = 'number'; num.step = 'any'; num.value = (+get()).toFixed(2);
+  const plus = document.createElement('button'); plus.className = 'tiny'; plus.textContent = '+';
+  const rng = document.createElement('input'); rng.type = 'range'; rng.min = min; rng.max = max; rng.step = stepv; rng.value = get();
+  row.append(lab, minus, num, plus, rng);
+  const commit = (v) => { v = clamp(+v, +min, +max); set(+v.toFixed(3)); num.value = (+get()).toFixed(2); rng.value = get(); scheduleSave(); renderFrame(); };
+  minus.onclick = () => commit(get() - stepv);
+  plus.onclick = () => commit(get() + stepv);
+  num.onchange = () => commit(parseFloat(num.value) || 0);
+  num.onkeydown = (e) => { if (e.key === 'ArrowUp') { e.preventDefault(); commit(get() + stepv); } if (e.key === 'ArrowDown') { e.preventDefault(); commit(get() - stepv); } };
+  rng.oninput = () => commit(parseFloat(rng.value));
+  return row;
+}
+function textRow(label, get, set) {
+  const row = document.createElement('div'); row.className = 'row';
+  const lab = document.createElement('label'); lab.textContent = label;
+  const inp = document.createElement('input'); inp.type = 'text'; inp.value = get();
+  inp.onchange = () => { set(inp.value.trim() || get()); scheduleSave(); renderTree(); renderPanel(); renderFrame(); };
+  row.append(lab, inp); return row;
+}
+function cbRow(label, get, set) {
+  const row = document.createElement('div'); row.className = 'row';
+  const lab = document.createElement('label'); lab.textContent = label;
+  const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = get();
+  cb.onchange = () => { set(cb.checked); scheduleSave(); renderFrame(); };
+  const wrap = document.createElement('label'); wrap.style.cssText = 'display:flex;gap:4px;align-items:center;color:#ccc'; wrap.append(cb, document.createTextNode(get() ? '隐藏' : '显示'));
+  cb.onchange = () => { set(cb.checked); wrap.lastChild.textContent = cb.checked ? '隐藏' : '显示'; scheduleSave(); renderFrame(); };
+  row.append(lab, wrap); return row;
+}
+function sect(title) { const s = document.createElement('div'); s.className = 'sect'; const t = document.createElement('div'); t.className = 'title'; t.textContent = title; s.appendChild(t); return s; }
+
+function renderPanel() {
+  const host = $('#panel'); host.innerHTML = '';
+  if (rightTab === 'model') renderModelPanel(host);
+  else if (rightTab === 'pose') renderPosePanel(host);
+  else if (rightTab === 'anim') renderAnimPanel(host);
+  else renderIOPanel(host);
+}
+
+const UV_FACE_COLORS = { right:'#ff6b6b', front:'#4ecdc4', left:'#ffe66d', back:'#a78bfa', top:'#7ee787', bottom:'#ff9f7f' };
+function buildUVEditor(cube) {
+  const host = document.createElement('div'); host.className = 'sect';
+  const title = document.createElement('div'); title.className = 'title'; title.textContent = 'UV 可视化编辑';
+  host.appendChild(title);
+  const canvas = document.createElement('canvas'); canvas.id = 'uvCanvas';
+  const tw = P.textureWidth, th = P.textureHeight;
+  canvas.width = tw; canvas.height = th;
+  canvas.style.aspectRatio = tw + ' / ' + th;
+  host.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  const img = P.textureDataUrl ? new Image() : null;
+  if (img) { img.onload = () => draw(); img.src = P.textureDataUrl; }
+  const faceColor = UV_FACE_COLORS;
+  function draw() {
+    ctx.clearRect(0, 0, tw, th);
+    ctx.fillStyle = '#1b1b22'; ctx.fillRect(0, 0, tw, th);
+    if (img && img.complete && img.naturalWidth) {
+      ctx.globalAlpha = 0.85; ctx.drawImage(img, 0, 0, tw, th); ctx.globalAlpha = 1;
+    } else {
+      const cell = 8;
+      for (let y = 0; y < th; y += cell) for (let x = 0; x < tw; x += cell) {
+        if (((x / cell) + (y / cell)) % 2 === 0) { ctx.fillStyle = '#2a2a33'; ctx.fillRect(x, y, cell, cell); }
+      }
+    }
+    const rects = faceRects(cube.size, cube.uv, tw, th);
+    ctx.lineWidth = 1; ctx.font = 'bold 7px monospace'; ctx.textBaseline = 'top';
+    for (const [name, r] of Object.entries(rects)) {
+      ctx.strokeStyle = faceColor[name]; ctx.strokeRect(r.x + 0.5, r.y + 0.5, Math.max(1, r.w - 1), Math.max(1, r.h - 1));
+      if (r.w > 10 && r.h > 6) { ctx.fillStyle = faceColor[name]; ctx.fillText(name[0].toUpperCase(), r.x + 2, r.y + 2); }
+    }
+    ctx.fillStyle = '#fff'; ctx.fillRect(cube.uv[0], cube.uv[1], 1, 1);
+  }
+  draw();
+  let dragUV = null;
+  const toTex = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width * tw, y: (e.clientY - r.top) / r.height * th };
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    const p = toTex(e);
+    const rects = faceRects(cube.size, cube.uv, tw, th);
+    const inside = Object.values(rects).some((r) => p.x >= r.x - 1 && p.x <= r.x + r.w + 1 && p.y >= r.y - 1 && p.y <= r.y + r.h + 1);
+    if (!inside) { setStatus('点击六面覆盖区域内部拖动', true); return; }
+    dragUV = { sx: p.x, sy: p.y, u: cube.uv[0], v: cube.uv[1] };
+    canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); e.preventDefault();
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragUV) return;
+    const p = toTex(e);
+    const nu = Math.round(dragUV.u + (p.x - dragUV.sx));
+    const nv = Math.round(dragUV.v + (p.y - dragUV.sy));
+    if (nu !== cube.uv[0] || nv !== cube.uv[1]) {
+      cube.uv[0] = nu; cube.uv[1] = nv;
+      draw(); rebuildRig();
+      setStatus(`UV → u:${nu} v:${nv}`);
+    }
+  });
+  const endDrag = (e) => { if (!dragUV) return; dragUV = null; canvas.classList.remove('drag'); try { canvas.releasePointerCapture(e.pointerId); } catch (_) {} scheduleSave(); renderPanel(); };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  const legend = document.createElement('div'); legend.className = 'uvlegend';
+  legend.innerHTML = Object.entries(faceColor).map(([n, col]) => `<span><i style="background:${col}"></i>${n}</span>`).join('');
+  host.appendChild(legend);
+  const tip = document.createElement('div'); tip.className = 'hint'; tip.textContent = '在六面覆盖区内按住拖动，整体平移该方块的 UV 原点。';
+  host.appendChild(tip);
+  return host;
+}
+
+function renderModelPanel(host) {
+  const b = P.model.bones.find((x) => x.name === sel.bone);
+  if (!b) { host.innerHTML = '<div class="hint">先在左侧选中骨骼或方块。</div>'; return; }
+  const s = sect('骨骼：' + b.name);
+  const pasteRow = document.createElement('div'); pasteRow.className = 'row';
+  const pb1 = document.createElement('button'); pb1.className = 'tiny'; pb1.textContent = '粘贴骨骼'; pb1.onclick = pasteBone;
+  const pb2 = document.createElement('button'); pb2.className = 'tiny'; pb2.textContent = '粘贴方块到当前骨骼'; pb2.onclick = pasteCube;
+  pasteRow.append(pb1, pb2); s.appendChild(pasteRow);
+  s.appendChild(textRow('名称', () => b.name, (v) => { if (P.model.bones.some((x) => x !== b && x.name === v)) return; const old = b.name; b.name = v; P.model.bones.forEach((x) => { if (x.parent === old) x.parent = v; }); if (sel.bone === old) sel.bone = v; Object.values(P.slots).forEach((sl) => { if (sl.bones[old]) { sl.bones[v] = sl.bones[old]; delete sl.bones[old]; } }); rebuildRig(); }));
+  const parentSel = document.createElement('div'); parentSel.className = 'row';
+  parentSel.innerHTML = '<label>父骨骼</label>';
+  const ps = document.createElement('select'); ps.innerHTML = '<option value="">（无 / 平铺）</option>' + P.model.bones.filter((x) => x.name !== b.name).map((x) => `<option value="${esc(x.name)}" ${b.parent === x.name ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  ps.onchange = () => { b.parent = ps.value || null; scheduleSave(); };
+  parentSel.appendChild(ps); s.appendChild(parentSel);
+  ['pivot X', 'pivot Y', 'pivot Z'].forEach((lb, i) => s.appendChild(numRow(lb, () => b.pivot[i], (v) => { b.pivot[i] = v; rebuildRig(); }, -30, 40)));
+  host.appendChild(s);
+
+  const c = b.cubes[sel.cube];
+  if (c) {
+    const cs = sect('方块 #' + sel.cube);
+    ['原点 X', '原点 Y', '原点 Z'].forEach((lb, i) => cs.appendChild(numRow(lb, () => c.origin[i], (v) => c.origin[i] = v, -30, 40)));
+    ['尺寸 X', '尺寸 Y', '尺寸 Z'].forEach((lb, i) => cs.appendChild(numRow(lb, () => c.size[i], (v) => { c.size[i] = Math.max(0.5, v); rebuildRig(); scheduleSave(); }, 0.5, 24, 0.5)));
+    ['UV u', 'UV v'].forEach((lb, i) => cs.appendChild(numRow(lb, () => c.uv[i], (v) => { c.uv[i] = v; rebuildRig(); scheduleSave(); }, 0, 128, 1)));
+    cs.appendChild(cbRow('镜像', () => c.mirror, (v) => { c.mirror = v; rebuildRig(); }));
+    const uvInfo = document.createElement('div'); uvInfo.className = 'kv';
+    uvInfo.textContent = `贴图 ${P.textureWidth}×${P.textureHeight}；面矩形按 Bedrock box UV 自动展开。`;
+    cs.appendChild(uvInfo);
+    cs.appendChild(buildUVEditor(c));
+    host.appendChild(cs);
+  }
+  const hint = document.createElement('div'); hint.className = 'hint';
+  hint.textContent = '模型结构改动（尺寸/UV/贴图）会重建骨架。骨骼位置由「姿态」页控制，pivot 只影响方块局部中心 = origin + size/2 − pivot。';
+  host.appendChild(hint);
+}
+
+function renderPosePanel(host) {
+  const b = P.model.bones.find((x) => x.name === sel.bone);
+  const bs = P.slots[slot]?.bones?.[sel.bone];
+  if (!b || !bs) { host.innerHTML = '<div class="hint">先在左侧选中骨骼，或当前姿态槽为空。</div>'; return; }
+  const s = sect('姿态槽：' + slot);
+  const sel2 = document.createElement('select'); sel2.innerHTML = Object.keys(P.slots).map((n) => `<option ${n === slot ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  sel2.onchange = () => { slot = sel2.value; renderFrame(); renderPanel(); renderAnimBar(); };
+  const row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<label>切换槽</label>'; row.appendChild(sel2);
+  const addS = document.createElement('button'); addS.className = 'tiny'; addS.textContent = '+槽'; addS.onclick = addSlot;
+  const dupS = document.createElement('button'); dupS.className = 'tiny'; dupS.textContent = '复制槽'; dupS.onclick = copySlot;
+  const renS = document.createElement('button'); renS.className = 'tiny'; renS.textContent = '改名'; renS.onclick = renameSlot;
+  const delS = document.createElement('button'); delS.className = 'tiny del'; delS.textContent = '删槽'; delS.onclick = delSlot;
+  row.append(addS, dupS, renS, delS); s.appendChild(row);
+  host.appendChild(s);
+
+  const g = sect('骨骼摆位：' + b.name + '（节点）');
+  const tailLocked = P.poseMode === 'absolute' && b.name === 'tail2' && b.parent === 'tail1';
+  ['位置 X', '位置 Y', '位置 Z'].forEach((lb, i) => {
+    const r = numRow(lb, () => bs.p[i], (v) => bs.p[i] = v, -30, 40);
+    if (tailLocked) r.querySelectorAll('input,button').forEach((n) => { n.disabled = true; });
+    g.appendChild(r);
+  });
+  ['旋转 X°', '旋转 Y°', '旋转 Z°'].forEach((lb, i) => g.appendChild(numRow(lb, () => bs.r[i], (v) => bs.r[i] = v, -180, 180)));
+  g.appendChild(cbRow('骨骼', () => bs.hidden, (v) => bs.hidden = v));
+  if (tailLocked) {
+    const note = document.createElement('div');
+    note.className = 'hint';
+    note.innerHTML = '<b>尾2 的位置是锁定的</b>：它永远咬住尾1 的尾梢，只有旋转/自转能调，这样两节尾巴不会断开。';
+    g.appendChild(note);
+  }
+  host.appendChild(g);
+
+  b.cubes.forEach((_c, i) => {
+    const cs = bs.cubes[i]; if (!cs) return;
+    const d = sect('方块 #' + i + '（局部变换）');
+    ['偏移 X', '偏移 Y', '偏移 Z'].forEach((lb, k) => d.appendChild(numRow(lb, () => cs.off[k], (v) => cs.off[k] = v, -20, 20)));
+    ['自转 X°', '自转 Y°', '自转 Z°'].forEach((lb, k) => d.appendChild(numRow(lb, () => cs.rot[k], (v) => cs.rot[k] = v, -180, 180)));
+    ['缩放 X', '缩放 Y', '缩放 Z'].forEach((lb, k) => d.appendChild(numRow(lb, () => cs.scale[k], (v) => cs.scale[k] = Math.max(0.05, v), 0.05, 3, 0.05)));
+    d.appendChild(cbRow('方块', () => cs.hidden, (v) => cs.hidden = v));
+    host.appendChild(d);
+  });
+  const hint = document.createElement('div'); hint.className = 'hint';
+  hint.innerHTML = '<b>节点位置=模型空间绝对坐标</b>；方块偏移叠加在 origin+size/2−pivot 上。所有改动自动保存。R 是绕 pivot，方块自转绕自身中心。';
+  host.appendChild(hint);
+}
+
+function stepPose(st) {
+  const base = P.slots[st?.slot] || P.slots[slot] || defaultPose(P.model);
+  return st?.keys ? mergePose(base, st) : base;
+}
+function renderAnimPanel(host) {
+  const s = sect('动画时间轴');
+  const s2 = document.createElement('select'); s2.innerHTML = Object.keys(P.slots).map((n) => `<option>${esc(n)}</option>`).join('');
+  s2.id = 'animSlot'; s2.value = slot;
+  const row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<label>姿态</label>'; row.appendChild(s2);
+  const add = document.createElement('button'); add.className = 'tiny'; add.textContent = '+ 步骤'; add.onclick = () => { anim.steps.push({ slot: s2.value, ms: 600, ease: 'smooth', keys: {} }); scheduleSave(); renderAnimPanel(host); renderAnimBar(); };
+  row.appendChild(add); s.appendChild(row);
+  const pl = document.createElement('button'); pl.textContent = anim.playing ? '暂停' : '播放';
+  pl.onclick = () => { anim.playing = !anim.playing; anim.last = performance.now(); pl.textContent = anim.playing ? '暂停' : '播放'; renderAnimBar(); };
+  s.appendChild(pl);
+  host.appendChild(s);
+
+  const lr = sect('循环区间');
+  const lrow = document.createElement('div'); lrow.className = 'row'; lrow.innerHTML = '<label>步骤</label>';
+  const ls = document.createElement('input'); ls.type = 'number'; ls.min = 0; ls.value = anim.loop?.start ?? 0; ls.style.width = '56px'; ls.title = '起始步骤索引';
+  const le = document.createElement('input'); le.type = 'number'; le.min = 0; le.value = anim.loop?.end ?? Math.max(0, anim.steps.length - 1); le.style.width = '56px'; le.title = '结束步骤索引（含）';
+  const setLoop = () => { anim.loop = { start: Math.max(0, +ls.value || 0), end: Math.max(0, +le.value || 0) }; scheduleSave(); };
+  ls.onchange = setLoop; le.onchange = setLoop;
+  lrow.append(ls, document.createTextNode('→'), le); lr.appendChild(lrow);
+  const loopHint = document.createElement('div'); loopHint.className = 'hint'; loopHint.textContent = '留空区间则播放全部步骤；设置后只循环 Start→End。'; lr.appendChild(loopHint);
+  host.appendChild(lr);
+
+  const list = sect('步骤序列（' + anim.steps.length + '）');
+  anim.steps.forEach((st, i) => {
+    const r = document.createElement('div'); r.className = 'row';
+    const up = document.createElement('button'); up.className = 'tiny'; up.textContent = '↑'; up.onclick = () => { if (i > 0) { [anim.steps[i-1], anim.steps[i]] = [anim.steps[i], anim.steps[i-1]]; scheduleSave(); renderAnimPanel(host); renderAnimBar(); } };
+    const dn = document.createElement('button'); dn.className = 'tiny'; dn.textContent = '↓'; dn.onclick = () => { if (i < anim.steps.length - 1) { [anim.steps[i+1], anim.steps[i]] = [anim.steps[i], anim.steps[i+1]]; scheduleSave(); renderAnimPanel(host); renderAnimBar(); } };
+    const sl = document.createElement('select'); sl.innerHTML = Object.keys(P.slots).map((n) => `<option ${n === st.slot ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    sl.onchange = () => { st.slot = sl.value; st.keys = {}; scheduleSave(); renderAnimPanel(host); renderAnimBar(); };
+    const ms = document.createElement('input'); ms.type = 'number'; ms.value = st.ms; ms.style.width = '56px'; ms.title = '到下一步的时长(ms)';
+    ms.onchange = () => { st.ms = Math.max(80, +ms.value || 600); scheduleSave(); };
+    const es = document.createElement('select'); es.title = '缓动曲线';
+    es.innerHTML = Object.keys(EASINGS).map((n) => `<option value="${n}" ${n === (st.ease || 'smooth') ? 'selected' : ''}>${n}</option>`).join('');
+    es.onchange = () => { st.ease = es.value; scheduleSave(); };
+    const del = document.createElement('button'); del.className = 'tiny del'; del.textContent = '×'; del.onclick = () => { anim.steps.splice(i, 1); scheduleSave(); renderAnimPanel(host); renderAnimBar(); };
+    r.append(up, dn, sl, ms, es, del); list.appendChild(r);
+
+    const krow = document.createElement('div'); krow.className = 'row';
+    const rec = document.createElement('button'); rec.className = 'tiny'; rec.textContent = '记录当前骨骼关键帧';
+    rec.onclick = () => {
+      if (!sel.bone || !P.slots[slot]?.bones?.[sel.bone]) { setStatus('先在左侧选中骨骼', true); return; }
+      st.keys = st.keys || {};
+      st.keys[sel.bone] = JSON.parse(JSON.stringify(P.slots[slot].bones[sel.bone]));
+      scheduleSave(); renderAnimPanel(host); setStatus('已记录骨骼 ' + sel.bone + ' 到步骤 ' + (i + 1));
+    };
+    const clearKey = document.createElement('button'); clearKey.className = 'tiny sec'; clearKey.textContent = '清空覆盖';
+    clearKey.onclick = () => { st.keys = {}; scheduleSave(); renderAnimPanel(host); };
+    const keyNames = Object.keys(st.keys || {});
+    const kinfo = document.createElement('span'); kinfo.className = 'kv'; kinfo.textContent = keyNames.length ? ('覆盖: ' + keyNames.join(', ')) : '无覆盖（整槽姿态）';
+    krow.append(rec, clearKey, kinfo); list.appendChild(krow);
+  });
+  host.appendChild(list);
+  const hint = document.createElement('div'); hint.className = 'hint';
+  hint.innerHTML = '每个步骤 = 一个关键帧：默认用整槽姿态，点「记录当前骨骼关键帧」可只让指定骨骼在姿态页的值成为该帧姿态，其余骨骼沿用槽值。每步可选缓动曲线，循环区间可限定播放范围。';
+  host.appendChild(hint);
+}
+
+function renderIOPanel(host) {
+  const s = sect('JSON 导入 / 导出');
+  const ta = document.createElement('textarea'); ta.id = 'jsonArea'; ta.spellcheck = false;
+  ta.value = JSON.stringify(exportProject(), null, 2);
+  s.appendChild(ta);
+  const row = document.createElement('div'); row.className = 'row';
+  const exp = document.createElement('button'); exp.textContent = '刷新为工程完整 JSON'; exp.onclick = () => { ta.value = JSON.stringify(exportProject(), null, 2); };
+  const imp = document.createElement('button'); imp.textContent = '从文本框导入'; imp.onclick = () => doImport(ta.value);
+  row.append(exp, imp); s.appendChild(row);
+  host.appendChild(s);
+  const hint = document.createElement('div'); hint.className = 'hint';
+  hint.innerHTML = '工程 JSON 含模型+贴图引用+全部姿态+动画步骤，可整体导入导出。也可单独导出姿态（给 AI 固化）或 geo.json（给其他建模软件）。';
+  host.appendChild(hint);
+}
+
+function renderAnimBar() {
+  const bar = $('#animbar'); bar.innerHTML = '';
+  const lab = document.createElement('span'); lab.className = 'kv'; lab.textContent = '序列'; bar.appendChild(lab);
+  if (!anim.steps.length) { const z = document.createElement('span'); z.className = 'kv'; z.textContent = '（在「动画」页添加步骤）'; bar.appendChild(z); return; }
+  anim.steps.forEach((st, i) => {
+    const b = document.createElement('div'); b.className = 'step' + (anim.playing && i === anim.i ? ' active' : '');
+    b.innerHTML = `${esc(st.slot)} <small>${st.ms}ms</small>`;
+    b.onclick = () => { slot = st.slot; anim.playing = false; renderFrame(); renderPanel(); renderAnimBar(); };
+    bar.appendChild(b);
+  });
+}
+
+/* ---------------- 操作 ---------------- */
+let clipboard = null; // {kind:'bone'|'cube', bone, cubes, poses}
+function copyBone(name) {
+  const b = P.model.bones.find((x) => x.name === name); if (!b) return;
+  clipboard = {
+    kind: 'bone', bone: JSON.parse(JSON.stringify(b)),
+    poses: Object.fromEntries(Object.entries(P.slots).map(([sn, sl]) => [sn, JSON.parse(JSON.stringify(sl.bones[name] || {}))])),
+  };
+  setStatus('已复制骨骼 ' + name);
+}
+function copyCube(boneName, i) {
+  const b = P.model.bones.find((x) => x.name === boneName); if (!b || !b.cubes[i]) return;
+  clipboard = {
+    kind: 'cube', boneName, cube: JSON.parse(JSON.stringify(b.cubes[i])),
+    poses: Object.fromEntries(Object.entries(P.slots).map(([sn, sl]) => [sn, JSON.parse(JSON.stringify(sl.bones[boneName]?.cubes?.[i] || {}))])),
+  };
+  setStatus('已复制方块 ' + boneName + '#' + i);
+}
+function pasteBone() {
+  if (!clipboard || clipboard.kind !== 'bone') { setStatus('剪贴板中没有骨骼', true); return; }
+  let n = prompt('粘贴为新骨骼名称：', clipboard.bone.name + '_copy');
+  if (!n) return;
+  if (P.model.bones.some((b) => b.name === n)) { setStatus('骨骼 ' + n + ' 已存在', true); return; }
+  const nb = JSON.parse(JSON.stringify(clipboard.bone)); nb.name = n; nb.parent = null;
+  P.model.bones.push(nb);
+  for (const [sn, sl] of Object.entries(P.slots)) sl.bones[n] = JSON.parse(JSON.stringify(clipboard.poses[sn] || defaultPose(P.model).bones[n] || {}));
+  sel.bone = n; sel.cube = 0; rebuildRig(); renderTree(); renderPanel(); scheduleSave(); setStatus('已粘贴骨骼 → ' + n);
+}
+function pasteCube() {
+  if (!clipboard || clipboard.kind !== 'cube') { setStatus('剪贴板中没有方块', true); return; }
+  const target = sel.bone;
+  const b = P.model.bones.find((x) => x.name === target); if (!b) { setStatus('先选中目标骨骼', true); return; }
+  b.cubes.push(JSON.parse(JSON.stringify(clipboard.cube)));
+  for (const [sn, sl] of Object.entries(P.slots)) {
+    const bs = sl.bones[target]; if (!bs) continue;
+    bs.cubes = bs.cubes || [];
+    bs.cubes.push(JSON.parse(JSON.stringify(clipboard.poses[sn] || { off:[0,0,0], rot:[0,0,0], scale:[1,1,1], hidden:false })));
+  }
+  sel.cube = b.cubes.length - 1; rebuildRig(); renderTree(); renderPanel(); scheduleSave(); setStatus('已粘贴方块到 ' + target);
+}
+window.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'v') return;
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (!clipboard) return;
+  e.preventDefault();
+  if (clipboard.kind === 'bone') pasteBone(); else pasteCube();
+});
+function addBone() {
+  const name = prompt('新骨骼名称：', 'bone' + (P.model.bones.length + 1));
+  if (!name || P.model.bones.some((b) => b.name === name)) return;
+  P.model.bones.push({ name, parent: null, pivot: [0, 8, 0], cubes: [{ origin: [-1, 0, -1], size: [2, 8, 2], uv: [0, 0], mirror: false }] });
+  for (const sl of Object.values(P.slots)) sl.bones[name] = defaultPose(P.model).bones[name];
+  sel.bone = name; sel.cube = 0; rebuildRig(); renderTree(); renderPanel(); scheduleSave();
+}
+function delBone(name) {
+  if (!confirm('删除骨骼 ' + name + '？')) return;
+  P.model.bones = P.model.bones.filter((b) => b.name !== name);
+  P.model.bones.forEach((b) => { if (b.parent === name) b.parent = null; });
+  for (const sl of Object.values(P.slots)) delete sl.bones[name];
+  sel.bone = P.model.bones[0]?.name || null;
+  rebuildRig(); renderTree(); renderPanel(); scheduleSave();
+}
+function addCube(boneName) {
+  const b = P.model.bones.find((x) => x.name === boneName); if (!b) return;
+  b.cubes.push({ origin: [-1, 0, -1], size: [2, 2, 2], uv: [0, 0], mirror: false });
+  for (const sl of Object.values(P.slots)) sl.bones[boneName].cubes.push({ off: [0,0,0], rot: [0,0,0], scale: [1,1,1], hidden: false });
+  sel.bone = boneName; sel.cube = b.cubes.length - 1; rebuildRig(); renderTree(); renderPanel(); scheduleSave();
+}
+function delCube(boneName, i) {
+  const b = P.model.bones.find((x) => x.name === boneName); if (!b || b.cubes.length <= 1) { setStatus('至少保留一个方块', true); return; }
+  b.cubes.splice(i, 1);
+  for (const sl of Object.values(P.slots)) sl.bones[boneName]?.cubes.splice(i, 1);
+  sel.cube = Math.max(0, i - 1); rebuildRig(); renderTree(); renderPanel(); scheduleSave();
+}
+function addSlot() { const n = prompt('新姿态槽名称：', 'pose' + (Object.keys(P.slots).length + 1)); if (!n || P.slots[n]) return; P.slots[n] = defaultPose(P.model); slot = n; renderPanel(); renderAnimBar(); scheduleSave(); }
+function copySlot() {
+  let n = prompt('复制为新姿态槽名称：', slot + '_copy');
+  if (!n) return;
+  if (P.slots[n]) { setStatus('姿态槽 ' + n + ' 已存在', true); return; }
+  P.slots[n] = JSON.parse(JSON.stringify(P.slots[slot]));
+  slot = n; renderFrame(); renderPanel(); renderAnimBar(); scheduleSave(); setStatus('已复制姿态槽 → ' + n);
+}
+function renameSlot() { const n = prompt('重命名为：', slot); if (!n || n === slot || P.slots[n]) return; const old = slot; P.slots[n] = P.slots[old]; delete P.slots[old]; slot = n; anim.steps.forEach((s) => { if (s.slot === old) s.slot = n; }); renderPanel(); renderAnimBar(); scheduleSave(); }
+function delSlot() { if (Object.keys(P.slots).length <= 1) { setStatus('至少保留一个姿态槽', true); return; } if (!confirm('删除姿态槽 ' + slot + '？')) return; const gone = slot; delete P.slots[gone]; anim.steps = anim.steps.filter((s) => s.slot !== gone); anim.i = 0; anim.t = 0; slot = Object.keys(P.slots)[0]; renderFrame(); renderPanel(); renderAnimBar(); scheduleSave(); }
+
+function exportProject() { return { format: 'model-studio-v1', name: P.name, textureWidth: P.textureWidth, textureHeight: P.textureHeight, textureDataUrl: P.textureDataUrl, poseMode: P.poseMode, model: P.model, slots: P.slots, animations: anim.steps, animationLoop: anim.loop || null, activeSlot: slot }; }
+function exportPose() { return { format: 'pose-v2', project: P.name, slot, bones: P.slots[slot].bones }; }
+function exportGeo() { return { 'minecraft:geometry': [{ description: { identifier: P.model.identifier, texture_width: P.textureWidth, texture_height: P.textureHeight }, bones: P.model.bones.map((b) => ({ name: b.name, parent: b.parent || undefined, pivot: b.pivot, cubes: b.cubes.map((c) => ({ origin: c.origin, size: c.size, uv: c.uv, mirror: c.mirror || undefined })) })) }] }; }
+function download(obj, name) {
+  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+function doImport(text) {
+  try {
+    const obj = JSON.parse(text);
+    if (obj.format === 'model-studio-v1' || obj.minecraft || obj.model?.bones) {
+      const raw = obj.format === 'model-studio-v1' ? obj : { name: '导入模型', model: parseGeoJson(text) };
+      const np = normalizeProject(raw);
+      P = np; store.projects[store.active] = P; anim.steps = Array.isArray(raw.animations) ? raw.animations : [];
+      anim.loop = np.animationLoop || null;
+      slot = Object.keys(P.slots)[0]; sel.bone = P.model.bones[0]?.name || null; sel.cube = 0;
+      rebuildRig(); renderTree(); renderPanel(); renderAnimBar(); renderProjectSel(); saveNow(); setStatus('工程已导入');
+    } else if (obj.format === 'pose-v2' || obj.bones) {
+      const target = obj.slot && P.slots[obj.slot] ? obj.slot : slot;
+      for (const [name, val] of Object.entries(obj.bones || {})) if (P.slots[target].bones[name]) P.slots[target].bones[name] = normalizeProject({ model: P.model, slots: { [target]: { [name]: val } } }).slots[target].bones[name];
+      slot = target; renderFrame(); renderPanel(); scheduleSave(); setStatus('姿态已导入');
+    } else setStatus('未识别的 JSON', true);
+  } catch (e) { setStatus('导入失败：' + e.message, true); alert('导入失败：' + e.message); }
+}
+
+function renderProjectSel() {
+  const selEl = $('#projectSel');
+  selEl.innerHTML = Object.keys(store.projects).map((n) => `<option value="${esc(n)}" ${n === store.active ? 'selected' : ''}>${esc(n)}</option>`).join('');
+}
+function switchProject(name) {
+  saveNow(); store.active = name; P = store.projects[name] = normalizeProject(store.projects[name]);
+  anim.steps = Array.isArray(P.animations) ? P.animations : []; anim.loop = P.animationLoop || null; slot = Object.keys(P.slots)[0] || 'stand';
+  sel.bone = P.model.bones[0]?.name || null; sel.cube = 0;
+  rebuildRig(); renderTree(); renderPanel(); renderAnimBar(); renderProjectSel(); saveNow(); setStatus('已切换工程：' + name);
+}
+
+/* ---------------- 动画循环 ---------------- */
+function loopRange() {
+  const n = anim.steps.length;
+  if (!n) return { start: 0, end: 0 };
+  const s = anim.loop?.start ?? 0, e = anim.loop?.end ?? n - 1;
+  if (!Number.isInteger(s) || !Number.isInteger(e) || s < 0 || e < s || e >= n || s >= n) return { start: 0, end: n - 1 };
+  return { start: s, end: e };
+}
+function tick(now) {
+  requestAnimationFrame(tick);
+  if (anim.playing && anim.steps.length && rig) {
+    const dt = now - anim.last; anim.last = now; anim.t += dt;
+    const { start, end } = loopRange();
+    const span = end - start + 1;
+    if (anim.i < start || anim.i > end) { anim.i = start; anim.t = 0; }
+    let st = anim.steps[anim.i];
+    if (!st) { anim.i = start; st = anim.steps[start]; }
+    if (anim.t >= st.ms) {
+      anim.t -= st.ms;
+      anim.i = anim.i >= end ? start : anim.i + 1;
+      renderAnimBar();
+      st = anim.steps[anim.i];
+    }
+    const nextI = anim.i >= end ? start : anim.i + 1;
+    const a = stepPose(st);
+    const b = stepPose(anim.steps[nextI]) || a;
+    const t = ease(st.ease, anim.t / Math.max(1, st.ms));
+    applyPose(rig, P, lerpPose(a, b, t), null, viewMode);
+  }
+  renderer.render(scene, camera);
+}
+
+/* ---------------- 事件绑定 ---------------- */
+$('#projectSel').onchange = (e) => switchProject(e.target.value);
+$('#newProj').onclick = () => { const n = prompt('新工程名称：', 'project' + (Object.keys(store.projects).length + 1)); if (!n || store.projects[n]) return; const base = emptyProject(); base.name = n; store.projects[n] = base; switchProject(n); };
+$('#sampleSel').onchange = (e) => {
+  const key = e.target.value; if (!key || !BUILTIN_LIST[key]) return;
+  // 同步进来的示例直接建工程，不再弹名字输入框（名字自动带序号，重名自动加后缀）。
+  const baseName = key === 'wolf' ? '狼 / 狗（同步）' : '猫（同步）';
+  let n = baseName; let i = 2;
+  while (store.projects[n]) { n = `${baseName} ${i}`; i += 1; }
+  const base = normalizeProject(BUILTIN_LIST[key]); base.name = n; store.projects[n] = base; switchProject(n);
+  e.target.value = '';
+  setStatus('已载入示例：' + n);
+};
+$('#renameProj').onclick = () => { const n = prompt('重命名为：', store.active); if (!n || n === store.active || store.projects[n]) return; store.projects[n] = store.projects[store.active]; delete store.projects[store.active]; store.active = n; P.name = n; renderProjectSel(); saveNow(); };
+$('#delProj').onclick = () => { if (Object.keys(store.projects).length <= 1) { setStatus('至少保留一个工程', true); return; } if (!confirm('删除工程 ' + store.active + '？')) return; delete store.projects[store.active]; store.active = Object.keys(store.projects)[0]; switchProject(store.active); };
+$('#addBone').onclick = addBone;
+$('#loadGeo').onclick = () => { const t = prompt('粘贴 Bedrock geo.json（或以 {bones:[...]} 开头）：'); if (!t) return; try { const model = parseGeoJson(t); const n = prompt('工程名称：', model.identifier || '导入模型') || '导入模型'; const np = normalizeProject({ name: n, model }); np.animations = []; store.projects[n] = np; switchProject(n); setStatus('geo.json 已加载'); } catch (e) { alert('解析失败：' + e.message); } };
+$$('.vbtn').forEach((b) => b.onclick = () => setView(b.dataset.v));
+$('#resetView').onclick = () => { yaw = -135 * Math.PI / 180; pitch = 12 * Math.PI / 180; zoom = 1; target.set(0, 8, 0); updateCamera(); };
+$('#toggleWire').onclick = () => { viewMode.wireframe = !viewMode.wireframe; $('#toggleWire').classList.toggle('active', viewMode.wireframe); renderFrame(); };
+$('#toggleTex').onclick = () => { viewMode.textured = !viewMode.textured; $('#toggleTex').classList.toggle('active', viewMode.textured); rebuildRig(); };
+$('#loadTex').onclick = () => {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/png,image/*';
+  inp.onchange = () => {
+    const f = inp.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      const dataUrl = r.result;
+      const probe = new Image();
+      probe.onload = () => {
+        const iw = probe.naturalWidth, ih = probe.naturalHeight;
+        P.textureDataUrl = dataUrl;
+        if (iw !== P.textureWidth || ih !== P.textureHeight) {
+          if (confirm(`贴图尺寸 ${iw}×${ih} 与工程设置 ${P.textureWidth}×${P.textureHeight} 不一致。\n\n点「确定」同步工程贴图尺寸（会改变 UV 映射），点「取消」保留原尺寸。`)) {
+            P.textureWidth = iw; P.textureHeight = ih;
+            setStatus(`贴图已载入，工程尺寸同步为 ${iw}×${ih}`);
+          } else setStatus(`贴图已载入（尺寸不匹配 ${iw}×${ih} vs ${P.textureWidth}×${P.textureHeight}）`, true);
+        } else setStatus(`贴图已载入 ${iw}×${ih}`);
+        rebuildRig(); scheduleSave(); renderPanel();
+      };
+      probe.onerror = () => { P.textureDataUrl = dataUrl; rebuildRig(); scheduleSave(); setStatus('贴图已载入（无法读取尺寸）', true); };
+      probe.src = dataUrl;
+    };
+    r.readAsDataURL(f);
+  };
+  inp.click();
+};
+$$('.tabs button').forEach((b) => b.onclick = () => { rightTab = b.dataset.tab; $$('.tabs button').forEach((x) => x.classList.toggle('active', x === b)); renderPanel(); });
+$('#exportProj').onclick = () => { download(exportProject(), (P.name || 'project') + '.model-studio.json'); setStatus('工程已导出'); };
+$('#exportPose').onclick = () => { download(exportPose(), (P.name || 'project') + '.' + slot + '.pose.json'); setStatus('姿态已导出'); };
+$('#exportGeo').onclick = () => { download(exportGeo(), (P.model.identifier || 'model') + '.geo.json'); setStatus('geo.json 已导出'); };
+$('#doImport').onclick = () => { const t = prompt('粘贴工程 / 姿态 JSON：'); if (t) doImport(t); };
+$('#copyJson').onclick = async () => { const t = rightTab === 'io' ? ($('#jsonArea')?.value || '') : JSON.stringify(exportProject(), null, 2); try { await navigator.clipboard.writeText(t); setStatus('已复制到剪贴板'); } catch (_) { setStatus('复制失败，请用 JSON 页手动复制', true); } };
+
+/* ---------------- 启动 ---------------- */
+loadStore();
+P = normalizeProject(store.projects[store.active]);
+anim.steps = Array.isArray(P.animations) ? P.animations : [];
+P.animations = anim.steps;
+anim.loop = P.animationLoop || null;
+slot = Object.keys(P.slots)[0] || 'stand';
+sel.bone = P.model.bones[0]?.name || null; sel.cube = 0;
+$('#toggleTex').classList.add('active');
+history.last = snapshot();
+updateHistoryButtons();
+renderProjectSel(); rebuildRig(); renderTree(); renderPanel(); renderAnimBar(); resize();
+setStatus('就绪 · 所有改动自动保存');
+tick(performance.now());
+</script>
+</body>
+</html>

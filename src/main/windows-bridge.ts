@@ -1,0 +1,369 @@
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+/**
+ * 窗口桥：向 Windows 要一份"别的软件窗口在哪、盖没盖满屏"的几何信息，
+ * 顺带能帮我们把某个窗口压到最底层或抬到最顶层。
+ *
+ * 只读句柄、矩形和状态位，不截屏、不读像素、不读窗口标题。
+ * 常驻一个 PowerShell 子进程，默认每 250ms 吐一行 JSON；命令通过 stdin 送过去。
+ * 坐着跟窗口这种需要跟手的场景可以用 setRate() 临时提到 60ms 一档。
+ */
+
+export interface ForeignWindow {
+  hwnd: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** 盖满整个显示器（真全屏）。 */
+  fullscreen: boolean;
+  /** 最大化，或盖满整个工作区（任务栏之上）。 */
+  maximized: boolean;
+  /** 枚举顺序，0 是最上层。 */
+  z: number;
+}
+
+export type ZMode = 'top' | 'bottom' | 'normal';
+
+const PROBE_SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public class PetWinProbe {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  [StructLayout(LayoutKind.Sequential)] public struct MONITORINFO {
+    public RECT rcMonitor; public RECT rcWork; public uint dwFlags;
+  }
+  public delegate bool EnumWindowsProc(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc cb, IntPtr p);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextLength(IntPtr h);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder sb, int max);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+  [DllImport("user32.dll")] public static extern bool GetMonitorInfo(IntPtr hMon, ref MONITORINFO mi);
+  [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int v, int size);
+  [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT v, int size);
+  [DllImport("user32.dll")] public static extern IntPtr GetShellWindow();
+  [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int idx);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+  // Keep this script pure ASCII: powershell.exe 5.1 reads the temp file with the OEM code page,
+  // multi-byte comments would swallow the following line and break the C# compile.
+  // Force per-monitor DPI awareness so GetWindowRect / GetMonitorInfo / DWM / SetWindowPos all
+  // speak physical pixels; rectangles are then divided by the window DPI scale to match Electron DIP.
+  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
+  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+
+  static bool dpiReady;
+
+  static void EnsureDpiAware() {
+    if (dpiReady) return;
+    dpiReady = true;
+    try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { }
+  }
+
+  const uint SWP_NOSIZE = 0x0001;
+  const uint SWP_NOMOVE = 0x0002;
+  const uint SWP_NOACTIVATE = 0x0010;
+  const uint SWP_NOOWNERZORDER = 0x0200;
+
+  static bool IsShellClass(string cls) {
+    return cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd"
+      || cls == "Shell_SecondaryTrayWnd" || cls == "DV2ControlHost";
+  }
+
+  public static string Snapshot(uint excludePid) {
+    EnsureDpiAware();
+    var sb = new StringBuilder(4096);
+    sb.Append("{\"t\":\"snap\",\"windows\":[");
+    bool first = true;
+    int z = 0;
+    EnumWindows((h, p) => {
+      if (h == IntPtr.Zero || h == GetShellWindow()) return true;
+      if (!IsWindowVisible(h) || IsIconic(h)) return true;
+      int cloaked = 0;
+      DwmGetWindowAttribute(h, 14, out cloaked, 4);
+      if (cloaked != 0) return true;
+      uint pid = 0;
+      GetWindowThreadProcessId(h, out pid);
+      if (pid == excludePid) return true;
+      long style = (long)GetWindowLong(h, -16);
+      if ((style & 0x40000000L) != 0) return true;
+      long ex = (long)GetWindowLong(h, -20);
+      if ((ex & 0x20L) != 0) return true;
+      if ((ex & 0x80L) != 0) return true;
+      if ((ex & 0x08000000L) != 0) return true;
+      if (GetWindowTextLength(h) == 0) return true;
+      var cls = new StringBuilder(128);
+      GetClassName(h, cls, 128);
+      if (IsShellClass(cls.ToString())) return true;
+      RECT r;
+      if (DwmGetWindowAttribute(h, 9, out r, 16) != 0) {
+        if (!GetWindowRect(h, out r)) return true;
+      }
+      int w = r.Right - r.Left;
+      int hh = r.Bottom - r.Top;
+      if (w < 120 || hh < 60 || w > 20000 || hh > 20000) return true;
+      if (r.Right <= 0 || r.Bottom <= 0) return true;
+      IntPtr mon = MonitorFromWindow(h, 2);
+      MONITORINFO mi = new MONITORINFO();
+      bool fs = false, mx = IsZoomed(h);
+      if (mon != IntPtr.Zero && GetMonitorInfo(mon, ref mi)) {
+        long monW = mi.rcMonitor.Right - mi.rcMonitor.Left;
+        long monH = mi.rcMonitor.Bottom - mi.rcMonitor.Top;
+        long monArea = monW * monH;
+        long waW = mi.rcWork.Right - mi.rcWork.Left;
+        long waH = mi.rcWork.Bottom - mi.rcWork.Top;
+        long waArea = waW * waH;
+        if (monArea > 0) {
+          long coverMon = (long)Math.Max(0, Math.Min(r.Right, mi.rcMonitor.Right) - Math.Max(r.Left, mi.rcMonitor.Left))
+            * (long)Math.Max(0, Math.Min(r.Bottom, mi.rcMonitor.Bottom) - Math.Max(r.Top, mi.rcMonitor.Top));
+          if (coverMon >= monArea * 0.98) fs = true;
+          long coverWa = (long)Math.Max(0, Math.Min(r.Right, mi.rcWork.Right) - Math.Max(r.Left, mi.rcWork.Left))
+            * (long)Math.Max(0, Math.Min(r.Bottom, mi.rcWork.Bottom) - Math.Max(r.Top, mi.rcWork.Top));
+          if (waArea > 0 && coverWa >= waArea * 0.98) mx = true;
+        }
+      }
+      if (!first) sb.Append(',');
+      first = false;
+      // physical pixels -> DIP, the same space as the Electron world canvas.
+      double dpi = GetDpiForWindow(h);
+      if (dpi <= 0) dpi = 96;
+      double scale = dpi / 96.0;
+      int dx = (int)Math.Round(r.Left / scale);
+      int dy = (int)Math.Round(r.Top / scale);
+      int dw = (int)Math.Round(w / scale);
+      int dh = (int)Math.Round(hh / scale);
+      sb.Append("{\"h\":\"").Append(h.ToInt64().ToString("X"))
+        .Append("\",\"x\":").Append(dx)
+        .Append(",\"y\":").Append(dy)
+        .Append(",\"w\":").Append(dw)
+        .Append(",\"hh\":").Append(dh)
+        .Append(",\"fs\":").Append(fs ? "1" : "0")
+        .Append(",\"mx\":").Append(mx ? "1" : "0")
+        .Append(",\"z\":").Append(z).Append('}');
+      z += 1;
+      return true;
+    }, IntPtr.Zero);
+    sb.Append("]}");
+    return sb.ToString();
+  }
+
+  public static bool SetZ(IntPtr h, int after) {
+    return SetWindowPos(h, new IntPtr(after), 0, 0, 0, 0,
+      SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+  }
+}
+'@ -Language CSharp
+
+$parentPid = 0
+if ($args.Length -ge 1) { $parentPid = [uint32]$args[0] }
+
+$reader = New-Object System.IO.StreamReader([Console]::OpenStandardInput())
+$pending = $reader.ReadLineAsync()
+$pins = @{}
+$tick = 0
+$sleepMs = 250
+
+while ($true) {
+  if ($pending.IsCompleted) {
+    $line = $pending.Result
+    if ($null -eq $line) { break }
+    $parts = $line.Trim().Split(' ')
+    if ($parts.Length -ge 3 -and $parts[0] -eq 'Z') {
+      $hwndText = $parts[1]
+      $mode = $parts[2]
+      $after = 0
+      if ($mode -eq 'top') { $after = -1 }
+      elseif ($mode -eq 'bottom') { $after = 1 }
+      elseif ($mode -eq 'normal') { $after = -2 }
+      else { $after = 0 }
+      $handle = [IntPtr]([Convert]::ToInt64($hwndText, 16))
+      [void][PetWinProbe]::SetZ($handle, $after)
+      if ($mode -eq 'normal') { $pins.Remove($hwndText) }
+      else { $pins[$hwndText] = $mode }
+    } elseif ($parts[0] -eq 'X') {
+      break
+    } elseif ($parts[0] -eq 'R' -and $parts.Length -ge 2) {
+      $r = [int]$parts[1]
+      if ($r -lt 40) { $r = 40 }
+      if ($r -gt 1000) { $r = 1000 }
+      $sleepMs = $r
+    }
+    $pending = $reader.ReadLineAsync()
+  }
+
+  $tick = $tick + 1
+  if (($tick % 4) -eq 0 -and $pins.Count -gt 0) {
+    foreach ($key in @($pins.Keys)) {
+      $after = 0
+      if ($pins[$key] -eq 'top') { $after = -1 } else { $after = 1 }
+      $handle = [IntPtr]([Convert]::ToInt64($key, 16))
+      if ($handle -ne [IntPtr]::Zero) { [void][PetWinProbe]::SetZ($handle, $after) }
+    }
+  }
+
+  $json = [PetWinProbe]::Snapshot($parentPid)
+  [Console]::Out.WriteLine($json)
+  [Console]::Out.Flush()
+  Start-Sleep -Milliseconds $sleepMs
+}
+`;
+
+export class WindowsBridge extends EventEmitter {
+  private child: ChildProcessWithoutNullStreams | undefined;
+  private scriptPath: string | undefined;
+  private scriptDir: string | undefined;
+  private windows: ForeignWindow[] = [];
+  private available = false;
+  private lastSignature = '';
+  private lastDataAt = 0;
+  private watchdog: ReturnType<typeof setInterval> | undefined;
+  private started = false;
+  private rateMs = 250;
+
+  get ready(): boolean { return this.available; }
+
+  get list(): readonly ForeignWindow[] { return this.windows; }
+
+  start(parentPid: number): void {
+    if (this.started) return;
+    this.started = true;
+    try {
+      // 上次被强杀会留下 steve-pet-win-* 目录，启动时顺手清掉（单实例应用，不会误删在用的）。
+      const base = tmpdir();
+      for (const entry of readdirSync(base)) {
+        if (!entry.startsWith('steve-pet-win-')) continue;
+        try { rmSync(path.join(base, entry), { recursive: true, force: true }); } catch { /* ignore */ }
+      }
+      const dir = mkdtempSync(path.join(base, 'steve-pet-win-'));
+      this.scriptDir = dir;
+      this.scriptPath = path.join(dir, 'window-probe.ps1');
+      writeFileSync(this.scriptPath, PROBE_SCRIPT, 'utf8');
+    } catch (error) {
+      this.fail(error);
+      return;
+    }
+    try {
+      this.child = spawn('powershell.exe', [
+        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', this.scriptPath, String(parentPid),
+      ], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    } catch (error) {
+      this.fail(error);
+      return;
+    }
+    this.rateMs = 250;
+    this.child.stdout.setEncoding('utf8');
+    this.child.stdout.on('data', (chunk: string) => this.ingest(chunk));
+    this.child.stderr.setEncoding('utf8');
+    this.child.stderr.on('data', (chunk: string) => {
+      const text = String(chunk).trim();
+      if (text) console.error('window-bridge-stderr', text.slice(0, 400));
+    });
+    this.child.on('error', (error) => this.fail(error));
+    this.child.on('exit', (code) => {
+      this.available = false;
+      this.child = undefined;
+      const dir = this.scriptDir;
+      this.scriptDir = undefined;
+      if (dir) { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } }
+      if (!this.started) return;
+      this.emit('unavailable', new Error(`window bridge exited (${code ?? 'null'})`));
+    });    this.watchdog = setInterval(() => {
+      if (this.available && Date.now() - this.lastDataAt > 6000) {
+        this.available = false;
+        this.windows = [];
+        this.emit('unavailable', new Error('window bridge timeout'));
+      }
+    }, 2000);
+  }
+
+  stop(): void {
+    if (this.watchdog) clearInterval(this.watchdog);
+    this.watchdog = undefined;
+    const child = this.child;
+    this.child = undefined;
+    const cleanupDir = (): void => {
+      const dir = this.scriptDir;
+      this.scriptDir = undefined;
+      if (!dir) return;
+      try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+    };
+    if (!child) { cleanupDir(); this.started = false; return; }
+    try { child.stdin.write('X\n'); } catch { /* ignore */ }
+    setTimeout(() => {
+      try { child.kill(); } catch { /* ignore */ }
+      cleanupDir();
+    }, 300);
+    this.started = false;
+  }
+
+  setZ(hwnd: string, mode: ZMode): boolean {
+    if (!this.child || !this.available) return false;
+    try {
+      this.child.stdin.write(`Z ${hwnd} ${mode}\n`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * 临时改采样间隔（毫秒，40~1000）。
+   * 坐着跟窗口拖动时要跟手，调到 60ms 左右；跳下来再调回 250ms，平时别白烧 CPU。
+   */
+  setRate(ms: number): void {
+    const clamped = Math.min(1000, Math.max(40, Math.round(ms)));
+    if (clamped === this.rateMs) return;
+    this.rateMs = clamped;
+    try { this.child?.stdin.write(`R ${clamped}\n`); } catch { /* ignore */ }
+  }
+
+  private fail(error: unknown): void {
+    this.available = false;
+    // 起不来就别把临时脚本留在盘上。
+    const dir = this.scriptDir;
+    this.scriptDir = undefined;
+    if (dir) { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } }
+    this.emit('unavailable', error instanceof Error ? error : new Error(String(error)));
+  }
+
+  private ingest(chunk: string): void {
+    for (const line of chunk.split(/\r?\n/)) {
+      const text = line.trim();
+      if (!text.startsWith('{')) continue;
+      let parsed: { t?: string; windows?: Array<{ h: string; x: number; y: number; w: number; hh: number; fs: number; mx: number; z: number }> };
+      try { parsed = JSON.parse(text); } catch { continue; }
+      if (parsed.t !== 'snap' || !Array.isArray(parsed.windows)) continue;
+      this.lastDataAt = Date.now();
+      this.available = true;
+      const next: ForeignWindow[] = parsed.windows
+        .filter((win) => Number.isFinite(win.x) && Number.isFinite(win.y) && win.w > 0 && win.hh > 0)
+        .map((win) => ({
+          hwnd: win.h,
+          x: Math.round(win.x),
+          y: Math.round(win.y),
+          w: Math.round(win.w),
+          h: Math.round(win.hh),
+          fullscreen: win.fs === 1,
+          maximized: win.mx === 1,
+          z: win.z,
+        }));
+      const signature = JSON.stringify(next);
+      if (signature === this.lastSignature) continue;
+      this.lastSignature = signature;
+      this.windows = next;
+      this.emit('windows', next);
+    }
+  }
+}

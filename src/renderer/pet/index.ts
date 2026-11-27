@@ -1,0 +1,737 @@
+import spec from '../../../pet-spec.json';
+import type { EquipmentSnapshot, PetInteractionEvent, PetReaction, PetSpec, StateActivity, SurvivalSnapshot } from '../../shared/contracts';
+import { MC_GUI_TEXTURES, MC_SKINS } from '../../shared/mc-assets';
+import { exceedsDragThreshold } from '../../main/drag';
+import { PetStateMachine } from './state-machine';
+import { PetModel } from './model3d';
+import { greetingCategory, pickChatter, type ChatterCategory } from './chatter';
+import './index.css';
+
+const petSpec = spec as PetSpec;
+
+const canvas = document.getElementById('pet-canvas') as HTMLCanvasElement;
+const frames = document.getElementById('pet-frames') as HTMLDivElement;
+const container = document.getElementById('pet-container') as HTMLDivElement;
+const feedbackBubble = document.getElementById('feedback-bubble') as HTMLDivElement;
+
+// 素材仍然按 spec 全量解码并核对（这是桌宠工程的素材门禁），
+// 但画面本身由 3D 模型渲染：原版 64×64 皮肤 + 六个体素盒子 + 关节旋转。
+const assetMap = new Map<string, string>();
+const assetContext = require.context('../../assets/pet', true, /\.png$/i);
+for (const key of assetContext.keys()) {
+  assetMap.set(key.replace(/^\.\//, ''), assetContext(key));
+}
+const expectedAssetNames = [...new Set([
+  petSpec.character.coreAsset,
+  ...petSpec.states.flatMap((state) => state.frames),
+])];
+
+const stateMachine = new PetStateMachine(petSpec.states, performance.now());
+container.dataset.state = stateMachine.currentStateId();
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+let blinkTimer: ReturnType<typeof setTimeout> | null = null;
+let animationFrame: number | null = null;
+let model: PetModel | null = null;
+const pinnedAssets: HTMLImageElement[] = [];
+
+// ---- 脚下 HUD：原版 gui/icons.png 里裁出的生命、饥饿、护甲和药水图标 ----
+const hud = document.getElementById('pet-hud') as HTMLDivElement;
+const hudHearts = document.getElementById('hud-hearts') as HTMLDivElement;
+const hudHunger = document.getElementById('hud-hunger') as HTMLDivElement;
+const hudArmor = document.getElementById('hud-armor') as HTMLDivElement;
+const hudEffects = document.getElementById('hud-effects') as HTMLDivElement;
+function syncHudScale(): void {
+  const scale = innerWidth / 176;
+  document.documentElement.style.setProperty('--hud-scale', String(scale));
+  document.documentElement.style.setProperty('--hud-space', `${Math.round(20 * scale)}px`);
+  const stage = document.getElementById('pet-stage');
+  // HUD 只在悬停时显示，但给脚底始终预留同样的高度，避免悬停时整只史蒂夫上下跳。
+  const hudHeight = Math.round(12 * scale);
+  if (stage) stage.style.height = `${Math.max(0, Math.round(innerHeight - (hudHeight + 2)))}px`;
+}
+syncHudScale();
+window.addEventListener('resize', syncHudScale);
+const HUD_RECTS: Record<string, [number, number]> = {
+  heartEmpty: [16, 0], heartFull: [52, 0], heartHalf: [61, 0], heartAbsorb: [70, 0],
+  foodEmpty: [16, 27], foodFull: [52, 27], foodHalf: [61, 27],
+  armorFull: [34, 9], armorHalf: [25, 9], armorEmpty: [16, 9],
+};
+const hudIcons: Record<string, string> = {};
+let hudReady = false;
+let lastSurvival: SurvivalSnapshot | null = null;
+let lastEquipment: EquipmentSnapshot | null = null;
+let hudHovered = false;
+const hudIconImage = new Image();
+hudIconImage.onload = () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 9;
+  canvas.height = 9;
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  context.imageSmoothingEnabled = false;
+  for (const [name, [x, y]] of Object.entries(HUD_RECTS)) {
+    context.clearRect(0, 0, 9, 9);
+    context.drawImage(hudIconImage, x, y, 9, 9, 0, 0, 9, 9);
+    hudIcons[name] = canvas.toDataURL('image/png');
+  }
+  hudReady = true;
+  if (lastSurvival) renderHud(lastSurvival);
+};
+hudIconImage.src = MC_GUI_TEXTURES['gui/icons.png'] || '';
+
+function hudIcon(name: string): HTMLImageElement {
+  const image = document.createElement('img');
+  image.alt = '';
+  if (hudIcons[name]) image.src = hudIcons[name]!;
+  return image;
+}
+
+function hudBar(container: HTMLElement, points: number, maxPoints: number, full: string, half: string, empty: string): void {
+  container.replaceChildren();
+  const count = Math.ceil(maxPoints / 2);
+  for (let index = 0; index < count; index += 1) {
+    const threshold = index * 2;
+    let name = empty;
+    if (points > threshold + 1) name = full;
+    else if (points > threshold) name = half;
+    container.appendChild(hudIcon(name));
+  }
+}
+
+function renderHud(snapshot: SurvivalSnapshot): void {
+  lastSurvival = snapshot;
+  if (!hudReady) return;
+  hud.hidden = !hudHovered;
+  hudBar(hudHearts, snapshot.health, snapshot.maxHealth, 'heartFull', 'heartHalf', 'heartEmpty');
+  if (snapshot.absorption > 0) {
+    for (let index = 0; index < Math.min(10, Math.ceil(snapshot.absorption / 2)); index += 1) {
+      hudHearts.appendChild(hudIcon('heartAbsorb'));
+    }
+  }
+  hudBar(hudHunger, snapshot.hunger, 20, 'foodFull', 'foodHalf', 'foodEmpty');
+  hudArmor.hidden = snapshot.armorPoints <= 0;
+  hudBar(hudArmor, snapshot.armorPoints, 20, 'armorFull', 'armorHalf', 'armorEmpty');
+  hudEffects.replaceChildren();
+  hudEffects.hidden = snapshot.effects.length === 0;
+  for (const effect of snapshot.effects.slice(0, 6)) {
+    const image = document.createElement('img');
+    image.alt = effect.name;
+    const source = MC_SKINS[`${effect.icon}.png`];
+    if (source) image.src = source;
+    hudEffects.appendChild(image);
+  }
+  syncHudScale();
+}
+
+function setHudHover(visible: boolean): void {
+  hudHovered = visible;
+  if (hudReady) hud.hidden = !visible;
+  syncHudScale();
+}
+container.addEventListener('pointerenter', () => setHudHover(true));
+container.addEventListener('pointerleave', () => setHudHover(false));
+
+function applyEquipment(equipment: EquipmentSnapshot): void {
+  lastEquipment = equipment;
+  if (!model) return;
+  model.setHeldItem(equipment.mainHand?.id ?? null);
+  model.setOffhandItem(equipment.offhand?.id ?? null);
+  model.setArmor(equipment.armor);
+}
+
+const breathing = petSpec.motion.breathing;
+if (breathing.enabled) {
+  document.documentElement.style.setProperty('--breath-period', `${breathing.periodMs}ms`);
+  document.documentElement.style.setProperty('--breath-scale-x', `${1 + breathing.scaleX}`);
+  document.documentElement.style.setProperty('--breath-scale-y', `${1 + breathing.scaleY}`);
+}
+
+function playSquash(): void {
+  if (!petSpec.motion.squashStretch.enabled) return;
+  const squash = petSpec.motion.squashStretch;
+  document.documentElement.style.setProperty('--squash-duration', `${squash.durationMs}ms`);
+  document.documentElement.style.setProperty('--squash-intensity', `${squash.intensity}`);
+  frames.classList.remove('squash');
+  void frames.offsetWidth;
+  frames.classList.add('squash');
+}
+
+let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
+function showFeedback(text: string, durationMs = 2000): void {
+  feedbackBubble.textContent = text;
+  feedbackBubble.classList.add('show');
+  if (feedbackTimer) clearTimeout(feedbackTimer);
+  feedbackTimer = setTimeout(() => {
+    feedbackBubble.classList.remove('show');
+    feedbackTimer = undefined;
+  }, durationMs);
+}
+
+function clearFeedback(): void {
+  if (feedbackTimer) clearTimeout(feedbackTimer);
+  feedbackTimer = undefined;
+  feedbackBubble.classList.remove('show');
+}
+
+// ---- 互动粒子：用原版 gui/icons.png 里裁出的心形，音符用文本 ----
+function spawnParticles(kind: 'heart' | 'note' | 'crumb', count = 3): void {
+  const layer = document.getElementById('pet-particles');
+  if (!layer) return;
+  for (let index = 0; index < count; index += 1) {
+    const particle = document.createElement('img');
+    particle.alt = '';
+    particle.className = 'pet-particle';
+    const dx = Math.round((Math.random() - 0.5) * 30);
+    const delay = Math.round(Math.random() * 120);
+    particle.style.setProperty('--dx', `${dx}px`);
+    particle.style.left = `${54 + Math.random() * 12}%`;
+    particle.style.top = `${46 + Math.random() * 16}%`;
+    particle.style.animationDelay = `${delay}ms`;
+    if (kind === 'heart' && hudIcons.heartFull) particle.src = hudIcons.heartFull;
+    else if (kind === 'crumb') particle.style.background = index % 2 ? '#c98d52' : '#e7c07a';
+    else {
+      particle.removeAttribute('src');
+      particle.className = 'pet-particle note';
+      particle.textContent = '♪';
+    }
+    layer.appendChild(particle);
+    setTimeout(() => particle.remove(), 1600 + delay);
+  }
+}
+
+// ---- 话痨模式：一口气准备了几百句，最近 10 句不重复 ----
+const recentChatter: string[] = [];
+let chatterTimer: ReturnType<typeof setTimeout> | undefined;
+let followupTimer: ReturnType<typeof setTimeout> | undefined;
+let feedbackDelayTimer: ReturnType<typeof setTimeout> | undefined;
+
+function say(category: ChatterCategory): void {
+  if (dragVisualActive || workVisualActive) return;
+  if (category === 'idle' && performance.now() < dragCooldownUntil) return;
+  const line = pickChatter(category, recentChatter);
+  if (!line) return;
+  recentChatter.push(line);
+  if (recentChatter.length > 10) recentChatter.shift();
+  showFeedback(line, 2600);
+}
+
+/** 没事的时候隔几分钟说一句；正在播动作/气泡时往后顺延，避免抢话。 */
+function scheduleChatter(delayMs = 120_000): void {
+  if (chatterTimer) clearTimeout(chatterTimer);
+  chatterTimer = setTimeout(() => {
+    if (dragVisualActive) {
+      scheduleChatter(20_000);
+      return;
+    }
+    if (workVisualActive) {
+      scheduleChatter(30_000);
+      return;
+    }
+    if (stateMachine.currentStateId() !== 'idle' || feedbackBubble.classList.contains('show')) {
+      scheduleChatter(30_000);
+      return;
+    }
+    say('idle');
+    scheduleChatter(180_000 + Math.random() * 120_000);
+  }, delayMs);
+}
+
+function chatterCategoryFor(stateId: string | undefined): ChatterCategory {
+  if (stateId === 'mine') return 'mine';
+  if (stateId === 'place') return 'place';
+  if (stateId === 'eat') return 'eat';
+  return 'idle';
+}
+
+let visualTimer: ReturnType<typeof setTimeout> | undefined;
+let actionItemTimer: ReturnType<typeof setTimeout> | undefined;
+let visualToken = 0;
+let visualHold: string | null = null;
+let workVisualActive = false;
+let idleEventsPaused = false;
+let dragVisualActive = false;
+let dragCooldownUntil = 0;
+let dragSettleUntil = 0;
+
+function clearVisual(): void {
+  visualToken += 1;
+  if (visualTimer) clearTimeout(visualTimer);
+  if (actionItemTimer) clearTimeout(actionItemTimer);
+  visualTimer = undefined;
+  actionItemTimer = undefined;
+  visualHold = null;
+  workVisualActive = false;
+  model?.setActionItem(null);
+  delete container.dataset.visual;
+}
+
+function setState(stateId: string, durationMs?: number, visualItem?: string): void {
+  if (dragVisualActive) return;
+  const startedAt = performance.now();
+  if (!stateMachine.start(stateId, startedAt, durationMs)) return;
+  clearVisual();
+  if (visualItem) {
+    model?.setActionItem(visualItem);
+    actionItemTimer = setTimeout(() => {
+      actionItemTimer = undefined;
+      model?.setActionItem(null);
+    }, durationMs ?? 1800);
+  }
+  model?.setState(stateId, startedAt, durationMs);
+}
+
+/**
+ * 不是 pet-spec 素材状态的纯 3D 动作（喝药、睡觉、受伤……）。
+ * durationMs = 0 表示一直保持，直到下一次动作或唤醒。
+ */
+function playVisual(stateId: string, durationMs: number, visualItem?: string): void {
+  if (!model || dragVisualActive) return;
+  const token = ++visualToken;
+  if (visualTimer) clearTimeout(visualTimer);
+  if (actionItemTimer) clearTimeout(actionItemTimer);
+  visualTimer = undefined;
+  actionItemTimer = undefined;
+  visualHold = durationMs > 0 ? null : stateId;
+  workVisualActive = stateId.startsWith('work_');
+  container.dataset.visual = stateId;
+  model.setActionItem(visualItem ?? null);
+  const startedAt = performance.now();
+  model.setState(stateId, startedAt, durationMs || undefined);
+  if (durationMs > 0) {
+    visualTimer = setTimeout(() => {
+      if (token !== visualToken) return;
+      visualTimer = undefined;
+      visualHold = null;
+      workVisualActive = false;
+      model?.setActionItem(null);
+      delete container.dataset.visual;
+      model?.setState(stateMachine.currentStateId(), performance.now());
+    }, durationMs);
+  }
+}
+
+let lastStateLabel = '';
+let viewportWidth = 0;
+let viewportHeight = 0;
+let viewportRatio = 0;
+
+function syncViewport(): void {
+  if (!model) return;
+  const width = canvas.clientWidth || 176;
+  const height = canvas.clientHeight || 176;
+  const ratio = window.devicePixelRatio || 1;
+  if (width === viewportWidth && height === viewportHeight && ratio === viewportRatio) return;
+  viewportWidth = width;
+  viewportHeight = height;
+  viewportRatio = ratio;
+  model.resize(width, height, ratio);
+}
+
+function animate(timestamp: number): void {
+  const snapshot = stateMachine.tick(timestamp);
+  if (snapshot.stateId !== lastStateLabel) {
+    lastStateLabel = snapshot.stateId;
+    container.dataset.state = snapshot.stateId;
+  }
+  syncViewport();
+  model?.update(timestamp);
+  animationFrame = requestAnimationFrame(animate);
+}
+
+function scheduleIdleEvents(): void {
+  if (idleEventsPaused) return;
+  if (blinkTimer) clearTimeout(blinkTimer);
+  if (idleTimer) clearTimeout(idleTimer);
+
+  const blinkDelay = 2200 + Math.random() * 4500;
+  blinkTimer = setTimeout(() => {
+    if (!visualHold && stateMachine.currentStateId() === 'idle') {
+      setState('blink');
+    }
+    scheduleIdleEvents();
+  }, blinkDelay);
+
+  const idleMin = petSpec.motion.idleIntervalMs.min;
+  const idleMax = petSpec.motion.idleIntervalMs.max;
+  const idleDelay = idleMin + Math.random() * (idleMax - idleMin);
+  idleTimer = setTimeout(() => scheduleIdleEvents(), idleDelay);
+}
+
+container.addEventListener('click', () => {
+  if (suppressNextClick) {
+    suppressNextClick = false;
+    return;
+  }
+  if (workVisualActive) {
+    void window.petAPI?.world.stopWork();
+    clearVisual();
+    setState('idle');
+    say('click');
+    return;
+  }
+  playSquash();
+  setState('happy');
+  say('click');
+  scheduleIdleEvents();
+});
+
+let isDragging = false;
+let pointerStart = { x: 0, y: 0 };
+let activePointerId: number | undefined;
+let dragUpdatePending = false;
+let suppressNextClick = false;
+let dragBegin: Promise<void> | undefined;
+
+function beginDragPose(): void {
+  if (workVisualActive) void window.petAPI?.world.stopWork();
+  dragVisualActive = true;
+  idleEventsPaused = true;
+  dragCooldownUntil = performance.now() + 5000;
+  dragSettleUntil = performance.now() + 1200;
+  clearVisual();
+  clearFeedback();
+  if (blinkTimer) clearTimeout(blinkTimer);
+  if (idleTimer) clearTimeout(idleTimer);
+  if (chatterTimer) clearTimeout(chatterTimer);
+  if (followupTimer) clearTimeout(followupTimer);
+  if (feedbackDelayTimer) clearTimeout(feedbackDelayTimer);
+  blinkTimer = null;
+  idleTimer = null;
+  chatterTimer = undefined;
+  followupTimer = undefined;
+  feedbackDelayTimer = undefined;
+  container.dataset.drag = 'true';
+  model?.setState('drag', performance.now());
+}
+
+function endDragPose(): void {
+  if (!dragVisualActive) return;
+  dragVisualActive = false;
+  idleEventsPaused = false;
+  dragSettleUntil = performance.now() + 1200;
+  dragCooldownUntil = performance.now() + 5000;
+  clearVisual();
+  clearFeedback();
+  if (followupTimer) clearTimeout(followupTimer);
+  if (feedbackDelayTimer) clearTimeout(feedbackDelayTimer);
+  followupTimer = undefined;
+  feedbackDelayTimer = undefined;
+  delete container.dataset.drag;
+  const now = performance.now();
+  stateMachine.start('idle', now);
+  model?.setState('idle', now);
+  scheduleIdleEvents();
+  scheduleChatter(90_000 + Math.random() * 30_000);
+}
+
+container.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0 || activePointerId !== undefined) return;
+  activePointerId = event.pointerId;
+  pointerStart = { x: event.clientX, y: event.clientY };
+  container.setPointerCapture(event.pointerId);
+});
+
+container.addEventListener('pointermove', (event) => {
+  if (event.pointerId !== activePointerId) return;
+  if (!isDragging && exceedsDragThreshold(pointerStart, { x: event.clientX, y: event.clientY })) {
+    isDragging = true;
+    beginDragPose();
+    dragBegin = window.petAPI?.window.beginDrag() ?? Promise.resolve();
+  }
+  if (!isDragging) return;
+  if (dragUpdatePending) return;
+  dragUpdatePending = true;
+  requestAnimationFrame(() => {
+    void (dragBegin ?? Promise.resolve())
+      .then(() => window.petAPI?.window.updateDrag())
+      .catch(() => {})
+      .finally(() => { dragUpdatePending = false; });
+  });
+});
+
+function finishPointer(event: PointerEvent): void {
+  if (event.pointerId !== activePointerId) return;
+  if (container.hasPointerCapture(event.pointerId)) container.releasePointerCapture(event.pointerId);
+  activePointerId = undefined;
+  const dragged = isDragging;
+  isDragging = false;
+  dragUpdatePending = false;
+  if (dragged) {
+    suppressNextClick = true;
+    void (dragBegin ?? Promise.resolve())
+      .then(() => window.petAPI?.window.endDrag())
+      .catch(() => {});
+    endDragPose();
+    setTimeout(() => say('drag'), 260);
+  }
+  dragBegin = undefined;
+}
+
+container.addEventListener('pointerup', finishPointer);
+container.addEventListener('pointercancel', finishPointer);
+
+container.addEventListener('contextmenu', (event) => {
+  event.preventDefault();
+  window.petAPI?.window.showContextMenu(event.clientX, event.clientY).catch(() => {});
+});
+
+window.petAPI?.events.onStateActivity((activity: StateActivity) => {
+  // 坐上/跳下窗口的动作紧跟在松手之后，会被"拖拽后 1.2 秒静默"吞掉，这里单独放行。
+  const windowPosture = activity.visual === 'sit_edge' || activity.visual === 'fall' || activity.visual === 'land';
+  if (dragVisualActive) return;
+  if (!windowPosture && performance.now() < dragSettleUntil) return;
+  // 互动期间由前景宠物的接触解算独占姿态；只放行气泡反馈，避免别的动作把手臂抢回去。
+  if (model?.foregroundActive) {
+    if (activity.feedback) showFeedback(activity.feedback, 2000);
+    return;
+  }
+  if (activity.stateId === 'mine') clearFeedback();
+  const visual = activity.visual;
+  const visualOnly = visual === 'sleep' || visual === 'drink' || visual === 'wake'
+    || visual === 'walk'
+    || visual === 'wave' || visual === 'sit' || visual === 'heavy_punch' || visual === 'mine'
+    || visual === 'no' || visual === 'yes' || visual === 'cheer' || visual === 'clap'
+    || visual === 'think' || visual === 'point' || visual === 'shrug' || visual === 'headbang'
+    || visual === 'weep' || visual === 'facepalm' || visual === 'dab' || visual === 'tpose'
+    || visual === 'dance' || visual === 'zombie' || visual === 'exorcist' || visual === 'jet'
+    || visual === 'pickup' || visual === 'putdown' || visual === 'carry' || visual === 'carry_walk'
+    || visual === 'feed_pet' || visual === 'pet_head' || visual === 'shoulder'
+    || visual === 'sit_edge' || visual === 'fall' || visual === 'land'
+    || Boolean(visual?.startsWith('work_'))
+    || (activity.kind === 'work-stop' && visual === 'idle');
+  if (visual && visualOnly) {
+    playVisual(visual, visual === 'sleep' ? 0 : (activity.durationMs ?? 1200), activity.visualItem);
+  } else if (activity.stateId) {
+    setState(activity.stateId, activity.durationMs, activity.visualItem);
+  }
+  scheduleIdleEvents();
+  if (activity.feedback) {
+    if (followupTimer) clearTimeout(followupTimer);
+    if (feedbackDelayTimer) clearTimeout(feedbackDelayTimer);
+    const durationMs = activity.kind === 'notify' ? Math.max(3000, activity.durationMs ?? 0) : 2000;
+    // 挖矿时先让举镐、落镐完整演一遍，气泡晚一点出来，别把镐头挡住。
+    const feedbackDelay = activity.stateId === 'mine' ? 650 : 0;
+    const show = () => showFeedback(activity.feedback as string, durationMs);
+    if (feedbackDelay > 0) feedbackDelayTimer = setTimeout(show, feedbackDelay);
+    else show();
+    // 动作反馈先给结果，过一会儿再补一句台词，别把「放好了」顶掉。
+    if (activity.kind !== 'notify') {
+      followupTimer = setTimeout(() => say(chatterCategoryFor(activity.stateId)), durationMs + feedbackDelay + 700);
+    }
+  } else if (activity.stateId === 'mine' || activity.stateId === 'place' || activity.stateId === 'eat') {
+    // 挖矿台词等挥镐演完再冒泡，不然气泡会正好盖住举起的镐头。
+    const chatterDelay = activity.stateId === 'mine' ? 650 : 0;
+    if (chatterDelay > 0) {
+      if (feedbackDelayTimer) clearTimeout(feedbackDelayTimer);
+      feedbackDelayTimer = setTimeout(() => say(chatterCategoryFor(activity.stateId)), chatterDelay);
+    } else {
+      say(chatterCategoryFor(activity.stateId));
+    }
+  }
+  scheduleChatter(Math.max(90_000, (activity.durationMs ?? 0) + 60_000));
+});
+
+window.petAPI?.events.onReaction((reaction: PetReaction) => {
+  if (dragVisualActive || performance.now() < dragSettleUntil) return;
+  if (reaction.kind === 'hurt' || reaction.kind === 'explosion') {
+    playVisual('hurt', 900);
+    return;
+  }
+  if (reaction.kind === 'die') {
+    playVisual('die', 0);
+    return;
+  }
+  if (reaction.kind === 'respawn') {
+    playVisual('respawn', 1000);
+    return;
+  }
+  if (reaction.kind === 'sleep') {
+    playVisual('sleep', 0);
+    return;
+  }
+  if (reaction.kind === 'wake') {
+    playVisual('wake', 1200);
+    return;
+  }
+  if (reaction.kind === 'ignite') {
+    playVisual('ignite', 1200);
+  }
+});
+
+// ---- 狼/猫互动：主进程已经结算好数值，这里只负责双端动作编排 ----
+let interactionToken = 0;
+const interactionTimers = new Set<ReturnType<typeof setTimeout>>();
+
+function later(action: () => void, delayMs: number): void {
+  const timer = setTimeout(() => {
+    interactionTimers.delete(timer);
+    action();
+  }, delayMs);
+  interactionTimers.add(timer);
+}
+
+function clearInteractionTimers(): void {
+  for (const timer of interactionTimers) clearTimeout(timer);
+  interactionTimers.clear();
+}
+
+window.petAPI?.events.onPetInteraction((event: PetInteractionEvent) => {
+  const token = ++interactionToken;
+  clearInteractionTimers();
+  if (event.feedback) showFeedback(event.feedback, 2000);
+  if (!model) return;
+  const placement = event.placement;
+  const mode = event.action === 'feed' || event.action === 'pet'
+    ? event.action
+    : event.action === 'putdown' ? 'putdown' : 'carry';
+  const pet = () => model!.showForegroundPet(
+    event.species,
+    event.tamed !== false,
+    mode,
+    event.action === 'carry' ? 0 : event.durationMs,
+    placement,
+  );
+
+  if (event.action === 'feed') {
+    // 身体基准交给互动层（单膝跪地），这里只把食物挂到右手。
+    setState('idle');
+    if (event.itemId) {
+      model.setActionItem(event.itemId);
+      if (actionItemTimer) clearTimeout(actionItemTimer);
+      actionItemTimer = setTimeout(() => {
+        actionItemTimer = undefined;
+        model?.setActionItem(null);
+      }, event.durationMs + 500);
+    }
+    pet();
+    later(() => { if (token === interactionToken) spawnParticles('crumb', 4); }, 780);
+    later(() => { if (token === interactionToken && event.tamed) spawnParticles('heart', 2); }, 1150);
+    return;
+  }
+  if (event.action === 'pet') {
+    setState('idle');
+    pet();
+    later(() => { if (token === interactionToken) spawnParticles(event.species === 'cat' ? 'note' : 'heart', 3); }, 620);
+    later(() => { if (token === interactionToken) spawnParticles('heart', 2); }, 1050);
+    return;
+  }
+  if (event.action === 'carry') {
+    playVisual('pickup', event.durationMs);
+    pet();
+    later(() => { if (token === interactionToken) playVisual('carry', 0); }, event.durationMs);
+    return;
+  }
+  // 放下：宠物从怀里落到脚边，动画结束收掉前景层。
+  playVisual('putdown', event.durationMs);
+  model.showForegroundPet(event.species, event.tamed !== false, 'putdown', event.durationMs, placement);
+  later(() => { if (token === interactionToken) model?.hideForegroundPet(); }, event.durationMs);
+});
+
+window.petAPI?.events.onSurvival((snapshot: SurvivalSnapshot) => renderHud(snapshot));
+window.petAPI?.events.onEquipment((equipment: EquipmentSnapshot) => applyEquipment(equipment));
+
+async function loadEquipment(): Promise<void> {
+  try {
+    const equipment = await window.petAPI?.inventory.equipment();
+    if (equipment) applyEquipment(equipment);
+  } catch (error) {
+    console.error('Failed to load equipment:', error);
+  }
+}
+
+async function loadSurvival(): Promise<void> {
+  try {
+    const snapshot = await window.petAPI?.survival.get();
+    if (snapshot) renderHud(snapshot);
+  } catch (error) {
+    console.error('Failed to load survival:', error);
+  }
+}
+
+async function init(): Promise<void> {
+  try {
+    const loadedAssets = await Promise.all(expectedAssetNames.map((name) => new Promise<HTMLImageElement>((resolve, reject) => {
+      const url = assetMap.get(name);
+      if (!url) {
+        reject(new Error(`Missing runtime asset: ${name}`));
+        return;
+      }
+      const image = new Image();
+      image.onload = () => {
+        if (image.naturalWidth <= 0 || image.naturalHeight <= 0) reject(new Error(`Runtime asset has invalid dimensions: ${name}`));
+        else resolve(image);
+      };
+      image.onerror = () => reject(new Error(`Runtime asset failed to decode: ${name}`));
+      image.src = url;
+    })));
+    const reference = loadedAssets[0];
+    if (!reference) throw new Error('No runtime assets were loaded');
+    pinnedAssets.push(...loadedAssets);
+
+    model = new PetModel(canvas);
+    (window as unknown as { __petModel?: PetModel }).__petModel = model;
+    model.setState('idle', performance.now());
+    if (lastEquipment) applyEquipment(lastEquipment);
+    syncViewport();
+    model.update(performance.now());
+    await Promise.all([loadEquipment(), loadSurvival()]);
+
+    scheduleIdleEvents();
+    // 开机先按时间段打个招呼，然后进入「几分钟说一句」的话痨节奏。
+    setTimeout(() => say(greetingCategory(new Date().getHours())), 1200);
+    scheduleChatter(120_000 + Math.random() * 60_000);
+    animationFrame = requestAnimationFrame(animate);
+
+    // 本地预览/排障用的钩子：只暴露切换动作，不碰任何用户数据。
+    (window as unknown as { __petDebug?: {
+      setState: (id: string) => void;
+      setElapsed: (id: string, elapsedMs: number) => void;
+      setPose: (pose: Record<string, number> | null) => void;
+      pose: () => unknown;
+      legs: () => unknown;
+      interact: (species: 'wolf' | 'cat', action: 'feed' | 'pet' | 'carry' | 'putdown', elapsedMs?: number, side?: number, sitting?: boolean) => void;
+      stopInteract: () => void;
+      inspect: () => unknown;
+      showPet: (visible: boolean) => void;
+    } }).__petDebug = {
+      setState: (id: string) => setState(id),
+      setPose: (pose: Record<string, number> | null) => model?.setDebugPose(pose),
+      // 只给截图核对用：把动作定格到指定进度，方便逐帧检查握持和裁切。
+      setElapsed: (id: string, elapsedMs: number) => {
+        const startedAt = performance.now() - elapsedMs;
+        stateMachine.start(id, startedAt);
+        model?.setState(id, startedAt);
+      },
+      pose: () => model?.debugPose(),
+      legs: () => model?.debugLegs(),
+      // 互动截图：直接按进度起一个前景宠物，不经过 IPC。
+      interact: (species, action, elapsedMs = 0, side = 1, sitting = false) => {
+        const duration = action === 'carry' ? 0 : action === 'feed' ? 1500 : action === 'pet' ? 1600 : 1300;
+        setState('idle');
+        model?.setActionItem(action === 'feed' ? (species === 'wolf' ? 'beef' : 'cod') : null);
+        model?.showForegroundPet(species, true, action, duration, { side, offsetPx: 0, facing: 1, sitting }, performance.now() - elapsedMs);
+      },
+      stopInteract: () => model?.hideForegroundPet(),
+      inspect: () => model?.debugInteraction(),
+      showPet: (visible: boolean) => model?.setForegroundVisible(visible),
+    };
+
+    await window.petAPI?.runtime.ready({
+      status: 'ready',
+      stateId: 'idle',
+      frame: petSpec.states.find((state) => state.id === 'idle')?.frames[0] ?? '',
+      assetCount: loadedAssets.length,
+      expectedAssetCount: expectedAssetNames.length,
+      naturalWidth: reference.naturalWidth,
+      naturalHeight: reference.naturalHeight,
+      petVisible: true,
+      ipcReady: true,
+    });
+  } catch (error) {
+    window.petAPI?.runtime.fail({
+      message: error instanceof Error ? error.message : String(error),
+    }).catch(() => {});
+  }
+}
+
+init();

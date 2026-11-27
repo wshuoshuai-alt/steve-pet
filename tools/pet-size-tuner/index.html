@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>宠物尺寸调节器</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 28px 40px;
+    font: 14px/1.6 "Microsoft YaHei", system-ui, sans-serif;
+    color: #23262b; background: #f1f2f5;
+  }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  .sub { margin: 0 0 18px; color: #6b7280; max-width: 860px; }
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 12px 16px; margin-bottom: 16px;
+    background: #fff; border: 1px solid #e2e4e9; border-radius: 10px;
+  }
+  button {
+    padding: 7px 12px; font: inherit; color: #1f2937;
+    background: #fff; border: 1px solid #cfd3da; border-radius: 8px; cursor: pointer;
+  }
+  button:hover { background: #f7f8fa; }
+  button.primary { color: #fff; background: #3b82f6; border-color: #3b82f6; }
+  button.primary:hover { background: #3374e0; }
+  #cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; }
+  .card { padding: 14px 16px 12px; background: #fff; border: 1px solid #e2e4e9; border-radius: 12px; }
+  .card h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+  .stage { position: relative; width: 320px; height: 320px; margin: 0 auto; }
+  .grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(to right, #dfe3ea 1px, transparent 1px),
+      linear-gradient(to bottom, #dfe3ea 1px, transparent 1px),
+      linear-gradient(to right, #eef0f4 1px, transparent 1px),
+      linear-gradient(to bottom, #eef0f4 1px, transparent 1px);
+    background-size: 64px 64px, 64px 64px, 32px 32px, 32px 32px;
+    background-color: #fafbfc;
+    border: 1px solid #e6e8ec; border-radius: 8px;
+    background-position: 0 0;
+  }
+  .ref-vanilla {
+    position: absolute; left: 16px; bottom: 64px;
+    border: 1px dashed #f59e0b; border-radius: 3px;
+    background: rgba(245, 158, 11, 0.08);
+  }
+  .ref-interaction {
+    position: absolute; left: 60px; bottom: 64px;
+    border: 1px dashed #10b981; border-radius: 3px;
+    background: rgba(16, 185, 129, 0.1);
+  }
+  .ref-steve {
+    position: absolute; left: 288px; bottom: 64px;
+    border: 1px dashed #3b82f6; border-radius: 3px;
+    background: rgba(59, 130, 246, 0.08);
+  }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; margin: 4px 0 8px; font-size: 11px; color: #6b7280; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 9px; height: 9px; border: 1px dashed; border-radius: 2px; }
+  .pet-host { position: absolute; left: 128px; top: 128px; width: 128px; height: 128px; }
+  .pet-canvas { display: block; width: 128px; height: 128px; image-rendering: pixelated; }
+  .readout { margin: 10px 0 6px; font-size: 13px; color: #374151; font-variant-numeric: tabular-nums; min-height: 20px; }
+  .card-control { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .card-control label { font-size: 13px; color: #4b5563; }
+  .card-control b { font-variant-numeric: tabular-nums; color: #111827; }
+  .card-control input[type="range"] { flex: 1 1 140px; min-width: 120px; }
+  .summary { margin: 0 0 14px; padding: 10px 14px; background: #eef6ff; border: 1px solid #cfe4ff; border-radius: 8px; font-variant-numeric: tabular-nums; }
+  pre#params {
+    margin: 6px 0 0; padding: 10px 12px; background: #fff; border: 1px solid #e2e4e9; border-radius: 8px;
+    font: 12px/1.7 Consolas, monospace; color: #374151; white-space: pre-wrap;
+  }
+  footer { margin-top: 22px; font-size: 12px; color: #6b7280; }
+</style>
+</head>
+<body>
+  <h1>宠物尺寸调节器</h1>
+  <p class="sub">这是世界层（桌面上走动、坐下那只）的 2D 宠物精灵，按 1:1 像素画在网格里：一格 64px，渲染与姿态跟 app 里完全同一套（只有整体缩放这一个变量）。调好把下面的参数发我，我写进代码再打包。</p>
+
+  <div class="toolbar">
+    <button id="reset">全部重置（当前线上）</button>
+    <button id="interactionAll" class="primary">全部对齐互动体型</button>
+    <button id="vanillaAll">全部套用原版比例</button>
+    <span style="color:#6b7280;font-size:13px">每张卡片也有自己的滑杆、『按原版』『对齐互动』</span>
+  </div>
+
+  <p class="summary" id="summary">—</p>
+
+  <div id="cards"></div>
+
+  <section style="margin-top:22px;max-width:520px">
+    <div style="font-size:13px;color:#374151">调好后把这四行发我（可选中复制）：</div>
+    <pre id="params">—</pre>
+  </section>
+
+  <footer>
+    参照说明：橙色虚线框 = 原版碰撞箱（狼 0.85 格、猫 0.7 格高，0.6 格宽）；绿色虚线框 = <b>互动画面里那只的实际高度</b>（按互动场景实测换算成格子，狼 0.67 格、猫 0.60 格）；蓝色虚线框 = 史蒂夫（1.8 格高）。<br>
+    "整体高度" 量的是精灵的完整包围盒（含耳朵/尾巴），不是严格的原版碰撞箱高度，仅供参考对齐。
+  </footer>
+
+  <script>/*__BUNDLE__*/</script>
+</body>
+</html>
