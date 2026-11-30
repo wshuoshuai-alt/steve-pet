@@ -13,7 +13,7 @@ export const DEFAULT_REMINDER_PREFS: ReminderPrefs = {
   silentWhenFullscreen: true,
 };
 
-const CARD_KINDS: CardKind[] = ['custom', 'focus', 'break', 'achievement', 'task'];
+const CARD_KINDS: CardKind[] = ['custom', 'focus', 'break', 'achievement', 'task', 'anniversary'];
 const CARD_STATUSES: CardStatus[] = ['pending', 'snoozed', 'done', 'dismissed'];
 const CARD_ACTIONS: CardActionId[] = ['complete', 'snooze', 'dismiss', 'break5', 'nextRound'];
 

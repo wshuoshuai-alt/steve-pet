@@ -441,7 +441,10 @@ const selectedIncludesCore = states.some((state) => state.frames.includes(spec.c
 if (!failures.length && (!selectedStateId || selectedIncludesCore)) {
   const trayPath = path.join(trayDir, 'tray-icon.png');
   const corePath = path.join(outputDir, spec.character.coreAsset);
-  const trimmed = await sharp(corePath).trim({ threshold: 8 }).resize(28, 28, { fit: 'contain', kernel: sharp.kernel.lanczos3 }).png().toBuffer();
+  // 托盘用史蒂夫的头，不用全身：全身缩到 28px 后五官会糊成一团。
+  let traySource = corePath;
+  try { await access(path.resolve('assets', 'icons', 'steve-head-preview.png')); traySource = path.resolve('assets', 'icons', 'steve-head-preview.png'); } catch { /* 没有头图时退回核心资产 */ }
+  const trimmed = await sharp(traySource).trim({ threshold: 8 }).resize(28, 28, { fit: 'contain', kernel: sharp.kernel.lanczos3 }).png().toBuffer();
   await sharp({ create: { width: 32, height: 32, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
     .composite([{ input: trimmed, left: 2, top: 2 }]).png({ compressionLevel: 9 }).toFile(trayPath);
   const metadata = await sharp(trayPath).metadata();

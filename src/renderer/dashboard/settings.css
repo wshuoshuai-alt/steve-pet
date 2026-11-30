@@ -1,0 +1,92 @@
+/* 设置页：顶部搜索 + 分组卡片。只负责结构与密度，颜色由主题层统一给。 */
+
+.settings-search-bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 10px;
+  margin: -4px -4px 6px;
+  background: linear-gradient(180deg, rgba(250, 243, 229, .96), rgba(250, 243, 229, .82) 72%, rgba(250, 243, 229, 0));
+  backdrop-filter: blur(2px);
+}
+
+.settings-search-bar .mc-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  width: 100%;
+}
+
+.settings-search-bar .mc-hint {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+#settings-search-hint[hidden],
+.settings-empty[hidden] { display: none; }
+
+.settings-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 18px;
+}
+
+.settings-group {
+  scroll-margin-top: 64px;
+}
+
+.settings-group .mc-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-sub {
+  margin: 10px 0 12px;
+  padding: 10px 12px 12px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, .18);
+}
+
+.settings-sub-title {
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  opacity: .82;
+}
+
+.settings-empty {
+  padding: 26px 16px 34px;
+  text-align: center;
+}
+
+.settings-empty-title {
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.settings-empty-pinyin {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+
+.settings-empty-pinyin .mc-button {
+  min-width: 92px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-search-bar { backdrop-filter: none; }
+}

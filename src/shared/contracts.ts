@@ -1,8 +1,127 @@
 import type {
-  EquipmentSnapshot, InventorySnapshot, ItemStack, SurvivalSnapshot, WorldEvent, WorldSnapshot,
+  CatVariant, EquipmentSnapshot, InventorySnapshot, ItemStack, SurvivalSnapshot, WorldEvent, WorldSnapshot,
 } from './mc-catalog';
+import type {
+  BoostResult, CaptureFinish, CapturePayload, CaptureSaveRequest, CaptureSaveResult, CaptureStartResult,
+  ClipboardEntry, EfficiencyAction, EfficiencyDockState, EfficiencyHotkeys, EfficiencyPaletteView,
+  EfficiencyItem, EfficiencyItemInput, EfficiencyPickResult, EfficiencyRunResult, EfficiencySearchResult,
+  EfficiencyState, HeavyProcess, MinecraftDirectory, OcrResult, SystemSnapshot,
+  OrbRenderState,
+} from './efficiency';
+import { assertEfficiencyHotkeys, assertOrbFunctions } from './efficiency';
 
-export type { EquipmentSnapshot, InventorySnapshot, ItemStack, SurvivalSnapshot, WorldEvent, WorldSelection, WorldSnapshot } from './mc-catalog';
+export type { EquipmentSnapshot, InventorySnapshot, ItemStack, StoredPet, SurvivalSnapshot, WorldEvent, WorldSnapshot, WorldSelection } from './mc-catalog';
+
+export type AnniversaryCycleUnit = 'year' | 'quarter' | 'month' | 'week' | 'day';
+
+export interface LunarDateParts {
+  year: number;
+  /** 1–12；闰月时 leap=true，不在这里用负数。 */
+  month: number;
+  day: number;
+  leap?: boolean;
+}
+
+export interface AnniversaryInput {
+  title: string;
+  startDate: string;
+  cycleUnit: AnniversaryCycleUnit;
+  cycleEvery: number;
+  note?: string;
+  calendar?: 'solar' | 'lunar';
+  lunar?: LunarDateParts;
+}
+
+export interface Anniversary {
+  id: string;
+  title: string;
+  /** 起始日期（YYYY-MM-DD）；后续周期都从这里算。 */
+  startDate: string;
+  cycleUnit: AnniversaryCycleUnit;
+  /** 每个周期跨几个单位，1–99。 */
+  cycleEvery: number;
+  note?: string;
+  /** 日期类型：公历（默认）或农历（阴历）。 */
+  calendar?: 'solar' | 'lunar';
+  /** 农历原始日期；老数据没有这个字段时按公历处理。 */
+  lunar?: LunarDateParts;
+  /** 纪念照：userData 下 anniversary-photos/ 的相对文件名。 */
+  photoFile?: string;
+  /** 已提醒过的周期键（`id:YYYY-MM-DD`），同一周期只弹一次。 */
+  lastRemindedKey?: string;
+}
+
+export type AlarmRepeat = 'once' | 'daily' | 'weekdays' | 'weekly' | 'yearly';
+export type AlarmSoundPreset = 'iphone' | 'vivo' | 'custom';
+
+export interface AlarmSoundConfig {
+  preset: AlarmSoundPreset;
+  /** preset=custom 时指向自定义铃声资产。 */
+  customId?: string;
+  /** 0–1。 */
+  volume: number;
+}
+
+export interface AlarmSoundAsset {
+  id: string;
+  name: string;
+  fileName: string;
+  durationMs: number;
+  createdAt: string;
+}
+
+export interface Alarm {
+  id: string;
+  label: string;
+  /** 24 小时制 HH:MM。 */
+  time: string;
+  repeat: AlarmRepeat;
+  /** 仅 once / yearly 用；公历日期或农历锚点日期。 */
+  date?: string;
+  calendar?: 'solar' | 'lunar';
+  lunar?: LunarDateParts;
+  /** 0=周日 … 6=周六；weekly 用第一个。 */
+  weekdays?: number[];
+  sound: AlarmSoundConfig;
+  enabled: boolean;
+  createdAt: string;
+  lastFiredKey?: string;
+}
+
+export interface AlarmInput {
+  label: string;
+  time: string;
+  repeat: AlarmRepeat;
+  date?: string;
+  calendar?: 'solar' | 'lunar';
+  lunar?: LunarDateParts;
+  weekdays?: number[];
+  sound: AlarmSoundConfig;
+}
+
+export type CountdownStatus = 'idle' | 'running' | 'paused' | 'finished';
+
+export interface CountdownState {
+  durationMs: number;
+  remainingMs: number;
+  status: CountdownStatus;
+  /** running 时才有。 */
+  endsAt?: string;
+  updatedAt: string;
+  sound: AlarmSoundConfig;
+}
+
+export interface AlarmsSnapshot {
+  alarms: Alarm[];
+  sounds: AlarmSoundAsset[];
+  countdown: CountdownState;
+}
+
+export interface CardAlarmSound {
+  preset: AlarmSoundPreset;
+  customUrl?: string;
+  volume: number;
+}
 
 export interface PetSpec {
   schemaVersion: number;
@@ -98,9 +217,106 @@ export interface Settings {
   alwaysOnTop: boolean;
   typingReaction: boolean;
   clickThrough: boolean;
+  /** 把史蒂夫从系统截图/录屏里排除；只作用于史蒂夫窗口本身，默认开。 */
+  captureHide: boolean;
   petScale: number;
   precisionPlacement: boolean;
   showPlacementGrid: boolean;
+  /** 搜索时是否启用拼音全拼；默认开启。 */
+  pinyinFull: boolean;
+  /** 搜索时是否启用拼音首字母；默认只开中文和全拼。 */
+  pinyinInitials: boolean;
+  /** 兼容旧版效率坞开关；v3 不再常驻显示，仅保留字段用于迁移。 */
+  dockEnabled: boolean;
+  /** 全屏程序位于最前时自动收起效率坞/悬浮球。 */
+  dockAutoHideFullscreen: boolean;
+  /** 鼠标悬停史蒂夫时显示功能球。 */
+  orbEnabled: boolean;
+  /** 1–8 个不重复的悬浮球功能。 */
+  orbFunctions: EfficiencyAction[];
+  /** 各效率功能的全局快捷键，默认全部为空；空串表示不注册。 */
+  hotkeys: EfficiencyHotkeys;
+  /** 旧字段，仅用于迁移到 hotkeys。 */
+  hotkeySearch: string;
+  hotkeyCapture: string;
+  /** 小屋主题预设：日间花园 / 樱花小铺 / 海盐屋 / 林地木屋。 */
+  theme: ThemeId;
+  /** 当前使用的皮肤 id；空串表示原版史蒂夫。 */
+  activeSkin: string;
+  /** 用户自己导入的皮肤，随设置一起存本机。 */
+  skins: SkinRecord[];
+  /** 办公模式（游戏模式）：整只史蒂夫缩成一个头，只留提效功能与用户提醒。 */
+  officeMode: OfficeModeSettings;
+  /** 声音中心：只持久化设备备注，应用音量不记忆。 */
+  audio: AudioSettings;
+  /** 陪伴页卡片排版：顺序、显隐、半宽/整行。 */
+  companionLayout: CompanionCardLayout[];
+}
+
+export type CompanionCardId = 'countdown' | 'alarm' | 'anniversary' | 'achievement';
+
+export interface CompanionCardLayout {
+  id: CompanionCardId;
+  visible: boolean;
+  width: 'half' | 'full';
+}
+
+export interface AudioSettings {
+  /** endpoint id -> 用户起的备注名；空串等于清除备注。 */
+  deviceAliases: Record<string, string>;
+}
+
+export interface OfficeModeSettings {
+  /** 总开关；关掉后自动检测和手动入口一起失效。 */
+  enabled: boolean;
+  /** 是否允许按前台全屏窗口自动进入。 */
+  autoDetect: boolean;
+  /** 全屏窗口怎么归类：只认游戏名单 / 任何全屏（排除浏览器播放器等）。 */
+  detectMode: 'whitelist' | 'anyFullscreen';
+  /** 窗口化游戏或手动办公时，头是否保持置顶。 */
+  windowedTopmost: boolean;
+  /** 办公模式下，用户自己设的提醒是否照常弹出来打扰；关掉则只记日志、退出后再提示。 */
+  reminderInterrupt: boolean;
+  /** 切换办公模式的全局快捷键；空串表示未绑定。 */
+  hotkey: string;
+}
+
+export interface AudioDeviceState {
+  id: string;
+  name: string;
+  default: boolean;
+}
+
+export interface AudioSessionState {
+  pid: number;
+  name: string;
+  volume: number;
+  muted: boolean;
+  state: number;
+}
+
+export interface AudioSnapshot {
+  master: { volume: number; muted: boolean };
+  outputs: AudioDeviceState[];
+  inputs: AudioDeviceState[];
+  sessions: AudioSessionState[];
+}
+
+export interface OfficeModeState {
+  active: boolean;
+  /** 谁开的：auto 表示前台游戏触发，manual 表示用户手动，null 表示未开启。 */
+  origin: 'auto' | 'manual' | null;
+  /** 当前命中原因，展示用，如「全屏 · javaw.exe」。 */
+  reason: string;
+}
+
+export type ThemeId = 'garden' | 'sakura' | 'ocean' | 'forest';
+
+export interface SkinRecord {
+  id: string;
+  name: string;
+  /** data:image/png;base64,... 的 64×64 皮肤整图。 */
+  data: string;
 }
 
 export interface WorldClickResult extends ActionResult {
@@ -141,7 +357,7 @@ export interface PetNotice {
 }
 
 /** 提醒卡：提醒窗里一张可操作的卡片（自定义提醒 / 专注 / 成就 / 任务共用）。 */
-export type CardKind = 'custom' | 'focus' | 'break' | 'achievement' | 'task';
+export type CardKind = 'custom' | 'focus' | 'break' | 'achievement' | 'task' | 'anniversary' | 'alarm' | 'countdown';
 export type CardStatus = 'pending' | 'snoozed' | 'done' | 'dismissed';
 export type CardActionId = 'complete' | 'snooze' | 'dismiss' | 'break5' | 'nextRound';
 
@@ -162,6 +378,8 @@ export interface ReminderCard {
   sourceId?: string;
   /** 专注卡用：这一轮的分钟数，供「再来一轮」复用。 */
   minutes?: number;
+  /** 闹钟/倒计时卡用：到点自动循环播放的铃声。 */
+  sound?: CardAlarmSound;
   actions: CardActionId[];
 }
 
@@ -196,8 +414,6 @@ export type PetActionId =
   | 'exorcist'
   | 'jet';
 
-export type CompanionTaskCategory = '生存' | '建造' | '探索' | '生活';
-
 export interface CompanionFocus {
   active: boolean;
   mode: 'focus' | 'break';
@@ -209,44 +425,27 @@ export interface CompanionFocus {
   lastCompletedDate: string;
 }
 
-export interface CompanionSubtask {
-  id: string;
-  title: string;
-  done: boolean;
-}
-
-export interface CompanionTask {
-  id: string;
-  title: string;
-  category: CompanionTaskCategory;
-  done: boolean;
-  createdAt: string;
-  completedAt?: string;
-  /** 子任务：完成度按「已完成子任务 / 全部子任务」计算。 */
-  subtasks?: CompanionSubtask[];
-  /** 截止时间（ISO）；有它才会产生到期提醒。 */
-  dueAt?: string;
-  priority?: 'low' | 'normal' | 'high';
-  note?: string;
-  /** 已弹过的提醒里程碑（'lead' / 'due' / 逾期日期），避免重复轰炸。 */
-  remindedAt?: string[];
-}
+export type CompanionAchievementCategory = '专注' | '世界';
+export type CompanionAchievementRarity = '普通' | '稀有' | '史诗';
 
 export interface CompanionAchievement {
   id: string;
   title: string;
   desc: string;
+  category: CompanionAchievementCategory;
+  rarity: CompanionAchievementRarity;
+  /** 0–100；无进度概念的成就留空（只显示解锁 / 未解锁）。 */
+  progress?: number;
   unlockedAt?: string;
 }
 
 export interface CompanionSnapshot {
   focus: CompanionFocus;
-  tasks: CompanionTask[];
   achievements: CompanionAchievement[];
   stats: {
-    tasksDone: number;
-    tasksTotal: number;
     achievementsUnlocked: number;
+    /** 历史积累的经验值，只用于展示，不影响玩法数值。 */
+    xp: number;
   };
 }
 
@@ -291,6 +490,7 @@ export type PetInteractionAction = 'feed' | 'pet' | 'carry' | 'putdown';
 export interface PetInteractionEvent {
   id: string;
   species: 'wolf' | 'cat';
+  catVariant?: CatVariant;
   action: PetInteractionAction;
   durationMs: number;
   itemId?: string;
@@ -329,7 +529,7 @@ export interface RuntimeFailureReport { message: string }
 export interface InteractionResult { interaction: InteractionSpec; feedback: string; stats: PetStats }
 export interface TypingStatus { enabled: boolean; reason: string }
 
-export type RendererRole = 'pet' | 'reminder' | 'dashboard' | 'world';
+export type RendererRole = 'pet' | 'reminder' | 'dashboard' | 'world' | 'dock' | 'capture' | 'orbs';
 export type InventoryArea = 'main' | 'armor' | 'offhand';
 export interface SlotRef { area: InventoryArea; index: number }
 export interface CursorDrop { stack: ItemStack | null; snapshot: InventorySnapshot }
@@ -361,10 +561,72 @@ export interface PetAPI {
     getAutoLaunch: () => Promise<boolean>;
     setAutoLaunch: (enabled: boolean) => Promise<boolean>;
   };
+  efficiency: {
+    getState: () => Promise<EfficiencyState>;
+    addItem: (input: EfficiencyItemInput) => Promise<EfficiencyState>;
+    updateItem: (id: string, input: EfficiencyItemInput) => Promise<EfficiencyState>;
+    removeItem: (id: string) => Promise<EfficiencyState>;
+    runItem: (id: string) => Promise<EfficiencyRunResult>;
+    revealItem: (id: string) => Promise<EfficiencyRunResult>;
+    openWithItem: (id: string) => Promise<EfficiencyRunResult>;
+    search: (query: string) => Promise<EfficiencySearchResult[]>;
+    /** 菜单/悬浮球的全局搜索：提效项 + 设置分组。 */
+    searchAll: (query: string) => Promise<EfficiencySearchResult[]>;
+    defaultResults: () => Promise<EfficiencySearchResult[]>;
+    pick: (kind: 'app' | 'file' | 'folder' | 'html') => Promise<EfficiencyPickResult>;
+    addMinecraftDirectory: (kind: 'game' | 'launcher') => Promise<EfficiencyPickResult>;
+    removeMinecraftDirectory: (id: string) => Promise<EfficiencyState>;
+    openMinecraftDirectory: (id: string) => Promise<EfficiencyRunResult>;
+    scanMinecraft: () => Promise<EfficiencyPickResult>;
+    setDockMode: (mode: 'bar' | 'avatar') => Promise<EfficiencyDockState>;
+    setDockVisible: (visible: boolean) => Promise<EfficiencyDockState>;
+    resizeDock: (height: number) => Promise<void>;
+    dockDrag: (phase: 'begin' | 'update' | 'end') => Promise<void>;
+    runBuiltin: (tool: 'boost' | 'capture' | 'ocr' | 'color' | 'dashboard' | 'clipboard') => Promise<EfficiencyRunResult>;
+    orbAction: (action: EfficiencyAction) => Promise<EfficiencyRunResult>;
+    orbActionAtCursor: () => Promise<EfficiencyRunResult>;
+    clipboardCopy: (id: string) => Promise<EfficiencyRunResult>;
+    clipboardPin: (id: string) => Promise<EfficiencyState>;
+    clipboardRemove: (id: string) => Promise<EfficiencyState>;
+    clipboardClear: () => Promise<EfficiencyState>;
+    clipboardSnippet: (text: string) => Promise<EfficiencyState>;
+    systemSnapshot: () => Promise<SystemSnapshot>;
+    heavyProcesses: () => Promise<HeavyProcess[]>;
+    boostSafe: () => Promise<BoostResult>;
+    boostSystem: (pids: number[]) => Promise<BoostResult>;
+    captureStart: (mode: 'screenshot' | 'color') => Promise<CaptureStartResult>;
+    capturePayload: () => Promise<CapturePayload | undefined>;
+    captureFinish: (finish: CaptureFinish) => Promise<EfficiencyRunResult>;
+    captureSave: (request: CaptureSaveRequest) => Promise<CaptureSaveResult>;
+    captureReveal: (path: string) => Promise<EfficiencyRunResult>;
+    captureCancel: () => Promise<void>;
+    ocr: (dataUrl: string) => Promise<OcrResult>;
+  };
   reminders: {
     list: () => Promise<Reminder[]>;
     save: (input: { text: string; dueAt: string }) => Promise<Reminder>;
     remove: (id: string) => Promise<boolean>;
+  };
+  anniversaries: {
+    list: () => Promise<Anniversary[]>;
+    add: (input: AnniversaryInput & { photoDataUrl?: string }) => Promise<Anniversary[]>;
+    update: (id: string, input: AnniversaryInput) => Promise<Anniversary[]>;
+    setPhoto: (id: string, dataUrl: string) => Promise<Anniversary[]>;
+    removePhoto: (id: string) => Promise<Anniversary[]>;
+    photo: (id: string) => Promise<string | undefined>;
+    remove: (id: string) => Promise<Anniversary[]>;
+  };
+  alarms: {
+    get: () => Promise<AlarmsSnapshot>;
+    save: (input: AlarmInput, id?: string) => Promise<AlarmsSnapshot>;
+    remove: (id: string) => Promise<AlarmsSnapshot>;
+    setEnabled: (id: string, enabled: boolean) => Promise<AlarmsSnapshot>;
+    saveSound: (name: string, wavBase64: string, durationMs: number) => Promise<AlarmsSnapshot>;
+    removeSound: (id: string) => Promise<AlarmsSnapshot>;
+    countdownStart: (durationMs: number, sound: AlarmSoundConfig) => Promise<AlarmsSnapshot>;
+    countdownPause: () => Promise<AlarmsSnapshot>;
+    countdownResume: () => Promise<AlarmsSnapshot>;
+    countdownReset: () => Promise<AlarmsSnapshot>;
   };
   notices: {
     pending: () => Promise<PetNotice[]>;
@@ -440,6 +702,10 @@ export interface PetAPI {
     followPet: (id: string, follow: boolean) => Promise<ActionResult>;
     /** 逐只切换猫狗所在层级：桌面层（被窗口盖住）/ 置顶层（浮在窗口上）。 */
     setPetLayer: (id: string, layer: 'desktop' | 'top') => Promise<ActionResult>;
+    /** 已驯服猫狗：收回背包 / 从背包放下 / 单独改名。 */
+    storePet: (id: string) => Promise<ActionResult>;
+    releasePet: (id: string) => Promise<ActionResult>;
+    renamePet: (id: string, name: string) => Promise<ActionResult>;
     /** 狼/猫互动：喂食 / 摸头 / 抱起 / 放下。 */
     petInteract: (id: string, action: PetInteractionAction, itemId?: string) => Promise<ActionResult>;
     /** 诊断用：当前桌面遮罩（别的窗口占住的位置）与窗口桥是否可用。 */
@@ -455,12 +721,16 @@ export interface PetAPI {
     startFocus: (minutes: number, mode?: CompanionFocus['mode']) => Promise<CompanionSnapshot>;
     cancelFocus: () => Promise<CompanionSnapshot>;
     startBreak: () => Promise<CompanionSnapshot>;
-    addTask: (title: string, category: CompanionTaskCategory, meta?: { dueAt?: string; priority?: 'low' | 'normal' | 'high'; note?: string }) => Promise<CompanionSnapshot>;
-    toggleTask: (id: string) => Promise<CompanionSnapshot>;
-    removeTask: (id: string) => Promise<CompanionSnapshot>;
-    addSubtask: (taskId: string, title: string) => Promise<CompanionSnapshot>;
-    toggleSubtask: (taskId: string, subtaskId: string) => Promise<CompanionSnapshot>;
-    removeSubtask: (taskId: string, subtaskId: string) => Promise<CompanionSnapshot>;
+  };
+  office: {
+    state: () => Promise<OfficeModeState>;
+    toggle: (on?: boolean) => Promise<OfficeModeState>;
+  };
+  audio: {
+    state: () => Promise<AudioSnapshot>;
+    setMaster: (volume: number, muted: boolean) => Promise<AudioSnapshot>;
+    setApp: (pid: number, volume: number, muted: boolean) => Promise<AudioSnapshot>;
+    setDevice: (kind: 'output' | 'input', id: string) => Promise<AudioSnapshot>;
   };
   window: {
     beginDrag: () => Promise<void>;
@@ -471,7 +741,7 @@ export interface PetAPI {
     dashboardDragEnd: () => Promise<void>;
     showContextMenu: (x?: number, y?: number) => Promise<void>;
     showReminder: () => Promise<void>;
-    showDashboard: () => Promise<void>;
+    showDashboard: (target?: string) => Promise<void>;
     hideReminder: () => Promise<void>;
     hideDashboard: () => Promise<void>;
     setDashboardHeight: (height: number) => Promise<void>;
@@ -492,6 +762,13 @@ export interface PetAPI {
     onStats: (listener: (stats: PetStats) => void) => () => void;
     onTypingStatus: (listener: (status: TypingStatus) => void) => () => void;
     onProfile: (listener: (profile: PetProfile) => void) => () => void;
+    /** 皮肤切换：data URL；空串表示切回原版史蒂夫。 */
+    onSkinChanged: (listener: (dataUrl: string) => void) => () => void;
+    /** 办公模式开关：true 时宠物渲染层只画一个头，并停掉气泡/台词。 */
+    onOfficeMode: (listener: (on: boolean) => void) => () => void;
+    /** 主进程要求小屋切到指定页签（右键/托盘的「声音中心」用）。 */
+    onDashboardTab: (listener: (tab: string) => void) => () => void;
+    onOfficeState: (listener: (state: OfficeModeState) => void) => () => void;
     onSurvival: (listener: (snapshot: SurvivalSnapshot) => void) => () => void;
     onInventory: (listener: (snapshot: InventorySnapshot) => void) => () => void;
     onEquipment: (listener: (snapshot: EquipmentSnapshot) => void) => () => void;
@@ -505,8 +782,16 @@ export interface PetAPI {
     onCompanionFocusDue: (listener: (data: { mode: CompanionFocus['mode']; minutes: number; completedCount: number; streak: number }) => void) => () => void;
     onReaction: (listener: (reaction: PetReaction) => void) => () => void;
     onPetInteraction: (listener: (event: PetInteractionEvent) => void) => () => void;
+    /** 主进程按系统光标判定“鼠标是否在史蒂夫身上”，用于可靠地收起 HUD。 */
+    onPetHover: (listener: (hover: boolean) => void) => () => void;
     /** 别的软件窗口盖住了桌面的矩形；世界层据此裁掉桌面层物体。 */
     onDesktopMask: (listener: (payload: DesktopMaskPayload) => void) => () => void;
+    onEfficiencyChanged: (listener: (state: EfficiencyState) => void) => () => void;
+    onEfficiencyToast: (listener: (message: string) => void) => () => void;
+    onEfficiencyFocusSearch: (listener: () => void) => () => void;
+    onEfficiencyPalette: (listener: (view: EfficiencyPaletteView) => void) => () => void;
+    onOrbsState: (listener: (state: OrbRenderState) => void) => () => void;
+    onOrbsToast: (listener: (message: string) => void) => () => void;
   };
 }
 
@@ -533,17 +818,43 @@ export function assertInteractionId(value: unknown): asserts value is string {
   if (typeof value !== 'string' || value.length > 100) throw new TypeError('Invalid interaction id');
 }
 
+export function assertSkinRecords(value: unknown): asserts value is SkinRecord[] {
+  if (!Array.isArray(value) || value.length > 10) throw new TypeError('Invalid skins');
+  for (const item of value) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new TypeError('Invalid skin');
+    const record = item as Record<string, unknown>;
+    if (typeof record.id !== 'string' || !/^[a-z0-9-]{1,40}$/.test(record.id)) throw new TypeError('Invalid skin id');
+    if (typeof record.name !== 'string' || record.name.trim().length < 1 || record.name.length > 24) {
+      throw new TypeError('Invalid skin name');
+    }
+    if (typeof record.data !== 'string' || !record.data.startsWith('data:image/png;base64,') || record.data.length > 400000) {
+      throw new TypeError('Invalid skin data');
+    }
+  }
+}
+
 export function assertSettingsPatch(value: unknown): asserts value is Partial<Settings> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid settings patch');
   const obj = value as Record<string, unknown>;
-  const booleanKeys = new Set(['edgeSnap', 'alwaysOnTop', 'typingReaction', 'clickThrough', 'precisionPlacement', 'showPlacementGrid']);
-  const allowedKeys = new Set([...booleanKeys, 'petScale']);
+  const booleanKeys = new Set([
+    'edgeSnap', 'alwaysOnTop', 'typingReaction', 'clickThrough', 'captureHide', 'precisionPlacement', 'showPlacementGrid',
+    'pinyinFull', 'pinyinInitials', 'dockEnabled', 'dockAutoHideFullscreen', 'orbEnabled',
+  ]);
+  const stringKeys = new Set(['hotkeySearch', 'hotkeyCapture', 'activeSkin']);
+  const allowedKeys = new Set([...booleanKeys, ...stringKeys, 'petScale', 'orbFunctions', 'hotkeys', 'theme', 'skins', 'officeMode', 'audio', 'companionLayout']);
   for (const [key, item] of Object.entries(obj)) {
     if (!allowedKeys.has(key)) throw new TypeError(`Unknown settings field: ${key}`);
     if (booleanKeys.has(key) && typeof item !== 'boolean') throw new TypeError(`Invalid settings field: ${key}`);
+    if (stringKeys.has(key) && (typeof item !== 'string' || item.length > 120)) throw new TypeError(`Invalid settings field: ${key}`);
+    if (key === 'theme' && item !== 'garden' && item !== 'sakura' && item !== 'ocean' && item !== 'forest') {
+      throw new TypeError('Invalid settings field: theme');
+    }
+    if (key === 'skins') assertSkinRecords(item);
     if (key === 'petScale' && (typeof item !== 'number' || !Number.isFinite(item) || ![0.65, 0.8, 1, 1.2].includes(item))) {
       throw new TypeError('Invalid settings field: petScale');
     }
+    if (key === 'orbFunctions') assertOrbFunctions(item);
+    if (key === 'hotkeys') assertEfficiencyHotkeys(item);
   }
 }
 

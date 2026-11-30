@@ -1,0 +1,331 @@
+/* Bloom & Serenity · 原创同调主题底座
+   只借暖木 / 奶油纸 / 鼠尾草绿 / 樱粉 / 浅水的视觉语言，
+   不包含 Bloom & Serenity UI 资源包的任何原始贴图。
+   作用域固定在 body.bloom-ui，基础窗口样式保持原样，便于回退。 */
+
+body.bloom-ui {
+  --bloom-paper: #f4e8cd;
+  --bloom-paper-2: #ead8b7;
+  --bloom-paper-3: #ddc49d;
+  --bloom-paper-deep: #d2b58a;
+  --bloom-cream: #fff8e8;
+  --bloom-wood: #6e4c31;
+  --bloom-wood-light: #96704b;
+  --bloom-wood-dark: #3e2a1c;
+  --bloom-wood-deep: #2b1c12;
+  --bloom-leaf: #738659;
+  --bloom-leaf-light: #a6b781;
+  --bloom-leaf-deep: #50623d;
+  --bloom-pink: #d795a5;
+  --bloom-pink-soft: #f0d3d8;
+  --bloom-coral: #c47a67;
+  --bloom-water: #8fb9b2;
+  --bloom-water-soft: #d8e8e3;
+  --bloom-gold: #e2c17e;
+  --bloom-honey: #d8b06a;
+  --bloom-ink: #3d2a21;
+  --bloom-ink-soft: #6e5647;
+  --bloom-ink-faint: #8f7764;
+  --bloom-line: #b99770;
+
+  --bloom-paper-grain:
+    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, .34) 0 1px, transparent 1px 100%),
+    radial-gradient(circle at 72% 68%, rgba(110, 76, 49, .06) 0 1px, transparent 1px 100%),
+    repeating-linear-gradient(0deg, rgba(110, 76, 49, .035) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .10) 0 1px, transparent 1px 6px);
+  --bloom-paper-mottle:
+    radial-gradient(ellipse at 12% 8%, rgba(226, 193, 126, .14), transparent 42%),
+    radial-gradient(ellipse at 88% 78%, rgba(143, 185, 178, .10), transparent 46%),
+    linear-gradient(180deg, var(--bloom-paper), #efdfc0 72%, #e7d3b1);
+  --bloom-wood-grain:
+    repeating-linear-gradient(90deg, rgba(255, 236, 202, .10) 0 1px, transparent 1px 3px, rgba(43, 28, 18, .16) 3px 5px, transparent 5px 9px),
+    linear-gradient(180deg, #7c5738, #5c3e27 55%, #4a3120);
+  --bloom-inset:
+    inset 0 2px 0 rgba(110, 76, 49, .16),
+    inset 0 0 0 1px rgba(255, 250, 234, .55);
+  --bloom-card-shadow:
+    inset 0 0 0 1px rgba(255, 249, 232, .7),
+    0 2px 0 rgba(62, 42, 28, .16);
+  --bloom-flower-mark:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cg fill='%23d795a5'%3E%3Crect x='6' y='1' width='4' height='3'/%3E%3Crect x='6' y='12' width='4' height='3'/%3E%3Crect x='1' y='6' width='3' height='4'/%3E%3Crect x='12' y='6' width='3' height='4'/%3E%3Crect x='3' y='3' width='3' height='3'/%3E%3Crect x='10' y='3' width='3' height='3'/%3E%3Crect x='3' y='10' width='3' height='3'/%3E%3Crect x='10' y='10' width='3' height='3'/%3E%3C/g%3E%3Crect x='6' y='6' width='4' height='4' fill='%23e2c17e'/%3E%3C/svg%3E");
+  --bloom-leaf-mark:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cg fill='%23738659'%3E%3Crect x='7' y='1' width='2' height='3'/%3E%3Crect x='5' y='4' width='6' height='2'/%3E%3Crect x='4' y='6' width='9' height='2'/%3E%3Crect x='5' y='8' width='7' height='2'/%3E%3Crect x='6' y='10' width='4' height='2'/%3E%3Crect x='7' y='12' width='2' height='3'/%3E%3C/g%3E%3Crect x='8' y='4' width='1' height='9' fill='%23a6b781'/%3E%3C/svg%3E");
+  --bloom-chevron:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' shape-rendering='crispEdges'%3E%3Cg fill='%236e4c31'%3E%3Crect x='1' y='1' width='2' height='2'/%3E%3Crect x='3' y='3' width='2' height='2'/%3E%3Crect x='5' y='5' width='2' height='2'/%3E%3Crect x='7' y='3' width='2' height='2'/%3E%3Crect x='9' y='1' width='2' height='2'/%3E%3C/g%3E%3C/svg%3E");
+
+  color: var(--bloom-ink);
+  background: transparent;
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: auto;
+  text-rendering: optimizeLegibility;
+}
+
+body.bloom-ui ::selection {
+  color: var(--bloom-ink);
+  background: rgba(215, 149, 165, .32);
+}
+
+body.bloom-ui :focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--bloom-cream), 0 0 0 4px rgba(113, 134, 89, .75);
+}
+
+/* ---------- 纸张 / 木框通用面 ---------- */
+body.bloom-ui .bloom-paper {
+  color: var(--bloom-ink);
+  background-color: var(--bloom-paper);
+  background-image: var(--bloom-paper-grain), var(--bloom-paper-mottle);
+  border: 2px solid var(--bloom-wood-dark);
+  box-shadow: var(--bloom-card-shadow);
+}
+
+body.bloom-ui .bloom-wood {
+  color: var(--bloom-cream);
+  background-color: var(--bloom-wood);
+  background-image: var(--bloom-wood-grain);
+  border: 2px solid var(--bloom-wood-dark);
+  box-shadow: inset 0 1px 0 rgba(255, 235, 199, .24), 0 2px 0 rgba(43, 28, 18, .35);
+}
+
+/* ---------- 按钮 ---------- */
+body.bloom-ui .mc-button {
+  min-width: 64px;
+  padding: 6px 12px;
+  color: var(--bloom-ink);
+  background-color: var(--bloom-paper-2);
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, .46), rgba(110, 76, 49, .05)),
+    var(--bloom-paper-grain);
+  border: 2px solid var(--bloom-wood-dark);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 249, 232, .85),
+    inset 0 -2px 0 rgba(110, 76, 49, .16),
+    0 2px 0 rgba(62, 42, 28, .42);
+  text-shadow: none;
+  transition: transform .13s ease, background-color .13s ease, box-shadow .13s ease, color .13s ease;
+}
+
+body.bloom-ui .mc-button:hover {
+  color: var(--bloom-ink);
+  background-color: #e2ead0;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 250, 235, .92),
+    inset 3px 0 0 var(--bloom-pink),
+    0 3px 0 rgba(62, 42, 28, .36);
+}
+
+body.bloom-ui .mc-button:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 249, 232, .65),
+    inset 0 2px 0 rgba(62, 42, 28, .2),
+    0 1px 0 rgba(62, 42, 28, .3);
+}
+
+body.bloom-ui .mc-button.active,
+body.bloom-ui .mc-button.mc-toggle.active {
+  color: #fff9e9;
+  background-color: var(--bloom-leaf);
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(43, 28, 18, .12)),
+    var(--bloom-wood-grain);
+  border-color: var(--bloom-wood-deep);
+  box-shadow:
+    inset 0 0 0 1px var(--bloom-leaf-light),
+    inset 0 -2px 0 var(--bloom-leaf-deep),
+    0 2px 0 rgba(43, 28, 18, .4);
+}
+
+body.bloom-ui .mc-button.mc-button-quiet {
+  background-color: #f0e2c8;
+  border-color: var(--bloom-line);
+}
+
+body.bloom-ui .mc-button.mc-button-quiet:hover {
+  background-color: #e5ecd2;
+  border-color: var(--bloom-leaf);
+}
+
+body.bloom-ui .mc-button.mc-button-danger {
+  color: #6b2f26;
+  background-color: #efd2c7;
+  border-color: #8e4d3e;
+}
+
+body.bloom-ui .mc-button.mc-button-danger:hover {
+  color: #51231b;
+  background-color: #f3c8ba;
+  box-shadow:
+    inset 0 0 0 1px #fbeadf,
+    inset 3px 0 0 var(--bloom-coral),
+    0 3px 0 rgba(62, 42, 28, .36);
+}
+
+body.bloom-ui .mc-button:disabled,
+body.bloom-ui .mc-button[disabled] {
+  opacity: .5;
+  transform: none;
+  filter: grayscale(.35);
+  cursor: default;
+}
+
+/* ---------- 输入 ---------- */
+body.bloom-ui .mc-input,
+body.bloom-ui input[type="text"],
+body.bloom-ui input[type="number"],
+body.bloom-ui input[type="date"],
+body.bloom-ui select {
+  color: var(--bloom-ink);
+  background-color: #fbf3df;
+  background-image:
+    linear-gradient(180deg, rgba(110, 76, 49, .05), rgba(255, 255, 255, .12)),
+    var(--bloom-paper-grain);
+  border: 2px solid #a98762;
+  box-shadow: var(--bloom-inset);
+  text-shadow: none;
+  color-scheme: light;
+  appearance: none;
+  -webkit-appearance: none;
+  outline: 0;
+  transition: border-color .13s ease, box-shadow .13s ease, background-color .13s ease;
+}
+
+body.bloom-ui .mc-input:hover,
+body.bloom-ui input[type="text"]:hover,
+body.bloom-ui input[type="number"]:hover,
+body.bloom-ui input[type="date"]:hover,
+body.bloom-ui select:hover {
+  border-color: var(--bloom-wood);
+}
+
+body.bloom-ui .mc-input:focus,
+body.bloom-ui input[type="text"]:focus,
+body.bloom-ui input[type="number"]:focus,
+body.bloom-ui input[type="date"]:focus,
+body.bloom-ui select:focus {
+  border-color: var(--bloom-leaf);
+  background-color: #fff9ea;
+  box-shadow:
+    inset 0 2px 0 rgba(110, 76, 49, .12),
+    0 0 0 2px rgba(113, 134, 89, .24);
+}
+
+body.bloom-ui .mc-input::placeholder,
+body.bloom-ui input::placeholder {
+  color: #a38d75;
+}
+
+body.bloom-ui select {
+  padding-right: 24px;
+  background-image: var(--bloom-chevron), var(--bloom-paper-grain);
+  background-position: calc(100% - 8px) 50%, 0 0;
+  background-repeat: no-repeat, repeat;
+  background-size: 12px 8px, auto;
+}
+
+body.bloom-ui input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: .62;
+}
+
+/* ---------- 滚动条 ---------- */
+body.bloom-ui * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--bloom-wood-light) var(--bloom-paper-2);
+}
+
+body.bloom-ui *::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+body.bloom-ui *::-webkit-scrollbar-track {
+  background: #e5d2b0;
+  border-left: 1px solid rgba(110, 76, 49, .18);
+}
+
+body.bloom-ui *::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #9b7853, #735135);
+  border: 2px solid #e5d2b0;
+  border-radius: 0;
+  box-shadow: inset 1px 1px 0 rgba(255, 232, 195, .35);
+}
+
+body.bloom-ui *::-webkit-scrollbar-thumb:hover {
+  background: var(--bloom-leaf);
+}
+
+body.bloom-ui .mc-tab-page {
+  scrollbar-width: thin;
+  scrollbar-color: var(--bloom-wood-light) transparent;
+}
+
+/* ---------- 提示 / 标题 ---------- */
+body.bloom-ui .mc-hint {
+  color: var(--bloom-ink-soft);
+  text-shadow: none;
+  line-height: 1.55;
+}
+
+body.bloom-ui .mc-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--bloom-ink);
+  text-shadow: none;
+  letter-spacing: .7px;
+}
+
+body.bloom-ui .mc-section-title::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  flex: none;
+  background: var(--bloom-leaf-mark) center / 12px 12px no-repeat;
+  image-rendering: pixelated;
+  opacity: .9;
+}
+
+body.bloom-ui .mc-info-block {
+  color: var(--bloom-ink-soft);
+  background: rgba(255, 249, 235, .52);
+  border: 1px dashed var(--bloom-line);
+  box-shadow: none;
+}
+
+body.bloom-ui kbd,
+body.bloom-ui .bloom-kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 2px 5px;
+  color: var(--bloom-ink);
+  background: #fbf3df;
+  border: 1px solid var(--bloom-line);
+  box-shadow: 0 1px 0 rgba(62, 42, 28, .24);
+  font-family: Consolas, "Microsoft YaHei UI", monospace;
+  font-size: 9px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* ---------- 轻动效 ---------- */
+@keyframes bloom-rise {
+  from { opacity: 0; transform: translateY(4px) scale(.995); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes bloom-stamp {
+  0% { opacity: 0; transform: scale(1.08) rotate(-2deg); }
+  70% { opacity: 1; transform: scale(.98) rotate(0); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.bloom-ui *,
+  body.bloom-ui *::before,
+  body.bloom-ui *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+  }
+}

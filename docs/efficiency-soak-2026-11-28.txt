@@ -1,0 +1,14 @@
+效率中心 v3 最终 soak（2026-11-28）
+
+命令：npx tsx tests/e2e/soak.e2e.ts --duration-ms=300000
+结果：PASS
+持续：300 秒
+循环：468 轮
+RSS 变化：+2 MiB
+
+说明：
+- 基于最终 release 包运行（StevePet-win32-x64-ready-to-run，2026-11-28 16:47 打包）。
+- 本轮同时覆盖 100ms 悬浮球光标轮询与全屏透明球窗常驻。
+- 同一版本已通过 npm run check、157/157 单测、标准 E2E、效率 v3 专项 E2E。
+- 最终 EXE SHA-256：f59eaeb3bc9aed3461041f122096fdbdde3699f2dea085f444f9174ceb63a561
+- 最终 EXE 大小：204,521,984 bytes。

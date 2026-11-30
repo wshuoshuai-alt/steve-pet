@@ -12,6 +12,8 @@ import { StaticLayer } from './static-layer';
 import { partitionWorldObjects, type WorldPartition } from './world-partition';
 import { walkLagPx, walkProgress } from '../../shared/pet-walk';
 import './index.css';
+import '../theme/bloom.css';
+import './bloom.css';
 
 const canvas = document.getElementById('world-canvas') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;

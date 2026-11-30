@@ -9,9 +9,67 @@ export type WorkBlockKind = 'crafting_table' | 'furnace' | 'anvil' | 'enchanting
 export type PetSpecies = 'wolf' | 'cat';
 export type PetMood = 'happy' | 'neutral' | 'hungry' | 'sleepy';
 
+/** Java 原版 11 种猫。all_black 和 black 是两套原版纹理，游戏里视觉也有区别。 */
+export const CAT_VARIANTS = [
+  'tabby',
+  'black',
+  'red',
+  'siamese',
+  'british_shorthair',
+  'calico',
+  'persian',
+  'ragdoll',
+  'white',
+  'jellie',
+  'all_black',
+] as const;
+export type CatVariant = typeof CAT_VARIANTS[number];
+export const DEFAULT_CAT_VARIANT: CatVariant = 'red';
+
+export const CAT_VARIANT_LABELS: Record<CatVariant, string> = {
+  tabby: '虎斑猫',
+  black: '黑猫',
+  red: '橘猫',
+  siamese: '暹罗猫',
+  british_shorthair: '英国短毛猫',
+  calico: '三花猫',
+  persian: '波斯猫',
+  ragdoll: '布偶猫',
+  white: '白猫',
+  jellie: 'Jellie 猫',
+  all_black: '全黑猫',
+};
+
+export function isCatVariant(value: unknown): value is CatVariant {
+  return typeof value === 'string' && (CAT_VARIANTS as readonly string[]).includes(value);
+}
+
+export function catVariantLabel(variant: CatVariant | undefined): string {
+  return CAT_VARIANT_LABELS[variant ?? DEFAULT_CAT_VARIANT];
+}
+
+/** 品种对应的原版实体纹理路径（和 MC_SKINS 的 key 一致）。 */
+export function catVariantTexture(variant: CatVariant | undefined): string {
+  return `entity/cat/${variant ?? DEFAULT_CAT_VARIANT}.png`;
+}
+
+/** 生成蛋随机品种：只在 cat 上调用。 */
+export function randomCatVariant(random = Math.random): CatVariant {
+  return CAT_VARIANTS[Math.min(CAT_VARIANTS.length - 1, Math.floor(random() * CAT_VARIANTS.length))]!;
+}
+
+/** 宠物卡片/提示里用的短称呼；有自定义名字时优先用名字。 */
+export function petSpeciesLabel(species: PetSpecies, variant?: CatVariant): string {
+  return species === 'wolf' ? '狼' : catVariantLabel(variant);
+}
+
 /** 宠物完整状态。与 pet-ai.ts 的 PetBrain 字段一致，跨进程传输用这个结构。 */
 export interface PetState {
   species: PetSpecies;
+  /** 猫的原版品种；狼忽略。旧存档没有这个字段时按橘猫处理。 */
+  variant?: CatVariant;
+  /** 每只猫狗独立的显示名；未命名时 UI 回退成“小狼 / 小猫”。 */
+  name?: string;
   tame: boolean;
   sitting: boolean;
   mood: PetMood;
@@ -222,6 +280,12 @@ export interface WorldSelection {
   visible: boolean;
 }
 
+export interface StoredPet {
+  id: string;
+  pet: PetState;
+  layer?: ObjectLayer;
+}
+
 export interface WorldSnapshot {
   width: number;
   height: number;
@@ -229,6 +293,8 @@ export interface WorldSnapshot {
   originY: number;
   cell: number;
   objects: WorldObject[];
+  /** 已收回背包的猫狗（不在世界层渲染，但保留完整状态）。 */
+  storedPets?: StoredPet[];
   version: number;
   selection?: WorldSelection | null;
 }
@@ -293,8 +359,8 @@ export const BLOCK_DEFS: BlockDef[] = [
   B('oak_log', '橡木原木', 'nature', 'oak_log_top', 'oak_log', 'oak_log_top', 2, 2, 'axe', { flammable: true }),
   B('birch_log', '白桦原木', 'nature', 'birch_log_top', 'birch_log', 'birch_log_top', 2, 2, 'axe', { flammable: true }),
   B('crimson_stem', '绯红菌柄', 'nature', 'crimson_stem_top', 'crimson_stem', 'crimson_stem_top', 2, 2, 'axe'),
-  B('oak_leaves', '橡树树叶', 'nature', 'oak_leaves', 'oak_leaves', 'oak_leaves', 0.2, 0.2, 'none', { flammable: true, transparent: true }),
-  B('birch_leaves', '白桦树叶', 'nature', 'birch_leaves', 'birch_leaves', 'birch_leaves', 0.2, 0.2, 'none', { flammable: true, transparent: true }),
+  B('oak_leaves', '橡树树叶', 'nature', 'oak_leaves_tinted', 'oak_leaves_tinted', 'oak_leaves_tinted', 0.2, 0.2, 'none', { flammable: true, transparent: true }),
+  B('birch_leaves', '白桦树叶', 'nature', 'birch_leaves_tinted', 'birch_leaves_tinted', 'birch_leaves_tinted', 0.2, 0.2, 'none', { flammable: true, transparent: true }),
   B('bookshelf', '书架', 'decoration', 'oak_planks', 'bookshelf', 'oak_planks', 1.5, 1.5, 'axe', { flammable: true, work: 'bookshelf' }),
   B('crafting_table', '工作台', 'decoration', 'crafting_table_top', 'crafting_table_side', 'oak_planks', 2.5, 2.5, 'axe', { flammable: true, work: 'crafting_table' }),
   B('furnace', '熔炉', 'decoration', 'furnace_top', 'furnace_side', 'furnace_top', 3.5, 3.5, 'pickaxe', { work: 'furnace' }),
@@ -508,7 +574,7 @@ const rawItems: ItemDef[] = [
   // 农耕、驯服与工作道具
   item('wheat_seeds', '小麦种子', 'nature', 'item/wheat_seeds', 'misc', 64, { seed: 'wheat' }),
   item('beetroot_seeds', '甜菜种子', 'nature', 'item/beetroot_seeds', 'misc', 64, { seed: 'beetroots' }),
-  item('pumpkin_seeds', '南瓜种子', 'nature', 'item/pumpkin_seeds', 'misc', 64),
+  item('pumpkin_seeds', '南瓜种子', 'nature', 'item/pumpkin_seeds_warm', 'misc', 64),
   item('melon_seeds', '西瓜种子', 'nature', 'item/melon_seeds', 'misc', 64),
   item('wheat', '小麦', 'materials', 'item/wheat', 'misc', 64),
   item('beetroot', '甜菜根', 'food', 'item/beetroot', 'food', 64, { food: { hunger: 1, saturation: 1.2 } }),
@@ -626,11 +692,13 @@ const BLOCK_ITEM_ICON: Record<string, string> = {
   furnace: 'block/furnace_front',
   bookshelf: 'block/bookshelf',
   grass_block: 'block/grass_block_side',
-  anvil: 'block/anvil',
+  anvil: 'item/anvil',
   enchanting_table: 'block/enchanting_table_top',
-  brewing_stand: 'block/brewing_stand',
+  brewing_stand: 'item/brewing_stand',
   loom: 'block/loom_front',
-  campfire: 'block/campfire_log_lit',
+  campfire: 'item/campfire',
+  oak_leaves: 'block/oak_leaves_tinted',
+  birch_leaves: 'block/birch_leaves_tinted',
   oak_door: 'item/oak_door',
   spruce_door: 'item/spruce_door',
   iron_door: 'item/iron_door',

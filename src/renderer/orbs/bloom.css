@@ -1,0 +1,169 @@
+/* 悬浮球 / tooltip / toast · 木框奶油徽章
+   球径、环绕角度、tooltip 位移和命中全部沿用 orbs/index.ts，不改布局算法。 */
+
+body.bloom-ui .orb {
+  border: 3px solid var(--bloom-wood-dark);
+  background-color: var(--bloom-paper);
+  background-image:
+    var(--bloom-paper-grain),
+    radial-gradient(circle at 38% 30%, rgba(255, 252, 240, .8), transparent 52%),
+    var(--bloom-paper-mottle);
+  box-shadow:
+    inset 0 0 0 2px var(--bloom-wood-light),
+    inset 0 0 0 4px #d8bf97,
+    inset 0 0 0 5px rgba(255, 249, 232, .7),
+    0 3px 0 rgba(43, 28, 18, .26),
+    0 6px 14px rgba(43, 28, 18, .32);
+  transition:
+    transform .15s ease,
+    box-shadow .13s ease,
+    border-color .13s ease,
+    background-color .13s ease;
+}
+
+body.bloom-ui .orb.shown {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+body.bloom-ui .orb:hover,
+body.bloom-ui .orb.hovered {
+  border-color: var(--bloom-wood-deep);
+  background-color: #fff8e7;
+  box-shadow:
+    inset 0 0 0 2px var(--bloom-pink),
+    inset 0 0 0 4px #e5d2b0,
+    inset 0 0 0 5px rgba(255, 249, 232, .8),
+    0 0 0 2px rgba(215, 149, 165, .26),
+    0 5px 0 rgba(43, 28, 18, .22),
+    0 9px 18px rgba(43, 28, 18, .34);
+  transform: translate(-50%, calc(-50% - 2px)) scale(1.06);
+}
+
+body.bloom-ui .orb:active {
+  transform: translate(-50%, -50%) scale(.98);
+  box-shadow:
+    inset 0 0 0 2px var(--bloom-gold),
+    inset 0 0 0 4px #ddc49d,
+    0 2px 0 rgba(43, 28, 18, .2);
+}
+
+body.bloom-ui .orb:focus-visible {
+  outline: 0;
+  box-shadow:
+    inset 0 0 0 2px var(--bloom-pink),
+    0 0 0 2px var(--bloom-cream),
+    0 0 0 4px var(--bloom-leaf);
+}
+
+body.bloom-ui .orb img {
+  width: 62%;
+  height: 62%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(1px 1px 0 rgba(110, 76, 49, .22));
+}
+
+body.bloom-ui .orb.pulse {
+  animation: bloom-orb-pulse .30s ease-out 2;
+}
+
+@keyframes bloom-orb-pulse {
+  0% {
+    box-shadow:
+      inset 0 0 0 2px var(--bloom-wood-light),
+      inset 0 0 0 4px #d8bf97,
+      0 0 0 0 rgba(215, 149, 165, .4);
+  }
+  100% {
+    box-shadow:
+      inset 0 0 0 2px var(--bloom-pink),
+      inset 0 0 0 4px #e5d2b0,
+      0 0 0 7px rgba(215, 149, 165, 0);
+  }
+}
+
+/* tooltip：奶油纸签 */
+body.bloom-ui .orb-tooltip {
+  bottom: calc(100% + 10px);
+  padding: 7px 9px 6px;
+  background-color: #fff7e4;
+  background-image: var(--bloom-paper-grain);
+  border: 2px solid var(--bloom-wood-dark);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .8),
+    0 5px 14px rgba(43, 28, 18, .34);
+  transition: opacity .12s ease;
+}
+
+body.bloom-ui .orb-tooltip.down {
+  bottom: auto;
+  top: calc(100% + 10px);
+}
+
+body.bloom-ui .orb-tooltip b {
+  color: var(--bloom-ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .5px;
+  text-shadow: none;
+}
+
+body.bloom-ui .orb-tooltip span {
+  color: var(--bloom-ink-soft);
+  font-size: 9px;
+}
+
+body.bloom-ui .orb-tooltip::after {
+  bottom: -6px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4px;
+  background: #fff7e4;
+  border-right: 2px solid var(--bloom-wood-dark);
+  border-bottom: 2px solid var(--bloom-wood-dark);
+}
+
+body.bloom-ui .orb-tooltip.down::after {
+  bottom: auto;
+  top: -6px;
+  border: 0;
+  border-left: 2px solid var(--bloom-wood-dark);
+  border-top: 2px solid var(--bloom-wood-dark);
+}
+
+/* toast：叶签纸卷 */
+body.bloom-ui .orb-toast {
+  padding: 9px 12px;
+  color: #3f4d33;
+  background-color: #e9eed8;
+  background-image: var(--bloom-paper-grain);
+  border: 2px solid #91a273;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .7),
+    inset 3px 0 0 var(--bloom-leaf),
+    0 6px 16px rgba(43, 28, 18, .34);
+  font-size: 11px;
+}
+
+body.bloom-ui .orb-toast.error {
+  color: #6b2f26;
+  background-color: #f4d9cf;
+  border-color: #bf8877;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 249, 238, .7),
+    inset 3px 0 0 var(--bloom-coral),
+    0 6px 16px rgba(43, 28, 18, .34);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.bloom-ui .orb,
+  body.bloom-ui .orb:hover,
+  body.bloom-ui .orb.hovered {
+    transition: none;
+    transform: translate(-50%, -50%);
+  }
+  body.bloom-ui .orb.pulse {
+    animation: none;
+  }
+}

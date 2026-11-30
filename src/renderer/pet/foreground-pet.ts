@@ -7,7 +7,8 @@
 // 3) 只输出接触锚点，由上层把手 IK 到锚点上；这里不猜手在哪。
 import * as THREE from 'three';
 import { MC_SKINS } from '../../shared/mc-assets';
-import type { PetSpecies } from '../../shared/mc-catalog';
+import type { CatVariant, PetSpecies } from '../../shared/mc-catalog';
+import { catVariantTexture } from '../../shared/mc-catalog';
 import { buildPetRig, type PetRig } from './geo-rig';
 import { applyTunedPose, tunedPose, type TunedSlot } from './tuned-poses';
 import { computePetAnchors, anchorsToWorld, type PetAnchors } from './pet-anchors';
@@ -48,6 +49,7 @@ interface Entry {
 interface Active {
   key: string;
   species: PetSpecies;
+  catVariant?: CatVariant;
   mode: ForegroundPetMode;
   startedAt: number;
   durationMs: number;
@@ -79,11 +81,11 @@ const GROUND_SCALE: Record<PetSpecies, number> = { wolf: 0.64, cat: 0.58 };
 // 抱起来时再小一档：宠物要"坐进"臂弯、屁股落在两只手上，太大就会挡住史蒂夫的脸和胸口。
 const HELD_SCALE: Record<PetSpecies, number> = { wolf: 0.64, cat: 0.58 };
 
-function textureFor(species: PetSpecies, tame: boolean): THREE.Texture {
+function textureFor(species: PetSpecies, tame: boolean, catVariant?: CatVariant): THREE.Texture {
   const key = species === 'wolf'
     ? (tame ? 'entity/wolf/wolf_tame.png' : 'entity/wolf/wolf.png')
-    : 'entity/cat/red.png';
-  const texture = new THREE.TextureLoader().load(MC_SKINS[key] ?? MC_SKINS[`${key}.png`] ?? '');
+    : catVariantTexture(catVariant);
+  const texture = new THREE.TextureLoader().load(MC_SKINS[key] ?? '');
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestFilter;
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -135,11 +137,12 @@ export class ForegroundPet {
     placement: PetPlacement,
     now: number,
     unitsPerPixel: number,
+    catVariant?: CatVariant,
   ): void {
-    const key = `${species}:${tame}`;
+    const key = `${species}:${tame}:${species === 'cat' ? catVariant ?? 'red' : 'none'}`;
     let entry = this.entries.get(key);
     if (!entry) {
-      const texture = textureFor(species, tame);
+      const texture = textureFor(species, tame, catVariant);
       entry = { rig: buildPetRig(species, texture), texture };
       this.entries.set(key, entry);
     }
@@ -169,7 +172,7 @@ export class ForegroundPet {
     this.root.add(entry.rig.root);
     this.root.visible = true;
     this.active = {
-      key, species, mode, startedAt: now, durationMs, placement, unitsPerPixel,
+      key, species, catVariant, mode, startedAt: now, durationMs, placement, unitsPerPixel,
       baseX, baseZ: 4.2, yawFrom: yawWorld,
       baseHead: base.headTop.clone(),
       baseMouth: base.mouth.clone(),

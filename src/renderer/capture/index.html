@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>截图与标注</title>
+</head>
+<body class="bloom-ui">
+  <img id="shot" alt="">
+  <canvas id="overlay"></canvas>
+  <div class="hint" id="hint">拖动框选区域 · Esc 取消</div>
+  <div class="size-label" id="size-label" hidden></div>
+
+  <section class="toolbar" id="toolbar" hidden>
+    <div class="tool-row">
+      <span class="tool-title">标注</span>
+      <button class="tool-button active" data-tool="pen" title="画笔">✎<small>画笔</small></button>
+      <button class="tool-button" data-tool="arrow" title="箭头">➤<small>箭头</small></button>
+      <button class="tool-button" data-tool="rect" title="矩形">▭<small>矩形</small></button>
+      <button class="tool-button" data-tool="ellipse" title="椭圆">◯<small>椭圆</small></button>
+      <button class="tool-button" data-tool="text" title="文字">T<small>文字</small></button>
+      <button class="tool-button" data-tool="highlight" title="高亮">▮<small>高亮</small></button>
+      <button class="tool-button" data-tool="mosaic" title="马赛克">▦<small>马赛克</small></button>
+      <button class="tool-button" data-tool="pick" title="从截图取色">◉<small>取色</small></button>
+      <span class="divider"></span>
+      <button class="tool-button" id="undo-btn" title="撤销 Ctrl+Z">↶<small>撤销</small></button>
+      <button class="tool-button" id="redo-btn" title="重做 Ctrl+Shift+Z">↷<small>重做</small></button>
+    </div>
+    <div class="tool-row">
+      <span class="tool-title">颜色</span>
+      <div class="swatches" id="swatches"></div>
+      <span class="current-color" id="current-color" title="当前颜色"></span>
+      <span class="divider"></span>
+      <span class="tool-title">粗细</span>
+      <button class="width-button active" data-width="1" title="细">细</button>
+      <button class="width-button" data-width="2" title="中">中</button>
+      <button class="width-button" data-width="3" title="粗">粗</button>
+      <span class="tool-tip" id="tool-tip">选择工具后在框选区域内标注</span>
+    </div>
+  </section>
+
+  <section class="actionbar" id="actionbar" hidden>
+    <button class="cap-button quiet" id="reselect">重选</button>
+    <button class="cap-button" id="copy-btn">复制</button>
+    <button class="cap-button" id="ocr-btn">OCR</button>
+    <label class="format-label">格式
+      <select id="format-select">
+        <option value="png">PNG</option>
+        <option value="jpg">JPG</option>
+      </select>
+    </label>
+    <button class="cap-button" id="save-btn">保存</button>
+    <button class="cap-button quiet" id="save-as-btn">另存为</button>
+    <button class="cap-button quiet" id="reveal-btn" hidden>打开文件夹</button>
+    <button class="cap-button quiet" id="cancel-btn">取消</button>
+  </section>
+
+  <div class="text-editor" id="text-editor" hidden>
+    <input id="text-input" type="text" maxlength="200" placeholder="输入文字后回车">
+    <button class="cap-button" id="text-ok">确定</button>
+  </div>
+
+  <div class="status" id="status" hidden></div>
+
+  <div class="magnifier" id="magnifier" hidden>
+    <canvas id="zoom" width="96" height="96"></canvas>
+    <div class="mag-info"><i id="mag-color"></i><span id="mag-hex">#000000</span></div>
+  </div>
+</body>
+</html>

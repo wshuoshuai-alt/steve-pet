@@ -1,0 +1,302 @@
+/* 截图编辑器 · 木制画具盒
+   全屏选定区域仍保留深色遮罩，保证框选对比度；工具和快捷键逻辑不变。 */
+
+body.bloom-ui .hint {
+  padding: 8px 13px;
+  color: var(--bloom-ink);
+  background-color: #fff7e4;
+  background-image: var(--bloom-paper-grain);
+  border: 2px solid var(--bloom-wood-dark);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .8),
+    0 4px 12px rgba(0, 0, 0, .32);
+}
+
+body.bloom-ui .size-label {
+  color: var(--bloom-ink);
+  background: #fff7e4;
+  border: 1px solid var(--bloom-wood);
+  box-shadow: 1px 1px 0 rgba(43, 28, 18, .24);
+}
+
+body.bloom-ui .toolbar,
+body.bloom-ui .actionbar {
+  padding: 6px;
+  background-color: #f4e6cc;
+  background-image:
+    linear-gradient(180deg, rgba(255, 252, 242, .45), rgba(110, 76, 49, .05)),
+    var(--bloom-paper-grain);
+  border: 3px solid var(--bloom-wood-dark);
+  box-shadow:
+    inset 0 0 0 2px var(--bloom-wood-light),
+    inset 0 0 0 3px #d8bf97,
+    0 7px 18px rgba(0, 0, 0, .45);
+}
+
+body.bloom-ui .toolbar {
+  gap: 5px;
+}
+
+body.bloom-ui .tool-row {
+  gap: 4px;
+}
+
+body.bloom-ui .tool-title {
+  color: var(--bloom-ink-soft);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .4px;
+  padding: 0 2px 0 3px;
+}
+
+body.bloom-ui .divider {
+  width: 1px;
+  height: 28px;
+  margin: 0 4px;
+  background: linear-gradient(180deg, transparent, #b99770 18% 82%, transparent);
+}
+
+body.bloom-ui .tool-button {
+  min-width: 39px;
+  height: 35px;
+  color: var(--bloom-ink-soft);
+  background-color: #f7ecd6;
+  background-image: var(--bloom-paper-grain);
+  border: 2px solid #a98762;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .7),
+    0 1px 0 rgba(62, 42, 28, .12);
+  font-size: 15px;
+  transition: transform .12s ease, background-color .12s ease, color .12s ease;
+}
+
+body.bloom-ui .tool-button small {
+  color: var(--bloom-ink-faint);
+  font-size: 9px;
+}
+
+body.bloom-ui .tool-button:hover {
+  color: var(--bloom-ink);
+  background-color: #fbf3e1;
+  border-color: var(--bloom-wood);
+  transform: translateY(-1px);
+}
+
+body.bloom-ui .tool-button.active {
+  color: #fff9e9;
+  background-color: var(--bloom-leaf);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .15), rgba(43, 28, 18, .10));
+  border-color: var(--bloom-wood-dark);
+  box-shadow:
+    inset 0 0 0 1px var(--bloom-leaf-light),
+    0 2px 0 rgba(43, 28, 18, .28);
+}
+
+body.bloom-ui .tool-button.active small {
+  color: #f4f1dc;
+}
+
+body.bloom-ui .tool-button:active {
+  transform: translateY(1px);
+}
+
+body.bloom-ui .tool-button:disabled {
+  opacity: .42;
+}
+
+body.bloom-ui .swatches {
+  gap: 4px;
+}
+
+body.bloom-ui .swatch {
+  width: 20px;
+  height: 20px;
+  border: 1px solid #5e432b;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .5),
+    0 1px 0 rgba(62, 42, 28, .16);
+}
+
+body.bloom-ui .swatch.active {
+  outline: 2px solid var(--bloom-gold);
+  outline-offset: 1px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .7),
+    0 0 0 1px rgba(62, 42, 28, .5);
+}
+
+body.bloom-ui .current-color {
+  width: 24px;
+  height: 24px;
+  margin-left: 4px;
+  border: 2px solid var(--bloom-wood-dark);
+  box-shadow: inset 0 0 0 2px #fff8e8, 0 1px 0 rgba(62, 42, 28, .18);
+}
+
+body.bloom-ui .width-button {
+  width: 28px;
+  height: 24px;
+  color: var(--bloom-ink-soft);
+  background: #f3e4c8;
+  border: 1px solid #a98762;
+  box-shadow: inset 0 0 0 1px rgba(255, 252, 242, .6);
+}
+
+body.bloom-ui .width-button:hover {
+  color: var(--bloom-ink);
+  background: #fbf3e1;
+}
+
+body.bloom-ui .width-button.active {
+  color: #fff9e9;
+  background: var(--bloom-leaf);
+  border-color: var(--bloom-wood-dark);
+  box-shadow: inset 0 0 0 1px var(--bloom-leaf-light);
+}
+
+body.bloom-ui .tool-tip {
+  color: var(--bloom-ink-faint);
+}
+
+body.bloom-ui .actionbar {
+  gap: 5px;
+}
+
+body.bloom-ui .cap-button {
+  height: 30px;
+  padding: 0 11px;
+  color: var(--bloom-ink);
+  background-color: #f3e4c8;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, .36), rgba(110, 76, 49, .04)),
+    var(--bloom-paper-grain);
+  border: 2px solid var(--bloom-wood-dark);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 249, 232, .8),
+    0 2px 0 rgba(43, 28, 18, .26);
+  font-size: 11px;
+  transition: transform .12s ease, background-color .12s ease, color .12s ease;
+}
+
+body.bloom-ui .cap-button:hover {
+  background-color: #e5ecd3;
+  transform: translateY(-1px);
+}
+
+body.bloom-ui .cap-button:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 0 0 1px rgba(255, 249, 232, .7), inset 0 2px 0 rgba(62, 42, 28, .15);
+}
+
+body.bloom-ui .cap-button.quiet {
+  color: var(--bloom-ink-soft);
+  background-color: #eeddbf;
+  border-color: #a98762;
+}
+
+body.bloom-ui .cap-button.quiet:hover {
+  color: var(--bloom-ink);
+  background-color: #f6ead2;
+}
+
+body.bloom-ui #save-btn {
+  color: #fff9e9;
+  background-color: var(--bloom-leaf);
+  border-color: var(--bloom-wood-dark);
+  box-shadow:
+    inset 0 0 0 1px var(--bloom-leaf-light),
+    0 2px 0 rgba(43, 28, 18, .28);
+}
+
+body.bloom-ui #save-btn:hover {
+  background-color: #82976a;
+}
+
+body.bloom-ui #ocr-btn {
+  color: #2f4e4a;
+  background-color: #dcece8;
+  border-color: #7ca39c;
+}
+
+body.bloom-ui #copy-btn {
+  color: #5f441d;
+  background-color: #f4dfb2;
+  border-color: #a98237;
+}
+
+body.bloom-ui .cap-button:disabled {
+  opacity: .48;
+  transform: none;
+}
+
+body.bloom-ui .format-label {
+  gap: 4px;
+  color: var(--bloom-ink-soft);
+}
+
+body.bloom-ui .format-label select {
+  height: 28px;
+  padding: 0 20px 0 6px;
+  color: var(--bloom-ink);
+  background-color: #fff8e8;
+  border: 1px solid #a98762;
+  font-size: 10px;
+}
+
+body.bloom-ui .text-editor {
+  gap: 4px;
+  padding: 4px;
+  background-color: #f4e6cc;
+  background-image: var(--bloom-paper-grain);
+  border: 3px solid var(--bloom-wood-dark);
+  box-shadow:
+    inset 0 0 0 2px var(--bloom-wood-light),
+    0 6px 16px rgba(0, 0, 0, .42);
+}
+
+body.bloom-ui .text-editor input {
+  width: 190px;
+  height: 28px;
+  color: var(--bloom-ink);
+  background: #fff8e8;
+  border: 1px solid #a98762;
+  box-shadow: inset 0 2px 0 rgba(110, 76, 49, .08);
+}
+
+body.bloom-ui .text-editor input:focus {
+  border-color: var(--bloom-leaf);
+  outline: 0;
+}
+
+body.bloom-ui .status {
+  color: #3f4d33;
+  background-color: #e9eed8;
+  background-image: var(--bloom-paper-grain);
+  border: 2px solid #91a273;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .7),
+    0 6px 18px rgba(0, 0, 0, .38);
+}
+
+body.bloom-ui .magnifier {
+  padding: 3px;
+  background-color: #f4e6cc;
+  background-image: var(--bloom-paper-grain);
+  border: 2px solid var(--bloom-wood-dark);
+  box-shadow:
+    inset 0 0 0 1px var(--bloom-wood-light),
+    0 5px 14px rgba(0, 0, 0, .42);
+}
+
+body.bloom-ui .magnifier canvas {
+  border: 1px solid #6e4c31;
+}
+
+body.bloom-ui .mag-info span {
+  color: var(--bloom-ink);
+}
+
+body.bloom-ui .mag-info i {
+  border: 1px solid var(--bloom-wood-dark);
+  box-shadow: inset 0 0 0 1px rgba(255, 252, 242, .6);
+}

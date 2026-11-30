@@ -15,7 +15,7 @@ const SIZE = 150;
 
 function win(partial: Partial<ForeignWindow> & Pick<ForeignWindow, 'hwnd'>): ForeignWindow {
   return {
-    x: 100, y: 200, w: 900, h: 600, fullscreen: false, maximized: false, z: 0, ...partial,
+    x: 100, y: 200, w: 900, h: 600, fullscreen: false, maximized: false, z: 0, process: '', ...partial,
   };
 }
 

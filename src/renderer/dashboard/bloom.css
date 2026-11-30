@@ -1,0 +1,1123 @@
+/* 小屋 · Bloom & Serenity 白天花园版
+   DOM、页签、数据、拖放与所有按钮行为不变，只重绘外壳和五页视觉。 */
+
+body.bloom-ui #dashboard {
+  padding: 9px;
+}
+
+body.bloom-ui .mc-window {
+  background-color: var(--bloom-paper);
+  background-image:
+    var(--bloom-paper-grain),
+    radial-gradient(ellipse at 6% 0%, rgba(226, 193, 126, .20), transparent 34%),
+    radial-gradient(ellipse at 96% 86%, rgba(143, 185, 178, .14), transparent 36%),
+    var(--bloom-paper-mottle);
+  background-size: auto, auto, auto, auto;
+  border: 6px solid var(--bloom-wood-dark);
+  box-shadow:
+    inset 0 0 0 2px var(--bloom-wood-light),
+    inset 0 0 0 4px #d8bf97,
+    inset 0 0 0 5px rgba(255, 249, 232, .65),
+    0 8px 0 rgba(43, 28, 18, .18),
+    0 14px 30px rgba(43, 28, 18, .36);
+  overflow: hidden;
+}
+
+body.bloom-ui .mc-window::before {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 244, 214, .42), transparent 46%),
+    linear-gradient(180deg, rgba(255, 252, 240, .16), rgba(110, 76, 49, .03));
+}
+
+body.bloom-ui .mc-window::after {
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  height: 8px;
+  background:
+    linear-gradient(180deg, rgba(110, 76, 49, .18), rgba(110, 76, 49, 0)),
+    repeating-linear-gradient(90deg, rgba(255, 251, 236, .45) 0 10px, transparent 10px 22px);
+  box-shadow: none;
+  opacity: .7;
+}
+
+/* ---------- 标题栏 ---------- */
+body.bloom-ui .mc-titlebar {
+  padding: 10px 13px 9px 12px;
+  background-color: var(--bloom-wood);
+  background-image:
+    linear-gradient(180deg, rgba(255, 228, 185, .10), rgba(43, 28, 18, .16)),
+    var(--bloom-wood-grain);
+  border-bottom: 3px solid var(--bloom-wood-dark);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 239, 208, .18),
+    inset 0 -2px 0 rgba(43, 28, 18, .28),
+    0 2px 0 rgba(255, 249, 232, .52);
+}
+
+body.bloom-ui .mc-titlebar::before {
+  width: 22px;
+  height: 22px;
+  margin-right: 9px;
+  background: var(--bloom-flower-mark) center / 18px 18px no-repeat;
+  filter: none;
+  image-rendering: pixelated;
+  opacity: .92;
+}
+
+body.bloom-ui .mc-title {
+  color: #fff5df;
+  font-size: 15px;
+  letter-spacing: 1.1px;
+  text-shadow: 1px 1px 0 rgba(43, 28, 18, .7);
+}
+
+body.bloom-ui .mc-subtitle {
+  color: #dcc19a;
+  font-size: 8px;
+  letter-spacing: 1.3px;
+  text-shadow: 1px 1px 0 rgba(43, 28, 18, .5);
+}
+
+body.bloom-ui .mc-close {
+  width: 26px;
+  height: 26px;
+  color: var(--bloom-ink);
+  background-color: #f1e1c2;
+  background-image: var(--bloom-paper-grain);
+  border: 2px solid var(--bloom-wood-dark);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px #fff8e8,
+    inset 0 -2px 0 rgba(110, 76, 49, .16),
+    0 2px 0 rgba(43, 28, 18, .32);
+  font-size: 15px;
+  font-weight: 700;
+  text-shadow: none;
+}
+
+body.bloom-ui .mc-close:hover {
+  background-color: var(--bloom-pink-soft);
+  color: #6b2f26;
+  transform: translateY(-1px);
+}
+
+body.bloom-ui .mc-close:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 0 0 1px #fff8e8, inset 0 2px 0 rgba(110, 76, 49, .2);
+}
+
+/* ---------- 纸标签页 ---------- */
+body.bloom-ui .mc-tabs {
+  gap: 4px;
+  padding: 8px 12px 0;
+  background-color: #e8d5b2;
+  background-image:
+    linear-gradient(180deg, rgba(255, 250, 236, .38), rgba(110, 76, 49, .06)),
+    var(--bloom-paper-grain);
+  border-bottom: 3px solid var(--bloom-wood-dark);
+  box-shadow: inset 0 1px 0 rgba(255, 250, 236, .7);
+}
+
+body.bloom-ui .mc-tab {
+  position: relative;
+  padding: 7px 19px;
+  color: var(--bloom-ink-soft);
+  background-color: #efdfc2;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, .24), rgba(110, 76, 49, .04)),
+    var(--bloom-paper-grain);
+  border: 2px solid #9f7d58;
+  border-bottom: none;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 250, 236, .72),
+    inset 0 -2px 0 rgba(110, 76, 49, .08);
+  text-shadow: none;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .4px;
+  transition: background-color .14s ease, color .14s ease, transform .14s ease;
+}
+
+body.bloom-ui .mc-tab:hover {
+  color: var(--bloom-ink);
+  background-color: #f6ecd8;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 250, 236, .9),
+    inset 3px 0 0 var(--bloom-pink);
+}
+
+body.bloom-ui .mc-tab.active {
+  color: #fff9e9;
+  background-color: var(--bloom-leaf);
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, .17), rgba(43, 28, 18, .12)),
+    var(--bloom-wood-grain);
+  border-color: var(--bloom-wood-dark);
+  box-shadow:
+    inset 0 0 0 1px var(--bloom-leaf-light),
+    inset 0 -2px 0 var(--bloom-leaf-deep);
+  text-shadow: 1px 1px 0 rgba(43, 28, 18, .45);
+}
+
+body.bloom-ui .mc-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--bloom-gold);
+  opacity: .65;
+}
+
+/* ---------- 内容纸张 ---------- */
+body.bloom-ui .mc-body {
+  padding: 10px 12px 12px;
+  background: transparent;
+}
+
+body.bloom-ui .mc-tab-page {
+  gap: 9px;
+  padding-right: 3px;
+}
+
+body.bloom-ui .mc-section {
+  position: relative;
+  gap: 7px;
+  padding: 10px 11px;
+  color: var(--bloom-ink);
+  background-color: rgba(255, 249, 235, .66);
+  background-image: var(--bloom-paper-grain);
+  border: 2px solid #9d7b56;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .82),
+    inset 0 -2px 0 rgba(110, 76, 49, .06),
+    0 2px 0 rgba(62, 42, 28, .10);
+}
+
+body.bloom-ui .companion-card {
+  gap: 8px;
+}
+
+body.bloom-ui .mc-page-head {
+  padding: 2px 4px 4px;
+  border-bottom: 1px dashed rgba(110, 76, 49, .38);
+}
+
+body.bloom-ui .mc-hand {
+  color: var(--bloom-leaf-deep);
+  text-shadow: none;
+  font-weight: 600;
+}
+
+/* 档案页 */
+body.bloom-ui .mc-profile {
+  gap: 12px;
+  padding: 10px;
+  background-color: #fbf1db;
+  background-image:
+    linear-gradient(90deg, rgba(215, 149, 165, .10), transparent 46%),
+    var(--bloom-paper-grain);
+  border: 2px solid var(--bloom-wood);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .9),
+    inset 4px 0 0 rgba(113, 134, 89, .34),
+    0 2px 0 rgba(62, 42, 28, .12);
+}
+
+body.bloom-ui .mc-avatar {
+  width: 58px;
+  height: 58px;
+  background: #f2e4c8;
+  border: 2px solid var(--bloom-leaf);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 2px var(--bloom-cream),
+    0 0 0 4px rgba(110, 76, 49, .55),
+    2px 3px 0 rgba(62, 42, 28, .16);
+}
+
+body.bloom-ui .mc-profile-text h2 {
+  color: var(--bloom-ink);
+  font-size: 18px;
+  letter-spacing: .5px;
+  text-shadow: 1px 1px 0 rgba(255, 252, 242, .85);
+  margin-bottom: 3px;
+}
+
+body.bloom-ui .mc-profile-title {
+  color: #4d5c39;
+  background: #dfe7ca;
+  border: 1px solid var(--bloom-leaf);
+  padding: 1px 6px;
+  font-size: 10px;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .65);
+}
+
+body.bloom-ui .mc-profile-text p {
+  margin-top: 4px;
+  color: var(--bloom-ink-soft);
+  text-shadow: none;
+  font-size: 11px;
+}
+
+body.bloom-ui .mc-vitals {
+  gap: 6px;
+  padding: 9px 10px;
+  background-color: #f7ecd6;
+  background-image: var(--bloom-paper-grain);
+  border: 1px solid #b69570;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .78),
+    inset 0 2px 0 rgba(110, 76, 49, .05);
+}
+
+body.bloom-ui .mc-vital-row {
+  gap: 8px;
+  min-height: 21px;
+  border-bottom: 1px dashed rgba(110, 76, 49, .16);
+  padding-bottom: 4px;
+}
+
+body.bloom-ui .mc-vital-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+body.bloom-ui .mc-vital-label {
+  width: 38px;
+  color: var(--bloom-ink-soft);
+  text-shadow: none;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+body.bloom-ui .mc-icon-row {
+  align-items: center;
+  gap: 2px;
+}
+
+body.bloom-ui .mc-vital-value {
+  width: 76px;
+  color: var(--bloom-ink);
+  font-family: Consolas, "Microsoft YaHei UI", monospace;
+  font-size: 11px;
+  text-shadow: none;
+}
+
+body.bloom-ui .mc-effects {
+  min-height: 30px;
+  gap: 5px;
+  padding: 6px;
+  background: rgba(255, 249, 235, .48);
+  border: 1px dashed #b69570;
+  box-shadow: none;
+}
+
+body.bloom-ui .mc-effect {
+  gap: 5px;
+  padding: 3px 7px;
+  color: #33402a;
+  background: #e2ead2;
+  border: 1px solid #91a273;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .72),
+    1px 1px 0 rgba(62, 42, 28, .08);
+  font-size: 10px;
+}
+
+body.bloom-ui .mc-effect small {
+  color: #5d6b4b;
+}
+
+/* 四张种子票根 */
+body.bloom-ui .mc-slot-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+body.bloom-ui .mc-slot {
+  position: relative;
+  min-height: 55px;
+  gap: 4px;
+  padding: 7px 9px 6px 12px;
+  overflow: hidden;
+  background: #fbf0da;
+  border: 1px solid #b39169;
+  border-left: 4px solid var(--bloom-leaf);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .85),
+    0 2px 0 rgba(62, 42, 28, .10);
+}
+
+body.bloom-ui .mc-slot::after {
+  content: "";
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  width: 5px;
+  height: 5px;
+  background: rgba(110, 76, 49, .18);
+  box-shadow: 0 9px 0 rgba(110, 76, 49, .12);
+}
+
+body.bloom-ui .mc-slot:nth-child(1) { border-left-color: var(--bloom-pink); background-color: #fbeee9; }
+body.bloom-ui .mc-slot:nth-child(2) { border-left-color: var(--bloom-leaf); background-color: #f1f3e3; }
+body.bloom-ui .mc-slot:nth-child(3) { border-left-color: var(--bloom-water); background-color: #edf3ef; }
+body.bloom-ui .mc-slot:nth-child(4) { border-left-color: var(--bloom-gold); background-color: #fbf0d6; }
+
+body.bloom-ui .mc-slot-label {
+  color: var(--bloom-ink-soft);
+  font-size: 10px;
+  letter-spacing: .3px;
+}
+
+body.bloom-ui .mc-slot-value {
+  color: var(--bloom-ink);
+  font-size: 20px;
+  text-shadow: 1px 1px 0 rgba(255, 252, 242, .9);
+}
+
+body.bloom-ui .mc-slot-value small {
+  color: var(--bloom-ink-soft);
+}
+
+/* 表单 */
+body.bloom-ui .mc-form-row {
+  gap: 9px;
+  padding: 2px 0;
+}
+
+body.bloom-ui .mc-form-label {
+  width: 46px;
+  color: var(--bloom-wood);
+  font-size: 11px;
+  font-weight: 700;
+  text-shadow: none;
+}
+
+body.bloom-ui .mc-form-actions {
+  gap: 10px;
+  margin-top: 3px;
+  align-items: flex-end;
+}
+
+body.bloom-ui .mc-form-actions .mc-button {
+  flex: none;
+}
+
+body.bloom-ui .mc-form-actions .mc-hint {
+  max-width: 390px;
+}
+
+/* 今日便签：纯装饰，不承载数据与按钮 */
+body.bloom-ui .bloom-note {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 92px;
+  margin-top: 1px;
+  padding: 12px 12px 10px 15px;
+  color: var(--bloom-ink);
+  background-color: #fff5df;
+  background-image:
+    linear-gradient(100deg, rgba(215, 149, 165, .08), transparent 40%),
+    var(--bloom-paper-grain);
+  border: 1px solid #b99770;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .85),
+    2px 3px 0 rgba(62, 42, 28, .12);
+  transform: rotate(-.35deg);
+}
+
+body.bloom-ui .bloom-note-tape {
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  width: 58px;
+  height: 15px;
+  margin-left: -29px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 252, 232, .38) 0 2px, transparent 2px 6px),
+    rgba(226, 193, 126, .52);
+  border-left: 1px solid rgba(159, 125, 88, .26);
+  border-right: 1px solid rgba(159, 125, 88, .26);
+  transform: rotate(1.2deg);
+}
+
+body.bloom-ui .bloom-note-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+body.bloom-ui .bloom-note-kicker {
+  display: block;
+  color: var(--bloom-ink-faint);
+  font-family: Consolas, monospace;
+  font-size: 8px;
+  letter-spacing: 1.4px;
+}
+
+body.bloom-ui .bloom-note-title {
+  margin: 3px 0 4px;
+  color: var(--bloom-ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+body.bloom-ui .bloom-note-text {
+  color: var(--bloom-ink-soft);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+body.bloom-ui .bloom-note-figure {
+  flex: none;
+  width: 76px;
+  height: 78px;
+  display: grid;
+  place-items: end center;
+  background:
+    radial-gradient(ellipse at 50% 82%, rgba(113, 134, 89, .20), transparent 62%),
+    radial-gradient(circle at 50% 42%, rgba(226, 193, 126, .18), transparent 56%);
+  border-left: 1px dashed rgba(110, 76, 49, .26);
+  padding-left: 8px;
+}
+
+body.bloom-ui .bloom-note-figure img {
+  width: 62px;
+  height: 74px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(2px 2px 0 rgba(110, 76, 49, .18));
+}
+
+/* ---------- 陪伴页 ---------- */
+body.bloom-ui .anniversary-showcase {
+  background-color: #fcf2dd;
+}
+
+body.bloom-ui .anniversary-window {
+  gap: 10px;
+}
+
+body.bloom-ui .anniversary-empty {
+  min-height: 96px;
+  color: var(--bloom-ink-soft);
+  background:
+    repeating-linear-gradient(45deg, rgba(215, 149, 165, .055) 0 9px, transparent 9px 18px),
+    rgba(255, 252, 241, .45);
+  border: 1px dashed #b69570;
+}
+
+body.bloom-ui .anniversary-empty b {
+  color: var(--bloom-pink);
+}
+
+body.bloom-ui .anniversary-item {
+  padding: 6px 6px 0;
+  background: #fff7e4;
+  border: 1px solid #a98762;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .9),
+    2px 3px 0 rgba(62, 42, 28, .12);
+}
+
+body.bloom-ui .anniversary-item::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  z-index: 2;
+  width: 46px;
+  height: 12px;
+  margin-left: -23px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 252, 232, .35) 0 2px, transparent 2px 6px),
+    rgba(226, 193, 126, .52);
+  border-left: 1px solid rgba(159, 125, 88, .22);
+  border-right: 1px solid rgba(159, 125, 88, .22);
+  transform: rotate(-1.6deg);
+  pointer-events: none;
+}
+
+body.bloom-ui .anniversary-item.today {
+  border-color: var(--bloom-pink);
+  box-shadow:
+    inset 0 0 0 2px rgba(215, 149, 165, .28),
+    2px 3px 0 rgba(62, 42, 28, .12);
+}
+
+body.bloom-ui .anniversary-photo {
+  background: #ead8b7;
+  border: 1px solid #b99770;
+  border-bottom: 0;
+}
+
+body.bloom-ui .anniversary-photo-placeholder {
+  color: rgba(110, 76, 49, .35);
+  background:
+    linear-gradient(135deg, rgba(215, 149, 165, .10), transparent 55%),
+    repeating-linear-gradient(0deg, #f0dfc2 0 10px, #ecd8b8 10px 20px);
+}
+
+body.bloom-ui .anniversary-badge {
+  top: 14px;
+  left: 10px;
+  color: #fff9e9;
+  background: var(--bloom-leaf);
+  border: 1px solid var(--bloom-wood-dark);
+  box-shadow: 1px 1px 0 rgba(43, 28, 18, .25);
+}
+
+body.bloom-ui .anniversary-card-body {
+  padding: 6px 3px 7px;
+}
+
+body.bloom-ui .anniversary-title {
+  color: var(--bloom-ink);
+}
+
+body.bloom-ui .anniversary-date {
+  color: #8a613d;
+}
+
+body.bloom-ui .anniversary-detail,
+body.bloom-ui .anniversary-note {
+  color: var(--bloom-ink-soft);
+}
+
+body.bloom-ui .anniversary-countdown {
+  margin-top: 2px;
+  color: var(--bloom-ink-soft);
+  background: #f4e5c9;
+  border: 1px solid #b99770;
+}
+
+body.bloom-ui .anniversary-countdown.today {
+  color: #6b2f26;
+  background: #f6ddd7;
+  border-color: var(--bloom-pink);
+  box-shadow: inset 0 0 0 1px rgba(255, 252, 242, .6);
+}
+
+body.bloom-ui .anniversary-actions {
+  top: 12px;
+  right: 6px;
+}
+
+body.bloom-ui .anniversary-icon-button {
+  width: 20px;
+  height: 20px;
+  color: var(--bloom-ink);
+  background: #fbf1dc;
+  border: 1px solid #a98762;
+  box-shadow: inset 0 0 0 1px rgba(255, 252, 242, .7);
+}
+
+body.bloom-ui .anniversary-icon-button:hover {
+  color: var(--bloom-ink);
+  background: var(--bloom-pink-soft);
+  border-color: var(--bloom-pink);
+}
+
+body.bloom-ui .anniversary-icon-button.danger:hover {
+  color: #6b2f26;
+  background: #f3c8ba;
+  border-color: var(--bloom-coral);
+}
+
+/* 专注 */
+body.bloom-ui .focus-card {
+  background-color: #fbf2de;
+}
+
+body.bloom-ui .focus-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+body.bloom-ui .focus-presets .mc-button {
+  flex: 0 0 auto;
+}
+
+body.bloom-ui .focus-custom {
+  grid-column: 1 / -1;
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+body.bloom-ui .focus-clock {
+  position: relative;
+  z-index: 0;
+  padding: 18px 0 14px;
+  color: var(--bloom-ink);
+  font-size: 33px;
+  letter-spacing: 2px;
+  text-shadow: 1px 1px 0 rgba(255, 252, 242, .9);
+}
+
+body.bloom-ui .focus-clock::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: -1;
+  width: 96px;
+  height: 96px;
+  margin: -48px 0 0 -48px;
+  border: 2px solid #c8d3aa;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(255, 249, 233, .86) 0 56%, rgba(226, 236, 208, .38) 57% 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 252, 242, .65),
+    0 0 0 1px rgba(110, 76, 49, .08);
+}
+
+body.bloom-ui .focus-clock::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: -1;
+  width: 6px;
+  height: 26px;
+  margin: -26px 0 0 -3px;
+  background: var(--bloom-leaf);
+  opacity: .20;
+  transform-origin: 50% 100%;
+  transform: rotate(28deg);
+}
+
+body.bloom-ui .focus-sub {
+  color: var(--bloom-ink-soft);
+}
+
+body.bloom-ui .focus-stats {
+  color: var(--bloom-ink-soft);
+  border-top: 1px dashed #b99770;
+}
+
+body.bloom-ui .focus-stats b {
+  color: var(--bloom-leaf-deep);
+}
+
+body.bloom-ui .mc-progress {
+  height: 10px;
+  padding: 2px;
+  background: #f7ecd6;
+  border: 1px solid #a98762;
+  box-shadow: inset 0 2px 0 rgba(110, 76, 49, .10);
+}
+
+body.bloom-ui .mc-progress-fill {
+  background: linear-gradient(90deg, var(--bloom-leaf), var(--bloom-leaf-light));
+  box-shadow: inset 0 1px 0 rgba(255, 252, 242, .55);
+}
+
+/* 提醒列表 */
+body.bloom-ui .reminder-row {
+  padding: 5px 7px;
+  background: #fff7e5;
+  border: 1px solid #c0a078;
+  border-left: 3px solid var(--bloom-gold);
+  box-shadow: 1px 1px 0 rgba(62, 42, 28, .08);
+}
+
+body.bloom-ui .reminder-row time {
+  color: #8a613d;
+  font-family: Consolas, "Microsoft YaHei UI", monospace;
+}
+
+body.bloom-ui .reminder-row span {
+  color: var(--bloom-ink);
+}
+
+body.bloom-ui .reminder-remove {
+  color: #9a5a4c;
+}
+
+body.bloom-ui .reminder-remove:hover {
+  color: #6b2f26;
+}
+
+/* 成就压花书签 */
+body.bloom-ui .achievement-badge {
+  padding: 6px;
+  background: #f4e6cc;
+  border: 1px solid #b99770;
+  box-shadow: inset 0 0 0 1px rgba(255, 252, 242, .7);
+  opacity: .56;
+}
+
+body.bloom-ui .achievement-badge.unlocked {
+  background: #faf0d8;
+  border-color: #b99254;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .85),
+    inset 3px 0 0 var(--bloom-gold);
+  opacity: 1;
+}
+
+body.bloom-ui .achievement-icon {
+  color: var(--bloom-ink-soft);
+  background: #ead9bb;
+  border: 1px solid #b99770;
+}
+
+body.bloom-ui .achievement-badge.unlocked .achievement-icon {
+  color: #6a4e20;
+  background: #f1dca9;
+  border-color: #b99254;
+}
+
+body.bloom-ui .achievement-name {
+  color: var(--bloom-ink);
+}
+
+body.bloom-ui .achievement-desc {
+  color: var(--bloom-ink-soft);
+}
+
+body.bloom-ui .achievement-meta .achievement-chip {
+  color: var(--bloom-ink-soft);
+  background: #ede0c8;
+  border: 1px solid #b99770;
+}
+
+body.bloom-ui .achievement-chip.rarity-chip.rare {
+  color: #4d6684;
+  border-color: #8ca3bd;
+}
+
+body.bloom-ui .achievement-chip.rarity-chip.epic {
+  color: #795a8a;
+  border-color: #b095c2;
+}
+
+body.bloom-ui .achievement-progress-track {
+  background: #ecddc3;
+  border: 1px solid #c0a078;
+  box-shadow: none;
+}
+
+body.bloom-ui .achievement-progress-fill {
+  background: linear-gradient(90deg, #b99254, var(--bloom-gold));
+}
+
+body.bloom-ui .achievement-progress-text {
+  color: var(--bloom-ink-soft);
+}
+
+/* 纪念日弹窗 */
+body.bloom-ui .anniversary-dialog {
+  color: var(--bloom-ink);
+  color-scheme: light;
+  background-color: var(--bloom-paper);
+  background-image: var(--bloom-paper-grain), var(--bloom-paper-mottle);
+  border: 3px solid var(--bloom-wood-dark);
+  box-shadow:
+    inset 0 0 0 2px var(--bloom-wood-light),
+    inset 0 0 0 4px #d8bf97,
+    0 20px 50px rgba(43, 28, 18, .45);
+}
+
+body.bloom-ui .anniversary-dialog::backdrop {
+  background: rgba(43, 28, 18, .48);
+  backdrop-filter: blur(2px);
+}
+
+body.bloom-ui .anniversary-form {
+  gap: 9px;
+  padding: 14px 15px;
+}
+
+body.bloom-ui .mc-field {
+  color: var(--bloom-ink-soft);
+  font-size: 11px;
+}
+
+body.bloom-ui .mc-field > span {
+  color: var(--bloom-wood);
+  font-weight: 700;
+}
+
+body.bloom-ui #anniversary-photo-preview {
+  border: 1px solid #a98762;
+  background: #ead8b7;
+}
+
+/* ---------- 背包 ---------- */
+body.bloom-ui .inventory-wrap {
+  gap: 10px;
+}
+
+body.bloom-ui .inventory-panel {
+  background-color: #efe0c4;
+  background-image: var(--bloom-paper-grain);
+  border: 3px solid var(--bloom-wood);
+  box-shadow:
+    inset 0 0 0 2px #fff8e8,
+    inset 0 0 0 4px #d8bf97,
+    2px 3px 0 rgba(62, 42, 28, .18);
+}
+
+body.bloom-ui .inventory-panel::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px dashed rgba(110, 76, 49, .22);
+  pointer-events: none;
+}
+
+body.bloom-ui .inv-head {
+  color: var(--bloom-ink);
+  text-shadow: 1px 1px 0 rgba(255, 252, 242, .9);
+}
+
+body.bloom-ui .inv-portrait {
+  background-color: #ead8b7;
+  border: 2px solid var(--bloom-leaf);
+  box-shadow: 0 0 0 2px #fff8e8;
+}
+
+body.bloom-ui .inv-label {
+  color: var(--bloom-ink-soft);
+  text-shadow: 1px 1px 0 rgba(255, 252, 242, .9);
+  font-size: 10px;
+}
+
+body.bloom-ui .inv-slot {
+  background-color: #f7ecd6;
+  background-image: var(--bloom-paper-grain);
+  border: 1px solid #b08d66;
+  box-shadow:
+    inset 2px 2px 0 rgba(110, 76, 49, .12),
+    inset -1px -1px 0 rgba(255, 252, 242, .65);
+}
+
+body.bloom-ui .inv-slot:hover {
+  outline: 2px solid rgba(113, 134, 89, .72);
+  outline-offset: 0;
+}
+
+body.bloom-ui .inv-slot.selected {
+  outline: 2px solid var(--bloom-pink);
+  outline-offset: 0;
+  box-shadow:
+    inset 0 0 0 2px rgba(215, 149, 165, .30),
+    inset 2px 2px 0 rgba(110, 76, 49, .10);
+}
+
+body.bloom-ui .inv-count {
+  color: var(--bloom-ink);
+  text-shadow: 1px 1px 0 #fff8e8;
+}
+
+body.bloom-ui .inventory-side {
+  padding: 10px;
+  background-color: rgba(255, 249, 235, .64);
+  background-image: var(--bloom-paper-grain);
+  border: 2px solid #9d7b56;
+  box-shadow: inset 0 0 0 1px rgba(255, 252, 242, .8);
+}
+
+body.bloom-ui .mc-equipment-row {
+  color: var(--bloom-ink-soft);
+}
+
+body.bloom-ui .mc-equipment-row strong {
+  color: var(--bloom-ink);
+}
+
+body.bloom-ui .mc-cursor-info {
+  background: #fbf3df;
+  border: 1px solid #b08d66;
+  color: var(--bloom-leaf-deep);
+  box-shadow: inset 0 2px 0 rgba(110, 76, 49, .08);
+}
+
+body.bloom-ui .hotbar-selector {
+  gap: 3px;
+}
+
+body.bloom-ui .hotbar-slot-btn {
+  color: var(--bloom-ink-soft);
+  background: #f3e5ca;
+  border: 1px solid #b08d66;
+  box-shadow: inset 0 0 0 1px rgba(255, 252, 242, .65);
+}
+
+body.bloom-ui .hotbar-slot-btn:hover {
+  background: #e9eed7;
+  color: var(--bloom-ink);
+}
+
+body.bloom-ui .hotbar-slot-btn.active {
+  color: #fff9e9;
+  background: var(--bloom-leaf);
+  border-color: var(--bloom-wood-dark);
+  box-shadow: inset 0 0 0 1px var(--bloom-leaf-light);
+}
+
+/* 创造物品抽屉 */
+body.bloom-ui .creative-section {
+  padding: 10px;
+  background-color: rgba(255, 249, 235, .72);
+  background-image: var(--bloom-paper-grain);
+  border: 2px solid #9d7b56;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .8),
+    0 2px 0 rgba(62, 42, 28, .10);
+}
+
+body.bloom-ui .creative-head {
+  align-items: flex-end;
+}
+
+body.bloom-ui .mc-search {
+  max-width: 226px;
+}
+
+body.bloom-ui .creative-tabs {
+  gap: 4px;
+  padding: 2px 0;
+}
+
+body.bloom-ui .creative-tab {
+  color: var(--bloom-ink-soft);
+  background-color: #eeddbf;
+  background-image: var(--bloom-paper-grain);
+  border: 1px solid #b08d66;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 242, .68),
+    0 1px 0 rgba(62, 42, 28, .08);
+}
+
+body.bloom-ui .creative-tab:hover {
+  color: var(--bloom-ink);
+  background-color: #f7ecd8;
+}
+
+body.bloom-ui .creative-tab.active {
+  color: #fff9e9;
+  background-color: var(--bloom-leaf);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(43, 28, 18, .10));
+  border-color: var(--bloom-wood-dark);
+  box-shadow: inset 0 0 0 1px var(--bloom-leaf-light);
+}
+
+body.bloom-ui .creative-grid-wrap {
+  padding: 7px;
+  background-color: #f7ecd6;
+  background-image: var(--bloom-paper-grain);
+  border: 2px solid #a98762;
+  box-shadow:
+    inset 0 2px 0 rgba(110, 76, 49, .10),
+    inset 0 0 0 1px rgba(255, 252, 242, .6);
+  scrollbar-width: thin;
+}
+
+body.bloom-ui .creative-grid-wrap::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+body.bloom-ui .creative-item {
+  background-color: #fbf2de;
+  background-image: var(--bloom-paper-grain);
+  border: 1px solid #b08d66;
+  box-shadow:
+    inset 1px 1px 0 rgba(110, 76, 49, .10),
+    inset -1px -1px 0 rgba(255, 252, 242, .7);
+}
+
+body.bloom-ui .creative-item:hover {
+  background: #e9eed7;
+  outline: 2px solid var(--bloom-leaf);
+  outline-offset: 0;
+}
+
+body.bloom-ui .creative-detail {
+  background: #fbf3df;
+  border: 1px solid #b08d66;
+  color: var(--bloom-leaf-deep);
+}
+
+body.bloom-ui #tab-inventory.carrying .inventory-panel,
+body.bloom-ui #tab-inventory.carrying .creative-grid-wrap {
+  outline: 2px dashed rgba(196, 122, 103, .62);
+  outline-offset: 2px;
+}
+
+body.bloom-ui .inventory-drop-zone {
+  color: #7d3d30;
+}
+
+body.bloom-ui #tab-inventory.carrying .inventory-drop-zone {
+  border-color: rgba(196, 122, 103, .62);
+  background: rgba(196, 122, 103, .16);
+}
+
+body.bloom-ui .mc-cursor-stack span {
+  text-shadow: 1px 1px 0 #3e2a1c;
+}
+
+/* ---------- 设置 ---------- */
+body.bloom-ui .mc-row {
+  gap: 10px;
+  padding: 7px 2px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dashed rgba(110, 76, 49, .28);
+}
+
+body.bloom-ui .mc-row:last-child {
+  border-bottom: 0;
+}
+
+body.bloom-ui .mc-row-label {
+  color: var(--bloom-ink);
+  text-shadow: none;
+  font-weight: 600;
+}
+
+body.bloom-ui .mc-row-desc {
+  color: var(--bloom-ink-soft);
+  text-shadow: none;
+}
+
+body.bloom-ui .mc-button.mc-toggle {
+  min-width: 58px;
+  font-weight: 700;
+}
+
+body.bloom-ui .mc-size-row {
+  gap: 6px;
+  margin-top: 3px;
+}
+
+body.bloom-ui .size-btn {
+  border-color: #9d7b56;
+}
+
+/* 滚动条与页脚提示 */
+body.bloom-ui .mc-tab-page::-webkit-scrollbar {
+  width: 9px;
+}
+
+body.bloom-ui .mc-tab-page::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #9b7853, #735135);
+  border: 2px solid #e8d5b2;
+}
+
+/* 轻动效：只给窗口和内容出现，不影响布局 */
+body.bloom-ui .mc-body {
+  animation: bloom-rise .18s ease-out both;
+}

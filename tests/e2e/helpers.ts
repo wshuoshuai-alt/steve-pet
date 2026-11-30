@@ -3,10 +3,11 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createServer } from 'node:net';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { RendererRole } from '../../src/shared/contracts';
 
 export interface AppSnapshot {
   tray: boolean;
-  roles: Array<{ role: 'pet' | 'reminder' | 'dashboard' | 'world'; visible: boolean; destroyed: boolean }>;
+  roles: Array<{ role: RendererRole; visible: boolean; destroyed: boolean }>;
   quitting: boolean;
 }
 

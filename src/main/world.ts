@@ -1,9 +1,11 @@
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { BLOCK_BY_ID, ITEM_CATALOG } from '../shared/mc-catalog';
+import {
+  BLOCK_BY_ID, DEFAULT_CAT_VARIANT, ITEM_CATALOG, isCatVariant, randomCatVariant,
+} from '../shared/mc-catalog';
 import type {
-  BlockShape, CropState, ObjectLayer, PetSpecies, PetState, WorldEvent, WorldObject, WorldSelection, WorldSnapshot,
+  BlockShape, CatVariant, CropState, ObjectLayer, PetSpecies, PetState, WorldEvent, WorldObject, WorldSelection, WorldSnapshot,
 } from '../shared/mc-catalog';
 import { growCrop, harvestCrop, newCrop, seedCrop, stageDelay } from '../shared/farming';
 import {
@@ -117,8 +119,20 @@ function fluidDelay(fluid: Fluid): number {
   return fluid === 'water' ? 250 : 1500;
 }
 
+interface PersistedStoredPet {
+  id: string;
+  pet: PetState;
+  layer?: ObjectLayer;
+}
+
+interface StoredPetRecord {
+  pet: PetState;
+  layer?: ObjectLayer;
+}
+
 export class WorldEngine {
   private objects = new Map<string, StoredObject>();
+  private storedPets = new Map<string, StoredPetRecord>();
   private version = 1;
   private bounds: Rect;
   private lastTick = 0;
@@ -140,12 +154,22 @@ export class WorldEngine {
     let loaded = false;
     try {
       const raw = await readFile(this.file, 'utf8');
-      const parsed = JSON.parse(raw) as { objects?: PersistedWorldObject[] };
+      const parsed = JSON.parse(raw) as { objects?: PersistedWorldObject[]; storedPets?: PersistedStoredPet[] };
       const objects = Array.isArray(parsed.objects) ? parsed.objects : [];
       for (const item of objects) {
         if (!item || typeof item.id !== 'string') continue;
         const object = this.normalizePersisted(item);
         if (object) this.objects.set(object.id, object);
+      }
+      const stored = Array.isArray(parsed.storedPets) ? parsed.storedPets : [];
+      for (const item of stored) {
+        if (!item || typeof item.id !== 'string') continue;
+        const pet = this.normalizePetState(item.pet);
+        if (!pet || !pet.tame) continue;
+        this.storedPets.set(item.id.slice(0, 64), {
+          pet,
+          layer: item.layer === 'top' ? 'top' : 'desktop',
+        });
       }
       loaded = true;
     } catch { loaded = false; }
@@ -191,6 +215,7 @@ export class WorldEngine {
       cell: CELL,
       version: this.version,
       objects: [...this.objects.values()].map((object) => this.publicObject(object)),
+      storedPets: [...this.storedPets.entries()].map(([id, record]) => ({ id, pet: record.pet, layer: record.layer })),
       selection: this.selection,
     };
   }
@@ -790,6 +815,8 @@ export class WorldEngine {
   private petFromBrain(brain: PetBrain): PetState {
     return {
       species: brain.species,
+      ...(brain.species === 'cat' ? { variant: brain.catVariant ?? DEFAULT_CAT_VARIANT } : {}),
+      ...(brain.name ? { name: brain.name } : {}),
       tame: brain.tame,
       sitting: brain.sitting,
       mood: brain.mood,
@@ -809,16 +836,95 @@ export class WorldEngine {
     };
   }
 
-  /** 生成一只野生宠物。位置由调用方指定，只校验占位。 */
-  spawnPet(species: PetSpecies, cell: Cell): WorldObject | undefined {
+  /** 生成一只野生宠物。位置由调用方指定，只校验占位；猫没指定品种时随机一个原版品种。 */
+  spawnPet(species: PetSpecies, cell: Cell, catVariant?: CatVariant): WorldObject | undefined {
     const now = Date.now();
-    const brain = newBrain(species, cell.col, cell.row, now);
+    const variant = species === 'cat' ? catVariant ?? randomCatVariant() : undefined;
+    const brain = newBrain(species, cell.col, cell.row, now, variant);
     return this.placeAtCell({
       kind: 'pet',
       facing: 1,
       brain,
       pet: this.petFromBrain(brain),
     }, cell);
+  }
+
+  /** 把已驯服、未抱起的猫狗收回背包。 */
+  storePet(id: string): { ok: boolean; message: string } {
+    const object = this.objects.get(id);
+    if (object?.kind !== 'pet' || !object.brain || !object.pet) {
+      return { ok: false, message: '找不到这只猫狗' };
+    }
+    if (!object.brain.tame) return { ok: false, message: '野生的猫狗还不能收回背包' };
+    if (object.brain.carried) return { ok: false, message: '先把它放下，再收回背包' };
+    this.storedPets.set(object.id, {
+      pet: this.petFromBrain(object.brain),
+      layer: object.layer === 'top' ? 'top' : 'desktop',
+    });
+    this.objects.delete(object.id);
+    this.touch();
+    return { ok: true, message: `${object.brain.name || (object.brain.species === 'wolf' ? '小狼' : '小猫')} 已收回背包` };
+  }
+
+  /** 从背包放下一只猫狗，放到史蒂夫附近最近的空格。 */
+  releasePet(id: string): { ok: boolean; message: string; object?: WorldObject } {
+    const record = this.storedPets.get(id);
+    if (!record) return { ok: false, message: '背包里没有这只猫狗' };
+    const center = this.lastPetBounds
+      ? this.feetCell(this.lastPetBounds)
+      : { col: Math.floor(this.bounds.width / CELL / 2), row: Math.floor(this.bounds.height / CELL) };
+    const now = Date.now();
+    const brain = newBrain(record.pet.species, center.col, center.row, now, record.pet.variant);
+    brain.name = record.pet.name;
+    brain.tame = true;
+    brain.sitting = record.pet.sitting;
+    brain.followEnabled = record.pet.followEnabled !== false;
+    brain.mood = record.pet.mood;
+    brain.health = record.pet.health;
+    brain.hunger = record.pet.hunger;
+    brain.affinity = record.pet.affinity;
+    brain.facing = record.pet.facing;
+    brain.homeCol = center.col;
+    brain.homeRow = center.row;
+    const spec: Partial<StoredObject> = {
+      kind: 'pet',
+      brain,
+      pet: this.petFromBrain(brain),
+      layer: record.layer,
+    };
+    const placed = this.placeFirstAvailable(this.lastPetBounds ?? {
+      x: this.bounds.x + (center.col + 0.5) * CELL,
+      y: this.bounds.y + (center.row + 1) * CELL,
+      width: 1,
+      height: 1,
+    }, spec);
+    if (!placed) return { ok: false, message: '史蒂夫身边没有空位，先挪开一点再放下' };
+    this.storedPets.delete(id);
+    this.touch();
+    return { ok: true, message: `${record.pet.name || (record.pet.species === 'wolf' ? '小狼' : '小猫')} 已放下`, object: placed };
+  }
+
+  renamePet(id: string, name: string): boolean {
+    const clean = name.trim().slice(0, 16);
+    const object = this.objects.get(id);
+    if (object?.kind === 'pet' && object.pet && object.brain) {
+      if (clean) {
+        object.pet.name = clean;
+        object.brain.name = clean;
+      } else {
+        delete object.pet.name;
+        delete object.brain.name;
+      }
+      this.touch();
+      return true;
+    }
+    const stored = this.storedPets.get(id);
+    if (stored) {
+      if (clean) stored.pet.name = clean; else delete stored.pet.name;
+      this.touch();
+      return true;
+    }
+    return false;
   }
 
   /** 喂食：一次可以喂多份（默认 1 份），每份 +2 饥饿/+1 血量，驯服判定按份数逐次掷。
@@ -1051,6 +1157,7 @@ export class WorldEngine {
       crop: spec.crop,
       pet: spec.pet,
       brain: spec.brain,
+      layer: spec.layer,
     };
     if (object.kind === 'fluid' && object.source) object.nextSpreadAt = Date.now() + fluidDelay(object.fluid ?? 'water');
     this.objects.set(id, object);
@@ -1430,27 +1537,12 @@ export class WorldEngine {
       wet: Boolean(item.wet),
       layer: item.layer === 'top' ? 'top' : 'desktop',
       crop,
-      pet: item.kind === 'pet' && item.pet && (item.pet.species === 'wolf' || item.pet.species === 'cat')
-        ? {
-          species: item.pet.species,
-          tame: Boolean(item.pet.tame),
-          sitting: Boolean(item.pet.sitting),
-          mood: ['happy', 'neutral', 'hungry', 'sleepy'].includes(item.pet.mood) ? item.pet.mood : 'neutral',
-          // 血量上限按物种：狼 20、猫 10（老存档里猫存成 20 也要压回 10）。
-          health: Math.max(0, Math.min(
-            petMaxHealth(item.pet.species as PetStatSpecies),
-            Number(item.pet.health) || petMaxHealth(item.pet.species as PetStatSpecies),
-          )),
-          hunger: Math.max(0, Math.min(PET_MAX_HUNGER, Number(item.pet.hunger) || PET_MAX_HUNGER)),
-          affinity: Math.max(0, Math.min(PET_AFFINITY_MAX, Number(item.pet.affinity) || 0)),
-          followEnabled: item.pet.followEnabled !== false,
-          facing: item.pet.facing === -1 ? -1 : 1,
-        }
-        : undefined,
+      pet: item.kind === 'pet' ? this.normalizePetState(item.pet) : undefined,
     };
     if (result.kind === 'pet' && result.pet) {
       const now = Date.now();
-      const brain = newBrain(result.pet.species, col, row, now);
+      const brain = newBrain(result.pet.species, col, row, now, result.pet.variant);
+      brain.name = result.pet.name;
       brain.tame = result.pet.tame;
       brain.sitting = result.pet.sitting;
       brain.followEnabled = result.pet.followEnabled !== false;
@@ -1462,6 +1554,30 @@ export class WorldEngine {
       result.brain = brain;
     }
     return result;
+  }
+
+  private normalizePetState(input: unknown): PetState | undefined {
+    if (!input || typeof input !== 'object') return undefined;
+    const raw = input as Partial<PetState>;
+    if (raw.species !== 'wolf' && raw.species !== 'cat') return undefined;
+    const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 16) : '';
+    return {
+      species: raw.species,
+      ...(raw.species === 'cat' ? { variant: isCatVariant(raw.variant) ? raw.variant : DEFAULT_CAT_VARIANT } : {}),
+      ...(name ? { name } : {}),
+      tame: Boolean(raw.tame),
+      sitting: Boolean(raw.sitting),
+      mood: ['happy', 'neutral', 'hungry', 'sleepy'].includes(raw.mood as string) ? raw.mood as PetState['mood'] : 'neutral',
+      // 血量上限按物种：狼 20、猫 10（老存档里猫存成 20 也要压回 10）。
+      health: Math.max(0, Math.min(
+        petMaxHealth(raw.species as PetStatSpecies),
+        Number(raw.health) || petMaxHealth(raw.species as PetStatSpecies),
+      )),
+      hunger: Math.max(0, Math.min(PET_MAX_HUNGER, Number(raw.hunger) || PET_MAX_HUNGER)),
+      affinity: Math.max(0, Math.min(PET_AFFINITY_MAX, Number(raw.affinity) || 0)),
+      followEnabled: raw.followEnabled !== false,
+      facing: raw.facing === -1 ? -1 : 1,
+    };
   }
 
   private objectAtCell(col: number, row: number, includeFluid: boolean): StoredObject | undefined {
@@ -1549,6 +1665,11 @@ export class WorldEngine {
         originId: object.originId, distance: object.distance, level: object.level,
         shape: object.shape, facing: object.facing, open: object.open, heightCells: object.heightCells,
         wet: object.wet, crop: object.crop, pet: object.pet, layer: object.layer,
+      })),
+      storedPets: [...this.storedPets.entries()].map(([id, record]) => ({
+        id,
+        pet: record.pet,
+        layer: record.layer,
       })),
     }, null, 2);
     const temporary = `${this.file}.tmp`;

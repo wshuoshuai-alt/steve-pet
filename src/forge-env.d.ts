@@ -6,9 +6,25 @@ declare const DASHBOARD_WINDOW_WEBPACK_ENTRY: string;
 declare const DASHBOARD_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
 declare const WORLD_WINDOW_WEBPACK_ENTRY: string;
 declare const WORLD_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
+declare const DOCK_WINDOW_WEBPACK_ENTRY: string;
+declare const DOCK_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
+declare const CAPTURE_WINDOW_WEBPACK_ENTRY: string;
+declare const CAPTURE_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
+declare const ORBS_WINDOW_WEBPACK_ENTRY: string;
+declare const ORBS_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
 declare const __non_webpack_require__: NodeRequire;
 
 declare module '*.png' {
+  const path: string;
+  export default path;
+}
+
+declare module '*.mp3' {
+  const path: string;
+  export default path;
+}
+
+declare module '*.wav' {
   const path: string;
   export default path;
 }

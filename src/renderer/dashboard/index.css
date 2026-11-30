@@ -219,8 +219,10 @@ html, body {
 }
 
 .companion-grid {
-  column-count: 2;
-  column-gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 10px;
 }
 
 .companion-card {
@@ -298,41 +300,6 @@ html, body {
   transition: width 0.25s linear;
 }
 
-.task-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px 54px;
-  gap: 4px;
-}
-
-.task-suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding-top: 2px;
-}
-
-.task-suggestion {
-  padding: 3px 6px;
-  color: #cbbfa9;
-  background: rgba(44, 29, 16, 0.82);
-  border: 1px solid #5a3c23;
-  font-family: inherit;
-  font-size: 9px;
-  cursor: pointer;
-}
-
-.task-suggestion:hover {
-  color: #ffff55;
-  border-color: #9a7a3e;
-}
-
-.task-category {
-  min-width: 0;
-  padding-left: 4px;
-  padding-right: 4px;
-}
-
-.task-list,
 .reminder-list {
   display: flex;
   flex-direction: column;
@@ -341,75 +308,10 @@ html, body {
   overflow-y: auto;
 }
 
-.task-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 5px;
-  background: rgba(24, 15, 8, 0.56);
-  border: 1px solid #4a311d;
-}
-
-.task-check {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  padding: 0;
-  color: #ffe082;
-  background: #2b1c10;
-  border: 1px solid #6a4728;
-  font-size: 12px;
-  line-height: 16px;
-  cursor: pointer;
-}
-
-.task-check.done {
-  background: #3f7f2f;
-  border-color: #9ad977;
-}
-
-.task-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: #f1eadc;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.task-title.done {
-  color: #8ca181;
-  text-decoration: line-through;
-}
-
-.task-tag {
-  flex: none;
-  padding: 1px 5px;
-  color: #d8c9ac;
-  background: #3a2617;
-  border: 1px solid #5a3c23;
-  font-size: 10px;
-}
-
-.task-remove {
-  flex: none;
-  padding: 0 3px;
-  color: #b58f82;
-  background: transparent;
-  border: 0;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.task-remove:hover {
-  color: #ff9b8e;
-}
-
 .achievement-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 6px;
 }
 
 .achievement-badge {
@@ -491,6 +393,21 @@ html, body {
   color: #e8dfce;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.reminder-remove {
+  flex: none;
+  padding: 0 3px;
+  color: #b58f82;
+  background: transparent;
+  border: 0;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.reminder-remove:hover {
+  color: #ff9b8e;
 }
 
 .mc-button-quiet {
@@ -1134,163 +1051,786 @@ html, body {
   opacity: 1;
 }
 
-/* ---------- 任务板 2.0：截止 / 优先级 / 子任务 ---------- */
-.task-meta-row {
+/* 成就 2.0：分类 / 稀有度 / 进度条 */
+.achievement-badge {
+  align-items: flex-start;
+}
+
+.achievement-badge.rarity-rare {
+  border-color: #3f5f8f;
+}
+
+.achievement-badge.rarity-epic {
+  border-color: #6b3f8f;
+  box-shadow: inset 0 0 10px rgba(150, 90, 220, 0.12);
+}
+
+.achievement-badge.unlocked.rarity-rare {
+  border-color: #6f9cd8;
+  box-shadow: inset 0 0 12px rgba(110, 156, 216, 0.16);
+}
+
+.achievement-badge.unlocked.rarity-epic {
+  border-color: #a46fe0;
+  box-shadow: inset 0 0 14px rgba(164, 111, 224, 0.2);
+}
+
+.achievement-meta {
   display: flex;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 3px;
+  margin: 2px 0 1px;
 }
 
-.task-meta-row .mc-input {
-  flex: 1;
-  min-width: 0;
+.achievement-chip {
+  padding: 0 3px;
+  color: #b9ad96;
+  background: rgba(40, 27, 14, 0.9);
+  border: 1px solid #4a311d;
+  font-size: 8px;
+  line-height: 1.6;
 }
 
-.task-meta-row .task-priority {
-  flex: none;
-  width: 76px;
+.achievement-chip.rarity-chip.rare {
+  color: #9fc3ff;
+  border-color: #3f5f8f;
 }
 
-.task-tabs {
+.achievement-chip.rarity-chip.epic {
+  color: #d3a8ff;
+  border-color: #6b3f8f;
+}
+
+.achievement-progress {
   display: flex;
-  gap: 4px;
-  margin: 8px 0 4px;
-}
-
-.task-tab {
-  flex: 1;
-  padding: 4px 8px;
-  border: 2px solid #1f1f1f;
-  background: #8b8b8b;
-  color: #f2f2f2;
-  font-family: inherit;
-  font-size: 12px;
-  text-shadow: 1px 1px 0 #3f3f3f;
-  box-shadow: inset 2px 2px 0 #c6c6c6, inset -2px -2px 0 #5a5a5a;
-  cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
-}
-
-.task-tab.active {
-  background: #4f7d3a;
-  box-shadow: inset 2px 2px 0 #7aa35f, inset -2px -2px 0 #2f4f20;
-}
-
-.task-item {
-  padding: 4px 0 6px;
-  border-bottom: 1px solid #7d7d7d;
-}
-
-.task-item.high {
-  border-left: 3px solid #a0522d;
-  padding-left: 5px;
-}
-
-.task-meta {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin: 2px 0 0 30px;
-  font-size: 11px;
-  color: #555555;
+  gap: 4px;
+  margin-top: 3px;
 }
 
-.task-due.overdue {
-  color: #a33030;
+.achievement-progress-track {
+  flex: 1;
+  height: 4px;
+  background: #3a2514;
+  border: 1px solid #4a311d;
+  box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.5);
+}
+
+.achievement-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #8f6a2a, #ffd56a);
+}
+
+.achievement-progress-text {
+  flex: none;
+  color: #a99d88;
+  font-size: 8px;
+}
+
+/* 纪念日橱窗 & 自定义专注 */
+.focus-custom {
+  width: 92px;
+}
+
+.anniversary-showcase {
+  flex: none;
+  gap: 7px;
+}
+
+.anniversary-window {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+  padding: 3px 0 1px;
+}
+
+.anniversary-empty {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  gap: 5px;
+  min-height: 104px;
+  padding: 14px;
+  color: #9c8e77;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 214, 140, 0.035) 0 8px, transparent 8px 16px),
+    rgba(20, 13, 7, 0.4);
+  border: 1px dashed #5a3c23;
+  font-size: 11px;
+  text-align: center;
+}
+
+.anniversary-empty b {
+  color: #ffe082;
+  font-size: 22px;
+}
+
+.anniversary-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: rgba(22, 14, 8, 0.76);
+  border: 2px solid #4a311d;
+  box-shadow: inset 2px 2px 0 rgba(255, 220, 150, 0.06), inset -2px -2px 0 rgba(0, 0, 0, 0.32);
+  overflow: hidden;
+}
+
+.anniversary-item.today {
+  border-color: #c9a33f;
+  box-shadow: inset 0 0 18px rgba(255, 196, 72, 0.12), 0 0 0 1px rgba(255, 214, 120, 0.15);
+}
+
+.anniversary-photo {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #140d07;
+  border-bottom: 1px solid #4a311d;
+  overflow: hidden;
+}
+
+.anniversary-photo img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.anniversary-photo-placeholder {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 214, 140, 0.34);
+  background:
+    linear-gradient(135deg, rgba(255, 214, 140, 0.06), transparent 55%),
+    repeating-linear-gradient(0deg, #1b120a 0 10px, #20160d 10px 20px);
+  font-size: 26px;
+}
+
+.anniversary-badge {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 1px 5px;
+  color: #fff2b0;
+  background: rgba(74, 52, 15, 0.88);
+  border: 1px solid #c9a33f;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.anniversary-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 7px 7px;
+}
+
+.anniversary-title {
+  overflow: hidden;
+  color: #f4ead6;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.anniversary-date {
+  color: #ffd56a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+
+.anniversary-detail {
+  overflow: hidden;
+  color: #aa9b83;
+  font-size: 9px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.anniversary-note {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #c2b49c;
+  font-size: 9px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.anniversary-countdown {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 1px 5px;
+  color: #cbb98f;
+  background: rgba(40, 27, 14, 0.9);
+  border: 1px solid #4a311d;
+  font-size: 9px;
+}
+
+.anniversary-countdown.today {
+  color: #ffef9e;
+  border-color: #c9a33f;
+  box-shadow: inset 0 0 8px rgba(255, 200, 80, 0.18);
+}
+
+.anniversary-actions {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 3px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.anniversary-item:hover .anniversary-actions,
+.anniversary-item:focus-within .anniversary-actions {
+  opacity: 1;
+}
+
+.anniversary-icon-button {
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: #f0e6d2;
+  background: rgba(18, 11, 6, 0.9);
+  border: 1px solid #6a4728;
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.anniversary-icon-button:hover {
+  color: #fff3b0;
+  border-color: #c9a33f;
+}
+
+.anniversary-icon-button.danger:hover {
+  color: #ffb0a4;
+  border-color: #a0522d;
+}
+
+/* 纪念日编辑弹窗 */
+.anniversary-dialog {
+  width: min(430px, calc(100vw - 24px));
+  max-height: min(86vh, 640px);
+  margin: auto;
+  padding: 0;
+  color: #f3ead8;
+  color-scheme: dark;
+  background: #1a110a;
+  border: 2px solid #6a4728;
+  box-shadow: 0 0 0 2px #120c07, 0 18px 50px rgba(0, 0, 0, 0.6);
+  overflow: auto;
+}
+
+.anniversary-dialog::backdrop {
+  background: rgba(8, 5, 2, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+.anniversary-form {
+  display: grid;
+  gap: 10px;
+  padding: 14px 15px 13px;
+}
+
+.mc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #cbbb9f;
+  font-size: 11px;
+}
+
+.mc-field > span {
+  color: #e6d8bd;
   font-weight: 700;
 }
 
-.task-priority-badge {
-  padding: 0 4px;
-  border: 1px solid #7d7d7d;
-  background: #d8d8d8;
-}
-
-.task-priority-badge.high {
-  border-color: #a0522d;
-  color: #8a3d13;
-}
-
-.task-sub-progress {
-  color: #4a4a4a;
-}
-
-.task-note {
-  color: #6a6a6a;
-}
-
-.subtask-row {
-  display: flex;
+.anniversary-cycle-row {
   align-items: center;
   gap: 6px;
-  margin: 3px 0 0 30px;
-  font-size: 12px;
 }
 
-.subtask-check {
-  width: 16px;
-  height: 16px;
-  padding: 0;
+.anniversary-cycle-row .cycle-number {
+  width: 64px;
   flex: none;
-  border: 2px solid #1f1f1f;
-  background: #c6c6c6;
-  box-shadow: inset 1px 1px 0 #efefef, inset -1px -1px 0 #8b8b8b;
-  font-size: 11px;
-  line-height: 1;
-  color: #2f4f20;
+}
+
+.anniversary-cycle-row select {
+  width: 76px;
+  flex: none;
+}
+
+.anniversary-calendar-row {
+  align-items: center;
+  gap: 18px;
+}
+
+.anniversary-calendar-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   cursor: pointer;
+}
+
+.anniversary-lunar-row {
+  align-items: center;
+  gap: 6px;
+}
+
+.anniversary-lunar-row select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.anniversary-photo-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#anniversary-photo-preview {
+  width: 100%;
+  max-height: 160px;
+  object-fit: cover;
+  border: 1px solid #6a4728;
+  background: #120c07;
+}
+
+.anniversary-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.anniversary-photo-button {
+  position: relative;
+  overflow: hidden;
+}
+
+.anniversary-dialog .mc-form-actions {
+  margin-top: 2px;
+}
+
+
+/* ---------- 声音中心 ---------- */
+.audio-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.audio-subtitle {
+  margin-top: 3px;
+  color: #5a3a1f;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.settings-group.is-focus-flash,
+.audio-settings-group.is-focus-flash {
+  animation: audio-group-flash 1.2s ease-out;
+}
+
+@keyframes audio-group-flash {
+  0% { box-shadow: 0 0 0 3px #ffd45e, inset 0 0 0 3px #ffd45e; }
+  100% { box-shadow: 0 0 0 0 rgba(255, 212, 94, 0), inset 0 0 0 0 rgba(255, 212, 94, 0); }
+}
+
+.audio-master-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid #c8a879;
+  border-radius: 9px;
+  background: #fbf1dd;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 240, .9), 0 1px 2px rgba(91, 60, 34, .08);
+}
+
+.audio-glyph {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  border: 1px solid #b99566;
+  border-radius: 7px;
+  background: #f2dfb9;
+  box-shadow: inset 0 1px 0 #fff8e6;
+}
+
+.audio-glyph img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(1px 1px 0 #3b240f);
+}
+
+.audio-range {
+  flex: 1 1 auto;
+  height: 22px;
+  margin: 0;
   appearance: none;
   -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
 }
 
-.subtask-check.done {
-  background: #6fbf4a;
+.audio-range::-webkit-slider-runnable-track {
+  height: 8px;
+  border: 1px solid #b9976c;
+  border-radius: 5px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 250, 233, .55) 0 3px, rgba(120, 84, 48, .08) 3px 6px),
+    #dcc39c;
+  box-shadow: inset 0 1px 2px rgba(76, 48, 24, .18);
 }
 
-.subtask-title {
-  flex: 1;
+.audio-range::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border: 1px solid #7d5a36;
+  border-radius: 5px;
+  background: linear-gradient(#f4dfae, #c9a266);
+  box-shadow: inset 0 1px 0 #fff5d9, 0 1px 2px rgba(75, 46, 22, .2);
+}
+
+.audio-value {
+  width: 46px;
+  text-align: right;
+  color: #5b3b21;
+  font: 700 13px/1 "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.audio-mute.is-on {
+  color: #8a4a32;
+  border-color: #b07a5a;
+  background: #f7e1cd;
+}
+
+.audio-mute,
+.audio-device-use {
+  min-height: 26px;
+  padding: 3px 9px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.audio-app-list,
+.audio-device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 232px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.audio-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: 1px solid #ccaf84;
+  border-radius: 8px;
+  background: #fbf1dd;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 240, .9);
+}
+
+.audio-row.is-playing {
+  border-left: 3px solid #8aa56d;
+}
+
+.audio-row-name {
+  flex: 1 1 140px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #3f3f3f;
+  color: #4b3220;
+  font-weight: 700;
 }
 
-.subtask-title.done {
-  text-decoration: line-through;
-  color: #7a7a7a;
+.audio-row-name small {
+  margin-left: 6px;
+  color: #967e66;
+  font-weight: 400;
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
 }
 
-.subtask-remove {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: #8a3d13;
-  font-size: 13px;
-  cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
+.audio-row .audio-range {
+  flex: 0 1 150px;
 }
 
-.subtask-add {
-  margin: 4px 0 0 30px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: #3d5a2f;
-  font-family: inherit;
+.audio-empty {
+  padding: 14px;
+  color: #8b7158;
+  text-align: center;
+  border: 1px dashed #c9ab80;
+  border-radius: 8px;
+  background: #f8edd8;
+}
+
+.audio-device {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1.1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  border: 1px solid #ccaf84;
+  border-radius: 8px;
+  background: #fbf1dd;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 240, .9);
+}
+
+.audio-device.is-default {
+  border-left: 3px solid #8aa56d;
+}
+
+.audio-device-main {
+  min-width: 0;
+}
+
+.audio-device-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #4b3220;
+  font-weight: 700;
+}
+
+.audio-device-id {
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #967e66;
+  font: 11px/1.2 "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+}
+
+.audio-device .mc-input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 7px;
+  font-size: 12px;
+}
+
+.audio-badge {
+  padding: 2px 7px;
+  color: #52663d;
   font-size: 11px;
-  cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
+  border: 1px solid #b3c193;
+  border-radius: 999px;
+  background: #eef3df;
+  white-space: nowrap;
 }
 
-.subtask-input {
-  margin: 4px 0 0 30px;
-  width: calc(100% - 30px);
+.audio-badge.off { visibility: hidden; }
+
+@media (max-width: 680px) {
+  .audio-device { grid-template-columns: 1fr; }
+}
+
+/* 背包页的伙伴名册 */
+.pet-roster-section { margin-top: 14px; padding: 14px 16px; border: 2px solid #6d5130; background: #f4e6ca; }
+.pet-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 10px; }
+.pet-card { display: flex; flex-direction: column; gap: 7px; padding: 10px; border: 2px solid #8b6b42; background: #fbf1dd; box-shadow: inset 0 0 0 2px #fffaf0; }
+.pet-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pet-card-identity { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.pet-card-avatar {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border: 1px solid #8b6b42;
+  border-radius: 5px;
+  background-color: #f2dfb9;
+  background-repeat: no-repeat;
+  background-size: 336px 28px;
+  box-shadow: inset 0 0 0 1px #fffaf0;
+  image-rendering: pixelated;
+}
+.pet-card-species { color: #4a311b; font-weight: 700; }
+.pet-card-badge { padding: 2px 7px; border: 1px solid #7a603b; color: #58391d; font-size: 11px; }
+.pet-card-badge.is-stored { background: #e5d6b7; }
+.pet-card-badge.is-here { background: #d9efc9; border-color: #6b8e4b; color: #355a24; }
+.pet-card-name { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 6px; color: #6b4d2e; font-size: 12px; }
+.pet-card-name .mc-input { width: 100%; min-width: 0; }
+.pet-card-stats { color: #6a4a2b; font-size: 12px; }
+.pet-card-actions { display: flex; justify-content: flex-end; }
+.pet-card-actions .mc-button { min-width: 92px; }
+.pet-roster-empty { grid-column: 1 / -1; padding: 16px; color: #765b3b; text-align: center; border: 1px dashed #9a7b53; background: #f7ecd6; }
+
+/* ---------- 倒计时 / 闹钟 / 自定义铃声 ---------- */
+.countdown-clock {
+  margin: 6px 0 2px;
+  font-size: 38px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #4a2d16;
+  text-shadow: 0 1px 0 rgba(255, 249, 232, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+
+.sound-field {
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.sound-field > span {
+  color: #6e4c31;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sound-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.sound-picker-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sound-picker-row .mc-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.alarm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.alarm-empty {
+  padding: 14px 12px;
+  border: 1px dashed rgba(214, 180, 118, 0.35);
+  color: #b09a78;
+  text-align: center;
+  font-size: 13px;
+}
+
+.alarm-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  background: rgba(24, 16, 9, 0.72);
+  border: 1px solid rgba(214, 180, 118, 0.22);
+}
+
+.alarm-row.is-off {
+  opacity: 0.55;
+}
+
+.alarm-row-time {
+  font-size: 22px;
+  font-weight: 800;
+  color: #f4e6c2;
+  font-variant-numeric: tabular-nums;
+}
+
+.alarm-row-body {
+  min-width: 0;
+}
+
+.alarm-row-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: #ead9b7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alarm-row-meta {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #a89372;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alarm-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.alarm-toggle {
+  width: 34px;
+  height: 18px;
+  accent-color: #69b460;
+  cursor: pointer;
+}
+
+.alarm-time-row {
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.alarm-time-field {
+  flex: 1 1 140px;
+}
+
+.alarm-repeat-field {
+  flex: 1 1 140px;
+}
+
+.sound-wave-wrap {
+  padding: 4px;
+  border: 1px solid rgba(214, 180, 118, 0.25);
+  background: #1a110a;
+}
+
+.sound-waveform {
+  display: block;
+  width: 100%;
+  height: 120px;
+}
+
+.sound-range-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 58px;
+  align-items: center;
+  gap: 8px;
+}
+
+.sound-range-row input[type="range"] {
+  width: 100%;
+  accent-color: #69b460;
+}
+
+.sound-time {
+  color: #d8b26a;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }

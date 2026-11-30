@@ -1,7 +1,11 @@
 import spec from '../../../pet-spec.json';
+import iphoneRadarUrl from '../../assets/alarms/iphone-radar.mp3';
+import vivoNewWorldUrl from '../../assets/alarms/vivo-new-world.mp3';
 import type { CardActionId, PetNotice, PetSpec, Reminder, ReminderCard, ReminderPrefs } from '../../shared/contracts';
 import { MC_GUI_TEXTURES } from '../../shared/mc-assets';
 import './index.css';
+import '../theme/bloom.css';
+import './bloom.css';
 
 const petSpec = spec as PetSpec;
 
@@ -31,6 +35,9 @@ const CARD_EMOJI: Record<ReminderCard['kind'], string> = {
   break: '☕',
   achievement: '🏆',
   task: '📋',
+  anniversary: '🎂',
+  alarm: '⏰',
+  countdown: '⏳',
 };
 
 const ACTION_LABEL: Record<CardActionId, string> = {
@@ -66,6 +73,34 @@ let cards: ReminderCard[] = [];
 let notices: PetNotice[] = [];
 let prefs: ReminderPrefs = DEFAULT_PREFS;
 let composeOpen = false;
+let ringingCardId: string | undefined;
+let activeAudio: HTMLAudioElement | undefined;
+
+function stopRinging(): void {
+  if (activeAudio) {
+    activeAudio.pause();
+    activeAudio.currentTime = 0;
+    activeAudio = undefined;
+  }
+  ringingCardId = undefined;
+}
+
+function playRinging(card: ReminderCard): void {
+  if (!card.sound) return;
+  const url = card.sound.preset === 'custom'
+    ? card.sound.customUrl
+    : card.sound.preset === 'vivo' ? vivoNewWorldUrl : iphoneRadarUrl;
+  if (!url) return;
+  stopRinging();
+  const audio = new Audio(url);
+  audio.loop = true;
+  audio.volume = Math.max(0, Math.min(1, card.sound.volume));
+  activeAudio = audio;
+  ringingCardId = card.id;
+  void audio.play().catch((error) => {
+    console.warn('Alarm ringtone was blocked:', error);
+  });
+}
 
 function setDefaultTime(): void {
   const now = new Date();
@@ -108,11 +143,9 @@ function focusLabel(card: ReminderCard): string {
 async function actOnCard(card: ReminderCard, action: CardActionId): Promise<void> {
   const api = window.petAPI;
   if (!api) return;
+  if (card.id === ringingCardId) stopRinging();
   try {
     if (action === 'complete') {
-      if (card.kind === 'task' && card.sourceId) {
-        await api.companion.toggleTask(card.sourceId);
-      }
       await api.cards.complete(card.id);
       return;
     }
@@ -135,6 +168,7 @@ async function actOnCard(card: ReminderCard, action: CardActionId): Promise<void
 }
 
 function snooze(card: ReminderCard, minutes: number): void {
+  if (card.id === ringingCardId) stopRinging();
   void window.petAPI?.cards.snooze(card.id, minutes).catch((error) => {
     console.error('Failed to snooze card:', error);
   });
@@ -324,6 +358,7 @@ async function init(): Promise<void> {
 }
 
 closeBtn.addEventListener('click', () => {
+  stopRinging();
   void window.petAPI?.window.hideReminder().catch(() => {});
 });
 
@@ -351,13 +386,21 @@ composePanel.addEventListener('submit', async (event) => {
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     if (composeOpen) closeCompose();
-    else void window.petAPI?.window.hideReminder().catch(() => {});
+    else {
+      stopRinging();
+      void window.petAPI?.window.hideReminder().catch(() => {});
+    }
   }
 });
+window.addEventListener('beforeunload', stopRinging);
 
 window.petAPI?.events.onCards((next) => {
+  const previousIds = new Set(cards.map((card) => card.id));
   cards = next;
   if (cards.length > 0) composeOpen = false;
+  if (ringingCardId && !cards.some((card) => card.id === ringingCardId && card.status === 'pending')) stopRinging();
+  const fresh = cards.find((card) => !previousIds.has(card.id) && card.status === 'pending' && card.sound);
+  if (fresh && fresh.id !== ringingCardId) playRinging(fresh);
   render();
 });
 

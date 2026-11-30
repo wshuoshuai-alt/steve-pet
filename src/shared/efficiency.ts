@@ -1,0 +1,463 @@
+/** 效率中心共享契约：主进程、preload、小屋和效率坞共用。 */
+
+export type EfficiencyCategory = 'launch' | 'file' | 'folder' | 'web' | 'html' | 'mc-command' | 'mc-dir';
+
+/** 效率功能和悬浮球共用的动作 id。 */
+export const EFFICIENCY_ACTIONS = [
+  'safe-boost', 'system-boost', 'search', 'screenshot', 'ocr', 'color', 'clipboard', 'dashboard',
+] as const;
+export type EfficiencyAction = typeof EFFICIENCY_ACTIONS[number];
+
+export const EFFICIENCY_ACTION_LABELS: Record<EfficiencyAction, string> = {
+  'safe-boost': '安全加速',
+  'system-boost': '系统加速',
+  search: '搜索',
+  screenshot: '截图',
+  ocr: 'OCR 识字',
+  color: '屏幕取色',
+  clipboard: '剪贴板',
+  dashboard: '史蒂夫小屋',
+};
+
+export const DEFAULT_ORB_FUNCTIONS: readonly EfficiencyAction[] = ['safe-boost', 'search', 'screenshot'];
+
+export type EfficiencyHotkeys = Partial<Record<EfficiencyAction, string>>;
+
+export type EfficiencyPaletteView = 'results' | 'boost' | 'clipboard';
+
+export interface OrbBall {
+  action: EfficiencyAction;
+  /** 屏幕坐标（DIP）。 */
+  x: number;
+  y: number;
+  size: number;
+}
+
+export interface OrbRenderState {
+  enabled: boolean;
+  /** 球层当前是否真正露出来；隐藏时渲染层清掉入场动画，下次浮出重新播。 */
+  visible?: boolean;
+  /** 入场动画起点：史蒂夫头部中心（球层窗口坐标）。球从脑后向各自位置飞出。 */
+  origin?: { x: number; y: number };
+  balls: Array<OrbBall & { label: string; hint: string }>;
+  hovered: EfficiencyAction | null;
+  cpuLoad: number;
+  memPercent: number;
+}
+
+export const EFFICIENCY_CATEGORIES: readonly EfficiencyCategory[] = [
+  'launch', 'file', 'folder', 'web', 'html', 'mc-command', 'mc-dir',
+];
+
+export const EFFICIENCY_CATEGORY_LABELS: Record<EfficiencyCategory, string> = {
+  launch: '快捷启动',
+  file: '文件直达',
+  folder: '文件夹',
+  web: '快捷网页',
+  html: '本地网页',
+  'mc-command': 'MC 指令',
+  'mc-dir': 'MC 目录',
+};
+
+export interface EfficiencyItemInput {
+  name: string;
+  category: EfficiencyCategory;
+  target: string;
+  args?: string[];
+  note?: string;
+}
+
+export interface EfficiencyItem extends EfficiencyItemInput {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  lastUsedAt?: string;
+  useCount: number;
+}
+
+export interface MinecraftDirectory {
+  id: string;
+  name: string;
+  path: string;
+  kind: 'game' | 'launcher';
+}
+
+export interface ClipboardEntry {
+  id: string;
+  text: string;
+  kind: 'clip' | 'snippet';
+  createdAt: string;
+  updatedAt: string;
+  pinned: boolean;
+}
+
+export interface EfficiencyState {
+  items: EfficiencyItem[];
+  clipboard: ClipboardEntry[];
+  minecraftDirs: MinecraftDirectory[];
+}
+
+export type BuiltinTool = 'boost' | 'capture' | 'ocr' | 'color' | 'dashboard' | 'clipboard';
+
+export interface EfficiencySearchResult {
+  id: string;
+  /** 有 itemId 表示来自用户录入的快捷项，否则是内置工具。 */
+  itemId?: string;
+  builtin?: BuiltinTool;
+  /** 设置分组结果：点击后打开小屋并定位到该分组。 */
+  settingsGroup?: string;
+  name: string;
+  category: EfficiencyCategory | 'tool' | 'settings';
+  categoryLabel: string;
+  detail: string;
+  keywords: string;
+  lastUsedAt?: string;
+  useCount: number;
+}
+
+export interface SystemSnapshot {
+  cpuLoad: number;
+  cpuCores: number;
+  memUsed: number;
+  memTotal: number;
+  memPercent: number;
+  uptimeSeconds: number;
+  sampledAt: string;
+}
+
+export interface HeavyProcess {
+  pid: number;
+  name: string;
+  cpuPercent: number;
+  memBytes: number;
+  critical: boolean;
+}
+
+export interface BoostResult {
+  mode: 'safe' | 'system';
+  message: string;
+  freedBytes: number;
+  trimmedCount: number;
+  killedCount: number;
+}
+
+export interface CaptureOverlay {
+  /** 单独抓到的宠物/世界层 PNG（保留透明背景）。 */
+  dataUrl: string;
+  /** 这一层在屏幕上的 DIP 矩形，截图页按 displayBounds 换算后叠回底图。 */
+  bounds: { x: number; y: number; width: number; height: number };
+}
+
+export interface CapturePayload {
+  mode: 'screenshot' | 'color';
+  dataUrl: string;
+  width: number;
+  height: number;
+  scaleFactor: number;
+  displayBounds: { x: number; y: number; width: number; height: number };
+  /** 应用内截图合成层：世界层在下，史蒂夫层在上。 */
+  overlays?: CaptureOverlay[];
+}
+
+export type CaptureFinish =
+  | { mode: 'copy'; dataUrl: string }
+  | { mode: 'ocr'; dataUrl: string }
+  | { mode: 'color'; hex: string; dataUrl?: string };
+
+export interface OcrResult {
+  ok: boolean;
+  text: string;
+  message: string;
+}
+
+export interface EfficiencyDockState {
+  mode: 'bar' | 'avatar';
+  x?: number;
+  y?: number;
+  visible: boolean;
+}
+
+export interface EfficiencyRunResult {
+  ok: boolean;
+  message: string;
+}
+
+export interface EfficiencyPickResult {
+  ok: boolean;
+  item?: EfficiencyItem;
+  message: string;
+}
+
+export interface CaptureStartResult {
+  ok: boolean;
+  message: string;
+}
+
+const CATEGORY_SET: ReadonlySet<string> = new Set(EFFICIENCY_CATEGORIES);
+
+export function isEfficiencyCategory(value: unknown): value is EfficiencyCategory {
+  return typeof value === 'string' && CATEGORY_SET.has(value);
+}
+
+export function assertEfficiencyItemInput(value: unknown): asserts value is EfficiencyItemInput {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid efficiency item');
+  const obj = value as Record<string, unknown>;
+  const name = obj.name;
+  if (typeof name !== 'string' || name.trim().length < 1 || name.trim().length > 40) {
+    throw new TypeError('快捷项名称需要 1–40 个字符');
+  }
+  if (!isEfficiencyCategory(obj.category)) throw new TypeError('Invalid efficiency category');
+  const target = obj.target;
+  if (typeof target !== 'string' || target.trim().length < 1 || target.length > 4096) {
+    throw new TypeError('快捷项目标为空或过长');
+  }
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(target)) throw new TypeError('快捷项目标包含非法控制字符');
+  if (obj.args !== undefined) {
+    if (!Array.isArray(obj.args) || obj.args.length > 20) throw new TypeError('启动参数最多 20 个');
+    for (const arg of obj.args) {
+      if (typeof arg !== 'string' || arg.length > 200) throw new TypeError('启动参数过长');
+    }
+  }
+  if (obj.note !== undefined && (typeof obj.note !== 'string' || obj.note.length > 200)) {
+    throw new TypeError('备注不能超过 200 个字符');
+  }
+  if (obj.category === 'web') {
+    let url: URL;
+    try { url = new URL(target.trim()); } catch { throw new TypeError('网页地址格式无效'); }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new TypeError('只支持 http/https 网页');
+  }
+}
+
+export function normalizeEfficiencyItemInput(input: EfficiencyItemInput): EfficiencyItemInput {
+  return {
+    name: input.name.trim(),
+    category: input.category,
+    target: input.target.trim(),
+    args: input.args?.map((arg) => arg.trim()).filter(Boolean),
+    note: input.note?.trim() || undefined,
+  };
+}
+
+export function isCriticalProcessName(name: string): boolean {
+  const normalized = name.trim().toLowerCase().replace(/\.exe$/, '');
+  return new Set([
+    'system', 'registry', 'smss', 'csrss', 'wininit', 'winlogon', 'services', 'lsass',
+    'svchost', 'dwm', 'explorer', 'fontdrvhost', 'audiodg', 'sihost', 'taskhostw',
+    'memory compression', 'secure system', 'system idle process', 'doubao', 'workbuddy',
+  ]).has(normalized);
+}
+
+const ACTION_SET: ReadonlySet<string> = new Set(EFFICIENCY_ACTIONS);
+
+export function isEfficiencyAction(value: unknown): value is EfficiencyAction {
+  return typeof value === 'string' && ACTION_SET.has(value);
+}
+
+/** 允许空数组，但数量必须为 1–8，且动作不能重复。 */
+export function assertOrbFunctions(value: unknown): asserts value is EfficiencyAction[] {
+  if (!Array.isArray(value)) throw new TypeError('悬浮球功能必须是列表');
+  if (value.length < 1 || value.length > 8) throw new TypeError('悬浮球数量需要 1–8 个');
+  const seen = new Set<EfficiencyAction>();
+  for (const action of value) {
+    if (!isEfficiencyAction(action)) throw new TypeError('悬浮球功能无效');
+    if (seen.has(action)) throw new TypeError('悬浮球功能不能重复');
+    seen.add(action);
+  }
+}
+
+export function normalizeOrbFunctions(value: unknown): EfficiencyAction[] {
+  if (!Array.isArray(value)) return [...DEFAULT_ORB_FUNCTIONS];
+  const seen = new Set<EfficiencyAction>();
+  const result: EfficiencyAction[] = [];
+  for (const item of value) {
+    if (!isEfficiencyAction(item) || seen.has(item)) continue;
+    seen.add(item);
+    result.push(item);
+  }
+  if (result.length) return result.slice(0, 8);
+  return [...DEFAULT_ORB_FUNCTIONS];
+}
+
+/** 快捷键统一成 Electron accelerator 的常见形式；空串表示不绑定。 */
+export function normalizeHotkey(value: string): string {
+  return value.trim().replace(/\s+/g, '');
+}
+
+export function assertEfficiencyHotkeys(value: unknown): asserts value is EfficiencyHotkeys {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('快捷键配置格式无效');
+  const used = new Map<string, EfficiencyAction>();
+  for (const [action, hotkey] of Object.entries(value as Record<string, unknown>)) {
+    if (!isEfficiencyAction(action)) throw new TypeError('快捷键动作无效');
+    if (typeof hotkey !== 'string') throw new TypeError('快捷键必须是文本');
+    const normalized = normalizeHotkey(hotkey);
+    if (normalized.length > 80) throw new TypeError('快捷键过长');
+    if (!normalized) continue;
+    const lower = normalized.toLowerCase();
+    const previous = used.get(lower);
+    if (previous && previous !== action) throw new TypeError('快捷键不能重复绑定');
+    used.set(lower, action);
+  }
+}
+
+/**
+ * 4 个以上换行摆放，行数固定、间距固定：加球只改排列，不再重新算半径。
+ * 数组是"从上到下"每行几个球，总宽度始终不超过 4 个球。
+ */
+const ORB_GRID_ROWS: Record<number, number[]> = {
+  4: [2, 2],
+  5: [3, 2],
+  6: [3, 3],
+  7: [4, 3],
+  8: [4, 4],
+};
+/** 球与球之间的固定间隙（像素）。 */
+const ORB_GAP = 10;
+
+export function orbDiameter(count: number): number {
+  return count > 6 ? 42 : 48;
+}
+
+export function computeOrbLayout(
+  pet: { x: number; y: number; width: number; height: number },
+  functions: readonly EfficiencyAction[],
+  workArea: { x: number; y: number; width: number; height: number },
+  /** body：全身史蒂夫，球贴窗口顶部；head：办公模式只剩头，球必须完全浮在头顶上方。 */
+  anchor: 'body' | 'head' = 'body',
+): OrbBall[] {
+  const count = Math.min(8, Math.max(0, functions.length));
+  if (!count) return [];
+  const size = orbDiameter(count);
+  const centerX = pet.x + pet.width / 2;
+  const pitch = size + ORB_GAP;
+  const margin = size / 2 + 6;
+  // 最下面一排贴着史蒂夫头顶；多排往屏幕上方叠，不往两侧铺。
+  // 办公模式窗口本身就是一颗头，不能再按“全身窗口顶部”的 +10 放，否则球压在脸上。
+  const bottomCenterY = anchor === 'head' ? pet.y - size / 2 - 4 : pet.y + 10;
+  const balls: OrbBall[] = [];
+  const clampX = (x: number) => Math.min(workArea.x + workArea.width - margin, Math.max(workArea.x + margin, x));
+  const clampY = (y: number) => Math.min(workArea.y + workArea.height - margin, Math.max(workArea.y + margin, y));
+
+  if (count <= 3) {
+    // 1–3 个保持一条微弧：中间那个抬高，两侧略低。
+    const gap = 6;
+    const pitchTight = size + gap;
+    const rowWidth = count * pitchTight - gap;
+    for (let index = 0; index < count; index += 1) {
+      const x = centerX - rowWidth / 2 + size / 2 + index * pitchTight;
+      const lift = count === 3 && index === 1 ? 30 : 0;
+      balls.push({
+        action: functions[index] as EfficiencyAction,
+        x: Math.round(clampX(x)),
+        y: Math.round(clampY(bottomCenterY - lift)),
+        size,
+      });
+    }
+    return balls;
+  }
+
+  const rows = ORB_GRID_ROWS[count] ?? [count];
+  const clusterWidth = Math.max(...rows) * pitch - ORB_GAP;
+  const clusterHeight = rows.length * pitch - ORB_GAP;
+  let left = centerX - clusterWidth / 2;
+  let top = bottomCenterY - size / 2 - (clusterHeight - size);
+  if (top < workArea.y + margin) top = workArea.y + margin;
+  if (left < workArea.x + margin) left = workArea.x + margin;
+  if (left + clusterWidth > workArea.x + workArea.width - margin) {
+    left = workArea.x + workArea.width - margin - clusterWidth;
+  }
+  let index = 0;
+  rows.forEach((rowCount, rowIndex) => {
+    const rowWidth = rowCount * pitch - ORB_GAP;
+    const rowLeft = left + (clusterWidth - rowWidth) / 2;
+    for (let col = 0; col < rowCount; col += 1) {
+      balls.push({
+        action: functions[index] as EfficiencyAction,
+        x: Math.round(rowLeft + size / 2 + col * pitch),
+        y: Math.round(top + size / 2 + rowIndex * pitch),
+        size,
+      });
+      index += 1;
+    }
+  });
+  return balls;
+}
+
+/**
+ * 光标是否还在“史蒂夫 + 球簇”这块连续区域里。
+ * 球在头顶外侧，光标从史蒂夫身上移向球时中间有一段空隙；把两者并成一个包围盒，
+ * 悬浮球才不会在移动途中消失，第一次点击也就不会落空。
+ */
+export function orbHoverZone(
+  point: { x: number; y: number },
+  pet: { x: number; y: number; width: number; height: number },
+  balls: readonly OrbBall[],
+): boolean {
+  const pad = 10;
+  if (
+    point.x >= pet.x - pad && point.x <= pet.x + pet.width + pad
+    && point.y >= pet.y - pad && point.y <= pet.y + pet.height + pad
+  ) return true;
+  if (!balls.length) return false;
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const ball of balls) {
+    const radius = ball.size / 2 + pad + 4;
+    left = Math.min(left, ball.x - radius);
+    top = Math.min(top, ball.y - radius);
+    right = Math.max(right, ball.x + radius);
+    bottom = Math.max(bottom, ball.y + radius);
+  }
+  return point.x >= left && point.x <= right && point.y >= top && point.y <= bottom;
+}
+
+export function hitOrbBall(
+  point: { x: number; y: number },
+  balls: readonly OrbBall[],
+): EfficiencyAction | undefined {
+  for (const ball of balls) {
+    const dx = point.x - ball.x;
+    const dy = point.y - ball.y;
+    // 视觉上 hover 会把球放大到 1.08 倍，点击热区要覆盖放大后的圆并再留一点余量，
+    // 否则点在球边缘会穿透到宠物窗口，表现为"点了没反应、史蒂夫反而动了"。
+    if (dx * dx + dy * dy <= (ball.size / 2 + 8) ** 2) return ball.action;
+  }
+  return undefined;
+}
+
+export type EfficiencyResultAction = 'open' | 'reveal' | 'open-with' | 'edit' | 'copy' | 'run';
+
+export function resultActionsFor(
+  result: Pick<EfficiencySearchResult, 'builtin' | 'category'>,
+): EfficiencyResultAction[] {
+  if (result.builtin) return ['run'];
+  if (result.category === 'settings') return ['open'];
+  switch (result.category) {
+    case 'launch': return ['open', 'reveal', 'edit'];
+    case 'file': return ['open', 'reveal', 'open-with', 'edit'];
+    case 'folder': return ['open', 'reveal', 'edit'];
+    case 'web': return ['open', 'copy', 'edit'];
+    case 'html': return ['open', 'reveal', 'open-with', 'edit'];
+    case 'mc-command': return ['copy', 'edit'];
+    case 'mc-dir': return ['open', 'reveal', 'edit'];
+    default: return ['open', 'edit'];
+  }
+}
+
+export type CaptureSaveFormat = 'png' | 'jpg';
+
+export interface CaptureSaveRequest {
+  dataUrl: string;
+  format: CaptureSaveFormat;
+  /** 首次保存时是否弹出另存为对话框；之后 Ctrl+S 传同一路径直接覆盖。 */
+  path?: string;
+  saveAs?: boolean;
+}
+
+export interface CaptureSaveResult {
+  ok: boolean;
+  message: string;
+  path?: string;
+  directory?: string;
+}
