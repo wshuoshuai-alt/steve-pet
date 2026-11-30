@@ -14,6 +14,9 @@ const frames = document.getElementById('pet-frames') as HTMLDivElement;
 const container = document.getElementById('pet-container') as HTMLDivElement;
 const feedbackBubble = document.getElementById('feedback-bubble') as HTMLDivElement;
 
+/** 办公模式：只留头，宠物互动/台词/气泡/动作全部停掉。 */
+let officeMode = false;
+
 // 素材仍然按 spec 全量解码并核对（这是桌宠工程的素材门禁），
 // 但画面本身由 3D 模型渲染：原版 64×64 皮肤 + 六个体素盒子 + 关节旋转。
 const assetMap = new Map<string, string>();
@@ -128,8 +131,14 @@ function setHudHover(visible: boolean): void {
   if (hudReady) hud.hidden = !visible;
   syncHudScale();
 }
-container.addEventListener('pointerenter', () => setHudHover(true));
-container.addEventListener('pointerleave', () => setHudHover(false));
+// 主进程按系统光标判定悬停（窗口在球区临时鼠标穿透时 DOM 的 pointerleave 会丢），
+// 有主进程事件时以它为准，DOM 事件不再参与，避免两边打架把 HUD 又点亮。
+if (window.petAPI?.events.onPetHover) {
+  window.petAPI.events.onPetHover((hover) => setHudHover(hover));
+} else {
+  container.addEventListener('pointerenter', () => setHudHover(true));
+  container.addEventListener('pointerleave', () => setHudHover(false));
+}
 
 function applyEquipment(equipment: EquipmentSnapshot): void {
   lastEquipment = equipment;
@@ -206,6 +215,7 @@ let followupTimer: ReturnType<typeof setTimeout> | undefined;
 let feedbackDelayTimer: ReturnType<typeof setTimeout> | undefined;
 
 function say(category: ChatterCategory): void {
+  if (officeMode) return;
   if (dragVisualActive || workVisualActive) return;
   if (category === 'idle' && performance.now() < dragCooldownUntil) return;
   const line = pickChatter(category, recentChatter);
@@ -358,6 +368,7 @@ function scheduleIdleEvents(): void {
 }
 
 container.addEventListener('click', () => {
+  if (officeMode) return;
   if (suppressNextClick) {
     suppressNextClick = false;
     return;
@@ -476,6 +487,7 @@ container.addEventListener('contextmenu', (event) => {
 });
 
 window.petAPI?.events.onStateActivity((activity: StateActivity) => {
+  if (officeMode) return;
   // 坐上/跳下窗口的动作紧跟在松手之后，会被"拖拽后 1.2 秒静默"吞掉，这里单独放行。
   const windowPosture = activity.visual === 'sit_edge' || activity.visual === 'fall' || activity.visual === 'land';
   if (dragVisualActive) return;
@@ -590,6 +602,8 @@ window.petAPI?.events.onPetInteraction((event: PetInteractionEvent) => {
     mode,
     event.action === 'carry' ? 0 : event.durationMs,
     placement,
+    performance.now(),
+    event.catVariant,
   );
 
   if (event.action === 'feed') {
@@ -623,7 +637,7 @@ window.petAPI?.events.onPetInteraction((event: PetInteractionEvent) => {
   }
   // 放下：宠物从怀里落到脚边，动画结束收掉前景层。
   playVisual('putdown', event.durationMs);
-  model.showForegroundPet(event.species, event.tamed !== false, 'putdown', event.durationMs, placement);
+  model.showForegroundPet(event.species, event.tamed !== false, 'putdown', event.durationMs, placement, performance.now(), event.catVariant);
   later(() => { if (token === interactionToken) model?.hideForegroundPet(); }, event.durationMs);
 });
 
@@ -669,6 +683,14 @@ async function init(): Promise<void> {
     pinnedAssets.push(...loadedAssets);
 
     model = new PetModel(canvas);
+  // 换肤：主进程把当前皮肤的 data URL 推过来，空串表示回到原版。
+  window.petAPI?.events.onSkinChanged?.((dataUrl: string) => model?.setSkin(dataUrl));
+    // 办公模式：切成只渲染一个头，同时停掉气泡与台词。
+    window.petAPI?.events.onOfficeMode?.((on: boolean) => {
+      officeMode = on;
+      if (on) clearFeedback();
+      model?.setHeadOnly(on);
+    });
     (window as unknown as { __petModel?: PetModel }).__petModel = model;
     model.setState('idle', performance.now());
     if (lastEquipment) applyEquipment(lastEquipment);

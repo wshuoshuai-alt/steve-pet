@@ -1,0 +1,918 @@
+import type { Settings } from '../../shared/contracts';
+import orbSafeBoost from '../../assets/efficiency/orbs/safe-boost.png';
+import orbSystemBoost from '../../assets/efficiency/orbs/system-boost.png';
+import orbSearch from '../../assets/efficiency/orbs/search.png';
+import orbScreenshot from '../../assets/efficiency/orbs/screenshot.png';
+import orbOcr from '../../assets/efficiency/orbs/ocr.png';
+import orbColor from '../../assets/efficiency/orbs/color.png';
+import orbClipboard from '../../assets/efficiency/orbs/clipboard.png';
+import orbDashboard from '../../assets/efficiency/orbs/dashboard.png';
+import './efficiency.css';
+import {
+  EFFICIENCY_ACTION_LABELS,
+  EFFICIENCY_ACTIONS,
+  EFFICIENCY_CATEGORIES,
+  EFFICIENCY_CATEGORY_LABELS,
+  assertEfficiencyHotkeys,
+  assertOrbFunctions,
+  type EfficiencyAction,
+  type EfficiencyCategory,
+  type EfficiencyHotkeys,
+  type EfficiencyItem,
+  type EfficiencySearchResult,
+  type EfficiencyState,
+} from '../../shared/efficiency';
+
+const api = window.petAPI;
+let root: HTMLElement | undefined;
+let state: EfficiencyState = { items: [], clipboard: [], minecraftDirs: [] };
+let settings: Settings | undefined;
+let mounted = false;
+let activeSection: 'items' | 'minecraft' | 'search' | 'clipboard' = 'items';
+let activeFilter: EfficiencyCategory | 'all' = 'all';
+let editingId: string | undefined;
+let dialogCategory: EfficiencyCategory = 'web';
+let searchSequence = 0;
+let statusTimer: ReturnType<typeof setTimeout> | undefined;
+let pendingHotkeys: EfficiencyHotkeys = {};
+const ORB_IMAGES: Record<EfficiencyAction, string> = {
+  'safe-boost': orbSafeBoost,
+  'system-boost': orbSystemBoost,
+  search: orbSearch,
+  screenshot: orbScreenshot,
+  ocr: orbOcr,
+  color: orbColor,
+  clipboard: orbClipboard,
+  dashboard: orbDashboard,
+};
+
+const ICONS: Record<string, string> = {
+  launch: '⚡', file: '▤', folder: '▣', web: '◎', html: '▧', 'mc-command': '⌨', 'mc-dir': '⛏', settings: '⚙',
+};
+
+const $ = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null;
+
+function categoryLabel(category: EfficiencySearchResult['category']): string {
+  if (category === 'tool') return '工具';
+  if (category === 'settings') return '设置';
+  return EFFICIENCY_CATEGORY_LABELS[category];
+}
+
+function showStatus(message: string, error = false, alsoHotkeyPanel = false): void {
+  const ids = alsoHotkeyPanel ? ['eff-status', 'eff-hotkey-status'] : ['eff-status'];
+  const els = ids.map((id) => $(id)).filter((el): el is HTMLElement => Boolean(el));
+  if (els.length === 0) return;
+  if (statusTimer) clearTimeout(statusTimer);
+  for (const el of els) {
+    el.textContent = message;
+    el.hidden = false;
+    el.classList.toggle('error', error);
+  }
+  statusTimer = setTimeout(() => { els.forEach((el) => { el.hidden = true; }); }, 4200);
+}
+
+function template(): string {
+  return `
+    <div class="eff-page">
+      <div class="mc-page-head eff-head">
+        <div>
+          <div class="mc-section-title">效率中心</div>
+          <div class="mc-hint">日常入口在桌面：鼠标停在史蒂夫身上，功能球沿头顶弧线展开；搜索面板不常驻，点“搜索”球打开。</div>
+        </div>
+        <button class="mc-button" id="eff-open-dock">打开搜索面板</button>
+      </div>
+      <div class="eff-status" id="eff-status" hidden></div>
+      <div class="eff-stats">
+        <div class="eff-stat"><span>快捷项</span><b id="eff-stat-items">0</b><small>软件 / 文件 / 网页 / 指令</small></div>
+        <div class="eff-stat"><span>剪贴板</span><b id="eff-stat-clip">0</b><small>普通记录 + 固定片段</small></div>
+        <div class="eff-stat"><span>MC 目录</span><b id="eff-stat-mc">0</b><small>游戏目录与启动器</small></div>
+      </div>
+      <div class="eff-subtabs" id="eff-subtabs">
+        <button class="eff-subtab active" data-eff-section="items">快捷项</button>
+        <button class="eff-subtab" data-eff-section="minecraft">我的世界</button>
+        <button class="eff-subtab" data-eff-section="search">搜索与入口</button>
+        <button class="eff-subtab" data-eff-section="clipboard">剪贴板</button>
+      </div>
+
+      <section class="eff-pane" id="eff-pane-items">
+        <div class="eff-toolbar" id="eff-add-toolbar">
+          <button class="mc-button" data-eff-pick="app">＋ 快捷启动</button>
+          <button class="mc-button mc-button-quiet" data-eff-pick="file">＋ 文件直达</button>
+          <button class="mc-button mc-button-quiet" data-eff-pick="folder">＋ 文件夹</button>
+          <button class="mc-button mc-button-quiet" data-eff-open="web">＋ 快捷网页</button>
+          <button class="mc-button mc-button-quiet" data-eff-pick="html">＋ 本地 HTML</button>
+          <button class="mc-button mc-button-quiet" data-eff-open="mc-command">＋ MC 指令</button>
+        </div>
+        <div class="eff-filter" id="eff-filter"></div>
+        <div class="eff-list" id="eff-items-list"></div>
+      </section>
+
+      <section class="eff-pane" id="eff-pane-minecraft" hidden>
+        <div class="eff-toolbar">
+          <button class="mc-button" id="eff-scan-mc">🔍 自动扫描 PCL2 / HMCL</button>
+          <button class="mc-button mc-button-quiet" id="eff-add-game">＋ 游戏目录</button>
+          <button class="mc-button mc-button-quiet" id="eff-add-launcher">＋ 启动器</button>
+        </div>
+        <div class="mc-hint eff-block-hint">扫描会读取桌面快捷方式，并在常用磁盘位置寻找 .minecraft 文件夹；找不到时也可以手动添加。</div>
+        <div class="eff-list" id="eff-mc-list"></div>
+      </section>
+
+      <section class="eff-pane" id="eff-pane-search" hidden>
+        <div class="mc-hint eff-block-hint">悬浮球、搜索开关和全局快捷键已经统一挪到「设置」页，这里只留一个搜索预览。</div>
+        <div class="eff-search-test">
+          <div class="mc-section-title">搜索预览</div>
+          <input class="mc-input mc-search" id="eff-search-preview" placeholder="试试输入软件名、文件备注、pcl、hs 或 MC 指令名…" spellcheck="false" autocomplete="off">
+          <div class="eff-list compact" id="eff-search-results"></div>
+        </div>
+      </section>
+
+      <section class="eff-pane" id="eff-pane-clipboard" hidden>
+        <div class="eff-toolbar">
+          <input class="mc-input" id="eff-snippet-input" maxlength="2000" placeholder="把常用文字钉成片段…">
+          <button class="mc-button" id="eff-snippet-add">钉住片段</button>
+          <button class="mc-button mc-button-quiet" id="eff-clipboard-clear">清空未固定</button>
+        </div>
+        <div class="mc-hint eff-block-hint">普通剪贴板记录最多保留 40 条；固定片段不会被自动清理。</div>
+        <div class="eff-list compact" id="eff-clipboard-list"></div>
+      </section>
+    </div>
+
+    <dialog class="eff-dialog" id="eff-dialog">
+      <form class="eff-dialog-form" id="eff-form">
+        <div class="mc-section-title" id="eff-dialog-title">新建快捷项</div>
+        <label class="mc-field"><span>名称</span><input class="mc-input" id="eff-name" maxlength="40" required autocomplete="off"></label>
+        <label class="mc-field" id="eff-target-field"><span>目标</span><input class="mc-input" id="eff-target" maxlength="4096" required autocomplete="off" spellcheck="false"></label>
+        <label class="mc-field"><span>备注（可选）</span><input class="mc-input" id="eff-note" maxlength="200" autocomplete="off"></label>
+        <div class="mc-form-actions">
+          <span class="mc-hint" id="eff-dialog-hint">保存后就能在搜索面板搜索到。</span>
+          <div class="mc-row">
+            <button type="button" class="mc-button mc-button-quiet" id="eff-dialog-cancel">取消</button>
+            <button type="submit" class="mc-button">保存</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+  `;
+}
+
+function setSections(): void {
+  for (const button of root?.querySelectorAll<HTMLButtonElement>('[data-eff-section]') ?? []) {
+    button.classList.toggle('active', button.dataset.effSection === activeSection);
+  }
+  const map: Record<typeof activeSection, string> = {
+    items: 'eff-pane-items', minecraft: 'eff-pane-minecraft', search: 'eff-pane-search', clipboard: 'eff-pane-clipboard',
+  };
+  for (const [key, id] of Object.entries(map) as Array<[typeof activeSection, string]>) {
+    const pane = $(id);
+    if (pane) pane.hidden = key !== activeSection;
+  }
+}
+
+function refreshStats(): void {
+  const items = $('eff-stat-items');
+  const clip = $('eff-stat-clip');
+  const mc = $('eff-stat-mc');
+  if (items) items.textContent = String(state.items.length);
+  if (clip) clip.textContent = String(state.clipboard.length);
+  if (mc) mc.textContent = String(state.minecraftDirs.length);
+}
+
+function renderFilter(): void {
+  const filter = $('eff-filter');
+  if (!filter) return;
+  filter.textContent = '';
+  const counts = new Map<string, number>();
+  for (const item of state.items) counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
+  const all = document.createElement('button');
+  all.type = 'button';
+  all.className = `eff-chip${activeFilter === 'all' ? ' active' : ''}`;
+  all.textContent = `全部 ${state.items.length}`;
+  all.addEventListener('click', () => { activeFilter = 'all'; renderFilter(); renderItems(); });
+  filter.append(all);
+  for (const category of EFFICIENCY_CATEGORIES) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `eff-chip${activeFilter === category ? ' active' : ''}`;
+    button.textContent = `${EFFICIENCY_CATEGORY_LABELS[category]} ${counts.get(category) ?? 0}`;
+    button.addEventListener('click', () => { activeFilter = category; renderFilter(); renderItems(); });
+    filter.append(button);
+  }
+}
+
+function itemRow(item: EfficiencyItem): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'eff-item';
+  const icon = document.createElement('div');
+  icon.className = 'eff-item-icon';
+  icon.textContent = ICONS[item.category] ?? '▪';
+  const main = document.createElement('div');
+  main.className = 'eff-item-main';
+  const nameLine = document.createElement('div');
+  nameLine.className = 'eff-item-name';
+  nameLine.textContent = item.name;
+  const tag = document.createElement('span');
+  tag.className = 'eff-item-tag';
+  tag.textContent = EFFICIENCY_CATEGORY_LABELS[item.category];
+  nameLine.append(tag);
+  const detail = document.createElement('div');
+  detail.className = 'eff-item-target';
+  detail.textContent = item.note ? `${item.note} · ${item.target}` : item.target;
+  detail.title = item.target;
+  main.append(nameLine, detail);
+  const actions = document.createElement('div');
+  actions.className = 'eff-item-actions';
+  const run = document.createElement('button');
+  run.className = 'mc-button mc-button-quiet eff-small';
+  run.textContent = item.category === 'mc-command' ? '复制' : '打开';
+  run.addEventListener('click', () => void runItem(item));
+  const edit = document.createElement('button');
+  edit.className = 'mc-button mc-button-quiet eff-small';
+  edit.textContent = '编辑';
+  edit.addEventListener('click', () => openEditor(item));
+  const remove = document.createElement('button');
+  remove.className = 'mc-button mc-button-danger eff-small';
+  remove.textContent = '删除';
+  remove.addEventListener('click', () => void removeItem(item));
+  actions.append(run, edit, remove);
+  row.append(icon, main, actions);
+  return row;
+}
+
+function renderItems(): void {
+  const list = $('eff-items-list');
+  if (!list) return;
+  list.textContent = '';
+  const items = activeFilter === 'all' ? state.items : state.items.filter((item) => item.category === activeFilter);
+  if (!items.length) {
+    const empty = document.createElement('div');
+    empty.className = 'eff-empty';
+    empty.innerHTML = '还没有这一类快捷项。<br>点上方按钮添加；日常在搜索面板里输入名称、备注或拼音就能找到。';
+    list.append(empty);
+    return;
+  }
+  for (const item of items) list.append(itemRow(item));
+}
+
+function renderMinecraft(): void {
+  const list = $('eff-mc-list');
+  if (!list) return;
+  list.textContent = '';
+  if (!state.minecraftDirs.length) {
+    const empty = document.createElement('div');
+    empty.className = 'eff-empty';
+    empty.innerHTML = '还没有登记 Minecraft 目录。<br>用“自动扫描”找 PCL2 / HMCL 和 .minecraft，或者手动添加。';
+    list.append(empty);
+  } else {
+    for (const dir of state.minecraftDirs) {
+      const row = document.createElement('div');
+      row.className = 'eff-item';
+      const icon = document.createElement('div');
+      icon.className = 'eff-item-icon';
+      icon.textContent = dir.kind === 'launcher' ? '⚡' : '⛏';
+      const main = document.createElement('div');
+      main.className = 'eff-item-main';
+      const name = document.createElement('div');
+      name.className = 'eff-item-name';
+      name.textContent = dir.name;
+      const tag = document.createElement('span');
+      tag.className = 'eff-item-tag';
+      tag.textContent = dir.kind === 'launcher' ? '启动器' : '游戏目录';
+      name.append(tag);
+      const detail = document.createElement('div');
+      detail.className = 'eff-item-target';
+      detail.textContent = dir.path;
+      detail.title = dir.path;
+      main.append(name, detail);
+      const actions = document.createElement('div');
+      actions.className = 'eff-item-actions';
+      const open = document.createElement('button');
+      open.className = 'mc-button mc-button-quiet eff-small';
+      open.textContent = '打开';
+      open.addEventListener('click', () => {
+        void api?.efficiency.openMinecraftDirectory(dir.id)
+          .then((result) => showStatus(result.message, !result.ok))
+          .catch((error: unknown) => showStatus(error instanceof Error ? error.message : String(error), true));
+      });
+      const remove = document.createElement('button');
+      remove.className = 'mc-button mc-button-quiet eff-small';
+      remove.textContent = '移除';
+      remove.addEventListener('click', () => {
+        if (!window.confirm(`从目录列表中移除「${dir.name}」？它带出来的快捷项会一起移除，本地文件夹不会被删除。`)) return;
+        void api?.efficiency.removeMinecraftDirectory(dir.id)
+          .then((next) => { state = next; refreshStats(); renderMinecraft(); })
+          .catch(() => undefined);
+      });
+      actions.append(open, remove);
+      row.append(icon, main, actions);
+      list.append(row);
+    }
+  }
+  const gameCount = state.minecraftDirs.filter((dir) => dir.kind === 'game').length;
+  const launcherCount = state.minecraftDirs.filter((dir) => dir.kind === 'launcher').length;
+  if (gameCount || launcherCount) {
+    const summary = document.createElement('div');
+    summary.className = 'mc-hint eff-block-hint';
+    summary.textContent = `${gameCount} 个游戏目录 · ${launcherCount} 个启动器；搜索面板里输入“MC”“PCL2”“HMCL”就能直达。`;
+    list.append(summary);
+  }
+}
+
+function clipboardRows(): void {
+  const list = $('eff-clipboard-list');
+  if (!list) return;
+  list.textContent = '';
+  if (!state.clipboard.length) {
+    const empty = document.createElement('div');
+    empty.className = 'eff-empty';
+    empty.textContent = '还没有剪贴板记录。复制文字后会自动收录，也可以在上方钉住常用片段。';
+    list.append(empty);
+    return;
+  }
+  const entries = [...state.clipboard].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt.localeCompare(a.createdAt));
+  for (const entry of entries) {
+    const row = document.createElement('div');
+    row.className = 'eff-item clip-item';
+    const icon = document.createElement('div');
+    icon.className = 'eff-item-icon';
+    icon.textContent = entry.pinned ? '📌' : '▤';
+    const main = document.createElement('div');
+    main.className = 'eff-item-main';
+    const text = document.createElement('div');
+    text.className = 'eff-clip-text';
+    text.textContent = entry.text;
+    main.append(text);
+    const actions = document.createElement('div');
+    actions.className = 'eff-item-actions';
+    const copy = document.createElement('button');
+    copy.className = 'mc-button mc-button-quiet eff-small';
+    copy.textContent = '复制';
+    copy.addEventListener('click', () => {
+      void api?.efficiency.clipboardCopy(entry.id)
+        .then((result) => showStatus(result.message, !result.ok))
+        .catch(() => undefined);
+    });
+    const pin = document.createElement('button');
+    pin.className = 'mc-button mc-button-quiet eff-small';
+    pin.textContent = entry.pinned ? '取消钉' : '钉住';
+    pin.addEventListener('click', () => {
+      void api?.efficiency.clipboardPin(entry.id)
+        .then((next) => { state = next; refreshStats(); clipboardRows(); })
+        .catch(() => undefined);
+    });
+    const remove = document.createElement('button');
+    remove.className = 'mc-button mc-button-danger eff-small';
+    remove.textContent = '删';
+    remove.addEventListener('click', () => {
+      void api?.efficiency.clipboardRemove(entry.id)
+        .then((next) => { state = next; refreshStats(); clipboardRows(); })
+        .catch(() => undefined);
+    });
+    actions.append(copy, pin, remove);
+    row.append(icon, main, actions);
+    list.append(row);
+  }
+}
+
+function renderToggles(): void {
+  if (!settings) return;
+  const pairs: Array<[string, boolean]> = [
+    ['eff-toggle-orb', settings.orbEnabled],
+    ['eff-toggle-fullscreen', settings.dockAutoHideFullscreen],
+  ];
+  for (const [id, value] of pairs) {
+    const button = $(id);
+    if (!button) continue;
+    button.classList.toggle('active', value);
+    button.textContent = value ? '开' : '关';
+  }
+}
+
+
+function renderOrbs(): void {
+  const list = $('eff-orb-list');
+  if (!list || !settings) return;
+  list.textContent = '';
+  const functions = settings.orbFunctions;
+  functions.forEach((action, index) => {
+    const row = document.createElement('div');
+    row.className = 'eff-orb-row';
+    const badge = document.createElement('span');
+    badge.className = 'eff-orb-index';
+    const badgeIcon = document.createElement('img');
+    badgeIcon.className = 'eff-orb-icon';
+    badgeIcon.src = ORB_IMAGES[action];
+    badgeIcon.alt = '';
+    badge.appendChild(badgeIcon);
+    const select = document.createElement('select');
+    select.className = 'mc-input eff-orb-select';
+    for (const option of EFFICIENCY_ACTIONS) {
+      const item = document.createElement('option');
+      item.value = option;
+      item.textContent = EFFICIENCY_ACTION_LABELS[option];
+      if (option === action) item.selected = true;
+      if (functions.includes(option) && option !== action) item.disabled = true;
+      select.append(item);
+    }
+    select.addEventListener('change', () => {
+      const next = [...functions];
+      next[index] = select.value as EfficiencyAction;
+      void saveOrbFunctions(next);
+    });
+    const up = document.createElement('button');
+    up.type = 'button';
+    up.className = 'mc-button mc-button-quiet eff-small';
+    up.textContent = '↑';
+    up.title = '向前挪一个位置';
+    up.disabled = index === 0;
+    up.addEventListener('click', () => {
+      const next = [...functions];
+      [next[index - 1], next[index]] = [next[index] as EfficiencyAction, next[index - 1] as EfficiencyAction];
+      void saveOrbFunctions(next);
+    });
+    const down = document.createElement('button');
+    down.type = 'button';
+    down.className = 'mc-button mc-button-quiet eff-small';
+    down.textContent = '↓';
+    down.title = '向后挪一个位置';
+    down.disabled = index === functions.length - 1;
+    down.addEventListener('click', () => {
+      const next = [...functions];
+      [next[index], next[index + 1]] = [next[index + 1] as EfficiencyAction, next[index] as EfficiencyAction];
+      void saveOrbFunctions(next);
+    });
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'mc-button mc-button-danger eff-small';
+    remove.textContent = '移除';
+    remove.disabled = functions.length <= 1;
+    remove.addEventListener('click', () => {
+      if (functions.length <= 1) { showStatus('至少保留一个悬浮球', true); return; }
+      void saveOrbFunctions(functions.filter((_, itemIndex) => itemIndex !== index));
+    });
+    const label = document.createElement('span');
+    label.className = 'eff-orb-order';
+    label.textContent = `第 ${index + 1} 个`;
+    row.append(label, badge, select, up, down, remove);
+    list.append(row);
+  });
+  const composite = $('eff-orb-hint');
+  if (composite) composite.textContent = `已用 ${functions.length} / 8 个位置 · 按顺序沿弧线环绕`;
+  const add = $<HTMLButtonElement>('eff-orb-add');
+  if (add) add.disabled = functions.length >= 8;
+}
+
+async function saveOrbFunctions(next: EfficiencyAction[]): Promise<void> {
+  try {
+    assertOrbFunctions(next);
+    settings = await api!.settings.update({ orbFunctions: next });
+    renderOrbs();
+    showStatus('悬浮球配置已保存，悬停史蒂夫即可看到');
+  } catch (error) {
+    showStatus(error instanceof Error ? error.message : String(error), true);
+    renderOrbs();
+  }
+}
+
+function bindHotkeyInput(input: HTMLInputElement, action: EfficiencyAction): void {
+  input.addEventListener('keydown', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === 'Escape' || event.key === 'Backspace' || event.key === 'Delete') {
+      input.value = '';
+      pendingHotkeys[action] = '';
+      return;
+    }
+    if (['Control', 'Alt', 'Shift', 'Meta', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'ShiftLeft', 'ShiftRight', 'MetaLeft', 'MetaRight'].includes(event.key)) return;
+    const parts: string[] = [];
+    if (event.ctrlKey) parts.push('Control');
+    if (event.altKey) parts.push('Alt');
+    if (event.shiftKey) parts.push('Shift');
+    if (event.metaKey) parts.push('Super');
+    if (!parts.length && !/^F\d{1,2}$/.test(event.key)) {
+      showStatus('快捷键至少需要 Ctrl / Alt / Shift / Win 中的一个修饰键', true);
+      return;
+    }
+    const key = event.key.length === 1 ? event.key.toUpperCase() : ({
+      ' ': 'Space', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
+      Escape: 'Esc', PageUp: 'PageUp', PageDown: 'PageDown', Home: 'Home', End: 'End',
+    }[event.key] ?? event.key);
+    parts.push(key);
+    const accelerator = parts.join('+');
+    input.value = accelerator;
+    pendingHotkeys[action] = accelerator;
+    const hint = $('eff-hotkey-hint');
+    if (hint) hint.textContent = '改完记得点“保存快捷键”';
+  });
+}
+
+function renderHotkeys(): void {
+  const list = $('eff-hotkey-list');
+  if (!list) return;
+  list.textContent = '';
+  for (const action of EFFICIENCY_ACTIONS) {
+    const row = document.createElement('div');
+    row.className = 'eff-hotkey-row';
+    const label = document.createElement('span');
+    label.className = 'eff-hotkey-label';
+    label.textContent = EFFICIENCY_ACTION_LABELS[action];
+    const input = document.createElement('input');
+    input.className = 'mc-input';
+    input.readOnly = true;
+    input.placeholder = '未绑定 · 点这里按组合键';
+    input.value = pendingHotkeys[action] ?? '';
+    input.dataset.hotkeyAction = action;
+    bindHotkeyInput(input, action);
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'mc-button mc-button-quiet eff-small';
+    clear.textContent = '清除';
+    clear.addEventListener('click', () => {
+      input.value = '';
+      pendingHotkeys[action] = '';
+    });
+    row.append(label, input, clear);
+    list.append(row);
+  }
+}
+
+async function saveHotkeys(): Promise<void> {
+  try {
+    assertEfficiencyHotkeys(pendingHotkeys);
+    settings = await api!.settings.update({ hotkeys: pendingHotkeys });
+    pendingHotkeys = settings.hotkeys;
+    renderHotkeys();
+    const hint = $('eff-hotkey-hint');
+    if (hint) hint.textContent = '快捷键已保存；被其他软件占用的组合键不会生效';
+    showStatus('快捷键已保存', false, true);
+  } catch (error) {
+    showStatus(error instanceof Error ? error.message : String(error), true, true);
+  }
+}
+
+function renderAll(): void {
+  refreshStats();
+  renderFilter();
+  renderItems();
+  renderMinecraft();
+  clipboardRows();
+  renderToggles();
+  renderOrbs();
+  renderHotkeys();
+}
+
+async function reload(): Promise<void> {
+  if (!api) return;
+  try {
+    const [nextState, nextSettings] = await Promise.all([
+      api.efficiency.getState(),
+      api.settings.get(),
+    ]);
+    state = nextState;
+    settings = nextSettings;
+    pendingHotkeys = nextSettings.hotkeys ?? {};
+    renderAll();
+  } catch (error) {
+    showStatus(error instanceof Error ? error.message : String(error), true);
+  }
+}
+
+async function runItem(item: EfficiencyItem): Promise<void> {
+  const result = await api?.efficiency.runItem(item.id).catch((error: unknown) => ({
+    ok: false, message: error instanceof Error ? error.message : String(error),
+  }));
+  if (result) showStatus(result.message, !result.ok);
+}
+
+async function removeItem(item: EfficiencyItem): Promise<void> {
+  const linked = item.category === 'mc-dir' || item.category === 'launch';
+  if (!window.confirm(linked
+    ? `删除快捷项「${item.name}」？对应的 MC 目录记录会一起移除，本地文件夹不会被删除。`
+    : `删除快捷项「${item.name}」？只删这条记录，本地文件不会被删除。`)) return;
+  try {
+    state = await api!.efficiency.removeItem(item.id);
+    renderAll();
+    showStatus('已删除（本地文件保留）');
+  } catch (error) {
+    showStatus(error instanceof Error ? error.message : String(error), true);
+  }
+}
+
+function targetHintFor(category: EfficiencyCategory): { placeholder: string; hint: string } {
+  if (category === 'mc-command') {
+    return { placeholder: '例如 /give @s diamond 64', hint: '点击后会直接复制指令到剪贴板，不会自动发送到游戏。' };
+  }
+  if (category === 'web') {
+    return { placeholder: 'https://example.com', hint: '只支持 http/https 网页。' };
+  }
+  return { placeholder: 'C:\\路径\\程序.exe 或文件夹路径', hint: '可以修改名称、路径和备注；文件或文件夹不存在时，搜索结果会提示目标已失效。' };
+}
+
+function openEditor(item?: EfficiencyItem): void {
+  const dialog = $<HTMLDialogElement>('eff-dialog');
+  if (!dialog) return;
+  editingId = item?.id;
+  dialogCategory = item?.category ?? 'web';
+  const title = $('eff-dialog-title');
+  const name = $<HTMLInputElement>('eff-name');
+  const target = $<HTMLInputElement>('eff-target');
+  const note = $<HTMLInputElement>('eff-note');
+  const hint = $('eff-dialog-hint');
+  if (!title || !name || !target || !note || !hint) return;
+  if (item) {
+    title.textContent = `编辑 · ${item.name}`;
+    name.value = item.name;
+    target.value = item.target;
+    note.value = item.note ?? '';
+    const text = targetHintFor(item.category);
+    target.placeholder = text.placeholder;
+    hint.textContent = text.hint;
+  } else {
+    title.textContent = dialogCategory === 'mc-command' ? '新建 MC 指令' : '新建快捷网页';
+    name.value = '';
+    target.value = '';
+    note.value = '';
+    const text = targetHintFor(dialogCategory);
+    target.placeholder = text.placeholder;
+    hint.textContent = text.hint;
+  }
+  dialog.showModal();
+}
+
+function openAdd(category: 'web' | 'mc-command'): void {
+  const dialog = $<HTMLDialogElement>('eff-dialog');
+  if (!dialog) return;
+  editingId = undefined;
+  dialogCategory = category;
+  const title = $('eff-dialog-title');
+  const name = $<HTMLInputElement>('eff-name');
+  const target = $<HTMLInputElement>('eff-target');
+  const note = $<HTMLInputElement>('eff-note');
+  const hint = $('eff-dialog-hint');
+  if (!title || !name || !target || !note || !hint) return;
+  title.textContent = category === 'mc-command' ? '新建 MC 指令' : '新建快捷网页';
+  name.value = '';
+  target.value = '';
+  note.value = '';
+  target.placeholder = category === 'mc-command' ? '例如 /give @s diamond 64' : 'https://example.com';
+  hint.textContent = category === 'mc-command' ? '点击后会直接复制指令到剪贴板，不会自动发送到游戏。' : '只支持 http/https 网页。';
+  dialog.showModal();
+}
+
+async function saveDialog(): Promise<void> {
+  const name = $<HTMLInputElement>('eff-name')?.value.trim() ?? '';
+  const target = $<HTMLInputElement>('eff-target')?.value.trim() ?? '';
+  const note = $<HTMLInputElement>('eff-note')?.value.trim() ?? '';
+  if (!name || !target) { showStatus('名称和目标不能为空', true); return; }
+  const category: EfficiencyCategory = editingId
+    ? (state.items.find((item) => item.id === editingId)?.category ?? dialogCategory)
+    : dialogCategory;
+  try {
+    const input = { name, target, note: note || undefined, category };
+    if (editingId) await api!.efficiency.updateItem(editingId, input);
+    else await api!.efficiency.addItem(input);
+  } catch (error) {
+    showStatus(error instanceof Error ? error.message : String(error), true);
+    return;
+  }
+  $<HTMLDialogElement>('eff-dialog')?.close();
+  await reload();
+  showStatus(editingId ? '已保存' : '已添加，搜索面板马上就能搜到');
+}
+
+async function savePatch(patch: Partial<Settings>): Promise<void> {
+  try {
+    settings = await api!.settings.update(patch);
+    renderToggles();
+    showStatus('设置已保存');
+  } catch (error) {
+    showStatus(error instanceof Error ? error.message : String(error), true);
+  }
+}
+
+async function scanMinecraft(): Promise<void> {
+  const button = $<HTMLButtonElement>('eff-scan-mc');
+  if (button) button.disabled = true;
+  showStatus('正在扫描桌面快捷方式和磁盘…');
+  try {
+    const result = await api!.efficiency.scanMinecraft();
+    state = await api!.efficiency.getState();
+    renderAll();
+    showStatus(result.message, !result.ok);
+  } catch (error) {
+    showStatus(error instanceof Error ? error.message : String(error), true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function addMinecraft(kind: 'game' | 'launcher'): Promise<void> {
+  try {
+    const result = await api!.efficiency.addMinecraftDirectory(kind);
+    if (!result.ok) { showStatus(result.message); return; }
+    state = await api!.efficiency.getState();
+    renderAll();
+    showStatus(result.message);
+  } catch (error) {
+    showStatus(error instanceof Error ? error.message : String(error), true);
+  }
+}
+
+async function pick(kind: 'app' | 'file' | 'folder' | 'html'): Promise<void> {
+  try {
+    const result = await api!.efficiency.pick(kind);
+    if (!result.ok) { showStatus(result.message); return; }
+    state = await api!.efficiency.getState();
+    renderAll();
+    showStatus(result.message);
+  } catch (error) {
+    showStatus(error instanceof Error ? error.message : String(error), true);
+  }
+}
+
+async function previewSearch(query: string): Promise<void> {
+  const list = $('eff-search-results');
+  if (!list) return;
+  const seq = ++searchSequence;
+  if (!query.trim()) {
+    list.textContent = '';
+    const hint = document.createElement('div');
+    hint.className = 'eff-empty compact';
+    hint.textContent = '输入关键词后在这里预览搜索结果。中文、全拼默认可用。';
+    list.append(hint);
+    return;
+  }
+  const results = await api!.efficiency.search(query).catch(() => []);
+  if (seq !== searchSequence) return;
+  list.textContent = '';
+  if (!results.length) {
+    const empty = document.createElement('div');
+    empty.className = 'eff-empty compact';
+    empty.textContent = '没有匹配结果。';
+    list.append(empty);
+    return;
+  }
+  for (const result of results) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'eff-search-row';
+    const icon = document.createElement('span');
+    icon.className = 'eff-item-icon';
+    icon.textContent = ICONS[result.category] ?? '✦';
+    const main = document.createElement('span');
+    main.className = 'eff-item-main';
+    const name = document.createElement('span');
+    name.className = 'eff-item-name';
+    name.textContent = result.name;
+    const tag = document.createElement('span');
+    tag.className = 'eff-item-tag';
+    tag.textContent = categoryLabel(result.category);
+    name.append(tag);
+    const detail = document.createElement('span');
+    detail.className = 'eff-item-target';
+    detail.textContent = result.detail;
+    main.append(name, detail);
+    row.append(icon, main);
+    row.addEventListener('click', () => void executeSearchResult(result));
+    list.append(row);
+  }
+}
+
+async function executeSearchResult(result: EfficiencySearchResult): Promise<void> {
+  if (!api) return;
+  if (result.builtin) {
+    if (result.builtin === 'boost') {
+      const boost = await api.efficiency.boostSafe().catch((error: unknown) => ({
+        ok: false, message: error instanceof Error ? error.message : String(error),
+      }));
+      if ('mode' in boost) showStatus(boost.message);
+      else showStatus(boost.message, true);
+      return;
+    }
+    if (result.builtin === 'dashboard') { showStatus('已经在小屋里'); return; }
+    if (result.builtin === 'clipboard') { activeSection = 'clipboard'; setSections(); return; }
+    if (result.builtin === 'capture' || result.builtin === 'ocr' || result.builtin === 'color') {
+      const started = await api.efficiency.captureStart(result.builtin === 'color' ? 'color' : 'screenshot').catch((error: unknown) => ({
+        ok: false, message: error instanceof Error ? error.message : String(error),
+      }));
+      showStatus(started.message, !started.ok);
+      return;
+    }
+  }
+  if (!result.itemId) return;
+  const run = await api.efficiency.runItem(result.itemId).catch((error: unknown) => ({
+    ok: false, message: error instanceof Error ? error.message : String(error),
+  }));
+  showStatus(run.message, !run.ok);
+}
+
+function bind(): void {
+  if (!root) return;
+  for (const input of root.querySelectorAll<HTMLInputElement>('input')) input.spellcheck = false;
+  root.addEventListener('click', (event) => {
+    const section = (event.target as HTMLElement).closest<HTMLElement>('[data-eff-section]');
+    if (section?.dataset.effSection) {
+      activeSection = section.dataset.effSection as typeof activeSection;
+      setSections();
+      return;
+    }
+    const pickKind = (event.target as HTMLElement).closest<HTMLElement>('[data-eff-pick]')?.dataset.effPick;
+    if (pickKind) { void pick(pickKind as 'app' | 'file' | 'folder' | 'html'); return; }
+    const open = (event.target as HTMLElement).closest<HTMLElement>('[data-eff-open]')?.dataset.effOpen;
+    if (open === 'web' || open === 'mc-command') { openAdd(open); return; }
+  });
+  $('eff-open-dock')?.addEventListener('click', () => {
+    void (async () => {
+      try {
+        if (!settings?.dockEnabled) settings = await api!.settings.update({ dockEnabled: true });
+        await api!.efficiency.setDockVisible(true);
+        showStatus('搜索面板已打开');
+      } catch (error) {
+        showStatus(error instanceof Error ? error.message : String(error), true);
+      }
+    })();
+  });
+  $('eff-toggle-orb')?.addEventListener('click', () => void savePatch({ orbEnabled: !settings?.orbEnabled }));
+  $('eff-toggle-fullscreen')?.addEventListener('click', () => void savePatch({ dockAutoHideFullscreen: !settings?.dockAutoHideFullscreen }));
+  $('eff-orb-add')?.addEventListener('click', () => {
+    if (!settings) return;
+    if (settings.orbFunctions.length >= 8) { showStatus('最多 8 个悬浮球', true); return; }
+    const unused = EFFICIENCY_ACTIONS.find((action) => !settings!.orbFunctions.includes(action));
+    if (!unused) { showStatus('8 个功能已经全部放上去了', true); return; }
+    void saveOrbFunctions([...settings.orbFunctions, unused]);
+  });
+  $('eff-save-hotkeys')?.addEventListener('click', () => void saveHotkeys());
+  $('eff-clear-hotkeys')?.addEventListener('click', () => {
+    pendingHotkeys = {};
+    renderHotkeys();
+    const hint = $('eff-hotkey-hint');
+    if (hint) hint.textContent = '已全部清空，点保存后生效';
+  });
+  $('eff-scan-mc')?.addEventListener('click', () => void scanMinecraft());
+  $('eff-add-game')?.addEventListener('click', () => void addMinecraft('game'));
+  $('eff-add-launcher')?.addEventListener('click', () => void addMinecraft('launcher'));
+  $('eff-snippet-add')?.addEventListener('click', () => {
+    const input = $<HTMLInputElement>('eff-snippet-input');
+    if (!input?.value.trim()) return;
+    void api?.efficiency.clipboardSnippet(input.value.trim()).then((next) => {
+      state = next;
+      input.value = '';
+      refreshStats();
+      clipboardRows();
+      showStatus('片段已钉住');
+    }).catch((error: unknown) => showStatus(error instanceof Error ? error.message : String(error), true));
+  });
+  $('eff-snippet-input')?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); $('eff-snippet-add')?.click(); }
+  });
+  $('eff-clipboard-clear')?.addEventListener('click', () => {
+    void api?.efficiency.clipboardClear().then((next) => {
+      state = next;
+      refreshStats();
+      clipboardRows();
+      showStatus('已清空未固定记录');
+    }).catch(() => undefined);
+  });
+  const preview = $<HTMLInputElement>('eff-search-preview');
+  preview?.addEventListener('input', () => void previewSearch(preview.value));
+  const dialog = $<HTMLDialogElement>('eff-dialog');
+  $('eff-dialog-cancel')?.addEventListener('click', () => dialog?.close());
+  $('eff-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    void saveDialog();
+  });
+  dialog?.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  const list = $('eff-search-results');
+  if (list) {
+    const hint = document.createElement('div');
+    hint.className = 'eff-empty compact';
+    hint.textContent = '输入关键词后在这里预览搜索结果。中文、全拼默认可用。';
+    list.append(hint);
+  }
+}
+
+export async function mountEfficiencyPage(): Promise<void> {
+  if (mounted) return;
+  root = document.getElementById('efficiency-root') ?? undefined;
+  if (!root) return;
+  mounted = true;
+  root.innerHTML = template();
+  bind();
+  setSections();
+  await reload();
+  api?.events.onEfficiencyChanged((next) => {
+    state = next;
+    refreshStats();
+    renderItems();
+    renderMinecraft();
+    clipboardRows();
+    if (activeSection === 'search') void previewSearch($<HTMLInputElement>('eff-search-preview')?.value ?? '');
+  });
+  api?.events.onEfficiencyToast((message) => showStatus(message));
+}
+
+export async function refreshEfficiencyPage(): Promise<void> {
+  if (!mounted) await mountEfficiencyPage();
+  else await reload();
+}

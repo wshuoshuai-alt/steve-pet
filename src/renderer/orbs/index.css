@@ -1,0 +1,146 @@
+:root {
+  --mc-border: #0b0805;
+  --mc-rust: #3a2a1d;
+  --mc-wood: #5a4431;
+  --mc-text: #f3e6cc;
+  --mc-muted: #c8b494;
+  --mc-gold: #d8b36e;
+  --mc-green: #8fbd68;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent; }
+body {
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
+  color: var(--mc-text);
+  user-select: none;
+}
+
+#orb-layer { position: fixed; inset: 0; pointer-events: none; }
+
+.orb {
+  position: absolute;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid var(--mc-border);
+  background: var(--mc-rust);
+  box-shadow:
+    inset 0 0 0 2px #8c6c47,
+    inset 0 0 0 5px #3f2f21,
+    0 4px 0 #120e0a,
+    0 7px 16px rgba(0, 0, 0, .45);
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  cursor: pointer;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(1);
+  will-change: transform, opacity;
+  transition: transform .16s steps(3, end), box-shadow .12s steps(2, end), border-color .12s steps(2, end);
+  image-rendering: pixelated;
+}
+.orb.shown { opacity: 1; }
+.orb:hover, .orb.hovered {
+  border-color: #1a120b;
+  box-shadow:
+    inset 0 0 0 2px var(--mc-gold),
+    inset 0 0 0 5px #4a3726,
+    0 4px 0 #120e0a,
+    0 0 0 2px rgba(216, 179, 110, .25),
+    0 8px 18px rgba(0, 0, 0, .5);
+  transform: translate(-50%, -50%) scale(1.08);
+}
+.orb:active { transform: translate(-50%, -50%) scale(.98); box-shadow: inset 0 0 0 2px var(--mc-gold), inset 0 0 0 5px #3a2a1d, 0 2px 0 #120e0a; }
+.orb:focus-visible { outline: 2px solid #f2d492; outline-offset: 2px; }
+.orb img {
+  width: 62%;
+  height: 62%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+  filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, .7));
+}
+.orb.pulse { animation: orb-pulse .28s steps(2, end) 2; }
+@keyframes orb-pulse {
+  0% { box-shadow: inset 0 0 0 2px #8c6c47, inset 0 0 0 5px #3f2f21, 0 4px 0 #120e0a, 0 0 0 0 rgba(216, 179, 110, .4); }
+  100% { box-shadow: inset 0 0 0 2px var(--mc-gold), inset 0 0 0 5px #4a3726, 0 4px 0 #120e0a, 0 0 0 6px rgba(216, 179, 110, 0); }
+}
+
+.orb-tooltip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 9px);
+  min-width: 132px;
+  max-width: 218px;
+  padding: 7px 9px;
+  background: rgba(28, 21, 14, .97);
+  border: 2px solid var(--mc-border);
+  box-shadow: inset 0 0 0 1px #6f5438, 0 5px 14px rgba(0, 0, 0, .5);
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .1s steps(2, end);
+  text-align: left;
+}
+.orb:hover .orb-tooltip, .orb.hovered .orb-tooltip { opacity: 1; }
+.orb-tooltip.down { bottom: auto; top: calc(100% + 9px); }
+.orb-tooltip b {
+  display: block;
+  color: #f5dca9;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .4px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.orb-tooltip span {
+  display: block;
+  margin-top: 2px;
+  color: var(--mc-muted);
+  font-size: 10px;
+  line-height: 14px;
+  white-space: normal;
+}
+.orb-tooltip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: rgba(28, 21, 14, .97);
+  border-right: 2px solid var(--mc-border);
+  border-bottom: 2px solid var(--mc-border);
+  transform: rotate(45deg);
+}
+.orb-tooltip.down::after {
+  bottom: auto;
+  top: -6px;
+  border: 0;
+  border-left: 2px solid var(--mc-border);
+  border-top: 2px solid var(--mc-border);
+}
+
+.orb-toast {
+  position: fixed;
+  max-width: 380px;
+  padding: 9px 12px;
+  background: rgba(27, 37, 23, .97);
+  border: 2px solid var(--mc-border);
+  box-shadow: inset 0 0 0 1px #587446, 0 6px 18px rgba(0, 0, 0, .5);
+  color: #dcebc9;
+  font-size: 11px;
+  line-height: 1.55;
+  pointer-events: none;
+  z-index: 20;
+  animation: toast-in .16s steps(2, end);
+}
+.orb-toast.error { background: rgba(55, 29, 22, .97); box-shadow: inset 0 0 0 1px #88503e, 0 6px 18px rgba(0, 0, 0, .5); color: #f0c7b8; }
+@keyframes toast-in { from { opacity: .3; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .orb, .orb:hover, .orb.hovered, .orb:active { transition: none; transform: translate(-50%, -50%); }
+  .orb { opacity: 1; }
+}

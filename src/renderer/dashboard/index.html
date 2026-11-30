@@ -6,9 +6,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>桌宠小屋</title>
 </head>
-<body>
+<body class="serenity-ui">
   <div id="dashboard">
     <div class="mc-window">
+      <div class="bloom-scene" aria-hidden="true">
+        <span class="bloom-petal p1"></span>
+        <span class="bloom-petal p2"></span>
+        <span class="bloom-petal leaf p3"></span>
+        <span class="bloom-sprig left"></span>
+        <span class="bloom-sprig right"></span>
+        <span class="bloom-waterline"></span>
+      </div>
       <div class="mc-titlebar" id="drag-bar">
         <div class="mc-title-wrap">
           <span class="mc-title" id="window-title">史蒂夫的小屋</span>
@@ -21,11 +29,13 @@
         <button class="mc-tab active" data-tab="status">状态</button>
         <button class="mc-tab" data-tab="companion">陪伴</button>
         <button class="mc-tab" data-tab="inventory">背包</button>
+        <button class="mc-tab" data-tab="efficiency">效率</button>
         <button class="mc-tab" data-tab="settings">设置</button>
       </nav>
 
       <div class="mc-body">
         <section class="mc-tab-page" id="tab-status">
+          <div class="tab-scene" aria-hidden="true"></div>
           <div class="mc-profile">
             <canvas class="mc-avatar" id="avatar" width="64" height="64"></canvas>
             <div class="mc-profile-text">
@@ -65,19 +75,19 @@
 
           <div class="mc-slot-grid">
             <div class="mc-slot">
-              <span class="mc-slot-label">❤ 好感度</span>
+              <span class="mc-slot-label"><span class="mc-ico ico-heart"></span>好感度</span>
               <span class="mc-slot-value" id="affection">0</span>
             </div>
             <div class="mc-slot">
-              <span class="mc-slot-label">☺ 心情</span>
+              <span class="mc-slot-label"><span class="mc-ico ico-apple"></span>心情</span>
               <span class="mc-slot-value" id="mood">80</span>
             </div>
             <div class="mc-slot">
-              <span class="mc-slot-label">⛏ 今日互动</span>
+              <span class="mc-slot-label"><span class="mc-ico ico-pickaxe"></span>今日互动</span>
               <span class="mc-slot-value" id="today-interactions">0</span>
             </div>
             <div class="mc-slot">
-              <span class="mc-slot-label">⌛ 陪伴时长</span>
+              <span class="mc-slot-label"><span class="mc-ico ico-lantern"></span>陪伴时长</span>
               <span class="mc-slot-value" id="companion-minutes">0<small>分钟</small></span>
             </div>
           </div>
@@ -105,18 +115,83 @@
         </section>
 
         <section class="mc-tab-page" id="tab-companion" hidden>
+          <div class="tab-scene" aria-hidden="true"></div>
           <div class="mc-page-head">
             <div>
               <div class="mc-section-title">陪伴</div>
-              <div class="mc-hint">专注、任务、成就共用同一套记录；右侧的“⏰ 自定义提醒”仍然保留。</div>
+              <div class="mc-hint">纪念日、倒计时、闹钟和成就都在这里；日常琐事可以右击史蒂夫新建提醒。</div>
             </div>
-            <div class="mc-hand" id="companion-summary">今天还没有专注记录</div>
+            <div class="mc-hand" id="companion-summary">XP 0</div>
           </div>
 
           <div class="companion-grid">
+            <div class="mc-section companion-card countdown-card" data-companion-card="countdown">
+              <div class="companion-card-head">
+                <div class="mc-section-title"><span class="mc-ico ico-shelf"></span>倒计时</div>
+                <div class="countdown-head-meta">
+                  <span class="mc-hint" id="countdown-state-label">未开始</span>
+                  <span class="countdown-picked" id="countdown-picked">预选 5 分钟</span>
+                </div>
+              </div>
+              <div class="countdown-clock" id="countdown-clock">05:00</div>
+              <div class="focus-sub" id="countdown-sub">选好时长后点开始；到点会响铃并弹出提醒卡。</div>
+              <div class="mc-progress"><div class="mc-progress-fill" id="countdown-progress" style="width:0%"></div></div>
+              <div class="countdown-picker">
+                <div class="countdown-unit-row">
+                  <span class="countdown-unit-label">单位</span>
+                  <div class="countdown-unit-switch" id="countdown-units" role="group" aria-label="倒计时单位">
+                    <button type="button" data-countdown-unit="seconds">秒</button>
+                    <button type="button" data-countdown-unit="minutes" class="active">分</button>
+                    <button type="button" data-countdown-unit="hours">小时</button>
+                  </div>
+                </div>
+                <div class="mc-row mc-row-wrap focus-presets" id="countdown-presets" aria-label="倒计时预设"></div>
+                <div class="countdown-custom-row">
+                  <span class="countdown-unit-label">自定义</span>
+                  <input class="mc-input" id="countdown-custom" type="number" min="1" max="1440" step="1" placeholder="输入数字" aria-label="自定义倒计时分钟数">
+                  <span class="countdown-custom-unit" id="countdown-custom-unit">分钟</span>
+                </div>
+              </div>
+              <div class="mc-row mc-row-wrap focus-actions">
+                <button class="mc-button" id="countdown-start">开始倒计时</button>
+                <button class="mc-button mc-button-quiet" id="countdown-pause" hidden>暂停</button>
+                <button class="mc-button mc-button-quiet" id="countdown-resume" hidden>继续</button>
+                <button class="mc-button mc-button-danger" id="countdown-reset" hidden>重置</button>
+              </div>
+              <label class="mc-field sound-field">
+                <span>铃声</span>
+                <div class="mc-row sound-picker-row">
+                  <select class="mc-input" id="countdown-sound" aria-label="倒计时铃声"></select>
+                  <button class="mc-button mc-button-quiet" type="button" id="countdown-sound-add" aria-label="添加自定义铃声">＋ 自定义</button>
+                </div>
+              </label>
+            </div>
+
+            <div class="mc-section companion-card alarm-card" data-companion-card="alarm">
+              <div class="companion-card-head">
+                <div class="mc-section-title">⏰ 闹钟</div>
+                <button class="mc-button mc-button-quiet" id="new-alarm">＋ 新建闹钟</button>
+              </div>
+              <div class="mc-hint">支持仅一次、每天、工作日、每周和每年；每年可以选择农历（阴历）日期。</div>
+              <div class="alarm-list" id="alarm-list"></div>
+            </div>
+
+          <div class="mc-section companion-card anniversary-showcase" data-companion-card="anniversary">
+            <div class="companion-card-head">
+              <div class="mc-section-title"><span class="mc-ico ico-book"></span>纪念日橱窗</div>
+              <div class="mc-row">
+                <span class="mc-hint" id="anniversary-count">0 个纪念日</span>
+                <button class="mc-button" id="new-anniversary">＋ 新建纪念日</button>
+              </div>
+            </div>
+            <div class="mc-hint">把重要的日子摆进橱窗：自定义名称、日期和「每 N 年 / 季 / 月 / 周 / 日」的提醒周期，还可以放一张纪念照。</div>
+            <div class="anniversary-window" id="anniversary-list"></div>
+          </div>
+
+          <div hidden id="legacy-companion-cards">
             <div class="mc-section companion-card focus-card">
               <div class="companion-card-head">
-                <div class="mc-section-title">⏱️ 专注陪跑</div>
+                <div class="mc-section-title"><span class="mc-ico ico-shelf"></span>专注陪跑</div>
                 <span class="mc-hint" id="focus-mode-label">25 分钟一轮</span>
               </div>
               <div class="focus-clock" id="focus-clock">25:00</div>
@@ -126,6 +201,7 @@
                 <button class="mc-button" data-focus-minutes="25">25 分钟</button>
                 <button class="mc-button" data-focus-minutes="45">45 分钟</button>
                 <button class="mc-button" data-focus-minutes="60">60 分钟</button>
+                <input class="mc-input focus-custom" id="focus-custom" type="number" min="5" max="120" step="5" placeholder="自定 5–120" aria-label="自定义专注分钟数">
               </div>
               <div class="mc-row mc-row-wrap focus-actions" id="focus-actions">
                 <button class="mc-button" id="focus-start">开始专注</button>
@@ -137,49 +213,6 @@
                 <span>连续 <b id="focus-streak">0</b> 天</span>
               </div>
             </div>
-
-            <div class="mc-section companion-card task-card">
-              <div class="companion-card-head">
-                <div class="mc-section-title">📋 Minecraft 任务板</div>
-                <span class="mc-hint" id="task-progress-label">0 / 0</span>
-              </div>
-              <form class="task-form" id="task-form">
-                <input class="mc-input" id="task-input" maxlength="48" placeholder="例如：搭一个下界传送门" autocomplete="off">
-                <select class="mc-input task-category" id="task-category">
-                  <option value="生存">生存</option>
-                  <option value="建造">建造</option>
-                  <option value="探索">探索</option>
-                  <option value="生活">生活</option>
-                </select>
-                <button class="mc-button" type="submit">添加</button>
-              </form>
-              <div class="task-meta-row">
-                <input class="mc-input" id="task-due" type="datetime-local" title="截止时间（可选）">
-                <select class="mc-input task-priority" id="task-priority" title="优先级">
-                  <option value="normal">普通</option>
-                  <option value="high">高</option>
-                  <option value="low">低</option>
-                </select>
-                <input class="mc-input" id="task-note" maxlength="40" placeholder="备注（可选）" autocomplete="off">
-              </div>
-              <div class="task-tabs" id="task-tabs">
-                <button type="button" class="task-tab active" data-filter="all">全部</button>
-                <button type="button" class="task-tab" data-filter="today">今日</button>
-                <button type="button" class="task-tab" data-filter="done">已完成</button>
-              </div>
-              <div class="mc-progress"><div class="mc-progress-fill" id="task-progress" style="width:0%"></div></div>
-              <div class="task-list" id="task-list"></div>
-              <div class="task-suggestions" id="task-suggestions"></div>
-            </div>
-
-            <div class="mc-section companion-card achievement-card">
-              <div class="companion-card-head">
-                <div class="mc-section-title">🏆 轻量成就</div>
-                <span class="mc-hint" id="achievement-count">0 / 9</span>
-              </div>
-              <div class="achievement-grid" id="achievement-grid"></div>
-            </div>
-
             <div class="mc-section companion-card reminder-card">
               <div class="companion-card-head">
                 <div class="mc-section-title">⏰ 自定义提醒</div>
@@ -189,6 +222,178 @@
               <div class="reminder-list" id="reminder-list"></div>
             </div>
           </div>
+
+          <div class="mc-section companion-card achievement-card" data-companion-card="achievement">
+            <div class="companion-card-head">
+              <div class="mc-section-title">🏆 轻量成就</div>
+              <span class="mc-hint" id="achievement-count">0 / 8</span>
+            </div>
+            <div class="achievement-grid" id="achievement-grid"></div>
+          </div>
+          </div>
+
+          <dialog class="anniversary-dialog mc-modal" id="anniversary-dialog">
+            <form method="dialog" class="anniversary-form" id="anniversary-form">
+              <div class="mc-section-title" id="anniversary-dialog-title">新建纪念日</div>
+              <input type="hidden" id="anniversary-id">
+              <label class="mc-field">
+                <span>名称</span>
+                <input class="mc-input" id="anniversary-title" maxlength="32" placeholder="例如：相识纪念日" autocomplete="off" required>
+              </label>
+              <div class="mc-field">
+                <span>日期类型</span>
+                <div class="mc-row anniversary-calendar-row">
+                  <label class="anniversary-calendar-option"><input type="radio" name="anniversary-calendar" value="solar" checked> 公历</label>
+                  <label class="anniversary-calendar-option"><input type="radio" name="anniversary-calendar" value="lunar"> 农历（阴历）</label>
+                </div>
+              </div>
+              <label class="mc-field" id="anniversary-solar-field">
+                <span>纪念日日期</span>
+                <input class="mc-input" id="anniversary-date" type="date" required>
+              </label>
+              <div class="mc-field" id="anniversary-lunar-field" hidden>
+                <span>农历（阴历）日期</span>
+                <div class="mc-row anniversary-lunar-row">
+                  <select class="mc-input" id="anniversary-lunar-year" aria-label="农历年份"></select>
+                  <span class="mc-hint">年</span>
+                  <select class="mc-input" id="anniversary-lunar-month" aria-label="农历月份"></select>
+                  <select class="mc-input" id="anniversary-lunar-day" aria-label="农历日期"></select>
+                </div>
+                <div class="mc-hint" id="anniversary-lunar-preview"></div>
+              </div>
+              <div class="mc-field">
+                <span>提醒周期</span>
+                <div class="mc-row anniversary-cycle-row">
+                  <span class="mc-hint">每</span>
+                  <input class="mc-input cycle-number" id="anniversary-every" type="number" min="1" max="99" step="1" value="1" required>
+                  <select class="mc-input" id="anniversary-unit" aria-label="提醒周期单位"></select>
+                </div>
+              </div>
+              <label class="mc-field">
+                <span>备注（可选）</span>
+                <input class="mc-input" id="anniversary-note" maxlength="80" placeholder="例如：第一次一起挖矿" autocomplete="off">
+              </label>
+              <div class="mc-field">
+                <span>纪念照（可选，一张）</span>
+                <div class="anniversary-photo-edit">
+                  <img id="anniversary-photo-preview" alt="" hidden>
+                  <div class="anniversary-photo-actions">
+                    <label class="mc-button mc-button-quiet anniversary-photo-button">
+                      选择照片
+                      <input id="anniversary-photo-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+                    </label>
+                    <button type="button" class="mc-button mc-button-danger" id="anniversary-photo-remove" hidden>移除照片</button>
+                  </div>
+                  <div class="mc-hint">jpg / png / webp，最大 20 MB；保存时会自动压到 1000px 以内。</div>
+                </div>
+              </div>
+              <div class="mc-form-actions">
+                <span class="mc-hint" id="anniversary-hint"></span>
+                <div class="mc-row">
+                  <button type="button" class="mc-button mc-button-quiet" id="anniversary-cancel">取消</button>
+                  <button type="submit" class="mc-button" id="anniversary-save">保存</button>
+                </div>
+              </div>
+            </form>
+          </dialog>
+
+          <dialog class="anniversary-dialog mc-modal" id="alarm-dialog">
+            <form class="anniversary-form" id="alarm-form">
+              <div class="mc-section-title" id="alarm-dialog-title">新建闹钟</div>
+              <input type="hidden" id="alarm-id">
+              <label class="mc-field">
+                <span>名称</span>
+                <input class="mc-input" id="alarm-label" maxlength="24" placeholder="例如：吃药、起床" autocomplete="off" required>
+              </label>
+              <div class="mc-row alarm-time-row">
+                <label class="mc-field alarm-time-field">
+                  <span>响铃时间</span>
+                  <input class="mc-input" id="alarm-time" type="time" required>
+                </label>
+                <label class="mc-field alarm-repeat-field">
+                  <span>重复</span>
+                  <select class="mc-input" id="alarm-repeat"></select>
+                </label>
+              </div>
+              <label class="mc-field" id="alarm-weekday-field" hidden>
+                <span>星期</span>
+                <select class="mc-input" id="alarm-weekday"></select>
+              </label>
+              <label class="mc-field" id="alarm-date-field">
+                <span>日期</span>
+                <input class="mc-input" id="alarm-date" type="date">
+              </label>
+              <div class="mc-field" id="alarm-calendar-field" hidden>
+                <span>日期类型</span>
+                <div class="mc-row anniversary-calendar-row">
+                  <label class="anniversary-calendar-option"><input type="radio" name="alarm-calendar" value="solar" checked> 公历</label>
+                  <label class="anniversary-calendar-option"><input type="radio" name="alarm-calendar" value="lunar"> 农历（阴历）</label>
+                </div>
+              </div>
+              <div class="mc-field" id="alarm-lunar-field" hidden>
+                <span>农历（阴历）日期</span>
+                <div class="mc-row anniversary-lunar-row">
+                  <select class="mc-input" id="alarm-lunar-year" aria-label="农历年份"></select>
+                  <select class="mc-input" id="alarm-lunar-month" aria-label="农历月份"></select>
+                  <select class="mc-input" id="alarm-lunar-day" aria-label="农历日期"></select>
+                </div>
+                <div class="mc-hint" id="alarm-lunar-preview"></div>
+              </div>
+              <label class="mc-field sound-field">
+                <span>铃声</span>
+                <div class="mc-row sound-picker-row">
+                  <select class="mc-input" id="alarm-sound" aria-label="闹钟铃声"></select>
+                  <button class="mc-button mc-button-quiet" type="button" id="alarm-sound-add">＋ 自定义铃声</button>
+                </div>
+              </label>
+              <div class="mc-form-actions">
+                <span class="mc-hint" id="alarm-hint"></span>
+                <div class="mc-row">
+                  <button type="button" class="mc-button mc-button-quiet" id="alarm-cancel">取消</button>
+                  <button type="submit" class="mc-button" id="alarm-save">保存</button>
+                </div>
+              </div>
+            </form>
+          </dialog>
+
+          <dialog class="anniversary-dialog mc-modal" id="sound-dialog">
+            <form class="anniversary-form" id="sound-form">
+              <div class="mc-section-title">截取自定义铃声</div>
+              <label class="mc-field">
+                <span>选择音频文件</span>
+                <label class="mc-button mc-button-quiet anniversary-photo-button">
+                  选择音频
+                  <input id="sound-file" type="file" accept="audio/*" hidden>
+                </label>
+              </label>
+              <label class="mc-field">
+                <span>铃声名称</span>
+                <input class="mc-input" id="sound-name" maxlength="24" placeholder="例如：我的起床铃" autocomplete="off">
+              </label>
+              <div class="sound-wave-wrap">
+                <canvas id="sound-waveform" class="sound-waveform" width="600" height="120"></canvas>
+              </div>
+              <div class="sound-range-row">
+                <span class="mc-hint">起点</span>
+                <input id="sound-start" type="range" min="0" max="0" step="0.01" value="0" aria-label="截取起点">
+                <span class="sound-time" id="sound-start-label">0.00s</span>
+              </div>
+              <div class="sound-range-row">
+                <span class="mc-hint">终点</span>
+                <input id="sound-end" type="range" min="0" max="0" step="0.01" value="0" aria-label="截取终点">
+                <span class="sound-time" id="sound-end-label">0.00s</span>
+              </div>
+              <div class="mc-hint" id="sound-editor-hint">先选择一段音频，然后拖动起点和终点；截取最长 60 秒。</div>
+              <div class="mc-form-actions">
+                <span class="mc-hint" id="sound-editor-error"></span>
+                <div class="mc-row">
+                  <button type="button" class="mc-button mc-button-quiet" id="sound-preview">试听</button>
+                  <button type="button" class="mc-button mc-button-quiet" id="sound-cancel">取消</button>
+                  <button type="button" class="mc-button" id="sound-save">保存铃声</button>
+                </div>
+              </div>
+            </form>
+          </dialog>
         </section>
 
         <section class="mc-tab-page" id="tab-inventory" hidden>
@@ -202,7 +407,7 @@
           <div class="inventory-wrap">
             <div class="inventory-panel" id="inventory-panel">
               <div class="inv-head">
-                <div class="inv-portrait" aria-hidden="true"></div>
+                <canvas class="inv-portrait" id="inv-portrait" width="176" height="352" aria-hidden="true"></canvas>
                 <span>史蒂夫</span>
               </div>
               <div class="inv-label inv-label-armor">护甲</div>
@@ -222,6 +427,16 @@
               <div class="mc-hint">护甲槽只接受对应部位的护甲；副手可以放盾、火把或任何物品。</div>
             </aside>
           </div>
+          <section class="pet-roster-section" id="pet-roster-section">
+            <div class="creative-head">
+              <div>
+                <div class="mc-section-title">伙伴</div>
+                <div class="mc-hint">已驯服的猫狗可以单独改名、收回背包，再放到史蒂夫身边；野生猫狗不能收回。</div>
+              </div>
+              <span class="mc-hint" id="pet-roster-count">正在读取…</span>
+            </div>
+            <div class="pet-roster" id="pet-roster"></div>
+          </section>
           <section class="creative-section" id="creative-section">
             <div class="creative-head">
               <div>
@@ -239,62 +454,265 @@
           </section>
         </section>
 
+        <section class="mc-tab-page" id="tab-efficiency" hidden>
+          <div class="tab-scene" aria-hidden="true"></div>
+          <div id="efficiency-root"></div>
+        </section>
+
         <section class="mc-tab-page" id="tab-settings" hidden>
-          <div class="mc-section">
-            <div class="mc-section-title">窗口与桌宠</div>
-            <div class="mc-row">
-              <div class="mc-row-text">
-                <div class="mc-row-label">置顶显示</div>
-                <div class="mc-row-desc">开：史蒂夫浮在所有窗口之上；关：只待桌面层，被窗口挡住（猫狗同样默认桌面层）</div>
-              </div>
-              <button class="mc-button mc-toggle active" id="toggle-always-on-top">开</button>
-            </div>
-            <div class="mc-row">
-              <div class="mc-row-text">
-                <div class="mc-row-label">开机自启动</div>
-                <div class="mc-row-desc">登录 Windows 后自动打开史蒂夫的小屋；关闭后不会写入启动项</div>
-              </div>
-              <button class="mc-button mc-toggle" id="toggle-auto-launch">关</button>
-            </div>
-            <div class="mc-row">
-              <div class="mc-row-text">
-                <div class="mc-row-label">鼠标穿透</div>
-                <div class="mc-row-desc">开启后点击会穿透到后面的窗口，方块世界也会停止接收右键</div>
-              </div>
-              <button class="mc-button mc-toggle" id="toggle-click-through">关</button>
-            </div>
-            <div class="mc-row">
-              <div class="mc-row-text">
-                <div class="mc-row-label">精准放置</div>
-                <div class="mc-row-desc">开启后放置方块、TNT、床都落在选中的格子；普通模式始终优先落在史蒂夫脚下</div>
-              </div>
-              <button class="mc-button mc-toggle" id="toggle-precision-placement">关</button>
-            </div>
-            <div class="mc-row">
-              <div class="mc-row-text">
-                <div class="mc-row-label">显示放置范围</div>
-                <div class="mc-row-desc">在史蒂夫脚边显示 9×5 的可放置网格；关闭只隐藏网格，不影响放置</div>
-              </div>
-              <button class="mc-button mc-toggle active" id="toggle-placement-grid">开</button>
-            </div>
-            <div class="mc-row mc-row-column">
-              <div class="mc-row-text">
-                <div class="mc-row-label">桌宠大小</div>
-                <div class="mc-row-desc">四档都可以双向调整，脚底位置不会跳</div>
-              </div>
-              <div class="mc-size-row" id="size-selector">
-                <button class="mc-button size-btn" data-scale="0.65">迷你</button>
-                <button class="mc-button size-btn" data-scale="0.8">小</button>
-                <button class="mc-button size-btn active" data-scale="1">标准</button>
-                <button class="mc-button size-btn" data-scale="1.2">大</button>
-              </div>
+          <div class="tab-scene" aria-hidden="true"></div>
+          <div class="mc-page-head settings-page-head">
+            <div>
+              <div class="mc-section-title">设置</div>
+              <div class="mc-hint">按分组调整桌面、声音、外观和效率；搜索框固定在顶部，随时能找回任意开关。</div>
             </div>
           </div>
+          <div class="settings-search-bar">
+            <input class="mc-input mc-search" id="settings-search" placeholder="搜索设置" spellcheck="false" autocomplete="off" aria-label="搜索设置">
+            <span class="mc-hint" id="settings-search-hint" hidden></span>
+          </div>
+          <div class="settings-groups" id="settings-groups">
 
-          <div class="mc-section">
-            <div class="mc-section-title">快捷键说明</div>
-            <div class="mc-info-block">拖动史蒂夫时，已经放下的方块、TNT、水和岩浆都固定在原来的桌面位置。史蒂夫走到别处后再搭方块，之前的方块不会跟着移动。</div>
-            <div class="mc-info-block">右键方块：挖掉；右键 TNT：只有史蒂夫靠近且快捷栏/背包里有打火石时才出现点燃，否则只能挖掉；右键水/岩浆源：只有靠近且快捷栏里有空桶时才出现收起。TNT 默认 4 秒后爆炸，水下只造成冲击，不破坏方块。</div>
+            <section class="mc-section settings-group" data-settings-group="search" data-keywords="搜索 拼音 全拼 首字母 输入 关键词 中文 英文 匹配">
+              <div class="mc-section-title">搜索</div>
+              <div class="mc-row" data-setting-item data-keywords="拼音 全拼 搜索 输入">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">拼音全拼搜索</div>
+                  <div class="mc-row-desc">开启后可用完整拼音找设置和效率项；关闭后只认中文和英文关键词</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="toggle-pinyin-full">开</button>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="拼音 首字母 搜索 输入">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">拼音首字母搜索</div>
+                  <div class="mc-row-desc">开启后额外支持首字母；关闭后首字母不参与匹配</div>
+                </div>
+                <button class="mc-button mc-toggle" id="toggle-pinyin-initials">关</button>
+              </div>
+            </section>
+            <section class="mc-section settings-group" data-settings-group="window" data-keywords="桌面 窗口 置顶 层级 开机 自启动 穿透 鼠标 全屏">
+              <div class="mc-section-title">桌面与窗口</div>
+              <div class="mc-row" data-setting-item data-keywords="置顶 显示 层级 最前 挡住 always on top">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">置顶显示</div>
+                  <div class="mc-row-desc">开：史蒂夫浮在所有窗口之上；关：只待桌面层，被窗口挡住（猫狗同样默认桌面层）</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="toggle-always-on-top">开</button>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="截图 截屏 录屏 隐藏 拍不到 隐私 隐身">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">截图时隐藏史蒂夫</div>
+                  <div class="mc-row-desc">开：系统截图/录屏里看不到史蒂夫，屏幕上照常显示；应用内“截图”仍然拍得到他</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="toggle-capture-hide">开</button>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="开机 自启动 启动项 登录">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">开机自启动</div>
+                  <div class="mc-row-desc">登录 Windows 后自动打开史蒂夫的小屋；关闭后不会写入启动项</div>
+                </div>
+                <button class="mc-button mc-toggle" id="toggle-auto-launch">关</button>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="穿透 鼠标 点击 忽略">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">鼠标穿透</div>
+                  <div class="mc-row-desc">开启后点击会穿透到后面的窗口，方块世界也会停止接收右键</div>
+                </div>
+                <button class="mc-button mc-toggle" id="toggle-click-through">关</button>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="全屏 自动收起 隐藏 游戏 放映">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">全屏程序自动收起</div>
+                  <div class="mc-row-desc">检测到最前面的全屏窗口时收起悬浮球和搜索面板，退出全屏自动回来</div>
+                </div>
+                <button class="mc-button mc-toggle" id="eff-toggle-fullscreen">开</button>
+              </div>
+            </section>
+
+            <section class="mc-section settings-group audio-settings-group" data-settings-group="audio" data-keywords="声音 音量 静音 扬声器 麦克风 设备 应用 输出 输入 备注">
+              <div class="mc-section-title">声音中心</div>
+              <div class="audio-settings-body">
+                <div class="audio-subtitle">系统总音量</div>
+                <div class="audio-master-row">
+                  <span class="audio-glyph" aria-hidden="true"><img id="audio-note-icon" alt=""></span>
+                  <input class="audio-range" id="audio-master-range" type="range" min="0" max="100" step="1" aria-label="系统总音量">
+                  <span class="audio-value" id="audio-master-value">—</span>
+                  <button class="mc-button mc-button-quiet audio-mute" id="audio-master-mute" type="button">静音</button>
+                </div>
+                <div class="mc-hint" id="audio-status">正在连接音频服务…</div>
+
+                <div class="audio-subtitle">应用音量 <span class="mc-hint" id="audio-app-count"></span></div>
+                <div class="audio-app-list" id="audio-app-list">
+                  <div class="audio-empty">正在读取正在出声的应用…</div>
+                </div>
+
+                <div class="audio-subtitle">输出设备</div>
+                <div class="audio-device-list" id="audio-output-list">
+                  <div class="audio-empty">正在读取扬声器…</div>
+                </div>
+
+                <div class="audio-subtitle">输入设备</div>
+                <div class="audio-device-list" id="audio-input-list">
+                  <div class="audio-empty">正在读取麦克风…</div>
+                </div>
+                <div class="mc-hint">只切换设备与备注，不做增益、降噪。</div>
+              </div>
+            </section>
+
+            <section class="mc-section settings-group" data-settings-group="office" data-keywords="办公 游戏 模式 免打扰 全屏 置顶">
+              <div class="mc-section-title">办公模式（游戏模式）</div>
+              <div class="mc-row" data-setting-item data-keywords="办公模式 游戏模式 总开关">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">启用办公模式</div>
+                  <div class="mc-row-desc">开启后史蒂夫只剩一个头，只保留提效功能和你设置的提醒；关掉则自动检测与手动入口一起失效</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="office-toggle-enabled">开</button>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="自动 检测 全屏 游戏">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">检测到全屏游戏自动进入</div>
+                  <div class="mc-row-desc">关掉后只能手动进入；自动进入的实例会随游戏结束自动退出</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="office-toggle-auto">开</button>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="提醒 打扰 弹窗 免打扰">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">办公模式下，我的提醒仍然打扰我</div>
+                  <div class="mc-row-desc">开：到点照常弹卡并压在最上层；关：办公时只记日志不弹，退出办公模式后统一补提示</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="office-toggle-reminder-interrupt">开</button>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="判定 进程 游戏 名单 全屏">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">全屏窗口怎么算</div>
+                  <div class="mc-row-desc">只认游戏进程最稳；选“任何全屏”会排除浏览器/播放器/会议软件，但仍有误判可能</div>
+                </div>
+                <div class="mc-size-row" id="office-detect-mode">
+                  <button class="mc-button size-btn active" data-mode="whitelist">只认游戏</button>
+                  <button class="mc-button size-btn" data-mode="anyFullscreen">任何全屏</button>
+                </div>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="窗口化 置顶 显示">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">窗口化/手动办公时置顶</div>
+                  <div class="mc-row-desc">全屏游戏一律不置顶；窗口化游戏与手动办公按这里设置，关了就不挡窗口</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="office-toggle-windowed-topmost">开</button>
+              </div>
+              <div class="mc-hint" id="office-status-line">当前：未开启办公模式</div>
+            </section>
+
+            <section class="mc-section settings-group" data-settings-group="pet" data-keywords="桌宠 外观 大小 尺寸 缩放">
+              <div class="mc-section-title">桌宠外观</div>
+              <div class="mc-row mc-row-column" data-setting-item data-keywords="桌宠 大小 尺寸 缩放 迷你 标准">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">桌宠大小</div>
+                  <div class="mc-row-desc">四档都可以双向调整，脚底位置不会跳</div>
+                </div>
+                <div class="mc-size-row" id="size-selector">
+                  <button class="mc-button size-btn" data-scale="0.65">迷你</button>
+                  <button class="mc-button size-btn" data-scale="0.8">小</button>
+                  <button class="mc-button size-btn active" data-scale="1">标准</button>
+                  <button class="mc-button size-btn" data-scale="1.2">大</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="mc-section settings-group" data-settings-group="skin" data-keywords="主题 皮肤 换肤 配色 外观 上传 下载">
+              <div class="mc-section-title">主题与皮肤</div>
+              <div class="mc-row mc-row-column" data-setting-item data-keywords="主题 配色 花园 樱花 海盐 森林">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">小屋主题</div>
+                  <div class="mc-row-desc">四套纸面与木框配色，切换后立刻生效</div>
+                </div>
+                <div class="theme-row" id="theme-row">
+                  <button class="theme-chip active" data-theme="garden"><i class="chip-ico chip-garden"></i>日间花园</button>
+                  <button class="theme-chip" data-theme="sakura"><i class="chip-ico chip-sakura"></i>樱花小铺</button>
+                  <button class="theme-chip" data-theme="ocean"><i class="chip-ico chip-ocean"></i>海盐屋</button>
+                  <button class="theme-chip" data-theme="forest"><i class="chip-ico chip-forest"></i>林地木屋</button>
+                </div>
+              </div>
+              <div class="mc-row mc-row-column" data-setting-item data-keywords="皮肤 换肤 上传 png 64x64">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">史蒂夫的皮肤</div>
+                  <div class="mc-row-desc">上传 64×64 的 PNG 皮肤（正版下载的皮肤文件），存在本机，随时切换；桌面史蒂夫和小屋头像会一起换</div>
+                </div>
+                <div class="skin-toolbar">
+                  <button class="mc-button" id="skin-upload">＋ 上传皮肤</button>
+                  <input type="file" id="skin-file" accept="image/png" hidden>
+                  <span class="mc-hint" id="skin-hint">当前：原版史蒂夫</span>
+                </div>
+                <div class="skin-grid" id="skin-grid"></div>
+              </div>
+            </section>
+
+            <section class="mc-section settings-group" data-settings-group="behavior" data-keywords="行为 互动 方块 放置 网格">
+              <div class="mc-section-title">行为与互动</div>
+              <div class="mc-row" data-setting-item data-keywords="网格 放置范围 显示">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">显示放置范围</div>
+                  <div class="mc-row-desc">在史蒂夫脚边显示 9×5 的可放置网格；关闭只隐藏网格，不影响放置</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="toggle-placement-grid">开</button>
+              </div>
+            </section>
+
+            <section class="mc-section settings-group" data-settings-group="efficiency" data-keywords="效率 悬浮球 功能球 排序 添加 删除 启用">
+              <div class="mc-section-title">效率与悬浮球</div>
+              <div class="mc-row" data-setting-item data-keywords="悬浮球 功能球 启用 悬停">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">启用悬浮球</div>
+                  <div class="mc-row-desc">鼠标停在史蒂夫身上时，功能球从脑后环绕浮出；移开就收起</div>
+                </div>
+                <button class="mc-button mc-toggle" id="eff-toggle-orb">开</button>
+              </div>
+              <div class="settings-sub" data-setting-item data-keywords="悬浮球 功能球 排序 添加 删除">
+                <div class="settings-sub-title">悬浮球功能</div>
+                <div class="eff-orb-list" id="eff-orb-list"></div>
+                <div class="eff-row">
+                  <button class="mc-button mc-button-quiet" id="eff-orb-add">＋ 添加功能球</button>
+                  <span class="mc-hint" id="eff-orb-hint">已用 3 / 8 个位置</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="mc-section settings-group" data-settings-group="hotkeys" data-keywords="快捷键 热键 组合键 键盘">
+              <div class="mc-section-title">快捷键</div>
+              <div class="mc-hint">所有效率功能默认都不绑定快捷键，包括搜索。只有手动录入组合键后才会注册；按 Backspace 或点清除可取消。</div>
+              <div class="eff-hotkey-row" data-setting-item data-keywords="办公模式 游戏模式 切换 快捷键 热键 组合键" title="默认不绑定；点输入框后按组合键即录制，按 Backspace 或清除可取消">
+                <span class="eff-hotkey-label">切换办公模式</span>
+                <input class="mc-input office-hotkey-input" id="office-hotkey" readonly placeholder="未绑定 · 点这里按组合键">
+                <button class="mc-button mc-button-quiet eff-small" id="office-hotkey-clear">清除</button>
+              </div>
+              <div class="eff-hotkey-list" id="eff-hotkey-list"></div>
+              <div class="eff-row">
+                <button class="mc-button" id="eff-save-hotkeys">保存快捷键</button>
+                <button class="mc-button mc-button-quiet" id="eff-clear-hotkeys">全部清除</button>
+                <span class="mc-hint" id="eff-hotkey-hint">组合键被其他软件占用时会注册失败，不影响其他功能。</span>
+              </div>
+              <div class="eff-status" id="eff-hotkey-status" hidden></div>
+            </section>
+
+            <section class="mc-section settings-group" data-settings-group="about" data-keywords="关于 数据 版本 配置 目录 日志">
+              <div class="mc-section-title">数据与关于 <span class="mc-hand">v1.0.0</span></div>
+              <div class="mc-row" data-setting-item data-keywords="数据 目录 配置 存档 备份">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">数据目录</div>
+                  <div class="mc-row-desc">设置、背包、世界和小屋数据都保存在 %APPDATA%\StevePet；换机器时整份拷走即可</div>
+                </div>
+                <button class="mc-button mc-button-quiet" id="settings-open-pocket">打开目录</button>
+              </div>
+            </section>
+
+          </div>
+          <div class="settings-empty" id="settings-empty" hidden>
+            <div class="settings-empty-title">没有找到匹配的设置</div>
+            <div class="mc-hint" id="settings-empty-state-hint">当前拼音检索：全拼开 · 首字母关</div>
+            <div class="settings-empty-pinyin">
+              <button class="mc-button mc-toggle active" id="empty-toggle-pinyin-full" type="button">全拼 开</button>
+              <button class="mc-button mc-toggle" id="empty-toggle-pinyin-initials" type="button">首字母 关</button>
+            </div>
+            <div class="mc-hint">改完会立刻重新过滤，不用先清空搜索框。</div>
           </div>
         </section>
       </div>

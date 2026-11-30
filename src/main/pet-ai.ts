@@ -12,12 +12,17 @@ import {
   type PetIdleAction,
   type PetIdleSpec,
 } from '../shared/pet-stats';
+import type { CatVariant } from '../shared/mc-catalog';
 
 export type PetSpecies = 'wolf' | 'cat';
 export type Mood = 'happy' | 'neutral' | 'hungry' | 'sleepy';
 
 export interface PetBrain {
   species: PetSpecies;
+  /** 猫的原版品种；狼没有。 */
+  catVariant?: CatVariant;
+  /** 用户给这只猫狗起的名字；AI 不关心，只负责不把它弄丢。 */
+  name?: string;
   tame: boolean;
   sitting: boolean;
   /** 跟随开关：开=站立时跟着史蒂夫；关=站立时在附近自己游荡（坐姿不受影响）。 */
@@ -88,9 +93,10 @@ export const PET_AI = {
   damageTickMs: 30000,
 } as const;
 
-export function newBrain(species: PetSpecies, col: number, row: number, now: number): PetBrain {
+export function newBrain(species: PetSpecies, col: number, row: number, now: number, catVariant?: CatVariant): PetBrain {
   return {
-    species, tame: false, sitting: false, followEnabled: true, col, row, facing: 1, mood: 'neutral',
+    species, catVariant: species === 'cat' ? catVariant : undefined,
+    tame: false, sitting: false, followEnabled: true, col, row, facing: 1, mood: 'neutral',
     health: petMaxHealth(species), hunger: PET_MAX_HUNGER, affinity: 0,
     stepsLeft: 0, stepDir: 1, stepDirRow: 0, nextStepAt: now + 1200, pauseUntil: now + 900,
     homeCol: col, homeRow: row, reactUntil: 0, carried: false, lastSurvivalAt: now, lastHungerAt: now,

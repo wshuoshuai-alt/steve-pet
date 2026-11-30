@@ -25,6 +25,8 @@ export interface ForeignWindow {
   maximized: boolean;
   /** 枚举顺序，0 是最上层。 */
   z: number;
+  /** 前台进程可执行文件名（小写，如 javaw.exe）；只读，不碰内存。 */
+  process: string;
 }
 
 export type ZMode = 'top' | 'bottom' | 'normal';
@@ -39,7 +41,7 @@ using System.Text;
 public class PetWinProbe {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
   [StructLayout(LayoutKind.Sequential)] public struct MONITORINFO {
-    public RECT rcMonitor; public RECT rcWork; public uint dwFlags;
+    public uint cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags;
   }
   public delegate bool EnumWindowsProc(IntPtr h, IntPtr p);
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc cb, IntPtr p);
@@ -55,6 +57,7 @@ public class PetWinProbe {
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int v, int size);
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT v, int size);
   [DllImport("user32.dll")] public static extern IntPtr GetShellWindow();
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int idx);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
   // Keep this script pure ASCII: powershell.exe 5.1 reads the temp file with the OEM code page,
@@ -63,6 +66,27 @@ public class PetWinProbe {
   // speak physical pixels; rectangles are then divided by the window DPI scale to match Electron DIP.
   [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
   [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+  // Process image name only: used to tell a fullscreen game apart from a fullscreen
+  // browser / player / meeting app. No memory reads, no module enumeration.
+  [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+  [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
+  [DllImport("kernel32.dll", CharSet=CharSet.Unicode, EntryPoint="QueryFullProcessImageNameW")]
+  public static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder sb, ref int size);
+
+  public static string ProcessName(uint pid) {
+    IntPtr h = IntPtr.Zero;
+    try {
+      h = OpenProcess(0x1000, false, pid);
+      if (h == IntPtr.Zero) return "";
+      var sb = new StringBuilder(320);
+      int len = 320;
+      if (!QueryFullProcessImageName(h, 0, sb, ref len)) return "";
+      string full = sb.ToString();
+      int cut = full.LastIndexOf('\\');
+      return (cut >= 0 ? full.Substring(cut + 1) : full).ToLowerInvariant();
+    } catch { return ""; }
+    finally { if (h != IntPtr.Zero) CloseHandle(h); }
+  }
 
   static bool dpiReady;
 
@@ -117,6 +141,7 @@ public class PetWinProbe {
       if (r.Right <= 0 || r.Bottom <= 0) return true;
       IntPtr mon = MonitorFromWindow(h, 2);
       MONITORINFO mi = new MONITORINFO();
+      mi.cbSize = (uint)Marshal.SizeOf(typeof(MONITORINFO));
       bool fs = false, mx = IsZoomed(h);
       if (mon != IntPtr.Zero && GetMonitorInfo(mon, ref mi)) {
         long monW = mi.rcMonitor.Right - mi.rcMonitor.Left;
@@ -151,17 +176,68 @@ public class PetWinProbe {
         .Append(",\"hh\":").Append(dh)
         .Append(",\"fs\":").Append(fs ? "1" : "0")
         .Append(",\"mx\":").Append(mx ? "1" : "0")
-        .Append(",\"z\":").Append(z).Append('}');
+        .Append(",\"z\":").Append(z)
+        .Append(",\"p\":\"").Append(z < 8 ? ProcessName(pid) : "").Append("\"}");
       z += 1;
       return true;
     }, IntPtr.Zero);
-    sb.Append("]}");
+    sb.Append("],\"fg\":").Append(ForegroundJson(excludePid)).Append("}");
     return sb.ToString();
+  }
+
+  /** 前台窗口单独给一份：桌宠自己永远置顶，枚举里的 z=0 往往是它，不能代表用户在看什么。 */
+  public static string ForegroundJson(uint excludePid) {
+    IntPtr h = GetForegroundWindow();
+    if (h == IntPtr.Zero || h == GetShellWindow() || !IsWindowVisible(h) || IsIconic(h)) return "null";
+    uint pid = 0;
+    GetWindowThreadProcessId(h, out pid);
+    if (pid == excludePid) return "null";
+    RECT r;
+    if (DwmGetWindowAttribute(h, 9, out r, 16) != 0) {
+      if (!GetWindowRect(h, out r)) return "null";
+    }
+    int w = r.Right - r.Left;
+    int hh = r.Bottom - r.Top;
+    if (w < 120 || hh < 60) return "null";
+    bool fs = false, mx = IsZoomed(h);
+    IntPtr mon = MonitorFromWindow(h, 2);
+    MONITORINFO mi = new MONITORINFO();
+    mi.cbSize = (uint)Marshal.SizeOf(typeof(MONITORINFO));
+    if (mon != IntPtr.Zero && GetMonitorInfo(mon, ref mi)) {
+      long monArea = (long)(mi.rcMonitor.Right - mi.rcMonitor.Left) * (mi.rcMonitor.Bottom - mi.rcMonitor.Top);
+      if (monArea > 0) {
+        long cover = (long)Math.Max(0, Math.Min(r.Right, mi.rcMonitor.Right) - Math.Max(r.Left, mi.rcMonitor.Left))
+          * (long)Math.Max(0, Math.Min(r.Bottom, mi.rcMonitor.Bottom) - Math.Max(r.Top, mi.rcMonitor.Top));
+        if (cover >= monArea * 0.98) fs = true;
+      }
+    }
+    double dpi = GetDpiForWindow(h);
+    if (dpi <= 0) dpi = 96;
+    double scale = dpi / 96.0;
+    return "{\"h\":\"" + h.ToInt64().ToString("X") + "\",\"x\":" + (int)Math.Round(r.Left / scale)
+      + ",\"y\":" + (int)Math.Round(r.Top / scale)
+      + ",\"w\":" + (int)Math.Round(w / scale)
+      + ",\"hh\":" + (int)Math.Round(hh / scale)
+      + ",\"fs\":" + (fs ? "1" : "0")
+      + ",\"mx\":" + (mx ? "1" : "0")
+      + ",\"p\":\"" + ProcessName(pid) + "\"}";
   }
 
   public static bool SetZ(IntPtr h, int after) {
     return SetWindowPos(h, new IntPtr(after), 0, 0, 0, 0,
       SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+  }
+
+  // GW_HWNDPREV = 3, GW_HWNDNEXT = 1: used to tell whether the window already sits
+  // at the top/bottom end of the z order.
+  [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
+
+  public static bool HasWindowAbove(IntPtr h) {
+    return GetWindow(h, 3) != IntPtr.Zero;
+  }
+
+  public static bool HasWindowBelow(IntPtr h) {
+    return GetWindow(h, 1) != IntPtr.Zero;
   }
 }
 '@ -Language CSharp
@@ -206,10 +282,16 @@ while ($true) {
   $tick = $tick + 1
   if (($tick % 4) -eq 0 -and $pins.Count -gt 0) {
     foreach ($key in @($pins.Keys)) {
-      $after = 0
-      if ($pins[$key] -eq 'top') { $after = -1 } else { $after = 1 }
       $handle = [IntPtr]([Convert]::ToInt64($key, 16))
-      if ($handle -ne [IntPtr]::Zero) { [void][PetWinProbe]::SetZ($handle, $after) }
+      if ($handle -eq [IntPtr]::Zero) { continue }
+      # Only re-assert when the window really got pushed down. If it already sits
+      # at the z-order endpoint, leave it alone: calling SetWindowPos every second
+      # rebuilds the composition surface and shows up as a cursor/window flicker.
+      if ($pins[$key] -eq 'top') {
+        if ([PetWinProbe]::HasWindowAbove($handle)) { [void][PetWinProbe]::SetZ($handle, -1) }
+      } else {
+        if ([PetWinProbe]::HasWindowBelow($handle)) { [void][PetWinProbe]::SetZ($handle, 1) }
+      }
     }
   }
 
@@ -308,6 +390,9 @@ export class WindowsBridge extends EventEmitter {
     this.started = false;
   }
 
+  /** 当前前台窗口；自己家窗口时是 null。 */
+  foreground: ForeignWindow | null = null;
+
   setZ(hwnd: string, mode: ZMode): boolean {
     if (!this.child || !this.available) return false;
     try {
@@ -342,11 +427,26 @@ export class WindowsBridge extends EventEmitter {
     for (const line of chunk.split(/\r?\n/)) {
       const text = line.trim();
       if (!text.startsWith('{')) continue;
-      let parsed: { t?: string; windows?: Array<{ h: string; x: number; y: number; w: number; hh: number; fs: number; mx: number; z: number }> };
+      let parsed: { t?: string; windows?: Array<{ h: string; x: number; y: number; w: number; hh: number; fs: number; mx: number; z: number; p?: string }>; fg?: { h: string; x: number; y: number; w: number; hh: number; fs: number; mx: number; p?: string } | null };
       try { parsed = JSON.parse(text); } catch { continue; }
       if (parsed.t !== 'snap' || !Array.isArray(parsed.windows)) continue;
       this.lastDataAt = Date.now();
       this.available = true;
+      const fg = parsed.fg && Number.isFinite(parsed.fg.x) && Number.isFinite(parsed.fg.y) && parsed.fg.w > 0 && parsed.fg.hh > 0
+        ? {
+            hwnd: parsed.fg.h,
+            x: Math.round(parsed.fg.x),
+            y: Math.round(parsed.fg.y),
+            w: Math.round(parsed.fg.w),
+            h: Math.round(parsed.fg.hh),
+            fullscreen: parsed.fg.fs === 1,
+            maximized: parsed.fg.mx === 1,
+            z: 0,
+            process: typeof parsed.fg.p === 'string' ? parsed.fg.p : '',
+          }
+        : null;
+      if (fg) this.foreground = fg;
+      else this.foreground = null;
       const next: ForeignWindow[] = parsed.windows
         .filter((win) => Number.isFinite(win.x) && Number.isFinite(win.y) && win.w > 0 && win.hh > 0)
         .map((win) => ({
@@ -358,6 +458,7 @@ export class WindowsBridge extends EventEmitter {
           fullscreen: win.fs === 1,
           maximized: win.mx === 1,
           z: win.z,
+          process: typeof win.p === 'string' ? win.p : '',
         }));
       const signature = JSON.stringify(next);
       if (signature === this.lastSignature) continue;

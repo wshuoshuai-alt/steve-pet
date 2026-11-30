@@ -48,6 +48,7 @@ module.exports = {
     appBundleId: spec.app.appId,
     name: spec.app.name,
     executableName: spec.app.name,
+    icon: path.resolve(__dirname, 'assets', 'icons', 'steve-head.ico'),
     osxSign: false,
     download: process.env.PET_VERIFIED_ELECTRON_CACHE === '1' ? {
       cacheRoot: process.env.PET_ELECTRON_CACHE_ROOT,
@@ -65,6 +66,7 @@ module.exports = {
         mainConfig: path.resolve(__dirname, 'webpack.main.config.js'),
         port: devPort,
         loggerPort,
+        devContentSecurityPolicy: "default-src 'self' 'unsafe-inline' data:; script-src 'self' 'unsafe-eval' 'unsafe-inline' data:; media-src 'self' pet-alarm:;",
         renderer: {
           config: path.resolve(__dirname, 'webpack.renderer.config.js'),
           entryPoints: [
@@ -72,6 +74,9 @@ module.exports = {
             { html: './src/renderer/reminder/index.html', js: './src/renderer/reminder/index.ts', name: 'reminder_window', preload: { js: './src/preload.ts' } },
             { html: './src/renderer/dashboard/index.html', js: './src/renderer/dashboard/index.ts', name: 'dashboard_window', preload: { js: './src/preload.ts' } },
             { html: './src/renderer/world/index.html', js: './src/renderer/world/index.ts', name: 'world_window', preload: { js: './src/preload.ts' } },
+            { html: './src/renderer/dock/index.html', js: './src/renderer/dock/index.ts', name: 'dock_window', preload: { js: './src/preload.ts' } },
+            { html: './src/renderer/capture/index.html', js: './src/renderer/capture/index.ts', name: 'capture_window', preload: { js: './src/preload.ts' } },
+            { html: './src/renderer/orbs/index.html', js: './src/renderer/orbs/index.ts', name: 'orbs_window', preload: { js: './src/preload.ts' } },
           ],
         },
       },

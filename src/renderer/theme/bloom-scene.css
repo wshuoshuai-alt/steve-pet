@@ -1,0 +1,106 @@
+/* Bloom & Serenity · 共用轻场景装饰
+   纯 CSS 色块与自绘花瓣，不含资源包贴图；只使用 transform / opacity 动画。 */
+
+body.bloom-ui .bloom-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  contain: paint;
+}
+
+body.bloom-ui .bloom-petal {
+  position: absolute;
+  width: 5px;
+  height: 7px;
+  background: #e5b3bf;
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 246, 233, .8),
+    1px 1px 0 rgba(110, 76, 49, .18);
+  opacity: .55;
+  transform-origin: 50% 50%;
+  animation: bloom-petal-fall var(--fall, 11s) linear infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+body.bloom-ui .bloom-petal.leaf {
+  width: 6px;
+  height: 4px;
+  background: #a6b781;
+  box-shadow:
+    inset 1px 0 0 rgba(255, 250, 235, .55),
+    1px 1px 0 rgba(80, 98, 61, .25);
+}
+
+body.bloom-ui .bloom-petal::after {
+  content: "";
+  position: absolute;
+  inset: 2px 1px auto;
+  height: 2px;
+  background: rgba(255, 246, 233, .55);
+}
+
+body.bloom-ui .bloom-petal.p1 { left: 13%; top: 9%; --fall: 12s; --delay: -3s; }
+body.bloom-ui .bloom-petal.p2 { left: 78%; top: 4%; --fall: 14s; --delay: -8s; width: 4px; height: 6px; }
+body.bloom-ui .bloom-petal.p3 { left: 56%; top: 2%; --fall: 16s; --delay: -11s; }
+
+@keyframes bloom-petal-fall {
+  0% { transform: translate3d(0, -14px, 0) rotate(0deg); opacity: 0; }
+  8% { opacity: .5; }
+  50% { transform: translate3d(10px, 46%, 0) rotate(38deg); }
+  92% { opacity: .45; }
+  100% { transform: translate3d(-6px, 104%, 0) rotate(92deg); opacity: 0; }
+}
+
+body.bloom-ui .bloom-sprig {
+  position: absolute;
+  width: 46px;
+  height: 54px;
+  background:
+    radial-gradient(ellipse 8px 4px at 52% 8%, #a6b781 0 90%, transparent 91%),
+    radial-gradient(ellipse 8px 4px at 30% 22%, #92a674 0 90%, transparent 91%),
+    radial-gradient(ellipse 8px 4px at 72% 30%, #a6b781 0 90%, transparent 91%),
+    radial-gradient(ellipse 8px 4px at 38% 43%, #7f9363 0 90%, transparent 91%),
+    radial-gradient(ellipse 8px 4px at 66% 54%, #a6b781 0 90%, transparent 91%),
+    linear-gradient(90deg, transparent 21px, #738659 21px 24px, transparent 24px);
+  opacity: .28;
+  transform: rotate(-12deg);
+  image-rendering: pixelated;
+}
+
+body.bloom-ui .bloom-sprig.right {
+  transform: scaleX(-1) rotate(-10deg);
+}
+
+body.bloom-ui .bloom-sprig.left { left: 5px; top: 72px; }
+body.bloom-ui .bloom-sprig.right { right: 5px; top: 92px; }
+
+body.bloom-ui .bloom-waterline {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 4px;
+  height: 14px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 252, 240, .55) 0 12px, transparent 12px 26px),
+    linear-gradient(180deg, rgba(143, 185, 178, .28), rgba(143, 185, 178, .06));
+  border-top: 1px solid rgba(122, 163, 155, .45);
+  opacity: .5;
+  animation: bloom-water-drift 9s ease-in-out infinite alternate;
+}
+
+@keyframes bloom-water-drift {
+  from { transform: translateX(-10px); opacity: .38; }
+  to { transform: translateX(10px); opacity: .55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.bloom-ui .bloom-petal,
+  body.bloom-ui .bloom-waterline {
+    animation: none;
+  }
+  body.bloom-ui .bloom-petal {
+    opacity: .22;
+  }
+}

@@ -1,4 +1,10 @@
-import type { Reminder, Settings } from '../shared/contracts';
+import type { AudioSettings, OfficeModeSettings, Reminder, Settings } from '../shared/contracts';
+import { assertSkinRecords } from '../shared/contracts';
+import { normalizeCompanionLayout } from '../shared/companion-layout';
+import {
+  DEFAULT_ORB_FUNCTIONS, assertEfficiencyHotkeys, assertOrbFunctions, normalizeHotkey,
+  type EfficiencyAction, type EfficiencyHotkeys,
+} from '../shared/efficiency';
 
 export interface PersistedStats {
   affection: number;
@@ -25,27 +31,149 @@ export function localDateKey(date = new Date()): string {
 
 export function parseSettings(value: unknown): Settings {
   const obj = record(value, 'settings');
-  const expected = new Set(['edgeSnap', 'alwaysOnTop', 'typingReaction', 'clickThrough', 'petScale', 'precisionPlacement', 'showPlacementGrid']);
+  const expected = new Set([
+    'edgeSnap', 'alwaysOnTop', 'typingReaction', 'clickThrough', 'captureHide', 'petScale', 'precisionPlacement',
+    'showPlacementGrid',
+    'pinyinFull', 'pinyinInitials', 'dockEnabled', 'dockAutoHideFullscreen', 'hotkeySearch', 'hotkeyCapture',
+    'orbEnabled', 'orbFunctions', 'hotkeys', 'theme', 'activeSkin', 'skins', 'officeMode', 'audio',
+    'companionLayout',
+  ]);
   for (const key of Object.keys(obj)) if (!expected.has(key)) throw new TypeError(`Unknown settings field: ${key}`);
   for (const key of ['edgeSnap', 'alwaysOnTop', 'typingReaction', 'clickThrough'] as const) {
     if (typeof obj[key] !== 'boolean') throw new TypeError(`Invalid settings field: ${key}`);
   }
-  const precisionPlacement = obj.precisionPlacement === undefined ? false : obj.precisionPlacement;
+  const captureHide = obj.captureHide === undefined ? true : obj.captureHide;
+  if (typeof captureHide !== 'boolean') throw new TypeError('Invalid settings field: captureHide');
+  // 精准放置开关已删除：旧配置里即使留着 true，也强制按普通放置处理。
+  const precisionPlacement = false;
   const showPlacementGrid = obj.showPlacementGrid === undefined ? true : obj.showPlacementGrid;
   for (const [key, item] of [['precisionPlacement', precisionPlacement], ['showPlacementGrid', showPlacementGrid]] as const) {
     if (typeof item !== 'boolean') throw new TypeError(`Invalid settings field: ${key}`);
   }
+  const pinyinFull = obj.pinyinFull === undefined ? true : obj.pinyinFull;
+  const pinyinInitials = obj.pinyinInitials === undefined ? false : obj.pinyinInitials;
+  const dockEnabled = obj.dockEnabled === undefined ? true : obj.dockEnabled;
+  const dockAutoHideFullscreen = obj.dockAutoHideFullscreen === undefined ? true : obj.dockAutoHideFullscreen;
+  const orbEnabled = obj.orbEnabled === undefined ? true : obj.orbEnabled;
+  for (const [key, item] of [
+    ['pinyinFull', pinyinFull], ['pinyinInitials', pinyinInitials], ['dockEnabled', dockEnabled], ['dockAutoHideFullscreen', dockAutoHideFullscreen],
+    ['orbEnabled', orbEnabled],
+  ] as const) {
+    if (typeof item !== 'boolean') throw new TypeError(`Invalid settings field: ${key}`);
+  }
+  const hotkeySearch = obj.hotkeySearch === undefined ? '' : obj.hotkeySearch;
+  const hotkeyCapture = obj.hotkeyCapture === undefined ? '' : obj.hotkeyCapture;
+  for (const [key, item] of [['hotkeySearch', hotkeySearch], ['hotkeyCapture', hotkeyCapture]] as const) {
+    if (typeof item !== 'string' || item.length > 80) throw new TypeError(`Invalid settings field: ${key}`);
+  }
+  const orbFunctions = obj.orbFunctions === undefined ? [...DEFAULT_ORB_FUNCTIONS] : obj.orbFunctions;
+  assertOrbFunctions(orbFunctions);
+  const hotkeys: EfficiencyHotkeys = obj.hotkeys === undefined ? {} : obj.hotkeys as EfficiencyHotkeys;
+  assertEfficiencyHotkeys(hotkeys);
+  const theme = obj.theme === undefined ? 'garden' : obj.theme;
+  if (theme !== 'garden' && theme !== 'sakura' && theme !== 'ocean' && theme !== 'forest') {
+    throw new TypeError('Invalid settings field: theme');
+  }
+  const activeSkin = obj.activeSkin === undefined ? '' : obj.activeSkin;
+  if (typeof activeSkin !== 'string' || activeSkin.length > 120) throw new TypeError('Invalid settings field: activeSkin');
+  const skins = obj.skins === undefined ? [] : obj.skins;
+  assertSkinRecords(skins);
+  const normalizedHotkeys: EfficiencyHotkeys = {};
+  for (const [action, value] of Object.entries(hotkeys)) {
+    const normalized = normalizeHotkey(value);
+    if (normalized) normalizedHotkeys[action as EfficiencyAction] = normalized;
+  }
   if (typeof obj.petScale !== 'number' || !Number.isFinite(obj.petScale) || !PET_SCALES.includes(obj.petScale as typeof PET_SCALES[number])) {
     throw new TypeError('Invalid settings field: petScale');
   }
+  const officeMode = parseOfficeModeSettings(obj.officeMode);
+  const audio = parseAudioSettings(obj.audio);
+  const companionLayout = normalizeCompanionLayout(obj.companionLayout);
   return {
     edgeSnap: obj.edgeSnap as boolean,
     alwaysOnTop: obj.alwaysOnTop as boolean,
     typingReaction: obj.typingReaction as boolean,
     clickThrough: obj.clickThrough as boolean,
+    captureHide: captureHide as boolean,
     petScale: obj.petScale,
     precisionPlacement: precisionPlacement as boolean,
     showPlacementGrid: showPlacementGrid as boolean,
+    pinyinFull: pinyinFull as boolean,
+    pinyinInitials: pinyinInitials as boolean,
+    dockEnabled: dockEnabled as boolean,
+    dockAutoHideFullscreen: dockAutoHideFullscreen as boolean,
+    orbEnabled: orbEnabled as boolean,
+    orbFunctions: orbFunctions as Settings['orbFunctions'],
+    hotkeys: normalizedHotkeys,
+    hotkeySearch: '',
+    hotkeyCapture: '',
+    theme,
+    activeSkin,
+    skins,
+    officeMode,
+    audio,
+    companionLayout,
+  };
+}
+
+/** 声音中心设置：只存设备备注，应用音量不持久化。 */
+export function parseAudioSettings(value: unknown): AudioSettings {
+  if (value === undefined) return { deviceAliases: {} };
+  const obj = record(value, 'audio');
+  const expected = new Set(['deviceAliases']);
+  for (const key of Object.keys(obj)) if (!expected.has(key)) throw new TypeError(`Unknown audio field: ${key}`);
+  const raw = obj.deviceAliases === undefined ? {} : record(obj.deviceAliases, 'audio.deviceAliases');
+  const keys = Object.keys(raw);
+  if (keys.length > 200) throw new TypeError('Too many audio aliases');
+  const deviceAliases: Record<string, string> = {};
+  for (const key of keys) {
+    if (key.length < 1 || key.length > 512) throw new TypeError('Invalid audio endpoint id');
+    const alias = raw[key];
+    if (typeof alias !== 'string' || alias.length > 40) throw new TypeError('Invalid audio alias');
+    const trimmed = alias.trim();
+    if (trimmed) deviceAliases[key] = trimmed;
+  }
+  return { deviceAliases };
+}
+
+/** 办公模式设置：缺字段补默认，旧存档无这一段也能正常读。 */
+const DEFAULT_OFFICE_MODE: OfficeModeSettings = {
+  enabled: true,
+  autoDetect: true,
+  detectMode: 'whitelist',
+  windowedTopmost: true,
+  reminderInterrupt: true,
+  hotkey: '',
+};
+
+export function parseOfficeModeSettings(value: unknown): OfficeModeSettings {
+  if (value === undefined) return { ...DEFAULT_OFFICE_MODE };
+  const obj = record(value, 'officeMode');
+  const expected = new Set(['enabled', 'autoDetect', 'detectMode', 'windowedTopmost', 'reminderInterrupt', 'hotkey']);
+  for (const key of Object.keys(obj)) if (!expected.has(key)) throw new TypeError(`Unknown officeMode field: ${key}`);
+  const enabled = obj.enabled === undefined ? true : obj.enabled;
+  const autoDetect = obj.autoDetect === undefined ? true : obj.autoDetect;
+  const windowedTopmost = obj.windowedTopmost === undefined ? true : obj.windowedTopmost;
+  const reminderInterrupt = obj.reminderInterrupt === undefined ? true : obj.reminderInterrupt;
+  for (const [key, item] of [
+    ['enabled', enabled], ['autoDetect', autoDetect], ['windowedTopmost', windowedTopmost],
+    ['reminderInterrupt', reminderInterrupt],
+  ] as const) {
+    if (typeof item !== 'boolean') throw new TypeError(`Invalid officeMode field: ${key}`);
+  }
+  const detectMode = obj.detectMode === undefined ? 'whitelist' : obj.detectMode;
+  if (detectMode !== 'whitelist' && detectMode !== 'anyFullscreen') {
+    throw new TypeError('Invalid officeMode field: detectMode');
+  }
+  const rawHotkey = obj.hotkey === undefined ? '' : obj.hotkey;
+  if (typeof rawHotkey !== 'string' || rawHotkey.length > 80) throw new TypeError('Invalid officeMode field: hotkey');
+  return {
+    enabled: enabled as boolean,
+    autoDetect: autoDetect as boolean,
+    detectMode,
+    windowedTopmost: windowedTopmost as boolean,
+    reminderInterrupt: reminderInterrupt as boolean,
+    hotkey: normalizeHotkey(rawHotkey) ?? '',
   };
 }
 

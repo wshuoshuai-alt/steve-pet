@@ -1,9 +1,15 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type {
-  ActionResult, CompanionSnapshot, CompanionTaskCategory, CursorDrop, DesktopMaskPayload, EquipmentSnapshot, InventorySnapshot, InteractionResult, InteractionSpec, ItemDestroyResult, ItemDropResult, PetAPI, PetNotice,
-  PetInteractionEvent, PetProfile, PetReaction, PetStats, Reminder, ReminderCard, ReminderPrefs, RuntimeFailureReport, RuntimeReadyReport, Settings, SlotRef, StateActivity,
+  ActionResult, AlarmsSnapshot, Anniversary, AudioSnapshot, CompanionSnapshot, CursorDrop, DesktopMaskPayload, EquipmentSnapshot, InventorySnapshot, InteractionResult, InteractionSpec, ItemDestroyResult, ItemDropResult, OfficeModeState, PetAPI, PetNotice,
+  PetInteractionEvent, PetProfile, PetReaction, PetStats, Reminder, ReminderCard, ReminderPrefs, RendererRole, RuntimeFailureReport, RuntimeReadyReport, Settings, SlotRef, StateActivity,
   SurvivalSnapshot, TypingStatus, WorldEvent, WorldMenuPayload, WorldSnapshot,
 } from './shared/contracts';
+import type {
+  BoostResult, CaptureFinish, CapturePayload, CaptureSaveRequest, CaptureSaveResult, CaptureStartResult,
+  EfficiencyAction, EfficiencyDockState, EfficiencyItem, EfficiencyPaletteView,
+  EfficiencyItemInput, EfficiencyPickResult, EfficiencyRunResult, EfficiencySearchResult, EfficiencyState,
+  HeavyProcess, OcrResult, OrbRenderState, SystemSnapshot,
+} from './shared/efficiency';
 import type { ItemStack } from './shared/mc-catalog';
 import type { IpcChannel } from './shared/ipc-channels';
 
@@ -32,10 +38,71 @@ const api: PetAPI = {
     getAutoLaunch: () => rpcInvoke('system:get-auto-launch') as Promise<boolean>,
     setAutoLaunch: (enabled) => rpcInvoke('system:set-auto-launch', enabled) as Promise<boolean>,
   },
+  efficiency: {
+    getState: () => rpcInvoke('efficiency:get-state') as Promise<EfficiencyState>,
+    addItem: (input) => rpcInvoke('efficiency:add-item', input) as Promise<EfficiencyState>,
+    updateItem: (id, input) => rpcInvoke('efficiency:update-item', id, input) as Promise<EfficiencyState>,
+    removeItem: (id) => rpcInvoke('efficiency:remove-item', id) as Promise<EfficiencyState>,
+    runItem: (id) => rpcInvoke('efficiency:run-item', id) as Promise<EfficiencyRunResult>,
+    revealItem: (id) => rpcInvoke('efficiency:reveal-item', id) as Promise<EfficiencyRunResult>,
+    openWithItem: (id) => rpcInvoke('efficiency:open-with-item', id) as Promise<EfficiencyRunResult>,
+    search: (query) => rpcInvoke('efficiency:search', query) as Promise<EfficiencySearchResult[]>,
+    searchAll: (query) => rpcInvoke('efficiency:search-all', query) as Promise<EfficiencySearchResult[]>,
+    defaultResults: () => rpcInvoke('efficiency:default-results') as Promise<EfficiencySearchResult[]>,
+    pick: (kind) => rpcInvoke('efficiency:pick', kind) as Promise<EfficiencyPickResult>,
+    addMinecraftDirectory: (kind) => rpcInvoke('efficiency:add-minecraft-directory', kind) as Promise<EfficiencyPickResult>,
+    removeMinecraftDirectory: (id) => rpcInvoke('efficiency:remove-minecraft-directory', id) as Promise<EfficiencyState>,
+    openMinecraftDirectory: (id) => rpcInvoke('efficiency:open-minecraft-directory', id) as Promise<EfficiencyRunResult>,
+    scanMinecraft: () => rpcInvoke('efficiency:scan-minecraft') as Promise<EfficiencyPickResult>,
+    setDockMode: (mode) => rpcInvoke('efficiency:dock-mode', mode) as Promise<EfficiencyDockState>,
+    setDockVisible: (visible) => rpcInvoke('efficiency:dock-visible', visible) as Promise<EfficiencyDockState>,
+    resizeDock: (height) => rpcInvoke('efficiency:dock-resize', height) as Promise<void>,
+    dockDrag: (phase) => rpcInvoke('efficiency:dock-drag', phase) as Promise<void>,
+    runBuiltin: (tool) => rpcInvoke('efficiency:run-builtin', tool) as Promise<EfficiencyRunResult>,
+    orbAction: (action: EfficiencyAction) => rpcInvoke('efficiency:orb-action', action) as Promise<EfficiencyRunResult>,
+    orbActionAtCursor: () => rpcInvoke('efficiency:orb-action-at-cursor') as Promise<EfficiencyRunResult>,
+    clipboardCopy: (id) => rpcInvoke('efficiency:clipboard-copy', id) as Promise<EfficiencyRunResult>,
+    clipboardPin: (id) => rpcInvoke('efficiency:clipboard-pin', id) as Promise<EfficiencyState>,
+    clipboardRemove: (id) => rpcInvoke('efficiency:clipboard-remove', id) as Promise<EfficiencyState>,
+    clipboardClear: () => rpcInvoke('efficiency:clipboard-clear') as Promise<EfficiencyState>,
+    clipboardSnippet: (text) => rpcInvoke('efficiency:clipboard-snippet', text) as Promise<EfficiencyState>,
+    systemSnapshot: () => rpcInvoke('efficiency:system-snapshot') as Promise<SystemSnapshot>,
+    heavyProcesses: () => rpcInvoke('efficiency:heavy-processes') as Promise<HeavyProcess[]>,
+    boostSafe: () => rpcInvoke('efficiency:boost-safe') as Promise<BoostResult>,
+    boostSystem: (pids) => rpcInvoke('efficiency:boost-system', pids) as Promise<BoostResult>,
+    captureStart: (mode) => rpcInvoke('efficiency:capture-start', mode) as Promise<CaptureStartResult>,
+    capturePayload: () => rpcInvoke('efficiency:capture-payload') as Promise<CapturePayload | undefined>,
+    captureFinish: (finish) => rpcInvoke('efficiency:capture-finish', finish) as Promise<EfficiencyRunResult>,
+    captureSave: (request: CaptureSaveRequest) => rpcInvoke('efficiency:capture-save', request) as Promise<CaptureSaveResult>,
+    captureReveal: (path) => rpcInvoke('efficiency:capture-reveal', path) as Promise<EfficiencyRunResult>,
+    captureCancel: () => rpcInvoke('efficiency:capture-cancel') as Promise<void>,
+    ocr: (dataUrl) => rpcInvoke('efficiency:ocr', dataUrl) as Promise<OcrResult>,
+  },
   reminders: {
     list: () => rpcInvoke('reminders:list') as Promise<Reminder[]>,
     save: (input) => rpcInvoke('reminders:save', input) as Promise<Reminder>,
     remove: (id) => rpcInvoke('reminders:remove', id) as Promise<boolean>,
+  },
+  anniversaries: {
+    list: () => rpcInvoke('anniversary:list') as Promise<Anniversary[]>,
+    add: (input) => rpcInvoke('anniversary:add', input) as Promise<Anniversary[]>,
+    update: (id, input) => rpcInvoke('anniversary:update', id, input) as Promise<Anniversary[]>,
+    setPhoto: (id, dataUrl) => rpcInvoke('anniversary:set-photo', id, dataUrl) as Promise<Anniversary[]>,
+    removePhoto: (id) => rpcInvoke('anniversary:remove-photo', id) as Promise<Anniversary[]>,
+    photo: (id) => rpcInvoke('anniversary:photo', id) as Promise<string | undefined>,
+    remove: (id) => rpcInvoke('anniversary:remove', id) as Promise<Anniversary[]>,
+  },
+  alarms: {
+    get: () => rpcInvoke('alarms:get') as Promise<AlarmsSnapshot>,
+    save: (input, id) => rpcInvoke('alarms:save', input, id) as Promise<AlarmsSnapshot>,
+    remove: (id) => rpcInvoke('alarms:remove', id) as Promise<AlarmsSnapshot>,
+    setEnabled: (id, enabled) => rpcInvoke('alarms:set-enabled', id, enabled) as Promise<AlarmsSnapshot>,
+    saveSound: (name, wavBase64, durationMs) => rpcInvoke('alarms:save-sound', name, wavBase64, durationMs) as Promise<AlarmsSnapshot>,
+    removeSound: (id) => rpcInvoke('alarms:remove-sound', id) as Promise<AlarmsSnapshot>,
+    countdownStart: (durationMs, sound) => rpcInvoke('alarms:countdown-start', durationMs, sound) as Promise<AlarmsSnapshot>,
+    countdownPause: () => rpcInvoke('alarms:countdown-pause') as Promise<AlarmsSnapshot>,
+    countdownResume: () => rpcInvoke('alarms:countdown-resume') as Promise<AlarmsSnapshot>,
+    countdownReset: () => rpcInvoke('alarms:countdown-reset') as Promise<AlarmsSnapshot>,
   },
   notices: {
     pending: () => rpcInvoke('notices:pending') as Promise<PetNotice[]>,
@@ -108,6 +175,9 @@ const api: PetAPI = {
     sitPet: (id: string, sitting: boolean) => rpcInvoke('world:sit-pet', id, sitting) as Promise<ActionResult>,
     followPet: (id: string, follow: boolean) => rpcInvoke('world:pet-follow', id, follow) as Promise<ActionResult>,
     setPetLayer: (id: string, layer: 'desktop' | 'top') => rpcInvoke('world:pet-layer', id, layer) as Promise<ActionResult>,
+    storePet: (id: string) => rpcInvoke('world:store-pet', id) as Promise<ActionResult>,
+    releasePet: (id: string) => rpcInvoke('world:release-pet', id) as Promise<ActionResult>,
+    renamePet: (id: string, name: string) => rpcInvoke('world:rename-pet', id, name) as Promise<ActionResult>,
     petInteract: (id: string, action: 'feed' | 'pet' | 'carry' | 'putdown', itemId?: string) =>
       rpcInvoke('world:pet-interact', id, action, itemId) as Promise<ActionResult>,
     maskSnapshot: () => rpcInvoke('world:mask-snapshot') as Promise<DesktopMaskPayload>,
@@ -122,12 +192,16 @@ const api: PetAPI = {
     startFocus: (minutes: number, mode?: 'focus' | 'break') => rpcInvoke('companion:start-focus', minutes, mode) as Promise<CompanionSnapshot>,
     cancelFocus: () => rpcInvoke('companion:cancel-focus') as Promise<CompanionSnapshot>,
     startBreak: () => rpcInvoke('companion:start-break') as Promise<CompanionSnapshot>,
-    addTask: (title: string, category: CompanionTaskCategory, meta?: { dueAt?: string; priority?: 'low' | 'normal' | 'high'; note?: string }) => rpcInvoke('companion:add-task', title, category, meta) as Promise<CompanionSnapshot>,
-    toggleTask: (id: string) => rpcInvoke('companion:toggle-task', id) as Promise<CompanionSnapshot>,
-    removeTask: (id: string) => rpcInvoke('companion:remove-task', id) as Promise<CompanionSnapshot>,
-    addSubtask: (taskId: string, title: string) => rpcInvoke('companion:add-subtask', taskId, title) as Promise<CompanionSnapshot>,
-    toggleSubtask: (taskId: string, subtaskId: string) => rpcInvoke('companion:toggle-subtask', taskId, subtaskId) as Promise<CompanionSnapshot>,
-    removeSubtask: (taskId: string, subtaskId: string) => rpcInvoke('companion:remove-subtask', taskId, subtaskId) as Promise<CompanionSnapshot>,
+  },
+  office: {
+    state: () => rpcInvoke('office:state') as Promise<OfficeModeState>,
+    toggle: (on?: boolean) => rpcInvoke('office:toggle', on) as Promise<OfficeModeState>,
+  },
+  audio: {
+    state: () => rpcInvoke('audio:state') as Promise<AudioSnapshot>,
+    setMaster: (volume: number, muted: boolean) => rpcInvoke('audio:set-master', volume, muted) as Promise<AudioSnapshot>,
+    setApp: (pid: number, volume: number, muted: boolean) => rpcInvoke('audio:set-app', pid, volume, muted) as Promise<AudioSnapshot>,
+    setDevice: (kind: 'output' | 'input', id: string) => rpcInvoke('audio:set-device', kind, id) as Promise<AudioSnapshot>,
   },
   window: {
     beginDrag: () => rpcInvoke('window:drag-begin') as Promise<void>,
@@ -138,7 +212,7 @@ const api: PetAPI = {
     dashboardDragEnd: () => rpcInvoke('window:dashboard-drag-end') as Promise<void>,
     showContextMenu: (x?: number, y?: number) => rpcInvoke('window:show-context-menu', x, y) as Promise<void>,
     showReminder: () => rpcInvoke('window:show-reminder') as Promise<void>,
-    showDashboard: () => rpcInvoke('window:show-dashboard') as Promise<void>,
+    showDashboard: (target) => rpcInvoke('window:show-dashboard', target) as Promise<void>,
     hideReminder: () => rpcInvoke('window:hide-reminder') as Promise<void>,
     hideDashboard: () => rpcInvoke('window:hide-dashboard') as Promise<void>,
     setDashboardHeight: (height: number) => rpcInvoke('window:set-dashboard-height', height) as Promise<void>,
@@ -158,6 +232,10 @@ const api: PetAPI = {
     onStats: (listener) => subscribe<PetStats>('pet:stats', listener),
     onTypingStatus: (listener) => subscribe<TypingStatus>('typing:status', listener),
     onProfile: (listener) => subscribe<PetProfile>('profile:changed', listener),
+    onSkinChanged: (listener) => subscribe<string>('pet:skin', listener),
+    onOfficeMode: (listener) => subscribe<boolean>('pet:office-mode', listener),
+    onOfficeState: (listener) => subscribe<OfficeModeState>('office:state', listener),
+    onDashboardTab: (listener) => subscribe<string>('dashboard:open-tab', listener),
     onSurvival: (listener) => subscribe<SurvivalSnapshot>('survival:changed', listener),
     onInventory: (listener) => subscribe<InventorySnapshot>('inventory:changed', listener),
     onEquipment: (listener) => subscribe<EquipmentSnapshot>('equipment:changed', listener),
@@ -170,7 +248,14 @@ const api: PetAPI = {
     onCompanionFocusDue: (listener) => subscribe<{ mode: 'focus' | 'break'; minutes: number; completedCount: number; streak: number }>('companion:focus-due', listener),
     onReaction: (listener) => subscribe<PetReaction>('pet:reaction', listener),
     onPetInteraction: (listener) => subscribe<PetInteractionEvent>('pet:interaction', listener),
+    onPetHover: (listener) => subscribe<boolean>('pet:hover', listener),
     onDesktopMask: (listener) => subscribe<DesktopMaskPayload>('world:desktop-mask', listener),
+    onEfficiencyChanged: (listener) => subscribe<EfficiencyState>('efficiency:changed', listener),
+    onEfficiencyToast: (listener) => subscribe<string>('efficiency:toast', listener),
+    onEfficiencyFocusSearch: (listener) => subscribe<void>('efficiency:focus-search', listener),
+    onEfficiencyPalette: (listener) => subscribe<EfficiencyPaletteView>('efficiency:palette-open', listener),
+    onOrbsState: (listener) => subscribe<OrbRenderState>('orbs:state', listener),
+    onOrbsToast: (listener) => subscribe<string>('orbs:toast', listener),
   },
 };
 
@@ -182,18 +267,26 @@ if (process.env.PET_E2E === '1') {
   });
 }
 
-function currentRole(): 'pet' | 'dashboard' | 'reminder' | 'world' | undefined {
+function currentRole(): RendererRole | undefined {
   const pathname = window.location.pathname;
   if (pathname.includes('/pet_window/')) return 'pet';
   if (pathname.includes('/dashboard_window/')) return 'dashboard';
   if (pathname.includes('/reminder_window/')) return 'reminder';
   if (pathname.includes('/world_window/')) return 'world';
+  if (pathname.includes('/dock_window/')) return 'dock';
+  if (pathname.includes('/capture_window/')) return 'capture';
+  if (pathname.includes('/orbs_window/')) return 'orbs';
   return undefined;
+}
+
+/** 只有这四个窗口参与首屏运行时门禁；坞/截图/悬浮球是纯辅助窗口。 */
+function isBootstrapRole(role: string | undefined): boolean {
+  return role === 'pet' || role === 'dashboard' || role === 'reminder' || role === 'world';
 }
 
 function reportRendererFailure(message: string): void {
   const role = currentRole();
-  if (!role) return;
+  if (!role || !isBootstrapRole(role)) return;
   void rpcInvoke('runtime:renderer-failed', { role, message });
 }
 
@@ -209,6 +302,7 @@ window.addEventListener('DOMContentLoaded', () => {
     reportRendererFailure(`Cannot resolve renderer role from ${window.location.pathname}`);
     return;
   }
+  if (!isBootstrapRole(role)) return;
   window.setTimeout(() => {
     void rpcInvoke('runtime:renderer-ready', { role, bootstrapComplete: true });
   }, 0);

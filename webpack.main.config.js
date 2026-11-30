@@ -9,5 +9,7 @@ module.exports = {
     ],
   },
   resolve: { extensions: ['.ts', '.tsx', '.js', '.json'] },
-  externals: { 'uiohook-napi': 'commonjs2 uiohook-napi' },
+  externals: {
+    'uiohook-napi': 'commonjs2 uiohook-napi',
+  },
 };

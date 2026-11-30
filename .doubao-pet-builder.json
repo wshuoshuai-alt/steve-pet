@@ -3,14 +3,14 @@
   "templateContractVersion": 5,
   "specSchemaVersion": 5,
   "criticalFileHashes": {
-    "forge.config.js": "3449c597f8586c19c626b01efa9719c2935168232da3538950a68204282bd3bb",
-    "webpack.renderer.config.js": "f0cbfe9f4f805126d0dd854b4024df83b2d08c2d67145ecae6bc29e5268ddda1",
-    "src/main.ts": "32aee8f052e0232631e067c56f608cf4c1e423cbd4db50bf6c1aa06e467136c2",
-    "src/preload.ts": "f925c981dd46cb817802d14ca554f3ca60768596abc31a792e439c0f7a37efcd",
-    "src/main/data-validation.ts": "165f8428efae3d4339a02e4e2928fbb0311362681065a2ec9de09b9b6589cc49",
+    "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
+    "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
+    "src/main.ts": "de0b6bb8e1c4ba5c3e1ed6752d52dc0ee4df194026522c06f4b28ec699699e7a",
+    "src/preload.ts": "5d8b486462f275cb00378ec4a55a8d94e891100d7b9981614e521497a59d5a61",
+    "src/main/data-validation.ts": "8bb0adbf09f33fcf13cc3db63b52688a53c5db67a7ccdd4df11eb76ee94061db",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
-    "tools/process-assets.mjs": "b250726741cc1cd68127ad989b5c925be8a7338c62a98efaf20464a2166671e4",
+    "tools/process-assets.mjs": "ba1f9c8c8abd0c4a230ebdaf99b1a3736e504b0e60df77da60c8a2a5f2fffbdc",
     "tools/qa-assets.mjs": "d8aeaa1810da1499db89e39c00a29336587d27c2ad828d97f7bf34f4c14be980",
     "tools/run-build.mjs": "8f9f44e36834c4d2b1477ca73dc81a60991d8eb3ce45dfbbfb5bfcaa1ffebebe",
     "tools/run-dev.mjs": "17850e7ad9c0abe0866d8164c2e2d1d301418ea697c3282fd45ce9afbcea81f7",
@@ -20,10 +20,10 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "f7d1bdb8b9cfe6f702678f2aef032f2644634bf4cdf798461309a208e730a717",
-    "package-lock.json": "9c3e898e1f34179988a648a77024e7bee4d0aa1513f99e9864482d376b5f439f",
-    "src/shared/contracts.ts": "82c1dc0f3d6a84905e5ebca41d6e67ad846a48ceeec4131bf4c1b712ebdf18a8",
-    "src/renderer/pet/index.ts": "fa0db32479932aac4ffc534db6cfd7fe391f8fc61645490c53c53543cc380087",
+    "package.json": "feb943cfb0de1c074e79f90bb1eca29793c4c7f12c128e879d34da060ee3e4c5",
+    "package-lock.json": "7b784a4f56c88980b12d8004a45d2a8748dc78305295f457f56e9468952e0403",
+    "src/shared/contracts.ts": "72dcb1b5bfeaf330da9a15febc230b8301cc61d791e7999d0b970aaba5549d52",
+    "src/renderer/pet/index.ts": "c2fcd19cfa8b93c0195bd46279be76cba0f9ee8f19d6feffcadec3e37bef3d2d",
     "tests/e2e/app.e2e.ts": "d711123d2285bf1c061a82f81ac36f0ca6b847aa6329fbe14deb8159ae47c036",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
     "tools/vision-cutout.swift": "47cd7606dde925be36d2f053265c95070a4d75d0b63b516825a15bf0045a6cdf",
@@ -1289,6 +1289,1179 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：新增常驻效率坞（可见搜索框、系统监控与安全/系统级加速、快捷启动、文件直达、快捷网页与本地 HTML、我的世界快捷指令、剪贴板片段、截图取色 OCR）；效率坞为日常入口，史蒂夫小屋仅做配置，默认不依赖全局快捷键。新增 pinyin-pro 与 systeminformation 依赖。",
+      "changedFiles": [
+        "forge.config.js",
+        "src/main.ts",
+        "src/preload.ts",
+        "src/main/data-validation.ts",
+        "package.json",
+        "package-lock.json",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795843865476.json",
+      "rebasedAt": "2026-11-28T05:31:05.479Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：新增常驻效率坞与效率中心；系统监控改为 Node os + PowerShell，避免打包外部依赖；效率坞作为日常入口、小屋只做配置。",
+      "changedFiles": [
+        "src/main.ts",
+        "package.json",
+        "package-lock.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795844947209.json",
+      "rebasedAt": "2026-11-28T05:49:07.211Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "用户要求：新增效率中心单元测试，覆盖中文/全拼/可选首字母与多词搜索；同步效率配置页提示与快捷键默认空置。",
+      "changedFiles": [
+        "src/main.ts",
+        "package.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795845120539.json",
+      "rebasedAt": "2026-11-28T05:52:00.541Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "效率坞常驻搜索条宽度改为 520，兼顾搜索输入空间和顶部遮挡；打开效率坞时保留已展开面板高度。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795845296793.json",
+      "rebasedAt": "2026-11-28T05:54:56.794Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "效率坞宽度定为 560；移除搜索框里的斜杠快捷键提示，点击整块搜索区域都能直接输入。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795845466360.json",
+      "rebasedAt": "2026-11-28T05:57:46.361Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "可选全局搜索快捷键触发后，自动展开效率坞并聚焦搜索框；常驻可见搜索仍是默认主入口。",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795846468283.json",
+      "rebasedAt": "2026-11-28T06:14:28.285Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "截图/取色前自动隐藏效率坞和史蒂夫小屋，完成后恢复原窗口；系统级加速保护豆包/WorkBuddy 等宿主进程。",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795847100923.json",
+      "rebasedAt": "2026-11-28T06:25:00.925Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "效率中心 v3：新增悬浮球窗口与动作、搜索按需面板、全功能快捷键、截图编辑器与保存/打开方式 IPC",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts",
+        "src/main/data-validation.ts",
+        "forge.config.js"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795852940283.json",
+      "rebasedAt": "2026-11-28T08:02:20.285Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "效率中心 v3：悬浮球初始状态、右键分发与环绕布局补丁",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795853305827.json",
+      "rebasedAt": "2026-11-28T08:08:25.829Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "效率中心 v3：修复悬浮球离开后因定时器反复重置而无法收起",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795854310881.json",
+      "rebasedAt": "2026-11-28T08:25:10.883Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "修复悬浮球截图点击无反应：截图窗口显示监听与兜底、失败回显、防重复触发、40ms 命中轮询",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795869796502.json",
+      "rebasedAt": "2026-11-28T12:43:16.505Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "截图提速：改用 PowerShell GDI 抓屏，桌面截图失败时回退 desktopCapturer，并记录抓屏耗时",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795872073774.json",
+      "rebasedAt": "2026-11-28T13:21:13.776Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "截图提速：改用 PowerShell GDI 抓屏，桌面截图失败时回退 desktopCapturer，并记录抓屏耗时",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795872478549.json",
+      "rebasedAt": "2026-11-28T13:27:58.551Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "截图提速：改用 PowerShell GDI 抓屏，桌面截图失败时回退 desktopCapturer，并记录抓屏耗时",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795872649999.json",
+      "rebasedAt": "2026-11-28T13:30:50.001Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "截图提速：改用 PowerShell GDI 抓屏，桌面截图失败时回退 desktopCapturer，并记录抓屏耗时；补充悬浮球点击诊断日志",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795873899450.json",
+      "rebasedAt": "2026-11-28T13:51:39.453Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "截图提速：改用 PowerShell GDI 抓屏，桌面截图失败时回退 desktopCapturer，并记录抓屏耗时；悬浮球层置顶并补充点击诊断日志",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795874267155.json",
+      "rebasedAt": "2026-11-28T13:57:47.157Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "悬浮球层置顶到 screen-saver，悬停时重新抬层，截图关闭后立即恢复悬浮球，避免鼠标被宠物窗口截获",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795874584243.json",
+      "rebasedAt": "2026-11-28T14:03:04.245Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "悬浮球热区扩大并让宠物在球上临时鼠标穿透，修复球边缘点击被宠物截获；球层仅状态变化时更新鼠标穿透",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795876410510.json",
+      "rebasedAt": "2026-11-28T14:33:30.512Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "修正悬浮球鼠标穿透状态初值：窗口显示/隐藏后应先恢复为可点击，再按光标是否在球上切换；配合宠物临时穿透热区",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795876602711.json",
+      "rebasedAt": "2026-11-28T14:36:42.713Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "orb hit windows: full-screen layer stays click-through, per-ball hit windows handle clicks",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795878208874.json",
+      "rebasedAt": "2026-11-28T15:03:28.876Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "single orb hit window follows cursor ball; full-screen layer stays click-through",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795878412612.json",
+      "rebasedAt": "2026-11-28T15:06:52.614Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "start orb polling on did-finish-load fallback",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795878779128.json",
+      "rebasedAt": "2026-11-28T15:12:59.131Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "start orb polling immediately after orbs window creation",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795878895788.json",
+      "rebasedAt": "2026-11-28T15:14:55.791Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "orb tick trace",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795878992804.json",
+      "rebasedAt": "2026-11-28T15:16:32.806Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "finalize single orb hit window; remove tick trace",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795879136001.json",
+      "rebasedAt": "2026-11-28T15:18:56.003Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "match hit window to 32px orb hot area",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795879283173.json",
+      "rebasedAt": "2026-11-28T15:21:23.176Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "orb click resolves action at cursor; drag hides orbs",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795879940021.json",
+      "rebasedAt": "2026-11-28T15:32:20.023Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "shape full-screen orb input window to ball hit areas",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795880024823.json",
+      "rebasedAt": "2026-11-28T15:33:44.825Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "keep orbs above palette and toggle palette from same orb",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795880508648.json",
+      "rebasedAt": "2026-11-28T15:41:48.650Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "drag uses setPosition; palette clears orbs and toggles",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795880876571.json",
+      "rebasedAt": "2026-11-28T15:47:56.573Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "drag keeps explicit bounds to avoid window growth",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795881181180.json",
+      "rebasedAt": "2026-11-28T15:53:01.182Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "keep orbs visible for stable repeated clicks",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795882226485.json",
+      "rebasedAt": "2026-11-28T16:10:26.488Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "log orb hide reason to locate no-click root",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795883329451.json",
+      "rebasedAt": "2026-11-28T16:28:49.453Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "悬浮球命中窗改为 focusable:true，修复 Windows 不派发 pointerdown；小屋预热不再隐藏悬浮球",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795884246091.json",
+      "rebasedAt": "2026-11-28T16:44:06.093Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "悬浮球命中窗可聚焦并在动作触发后立即 blur，避免吞点击且不抢用户焦点",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795885241345.json",
+      "rebasedAt": "2026-11-28T17:00:41.348Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "悬浮球动作触发后立即并延迟 blur，避免输入窗长期占据前台",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795885361993.json",
+      "rebasedAt": "2026-11-28T17:02:41.995Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "悬浮球动作后 250ms 无条件 blur 输入窗，释放隐藏焦点",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795885484056.json",
+      "rebasedAt": "2026-11-28T17:04:44.058Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "悬浮球命中窗仅在光标压球时可聚焦，点击后立即释放焦点",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795885607214.json",
+      "rebasedAt": "2026-11-28T17:06:47.215Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "悬浮球命中窗仅在光标压球时可聚焦，点击后立即释放焦点",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795885684364.json",
+      "rebasedAt": "2026-11-28T17:08:04.366Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "修复搜索面板被球层抢焦点闪退；悬浮球恢复悬停显示、HUD跟随系统光标；给桌宠窗口加系统截图隐身（应用内截图临时解除）",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795919327688.json",
+      "rebasedAt": "2026-11-29T02:28:47.690Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "悬浮球命中窗改用带 CSP 的 data 页面，消除开发模式安全告警",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795919434976.json",
+      "rebasedAt": "2026-11-29T02:30:34.978Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "悬浮球命中窗 data 页面放行开发模式 WebSocket 连接",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795919506709.json",
+      "rebasedAt": "2026-11-29T02:31:46.711Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "记录 pet:hover 事件用于验收 HUD 收起；悬停判定收紧到史蒂夫身体范围",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795919760921.json",
+      "rebasedAt": "2026-11-29T02:36:00.924Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "HUD 只跟史蒂夫本体，不跟随头顶悬浮球",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795919984806.json",
+      "rebasedAt": "2026-11-29T02:39:44.808Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "截图前主动收起 HUD，避免血条进入应用内截图",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795920116526.json",
+      "rebasedAt": "2026-11-29T02:41:56.528Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "HUD 以主进程悬停为唯一来源，截图期间强制收起",
+      "changedFiles": [
+        "src/main.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795920319544.json",
+      "rebasedAt": "2026-11-29T02:45:19.546Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "光标压球时强制收起 HUD",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795920560416.json",
+      "rebasedAt": "2026-11-29T02:49:20.418Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "球层入场重播、拖动主进程高频跟随、输入窗任务栏闪窗修复",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795921042945.json",
+      "rebasedAt": "2026-11-29T02:57:22.947Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "球层/输入窗改为工具窗，杜绝任务栏闪窗",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795921324143.json",
+      "rebasedAt": "2026-11-29T03:02:04.145Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "悬浮球入场动画、球簇自适应、右键/托盘菜单层级与配色",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795924223663.json",
+      "rebasedAt": "2026-11-29T03:50:23.665Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "入场动画改为可见后再播；球层先出窗再推状态并把史蒂夫压回最上层",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795925897311.json",
+      "rebasedAt": "2026-11-29T04:18:17.313Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "右键菜单打开时给史蒂夫解钉，避免窗口桥把它重新钉回最上层挡住菜单",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795926200750.json",
+      "rebasedAt": "2026-11-29T04:23:20.752Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "新增截图隐身开关：Settings 增加 captureHide 字段，供设置页控制是否把史蒂夫排除在系统截图外",
+      "changedFiles": [
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795928322540.json",
+      "rebasedAt": "2026-11-29T04:58:42.542Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "截图隐身只留给史蒂夫窗口并改由设置项控制，去掉全屏世界层/悬浮球层的截图排除，消除光标闪烁",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795928322663.json",
+      "rebasedAt": "2026-11-29T04:58:42.665Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "改球层穿透不转发、世界层不再常驻 floating、窗口桥只在真的被压下去时才重申 z 序（消除每秒重排导致的闪烁）",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795929491218.json",
+      "rebasedAt": "2026-11-29T05:18:11.220Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "球层穿透不再转发鼠标事件；世界层取消常驻 floating，避免全屏透明窗盖住小屋造成光标闪烁；窗口桥只在真的被压下去时才重申 z 序（去掉每秒 SetWindowPos 重排）",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795930160582.json",
+      "rebasedAt": "2026-11-29T05:29:20.585Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "设置新增 captureHide（截图时是否隐藏史蒂夫），parseSettings 需要按布尔键读取并给默认 true",
+      "changedFiles": [
+        "src/main/data-validation.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795930167170.json",
+      "rebasedAt": "2026-11-29T05:29:27.172Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "Settings 增加 captureHide 布尔项，assertSettingsPatch 白名单同步放行",
+      "changedFiles": [
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795930173261.json",
+      "rebasedAt": "2026-11-29T05:29:33.263Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "新增主题预设与史蒂夫皮肤上传切换，背包立绘改用自绘护甲",
+      "changedFiles": [
+        "src/main.ts",
+        "src/main/data-validation.ts",
+        "src/shared/contracts.ts",
+        "src/preload.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795935037988.json",
+      "rebasedAt": "2026-11-29T06:50:37.990Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "新增办公模式（原游戏模式）：前台全屏检测、史蒂夫头形态、菜单裁剪、提醒分级、设置项与快捷键",
+      "changedFiles": [
+        "src/main.ts",
+        "src/main/data-validation.ts",
+        "src/shared/contracts.ts",
+        "src/preload.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795948292296.json",
+      "rebasedAt": "2026-11-29T10:31:32.298Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "办公模式退出时恢复世界层可见性，并统一前台窗口抑制判定",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795948669506.json",
+      "rebasedAt": "2026-11-29T10:37:49.508Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "办公模式新增提醒打扰开关：用户可决定自己的提醒是否在办公时弹出，关闭时退出后补提示",
+      "changedFiles": [
+        "src/main.ts",
+        "src/main/data-validation.ts",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795950523570.json",
+      "rebasedAt": "2026-11-29T11:08:43.572Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "新增声音中心：音频桥 IPC、设备备注设置、右键/托盘入口与声音页",
+      "changedFiles": [
+        "src/main.ts",
+        "src/main/data-validation.ts",
+        "src/shared/contracts.ts",
+        "src/preload.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795951923840.json",
+      "rebasedAt": "2026-11-29T11:32:03.842Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "声音中心：徽标改用 MC 音符粒子、增加右键入口与列表去重",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795952285930.json",
+      "rebasedAt": "2026-11-29T11:38:05.934Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "声音中心：徽标改用 MC 音符粒子、增加右键入口与列表去重",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795952313551.json",
+      "rebasedAt": "2026-11-29T11:38:33.553Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "修复办公模式右键菜单不可见、头部越界压任务栏、悬浮球被头遮挡；声音并入设置页",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795956039740.json",
+      "rebasedAt": "2026-11-29T12:40:39.742Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "办公模式强制收起全屏世界层并清除 worldHovered，避免透明全屏窗截走桌面点击",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795956207893.json",
+      "rebasedAt": "2026-11-29T12:43:27.895Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "第二批改造：设置/搜索/宠物收纳/办公暂停/农历纪念日/倒计时与闹钟/自定义铃声；新增铃声资源打包规则与相关 IPC",
+      "changedFiles": [
+        "webpack.renderer.config.js",
+        "src/main.ts",
+        "src/preload.ts",
+        "src/main/data-validation.ts",
+        "src/shared/contracts.ts",
+        "package.json",
+        "package-lock.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795964267471.json",
+      "rebasedAt": "2026-11-29T14:57:47.473Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "第二批收尾：陪伴页倒计时布局与可读性修复；闹钟/倒计时绕过免打扰与去重；开发态 CSP 放行自定义铃声协议",
+      "changedFiles": [
+        "forge.config.js",
+        "webpack.renderer.config.js",
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1795965710359.json",
+      "rebasedAt": "2026-11-29T15:21:50.362Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "第三批：应用内截图合成世界层/史蒂夫层，猫品种传入前景互动事件",
+      "changedFiles": [
+        "src/main.ts",
+        "src/shared/contracts.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796009492146.json",
+      "rebasedAt": "2026-11-30T03:31:32.150Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "第三批：办公模式隐藏世界层时，截图临时零透明度唤醒世界层再合成",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796011449572.json",
+      "rebasedAt": "2026-11-30T04:04:09.575Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "第三批：把猫品种单元测试加入 npm test",
+      "changedFiles": [
+        "package.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796011782349.json",
+      "rebasedAt": "2026-11-30T04:09:42.351Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "第四批：应用内截图不再隐藏史蒂夫的小屋",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796014333464.json",
+      "rebasedAt": "2026-11-30T04:52:13.466Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "batch5 settings search, companion layout, taskbar and tray head icon",
+      "changedFiles": [
+        "forge.config.js",
+        "src/main.ts",
+        "src/main/data-validation.ts",
+        "src/shared/contracts.ts",
+        "tools/process-assets.mjs"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796019356201.json",
+      "rebasedAt": "2026-11-30T06:15:56.204Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "登记 package.json 的 npm test 清单新增倒计时单位单测",
+      "changedFiles": [
+        "package.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796049061178.json",
+      "rebasedAt": "2026-11-30T14:31:01.181Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -1613,6 +2786,832 @@
       "toSha256": "32aee8f052e0232631e067c56f608cf4c1e423cbd4db50bf6c1aa06e467136c2",
       "reason": "O2：RPC 分发器增加慢调用观测（>50ms 写 ipc-slow 日志），不改变返回/异常",
       "recordedAt": "2026-11-27T04:20:52.601Z"
+    },
+    {
+      "file": "forge.config.js",
+      "fromSha256": "3449c597f8586c19c626b01efa9719c2935168232da3538950a68204282bd3bb",
+      "toSha256": "bec88ccec05cec5d0ccb7f3e7f23f3fca6abde002c1b7f73718c1b0276ed6933",
+      "reason": "用户要求：新增常驻效率坞（可见搜索框、系统监控与安全/系统级加速、快捷启动、文件直达、快捷网页与本地 HTML、我的世界快捷指令、剪贴板片段、截图取色 OCR）；效率坞为日常入口，史蒂夫小屋仅做配置，默认不依赖全局快捷键。新增 pinyin-pro 与 systeminformation 依赖。",
+      "recordedAt": "2026-11-28T05:31:05.479Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "9e96ff72283605f70078636bdff64580adb12209889f3a57479bbad200ab8570",
+      "toSha256": "fe95b2b6c594bf3f1d7b413521fca48f195c496d26ffa2225c2b9f53a98cb5e1",
+      "reason": "用户要求：新增常驻效率坞（可见搜索框、系统监控与安全/系统级加速、快捷启动、文件直达、快捷网页与本地 HTML、我的世界快捷指令、剪贴板片段、截图取色 OCR）；效率坞为日常入口，史蒂夫小屋仅做配置，默认不依赖全局快捷键。新增 pinyin-pro 与 systeminformation 依赖。",
+      "recordedAt": "2026-11-28T05:31:05.479Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "97620b74a7bdad3eaec93952591d14c41a9e1377c7dd4beb5841e5f022601482",
+      "toSha256": "8348814514a79d27b5de9174d3f9763fafb7ca7dd9bfc71edde004962bbc34ad",
+      "reason": "用户要求：新增常驻效率坞（可见搜索框、系统监控与安全/系统级加速、快捷启动、文件直达、快捷网页与本地 HTML、我的世界快捷指令、剪贴板片段、截图取色 OCR）；效率坞为日常入口，史蒂夫小屋仅做配置，默认不依赖全局快捷键。新增 pinyin-pro 与 systeminformation 依赖。",
+      "recordedAt": "2026-11-28T05:31:05.479Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "165f8428efae3d4339a02e4e2928fbb0311362681065a2ec9de09b9b6589cc49",
+      "toSha256": "00933c158041a0e2fa04a4624bbf6fdf97cdd5a6a49dc0a19a329b8bfd5fb305",
+      "reason": "用户要求：新增常驻效率坞（可见搜索框、系统监控与安全/系统级加速、快捷启动、文件直达、快捷网页与本地 HTML、我的世界快捷指令、剪贴板片段、截图取色 OCR）；效率坞为日常入口，史蒂夫小屋仅做配置，默认不依赖全局快捷键。新增 pinyin-pro 与 systeminformation 依赖。",
+      "recordedAt": "2026-11-28T05:31:05.479Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "3caa1fbbb7d421208ff41bd77fd36a72f7b7175325a2083700634c223b68d887",
+      "toSha256": "f6dd0d6db8ffd73480ec402d136033bf990f7e20e271e4f86e06f231cc9dfc4f",
+      "reason": "用户要求：新增常驻效率坞（可见搜索框、系统监控与安全/系统级加速、快捷启动、文件直达、快捷网页与本地 HTML、我的世界快捷指令、剪贴板片段、截图取色 OCR）；效率坞为日常入口，史蒂夫小屋仅做配置，默认不依赖全局快捷键。新增 pinyin-pro 与 systeminformation 依赖。",
+      "recordedAt": "2026-11-28T05:31:05.479Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "9c3e898e1f34179988a648a77024e7bee4d0aa1513f99e9864482d376b5f439f",
+      "toSha256": "3d9304aa307cf593918916f10e337349ef5ae1f20bd3365cd440185b790575dc",
+      "reason": "用户要求：新增常驻效率坞（可见搜索框、系统监控与安全/系统级加速、快捷启动、文件直达、快捷网页与本地 HTML、我的世界快捷指令、剪贴板片段、截图取色 OCR）；效率坞为日常入口，史蒂夫小屋仅做配置，默认不依赖全局快捷键。新增 pinyin-pro 与 systeminformation 依赖。",
+      "recordedAt": "2026-11-28T05:31:05.479Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "c237f64ae0de636d6d60c4e755711a52ba827aaad53d7f0a9fab9fc0e7fab764",
+      "toSha256": "ee4291e429ef73bf23a14657718d6e13bc3e89198f5d6ce5e14af85d076d815c",
+      "reason": "用户要求：新增常驻效率坞（可见搜索框、系统监控与安全/系统级加速、快捷启动、文件直达、快捷网页与本地 HTML、我的世界快捷指令、剪贴板片段、截图取色 OCR）；效率坞为日常入口，史蒂夫小屋仅做配置，默认不依赖全局快捷键。新增 pinyin-pro 与 systeminformation 依赖。",
+      "recordedAt": "2026-11-28T05:31:05.479Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "fe95b2b6c594bf3f1d7b413521fca48f195c496d26ffa2225c2b9f53a98cb5e1",
+      "toSha256": "345d2a5fc14a6e8668e91d612c4ea395bed0b6480376689be49bb802b5049c20",
+      "reason": "用户要求：新增常驻效率坞与效率中心；系统监控改为 Node os + PowerShell，避免打包外部依赖；效率坞作为日常入口、小屋只做配置。",
+      "recordedAt": "2026-11-28T05:49:07.211Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "f6dd0d6db8ffd73480ec402d136033bf990f7e20e271e4f86e06f231cc9dfc4f",
+      "toSha256": "1fd182eebe4e98bef89430a61244c8f8aaf3136f17411ed432da54483313019e",
+      "reason": "用户要求：新增常驻效率坞与效率中心；系统监控改为 Node os + PowerShell，避免打包外部依赖；效率坞作为日常入口、小屋只做配置。",
+      "recordedAt": "2026-11-28T05:49:07.211Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "3d9304aa307cf593918916f10e337349ef5ae1f20bd3365cd440185b790575dc",
+      "toSha256": "4c2b1bf2407fcd64e0b3beb8352c85132be0419d327bd3f3402e54982d5d2729",
+      "reason": "用户要求：新增常驻效率坞与效率中心；系统监控改为 Node os + PowerShell，避免打包外部依赖；效率坞作为日常入口、小屋只做配置。",
+      "recordedAt": "2026-11-28T05:49:07.211Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "345d2a5fc14a6e8668e91d612c4ea395bed0b6480376689be49bb802b5049c20",
+      "toSha256": "25fd7d4ffad44879618299e799c38fb689fea3738cbd11e46e61ae9744ef2615",
+      "reason": "用户要求：新增效率中心单元测试，覆盖中文/全拼/可选首字母与多词搜索；同步效率配置页提示与快捷键默认空置。",
+      "recordedAt": "2026-11-28T05:52:00.541Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "1fd182eebe4e98bef89430a61244c8f8aaf3136f17411ed432da54483313019e",
+      "toSha256": "d158bb122d9cb7b549fc21acac49e564faef6532631af9fd8557a4f3f39a4bad",
+      "reason": "用户要求：新增效率中心单元测试，覆盖中文/全拼/可选首字母与多词搜索；同步效率配置页提示与快捷键默认空置。",
+      "recordedAt": "2026-11-28T05:52:00.541Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "25fd7d4ffad44879618299e799c38fb689fea3738cbd11e46e61ae9744ef2615",
+      "toSha256": "887727c3a1b9decce6d1ebb544b04400d9d3d4f80dc26e14c65c73cfcde2f006",
+      "reason": "效率坞常驻搜索条宽度改为 520，兼顾搜索输入空间和顶部遮挡；打开效率坞时保留已展开面板高度。",
+      "recordedAt": "2026-11-28T05:54:56.794Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "887727c3a1b9decce6d1ebb544b04400d9d3d4f80dc26e14c65c73cfcde2f006",
+      "toSha256": "25fd7d4ffad44879618299e799c38fb689fea3738cbd11e46e61ae9744ef2615",
+      "reason": "效率坞宽度定为 560；移除搜索框里的斜杠快捷键提示，点击整块搜索区域都能直接输入。",
+      "recordedAt": "2026-11-28T05:57:46.361Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "25fd7d4ffad44879618299e799c38fb689fea3738cbd11e46e61ae9744ef2615",
+      "toSha256": "c3bc3060ff62b174a0e3446e3438e28865f67a0c7e17ac5e31d1b39ea1ea923b",
+      "reason": "可选全局搜索快捷键触发后，自动展开效率坞并聚焦搜索框；常驻可见搜索仍是默认主入口。",
+      "recordedAt": "2026-11-28T06:14:28.285Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "8348814514a79d27b5de9174d3f9763fafb7ca7dd9bfc71edde004962bbc34ad",
+      "toSha256": "782dc4660d5c1c23bc93ac3b28a171582520250e648e69b812d0173dd4224d69",
+      "reason": "可选全局搜索快捷键触发后，自动展开效率坞并聚焦搜索框；常驻可见搜索仍是默认主入口。",
+      "recordedAt": "2026-11-28T06:14:28.285Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "ee4291e429ef73bf23a14657718d6e13bc3e89198f5d6ce5e14af85d076d815c",
+      "toSha256": "1a044f84d9b2a7c50c6e5865ae723e21554219b1d740324413f800b5c83f59f0",
+      "reason": "可选全局搜索快捷键触发后，自动展开效率坞并聚焦搜索框；常驻可见搜索仍是默认主入口。",
+      "recordedAt": "2026-11-28T06:14:28.285Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "c3bc3060ff62b174a0e3446e3438e28865f67a0c7e17ac5e31d1b39ea1ea923b",
+      "toSha256": "aaedff441456e792328a46b7269653a0c1ba6277bb4a7aa1d3279a63486a2967",
+      "reason": "截图/取色前自动隐藏效率坞和史蒂夫小屋，完成后恢复原窗口；系统级加速保护豆包/WorkBuddy 等宿主进程。",
+      "recordedAt": "2026-11-28T06:25:00.925Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "aaedff441456e792328a46b7269653a0c1ba6277bb4a7aa1d3279a63486a2967",
+      "toSha256": "dea85c65f928f091abea3c272ab701db62c7fd85a4ce9c6537550e8741c139e6",
+      "reason": "效率中心 v3：新增悬浮球窗口与动作、搜索按需面板、全功能快捷键、截图编辑器与保存/打开方式 IPC",
+      "recordedAt": "2026-11-28T08:02:20.285Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "782dc4660d5c1c23bc93ac3b28a171582520250e648e69b812d0173dd4224d69",
+      "toSha256": "d6646576109cb58da7966f325f65fe0dae0d537ea4ad8691b2ac5d83f590505e",
+      "reason": "效率中心 v3：新增悬浮球窗口与动作、搜索按需面板、全功能快捷键、截图编辑器与保存/打开方式 IPC",
+      "recordedAt": "2026-11-28T08:02:20.285Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "1a044f84d9b2a7c50c6e5865ae723e21554219b1d740324413f800b5c83f59f0",
+      "toSha256": "d5fd651e3bfa42b1b2772e652177985e58b78c0ed0e4869861e7988c1aa01ace",
+      "reason": "效率中心 v3：新增悬浮球窗口与动作、搜索按需面板、全功能快捷键、截图编辑器与保存/打开方式 IPC",
+      "recordedAt": "2026-11-28T08:02:20.285Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "00933c158041a0e2fa04a4624bbf6fdf97cdd5a6a49dc0a19a329b8bfd5fb305",
+      "toSha256": "a87b7ba32eed6ee54c786454d6a7e48138f8005a615cf123e7d8e9770ff75cf3",
+      "reason": "效率中心 v3：新增悬浮球窗口与动作、搜索按需面板、全功能快捷键、截图编辑器与保存/打开方式 IPC",
+      "recordedAt": "2026-11-28T08:02:20.285Z"
+    },
+    {
+      "file": "forge.config.js",
+      "fromSha256": "bec88ccec05cec5d0ccb7f3e7f23f3fca6abde002c1b7f73718c1b0276ed6933",
+      "toSha256": "74720d6ac8e44975e7f73233d0db5fad45ffb0e70a2b5fe0d4c0c8181bb56f05",
+      "reason": "效率中心 v3：新增悬浮球窗口与动作、搜索按需面板、全功能快捷键、截图编辑器与保存/打开方式 IPC",
+      "recordedAt": "2026-11-28T08:02:20.285Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "dea85c65f928f091abea3c272ab701db62c7fd85a4ce9c6537550e8741c139e6",
+      "toSha256": "2056c4b07f031b55aa19ad288bd925f0cad960460d5ec3261997a7d2031244d7",
+      "reason": "效率中心 v3：悬浮球初始状态、右键分发与环绕布局补丁",
+      "recordedAt": "2026-11-28T08:08:25.829Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "2056c4b07f031b55aa19ad288bd925f0cad960460d5ec3261997a7d2031244d7",
+      "toSha256": "b0fcfcbb0304e839f1c03a83b4a8fdbb1f986ff7e59dcdfb2f5782b2b989d71f",
+      "reason": "效率中心 v3：修复悬浮球离开后因定时器反复重置而无法收起",
+      "recordedAt": "2026-11-28T08:25:10.883Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "b0fcfcbb0304e839f1c03a83b4a8fdbb1f986ff7e59dcdfb2f5782b2b989d71f",
+      "toSha256": "0677739204cc834ceac029d36aaa8d25c05a866ca530c47a32c98a9ffc6d4454",
+      "reason": "修复悬浮球截图点击无反应：截图窗口显示监听与兜底、失败回显、防重复触发、40ms 命中轮询",
+      "recordedAt": "2026-11-28T12:43:16.505Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "0677739204cc834ceac029d36aaa8d25c05a866ca530c47a32c98a9ffc6d4454",
+      "toSha256": "a84db7dfaf3ad09b95445b91f5570ede7f1d69833d30bbaca73bc66a8334cbbc",
+      "reason": "截图提速：改用 PowerShell GDI 抓屏，桌面截图失败时回退 desktopCapturer，并记录抓屏耗时",
+      "recordedAt": "2026-11-28T13:21:13.776Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "a84db7dfaf3ad09b95445b91f5570ede7f1d69833d30bbaca73bc66a8334cbbc",
+      "toSha256": "f10a3c9109f84b34b791773a72b49c0f6c8e2d725eccef3f4689d292bb393326",
+      "reason": "截图提速：改用 PowerShell GDI 抓屏，桌面截图失败时回退 desktopCapturer，并记录抓屏耗时",
+      "recordedAt": "2026-11-28T13:27:58.551Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "f10a3c9109f84b34b791773a72b49c0f6c8e2d725eccef3f4689d292bb393326",
+      "toSha256": "835d3506bca69fa14dbeaed4b628b65d3dbd2f279a5839fcefe6e1d08a9ddd07",
+      "reason": "截图提速：改用 PowerShell GDI 抓屏，桌面截图失败时回退 desktopCapturer，并记录抓屏耗时",
+      "recordedAt": "2026-11-28T13:30:50.001Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "835d3506bca69fa14dbeaed4b628b65d3dbd2f279a5839fcefe6e1d08a9ddd07",
+      "toSha256": "8c9cd701e9a628ef3b2a375a6cddb645a6edc995f4daf66fd1c9c8431d097889",
+      "reason": "截图提速：改用 PowerShell GDI 抓屏，桌面截图失败时回退 desktopCapturer，并记录抓屏耗时；补充悬浮球点击诊断日志",
+      "recordedAt": "2026-11-28T13:51:39.453Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "8c9cd701e9a628ef3b2a375a6cddb645a6edc995f4daf66fd1c9c8431d097889",
+      "toSha256": "08cbb097787efe3aad5c9e85366965fc06106dc323664437a5c25f1652eb3d11",
+      "reason": "截图提速：改用 PowerShell GDI 抓屏，桌面截图失败时回退 desktopCapturer，并记录抓屏耗时；悬浮球层置顶并补充点击诊断日志",
+      "recordedAt": "2026-11-28T13:57:47.157Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "08cbb097787efe3aad5c9e85366965fc06106dc323664437a5c25f1652eb3d11",
+      "toSha256": "5d29f4b6a073fcea10590d07d5056c88662fcebbbcac3c9f76f9d56bc0ed8b30",
+      "reason": "悬浮球层置顶到 screen-saver，悬停时重新抬层，截图关闭后立即恢复悬浮球，避免鼠标被宠物窗口截获",
+      "recordedAt": "2026-11-28T14:03:04.245Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "5d29f4b6a073fcea10590d07d5056c88662fcebbbcac3c9f76f9d56bc0ed8b30",
+      "toSha256": "61ff484cece366dab27939ab37c252e178b2d51ea61c7f9983ce7fac9088dd07",
+      "reason": "悬浮球热区扩大并让宠物在球上临时鼠标穿透，修复球边缘点击被宠物截获；球层仅状态变化时更新鼠标穿透",
+      "recordedAt": "2026-11-28T14:33:30.512Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "61ff484cece366dab27939ab37c252e178b2d51ea61c7f9983ce7fac9088dd07",
+      "toSha256": "8c28c6ddc3a5ad8a1beb222d5aebda0fc58d58f79c7db66cf47df901d2d41176",
+      "reason": "修正悬浮球鼠标穿透状态初值：窗口显示/隐藏后应先恢复为可点击，再按光标是否在球上切换；配合宠物临时穿透热区",
+      "recordedAt": "2026-11-28T14:36:42.713Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "8c28c6ddc3a5ad8a1beb222d5aebda0fc58d58f79c7db66cf47df901d2d41176",
+      "toSha256": "43f02f1572e1e9ea0de7b3d0fd97a3e7c7e0fdaaee1974110dbff7968f9df233",
+      "reason": "orb hit windows: full-screen layer stays click-through, per-ball hit windows handle clicks",
+      "recordedAt": "2026-11-28T15:03:28.876Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "43f02f1572e1e9ea0de7b3d0fd97a3e7c7e0fdaaee1974110dbff7968f9df233",
+      "toSha256": "4dda594c535e307295c327d35ab58f3b9970389e04e3c4bc5672232b534b1a91",
+      "reason": "single orb hit window follows cursor ball; full-screen layer stays click-through",
+      "recordedAt": "2026-11-28T15:06:52.614Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "4dda594c535e307295c327d35ab58f3b9970389e04e3c4bc5672232b534b1a91",
+      "toSha256": "30a3b7b6c2127f81647503f14563cfebbe9a8c0fdea4ad310c09900a7b6a7875",
+      "reason": "start orb polling on did-finish-load fallback",
+      "recordedAt": "2026-11-28T15:12:59.131Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "30a3b7b6c2127f81647503f14563cfebbe9a8c0fdea4ad310c09900a7b6a7875",
+      "toSha256": "7224cd3356a8afb063cb93052196aed0077bb150b177299b9278df534fa4aa50",
+      "reason": "start orb polling immediately after orbs window creation",
+      "recordedAt": "2026-11-28T15:14:55.791Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "7224cd3356a8afb063cb93052196aed0077bb150b177299b9278df534fa4aa50",
+      "toSha256": "22e2ce1f1eb832a4d3746417ca025fe0d6d934198d54ac2722b5581bff1006fc",
+      "reason": "orb tick trace",
+      "recordedAt": "2026-11-28T15:16:32.806Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "22e2ce1f1eb832a4d3746417ca025fe0d6d934198d54ac2722b5581bff1006fc",
+      "toSha256": "7224cd3356a8afb063cb93052196aed0077bb150b177299b9278df534fa4aa50",
+      "reason": "finalize single orb hit window; remove tick trace",
+      "recordedAt": "2026-11-28T15:18:56.003Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "7224cd3356a8afb063cb93052196aed0077bb150b177299b9278df534fa4aa50",
+      "toSha256": "2a820d14916c84741da7e68cfae31cf15bb341dc06f2f4e77fa7e0ec7e07a1a8",
+      "reason": "match hit window to 32px orb hot area",
+      "recordedAt": "2026-11-28T15:21:23.176Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "2a820d14916c84741da7e68cfae31cf15bb341dc06f2f4e77fa7e0ec7e07a1a8",
+      "toSha256": "65b8100337763f07b9d762babd4940aa5db493ad8a9d9c4a044b2c6cd783132d",
+      "reason": "orb click resolves action at cursor; drag hides orbs",
+      "recordedAt": "2026-11-28T15:32:20.023Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "d6646576109cb58da7966f325f65fe0dae0d537ea4ad8691b2ac5d83f590505e",
+      "toSha256": "bdbbd184b43399f34f1f13f9cd04f3e45e7d48230e9ae227b47f93b260fd678d",
+      "reason": "orb click resolves action at cursor; drag hides orbs",
+      "recordedAt": "2026-11-28T15:32:20.023Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "d5fd651e3bfa42b1b2772e652177985e58b78c0ed0e4869861e7988c1aa01ace",
+      "toSha256": "6673fd403147f19be190dfbc2a645115cd2b5aaef36016ccf1b250f62f144d3d",
+      "reason": "orb click resolves action at cursor; drag hides orbs",
+      "recordedAt": "2026-11-28T15:32:20.023Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "65b8100337763f07b9d762babd4940aa5db493ad8a9d9c4a044b2c6cd783132d",
+      "toSha256": "9144d74f33c5ecb6db52406824d1cce3beb212d0ba79822457c312966bab7d20",
+      "reason": "shape full-screen orb input window to ball hit areas",
+      "recordedAt": "2026-11-28T15:33:44.825Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "9144d74f33c5ecb6db52406824d1cce3beb212d0ba79822457c312966bab7d20",
+      "toSha256": "108c20819d005a91fdabd14a0620d446530e4cb9f31d6059cff87c2243cef49e",
+      "reason": "keep orbs above palette and toggle palette from same orb",
+      "recordedAt": "2026-11-28T15:41:48.650Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "108c20819d005a91fdabd14a0620d446530e4cb9f31d6059cff87c2243cef49e",
+      "toSha256": "d72393780434483a40fde226e763a5326984c8346145e36b2fa2d6d63d453992",
+      "reason": "drag uses setPosition; palette clears orbs and toggles",
+      "recordedAt": "2026-11-28T15:47:56.573Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "d72393780434483a40fde226e763a5326984c8346145e36b2fa2d6d63d453992",
+      "toSha256": "c0ddd0bf22f3bd6c9b649c4339c40e1debbe43e22c162feaf60945ab520d7a22",
+      "reason": "drag keeps explicit bounds to avoid window growth",
+      "recordedAt": "2026-11-28T15:53:01.182Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "c0ddd0bf22f3bd6c9b649c4339c40e1debbe43e22c162feaf60945ab520d7a22",
+      "toSha256": "e779a015c8e0708b3db1a691c14e6934299983bc0e76f0af70292e9a95e5e630",
+      "reason": "keep orbs visible for stable repeated clicks",
+      "recordedAt": "2026-11-28T16:10:26.488Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "e779a015c8e0708b3db1a691c14e6934299983bc0e76f0af70292e9a95e5e630",
+      "toSha256": "075b7933a4e2c03cd6c72ba6e299f868ca94d4ee02e754bb5535b3a377ba78d4",
+      "reason": "log orb hide reason to locate no-click root",
+      "recordedAt": "2026-11-28T16:28:49.453Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "075b7933a4e2c03cd6c72ba6e299f868ca94d4ee02e754bb5535b3a377ba78d4",
+      "toSha256": "ca2bba8bd27637e4315b24ee1c7811392b859d0fc26f389c05b9c5c18721fc58",
+      "reason": "悬浮球命中窗改为 focusable:true，修复 Windows 不派发 pointerdown；小屋预热不再隐藏悬浮球",
+      "recordedAt": "2026-11-28T16:44:06.093Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "ca2bba8bd27637e4315b24ee1c7811392b859d0fc26f389c05b9c5c18721fc58",
+      "toSha256": "97c5e883512f1d1a8aa81cb205028d75ab8bb039f73576b28c5fbbc783033dd7",
+      "reason": "悬浮球命中窗可聚焦并在动作触发后立即 blur，避免吞点击且不抢用户焦点",
+      "recordedAt": "2026-11-28T17:00:41.348Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "97c5e883512f1d1a8aa81cb205028d75ab8bb039f73576b28c5fbbc783033dd7",
+      "toSha256": "d7018d526e80a3b07fb56df113f782b2097841806fda036aef533c271b278a70",
+      "reason": "悬浮球动作触发后立即并延迟 blur，避免输入窗长期占据前台",
+      "recordedAt": "2026-11-28T17:02:41.995Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "d7018d526e80a3b07fb56df113f782b2097841806fda036aef533c271b278a70",
+      "toSha256": "31a876cee0d0abb2e69693dcd2ce7b35e5c0e709e4f6b21f127d5e5080658191",
+      "reason": "悬浮球动作后 250ms 无条件 blur 输入窗，释放隐藏焦点",
+      "recordedAt": "2026-11-28T17:04:44.058Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "31a876cee0d0abb2e69693dcd2ce7b35e5c0e709e4f6b21f127d5e5080658191",
+      "toSha256": "79f3b3e53635106fc6b493ec33c95fcb0c44071c1a78bd6e63fe4f8b203009ec",
+      "reason": "悬浮球命中窗仅在光标压球时可聚焦，点击后立即释放焦点",
+      "recordedAt": "2026-11-28T17:06:47.215Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "79f3b3e53635106fc6b493ec33c95fcb0c44071c1a78bd6e63fe4f8b203009ec",
+      "toSha256": "0f680b64d956ac2c0cd458442db72664776eaa71093d4a8aa2422e8e1e9f5b9c",
+      "reason": "修复搜索面板被球层抢焦点闪退；悬浮球恢复悬停显示、HUD跟随系统光标；给桌宠窗口加系统截图隐身（应用内截图临时解除）",
+      "recordedAt": "2026-11-29T02:28:47.690Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "bdbbd184b43399f34f1f13f9cd04f3e45e7d48230e9ae227b47f93b260fd678d",
+      "toSha256": "4d678c78fdd2c2569d9ed8b0bb3c8bd789d9b0d6d5f6d1996013023e2c4df97b",
+      "reason": "修复搜索面板被球层抢焦点闪退；悬浮球恢复悬停显示、HUD跟随系统光标；给桌宠窗口加系统截图隐身（应用内截图临时解除）",
+      "recordedAt": "2026-11-29T02:28:47.690Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "6673fd403147f19be190dfbc2a645115cd2b5aaef36016ccf1b250f62f144d3d",
+      "toSha256": "3c8b523d34f2d23a9303da62024afeacf2bb6bb385ff07808cbbbbbabc849924",
+      "reason": "修复搜索面板被球层抢焦点闪退；悬浮球恢复悬停显示、HUD跟随系统光标；给桌宠窗口加系统截图隐身（应用内截图临时解除）",
+      "recordedAt": "2026-11-29T02:28:47.690Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "fa0db32479932aac4ffc534db6cfd7fe391f8fc61645490c53c53543cc380087",
+      "toSha256": "ff2004cf1c05ef7904c29a9226f96269fb23a200d467c55da4891e17eea9e370",
+      "reason": "修复搜索面板被球层抢焦点闪退；悬浮球恢复悬停显示、HUD跟随系统光标；给桌宠窗口加系统截图隐身（应用内截图临时解除）",
+      "recordedAt": "2026-11-29T02:28:47.690Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "0f680b64d956ac2c0cd458442db72664776eaa71093d4a8aa2422e8e1e9f5b9c",
+      "toSha256": "43c5d09017f3597336adf133d870a2402e7256c01874e658af4fe340e75ecef1",
+      "reason": "悬浮球命中窗改用带 CSP 的 data 页面，消除开发模式安全告警",
+      "recordedAt": "2026-11-29T02:30:34.978Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "43c5d09017f3597336adf133d870a2402e7256c01874e658af4fe340e75ecef1",
+      "toSha256": "3969445f9223982dc54c0eb28e8d4691d203d167455eff6079b8b3f26ad5459b",
+      "reason": "悬浮球命中窗 data 页面放行开发模式 WebSocket 连接",
+      "recordedAt": "2026-11-29T02:31:46.711Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "3969445f9223982dc54c0eb28e8d4691d203d167455eff6079b8b3f26ad5459b",
+      "toSha256": "4bd505acc3b41ed180cbc9fb62a3e06d7cb163635756c6b9868db3ca30e39e3f",
+      "reason": "记录 pet:hover 事件用于验收 HUD 收起；悬停判定收紧到史蒂夫身体范围",
+      "recordedAt": "2026-11-29T02:36:00.924Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "4bd505acc3b41ed180cbc9fb62a3e06d7cb163635756c6b9868db3ca30e39e3f",
+      "toSha256": "656fed4b5cad10fd9ca9724e73723cfeecf6cc7eae77900582596274805a18ea",
+      "reason": "HUD 只跟史蒂夫本体，不跟随头顶悬浮球",
+      "recordedAt": "2026-11-29T02:39:44.808Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "656fed4b5cad10fd9ca9724e73723cfeecf6cc7eae77900582596274805a18ea",
+      "toSha256": "5aae1d94a21301fe60aec751d07c5e194d0069b9b6c2513acfe96324608aefd1",
+      "reason": "截图前主动收起 HUD，避免血条进入应用内截图",
+      "recordedAt": "2026-11-29T02:41:56.528Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "5aae1d94a21301fe60aec751d07c5e194d0069b9b6c2513acfe96324608aefd1",
+      "toSha256": "15e44b5b07c963f9fad594228f22e6f30d764a98e5f0f7cc849d179b6f656a4d",
+      "reason": "HUD 以主进程悬停为唯一来源，截图期间强制收起",
+      "recordedAt": "2026-11-29T02:45:19.546Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "ff2004cf1c05ef7904c29a9226f96269fb23a200d467c55da4891e17eea9e370",
+      "toSha256": "e7d348ba1dd1e91947a9cc2a9ca9727b2460e7e3d6a5384b579d4a1df78c8648",
+      "reason": "HUD 以主进程悬停为唯一来源，截图期间强制收起",
+      "recordedAt": "2026-11-29T02:45:19.546Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "15e44b5b07c963f9fad594228f22e6f30d764a98e5f0f7cc849d179b6f656a4d",
+      "toSha256": "98d6d8baf92752a2736b401beee8898ffe4e32223d0a4522d557cfdcb9814499",
+      "reason": "光标压球时强制收起 HUD",
+      "recordedAt": "2026-11-29T02:49:20.418Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "98d6d8baf92752a2736b401beee8898ffe4e32223d0a4522d557cfdcb9814499",
+      "toSha256": "0b3e5d46ced966d63fd7f337f496a05337624c04eca0b28601d63e39ff4eba0e",
+      "reason": "球层入场重播、拖动主进程高频跟随、输入窗任务栏闪窗修复",
+      "recordedAt": "2026-11-29T02:57:22.947Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "0b3e5d46ced966d63fd7f337f496a05337624c04eca0b28601d63e39ff4eba0e",
+      "toSha256": "6455c8561b58c16cd45f9426cbcee2125096ae77cb058b0909a746b3ca1d429c",
+      "reason": "球层/输入窗改为工具窗，杜绝任务栏闪窗",
+      "recordedAt": "2026-11-29T03:02:04.145Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "6455c8561b58c16cd45f9426cbcee2125096ae77cb058b0909a746b3ca1d429c",
+      "toSha256": "bb6d17a966abe4e0f8b93d17dbe31c0c1ff1f145144d47d6cb12863364aa180d",
+      "reason": "悬浮球入场动画、球簇自适应、右键/托盘菜单层级与配色",
+      "recordedAt": "2026-11-29T03:50:23.665Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "bb6d17a966abe4e0f8b93d17dbe31c0c1ff1f145144d47d6cb12863364aa180d",
+      "toSha256": "75d6beb1768df3ddf51f53442f83848e57f5c353de8aabd06c6fd6a6fb129b1c",
+      "reason": "入场动画改为可见后再播；球层先出窗再推状态并把史蒂夫压回最上层",
+      "recordedAt": "2026-11-29T04:18:17.313Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "75d6beb1768df3ddf51f53442f83848e57f5c353de8aabd06c6fd6a6fb129b1c",
+      "toSha256": "431a916a385c92bf354f7c535761d698a90a8f91ea53c380ca79c3da1f7afdc1",
+      "reason": "右键菜单打开时给史蒂夫解钉，避免窗口桥把它重新钉回最上层挡住菜单",
+      "recordedAt": "2026-11-29T04:23:20.752Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "431a916a385c92bf354f7c535761d698a90a8f91ea53c380ca79c3da1f7afdc1",
+      "toSha256": "88feae86672988dfa1f50912dbec1875cab8338276b10f1ec31c1cdeb2937218",
+      "reason": "改球层穿透不转发、世界层不再常驻 floating、窗口桥只在真的被压下去时才重申 z 序（消除每秒重排导致的闪烁）",
+      "recordedAt": "2026-11-29T05:18:11.220Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "88feae86672988dfa1f50912dbec1875cab8338276b10f1ec31c1cdeb2937218",
+      "toSha256": "6188865ff6b9a683ee412c477fbe09c0e92f1e61b8beec268cb90922eb309ff4",
+      "reason": "球层穿透不再转发鼠标事件；世界层取消常驻 floating，避免全屏透明窗盖住小屋造成光标闪烁；窗口桥只在真的被压下去时才重申 z 序（去掉每秒 SetWindowPos 重排）",
+      "recordedAt": "2026-11-29T05:29:20.585Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "a87b7ba32eed6ee54c786454d6a7e48138f8005a615cf123e7d8e9770ff75cf3",
+      "toSha256": "9e1804f83130ddf91f51cf4c6c8068a1322b9d1b6c2a839bec96ab838d82250e",
+      "reason": "设置新增 captureHide（截图时是否隐藏史蒂夫），parseSettings 需要按布尔键读取并给默认 true",
+      "recordedAt": "2026-11-29T05:29:27.172Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "3c8b523d34f2d23a9303da62024afeacf2bb6bb385ff07808cbbbbbabc849924",
+      "toSha256": "1be1fa6cbbe8daaf5915acb3805ee2af7108e5cc7ff46268a57eed4fc341f59b",
+      "reason": "Settings 增加 captureHide 布尔项，assertSettingsPatch 白名单同步放行",
+      "recordedAt": "2026-11-29T05:29:33.263Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "6188865ff6b9a683ee412c477fbe09c0e92f1e61b8beec268cb90922eb309ff4",
+      "toSha256": "6656deddb9797e9ca26dda33bc249bd82321a43300f99a783887ed0d61e2543c",
+      "reason": "新增主题预设与史蒂夫皮肤上传切换，背包立绘改用自绘护甲",
+      "recordedAt": "2026-11-29T06:50:37.990Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "9e1804f83130ddf91f51cf4c6c8068a1322b9d1b6c2a839bec96ab838d82250e",
+      "toSha256": "aeaca3d4c058ea4850156a12a6fc5a7237ea6dd48ffae27ad6e5378237e9e7f7",
+      "reason": "新增主题预设与史蒂夫皮肤上传切换，背包立绘改用自绘护甲",
+      "recordedAt": "2026-11-29T06:50:37.990Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "1be1fa6cbbe8daaf5915acb3805ee2af7108e5cc7ff46268a57eed4fc341f59b",
+      "toSha256": "897405eba9fbb0287646fb3a7fad52f8037940c892c4c25c6842fdaca20c11bd",
+      "reason": "新增主题预设与史蒂夫皮肤上传切换，背包立绘改用自绘护甲",
+      "recordedAt": "2026-11-29T06:50:37.990Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "4d678c78fdd2c2569d9ed8b0bb3c8bd789d9b0d6d5f6d1996013023e2c4df97b",
+      "toSha256": "a0d1492dbd1f4f977c8c854af6edfdbe109c6ad746988c390c850f128d467487",
+      "reason": "新增主题预设与史蒂夫皮肤上传切换，背包立绘改用自绘护甲",
+      "recordedAt": "2026-11-29T06:50:37.990Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "e7d348ba1dd1e91947a9cc2a9ca9727b2460e7e3d6a5384b579d4a1df78c8648",
+      "toSha256": "acb790613ffb71a5822112e32af24a62607390f416244cdfc5ab783f2f80294f",
+      "reason": "新增主题预设与史蒂夫皮肤上传切换，背包立绘改用自绘护甲",
+      "recordedAt": "2026-11-29T06:50:37.990Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "6656deddb9797e9ca26dda33bc249bd82321a43300f99a783887ed0d61e2543c",
+      "toSha256": "dc2064194a18f2131cdb38be71593946d175b652e9d511870149e78c6bf5a145",
+      "reason": "新增办公模式（原游戏模式）：前台全屏检测、史蒂夫头形态、菜单裁剪、提醒分级、设置项与快捷键",
+      "recordedAt": "2026-11-29T10:31:32.298Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "aeaca3d4c058ea4850156a12a6fc5a7237ea6dd48ffae27ad6e5378237e9e7f7",
+      "toSha256": "073b80f86aaafabc1d086dcc28ea7185355b6907017f10a34e7410ee1bbe9e03",
+      "reason": "新增办公模式（原游戏模式）：前台全屏检测、史蒂夫头形态、菜单裁剪、提醒分级、设置项与快捷键",
+      "recordedAt": "2026-11-29T10:31:32.298Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "897405eba9fbb0287646fb3a7fad52f8037940c892c4c25c6842fdaca20c11bd",
+      "toSha256": "db279cda9eaf192d362a44637a1138fc8b642e142d40cbf7e41dea1057a15f8d",
+      "reason": "新增办公模式（原游戏模式）：前台全屏检测、史蒂夫头形态、菜单裁剪、提醒分级、设置项与快捷键",
+      "recordedAt": "2026-11-29T10:31:32.298Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "a0d1492dbd1f4f977c8c854af6edfdbe109c6ad746988c390c850f128d467487",
+      "toSha256": "c60520d944a3e494dcb8840dccbea15d23cf7c911aafd17758c1813c4ea58e80",
+      "reason": "新增办公模式（原游戏模式）：前台全屏检测、史蒂夫头形态、菜单裁剪、提醒分级、设置项与快捷键",
+      "recordedAt": "2026-11-29T10:31:32.298Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "acb790613ffb71a5822112e32af24a62607390f416244cdfc5ab783f2f80294f",
+      "toSha256": "92fcc177f261ff9a3014bf5e6c511c7c99a3ca19f66b38593dc19f37066c46ba",
+      "reason": "新增办公模式（原游戏模式）：前台全屏检测、史蒂夫头形态、菜单裁剪、提醒分级、设置项与快捷键",
+      "recordedAt": "2026-11-29T10:31:32.298Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "dc2064194a18f2131cdb38be71593946d175b652e9d511870149e78c6bf5a145",
+      "toSha256": "150f1d3e220d30a6aac08a1e517e336d2c5e80537e747eabcc50624916ee8709",
+      "reason": "办公模式退出时恢复世界层可见性，并统一前台窗口抑制判定",
+      "recordedAt": "2026-11-29T10:37:49.508Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "150f1d3e220d30a6aac08a1e517e336d2c5e80537e747eabcc50624916ee8709",
+      "toSha256": "956e16b514225a506ca20d145ed604d049346f3bbbef1eaedd0c765df59d8438",
+      "reason": "办公模式新增提醒打扰开关：用户可决定自己的提醒是否在办公时弹出，关闭时退出后补提示",
+      "recordedAt": "2026-11-29T11:08:43.572Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "073b80f86aaafabc1d086dcc28ea7185355b6907017f10a34e7410ee1bbe9e03",
+      "toSha256": "166f83de546397f4d2bd9ec77c9cd7eb284f86ecc5973f12c522a38243061dad",
+      "reason": "办公模式新增提醒打扰开关：用户可决定自己的提醒是否在办公时弹出，关闭时退出后补提示",
+      "recordedAt": "2026-11-29T11:08:43.572Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "db279cda9eaf192d362a44637a1138fc8b642e142d40cbf7e41dea1057a15f8d",
+      "toSha256": "259793e9c7f474e89b42d4ec901eb3732f07b9205e283aaa37c084e599b579bd",
+      "reason": "办公模式新增提醒打扰开关：用户可决定自己的提醒是否在办公时弹出，关闭时退出后补提示",
+      "recordedAt": "2026-11-29T11:08:43.572Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "956e16b514225a506ca20d145ed604d049346f3bbbef1eaedd0c765df59d8438",
+      "toSha256": "792a33f3d0892f7747dba24d3cff952448c8531a2bdc7cf8bee1e9efb0b09af0",
+      "reason": "新增声音中心：音频桥 IPC、设备备注设置、右键/托盘入口与声音页",
+      "recordedAt": "2026-11-29T11:32:03.842Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "166f83de546397f4d2bd9ec77c9cd7eb284f86ecc5973f12c522a38243061dad",
+      "toSha256": "c334729fb9a2726f0a05d55c5a95874e37f1509b817c23afcd3e5a109c5f2e70",
+      "reason": "新增声音中心：音频桥 IPC、设备备注设置、右键/托盘入口与声音页",
+      "recordedAt": "2026-11-29T11:32:03.842Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "259793e9c7f474e89b42d4ec901eb3732f07b9205e283aaa37c084e599b579bd",
+      "toSha256": "8ffdd282471cec1208c82af66b232b7795acd3e5665ff95992f526a674ec2853",
+      "reason": "新增声音中心：音频桥 IPC、设备备注设置、右键/托盘入口与声音页",
+      "recordedAt": "2026-11-29T11:32:03.842Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "c60520d944a3e494dcb8840dccbea15d23cf7c911aafd17758c1813c4ea58e80",
+      "toSha256": "328470d96a6790bdaba8ce633af256eb84c649f958eb8c581fa6f30a33f2cdd6",
+      "reason": "新增声音中心：音频桥 IPC、设备备注设置、右键/托盘入口与声音页",
+      "recordedAt": "2026-11-29T11:32:03.842Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "792a33f3d0892f7747dba24d3cff952448c8531a2bdc7cf8bee1e9efb0b09af0",
+      "toSha256": "68ba2f6e75e766002335df909c85d0a6ec47d0facb11621d14ab866331d5922d",
+      "reason": "声音中心：徽标改用 MC 音符粒子、增加右键入口与列表去重",
+      "recordedAt": "2026-11-29T11:38:33.553Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "68ba2f6e75e766002335df909c85d0a6ec47d0facb11621d14ab866331d5922d",
+      "toSha256": "ff4b2727cd7f7c37affec6c2940ed227aff9564f0a35f8ddbaf2a3e3235c6efa",
+      "reason": "修复办公模式右键菜单不可见、头部越界压任务栏、悬浮球被头遮挡；声音并入设置页",
+      "recordedAt": "2026-11-29T12:40:39.742Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "ff4b2727cd7f7c37affec6c2940ed227aff9564f0a35f8ddbaf2a3e3235c6efa",
+      "toSha256": "85d383143dfd5abb2576bfa4cce651d294e09e93827963dd05e7d560d33fe449",
+      "reason": "办公模式强制收起全屏世界层并清除 worldHovered，避免透明全屏窗截走桌面点击",
+      "recordedAt": "2026-11-29T12:43:27.895Z"
+    },
+    {
+      "file": "webpack.renderer.config.js",
+      "fromSha256": "f0cbfe9f4f805126d0dd854b4024df83b2d08c2d67145ecae6bc29e5268ddda1",
+      "toSha256": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
+      "reason": "第二批改造：设置/搜索/宠物收纳/办公暂停/农历纪念日/倒计时与闹钟/自定义铃声；新增铃声资源打包规则与相关 IPC",
+      "recordedAt": "2026-11-29T14:57:47.473Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "85d383143dfd5abb2576bfa4cce651d294e09e93827963dd05e7d560d33fe449",
+      "toSha256": "2b58ffb24ceda904cea8a366e3ed91cd863db7831536210e433637eca25af5ba",
+      "reason": "第二批改造：设置/搜索/宠物收纳/办公暂停/农历纪念日/倒计时与闹钟/自定义铃声；新增铃声资源打包规则与相关 IPC",
+      "recordedAt": "2026-11-29T14:57:47.473Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "328470d96a6790bdaba8ce633af256eb84c649f958eb8c581fa6f30a33f2cdd6",
+      "toSha256": "5d8b486462f275cb00378ec4a55a8d94e891100d7b9981614e521497a59d5a61",
+      "reason": "第二批改造：设置/搜索/宠物收纳/办公暂停/农历纪念日/倒计时与闹钟/自定义铃声；新增铃声资源打包规则与相关 IPC",
+      "recordedAt": "2026-11-29T14:57:47.473Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "c334729fb9a2726f0a05d55c5a95874e37f1509b817c23afcd3e5a109c5f2e70",
+      "toSha256": "4cf734847071102b948a51b71eef04a8ce3d2e10f786575962a7c4e3d6f3ec88",
+      "reason": "第二批改造：设置/搜索/宠物收纳/办公暂停/农历纪念日/倒计时与闹钟/自定义铃声；新增铃声资源打包规则与相关 IPC",
+      "recordedAt": "2026-11-29T14:57:47.473Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "8ffdd282471cec1208c82af66b232b7795acd3e5665ff95992f526a674ec2853",
+      "toSha256": "51e2742c4e5035dc1ec67925a4e24b9e8cedbdb14c5ad31c9446a446a2673147",
+      "reason": "第二批改造：设置/搜索/宠物收纳/办公暂停/农历纪念日/倒计时与闹钟/自定义铃声；新增铃声资源打包规则与相关 IPC",
+      "recordedAt": "2026-11-29T14:57:47.473Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "d158bb122d9cb7b549fc21acac49e564faef6532631af9fd8557a4f3f39a4bad",
+      "toSha256": "b3d32636ad0a9ef7069508ce0e5c0b790606e13fd0f9254f64e2dbbc8ec4e7b8",
+      "reason": "第二批改造：设置/搜索/宠物收纳/办公暂停/农历纪念日/倒计时与闹钟/自定义铃声；新增铃声资源打包规则与相关 IPC",
+      "recordedAt": "2026-11-29T14:57:47.473Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "4c2b1bf2407fcd64e0b3beb8352c85132be0419d327bd3f3402e54982d5d2729",
+      "toSha256": "7b784a4f56c88980b12d8004a45d2a8748dc78305295f457f56e9468952e0403",
+      "reason": "第二批改造：设置/搜索/宠物收纳/办公暂停/农历纪念日/倒计时与闹钟/自定义铃声；新增铃声资源打包规则与相关 IPC",
+      "recordedAt": "2026-11-29T14:57:47.473Z"
+    },
+    {
+      "file": "forge.config.js",
+      "fromSha256": "74720d6ac8e44975e7f73233d0db5fad45ffb0e70a2b5fe0d4c0c8181bb56f05",
+      "toSha256": "990c42a6e3971fd7dc59c3969ab7c7f43c6ca42f4d24cd297e8ec5b064fbebad",
+      "reason": "第二批收尾：陪伴页倒计时布局与可读性修复；闹钟/倒计时绕过免打扰与去重；开发态 CSP 放行自定义铃声协议",
+      "recordedAt": "2026-11-29T15:21:50.362Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "2b58ffb24ceda904cea8a366e3ed91cd863db7831536210e433637eca25af5ba",
+      "toSha256": "687022457a1bdf39303df46422d6f8a88c261367f23c7e3f71b87cc9aca0c433",
+      "reason": "第二批收尾：陪伴页倒计时布局与可读性修复；闹钟/倒计时绕过免打扰与去重；开发态 CSP 放行自定义铃声协议",
+      "recordedAt": "2026-11-29T15:21:50.362Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "687022457a1bdf39303df46422d6f8a88c261367f23c7e3f71b87cc9aca0c433",
+      "toSha256": "8e29c851f5fe3e6acbff8bfd50f83b08a6165cc8b3e3339339c6ac54664e0ae9",
+      "reason": "第三批：应用内截图合成世界层/史蒂夫层，猫品种传入前景互动事件",
+      "recordedAt": "2026-11-30T03:31:32.150Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "51e2742c4e5035dc1ec67925a4e24b9e8cedbdb14c5ad31c9446a446a2673147",
+      "toSha256": "f76e097ca910376ed8ce7439ac2d514f672c2bc32edacec3b2e8f72ca6c93198",
+      "reason": "第三批：应用内截图合成世界层/史蒂夫层，猫品种传入前景互动事件",
+      "recordedAt": "2026-11-30T03:31:32.150Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "92fcc177f261ff9a3014bf5e6c511c7c99a3ca19f66b38593dc19f37066c46ba",
+      "toSha256": "c2fcd19cfa8b93c0195bd46279be76cba0f9ee8f19d6feffcadec3e37bef3d2d",
+      "reason": "第三批：应用内截图合成世界层/史蒂夫层，猫品种传入前景互动事件",
+      "recordedAt": "2026-11-30T03:31:32.150Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "8e29c851f5fe3e6acbff8bfd50f83b08a6165cc8b3e3339339c6ac54664e0ae9",
+      "toSha256": "2eaff5dcc3e736e9bf45352ccff52383e801045899b4b289ebc825d3f15b3fae",
+      "reason": "第三批：办公模式隐藏世界层时，截图临时零透明度唤醒世界层再合成",
+      "recordedAt": "2026-11-30T04:04:09.575Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "b3d32636ad0a9ef7069508ce0e5c0b790606e13fd0f9254f64e2dbbc8ec4e7b8",
+      "toSha256": "2f0899f222284f0331719372e8c7745b81cfd71ba13dcec1da7c88410de56234",
+      "reason": "第三批：把猫品种单元测试加入 npm test",
+      "recordedAt": "2026-11-30T04:09:42.351Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "2eaff5dcc3e736e9bf45352ccff52383e801045899b4b289ebc825d3f15b3fae",
+      "toSha256": "6993944fbe9798ac7892bac17c00ee35651a09a0f307fccb82b9bfe6cac294a4",
+      "reason": "第四批：应用内截图不再隐藏史蒂夫的小屋",
+      "recordedAt": "2026-11-30T04:52:13.466Z"
+    },
+    {
+      "file": "forge.config.js",
+      "fromSha256": "990c42a6e3971fd7dc59c3969ab7c7f43c6ca42f4d24cd297e8ec5b064fbebad",
+      "toSha256": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
+      "reason": "batch5 settings search, companion layout, taskbar and tray head icon",
+      "recordedAt": "2026-11-30T06:15:56.204Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "6993944fbe9798ac7892bac17c00ee35651a09a0f307fccb82b9bfe6cac294a4",
+      "toSha256": "de0b6bb8e1c4ba5c3e1ed6752d52dc0ee4df194026522c06f4b28ec699699e7a",
+      "reason": "batch5 settings search, companion layout, taskbar and tray head icon",
+      "recordedAt": "2026-11-30T06:15:56.204Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "4cf734847071102b948a51b71eef04a8ce3d2e10f786575962a7c4e3d6f3ec88",
+      "toSha256": "8bb0adbf09f33fcf13cc3db63b52688a53c5db67a7ccdd4df11eb76ee94061db",
+      "reason": "batch5 settings search, companion layout, taskbar and tray head icon",
+      "recordedAt": "2026-11-30T06:15:56.204Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "f76e097ca910376ed8ce7439ac2d514f672c2bc32edacec3b2e8f72ca6c93198",
+      "toSha256": "72dcb1b5bfeaf330da9a15febc230b8301cc61d791e7999d0b970aaba5549d52",
+      "reason": "batch5 settings search, companion layout, taskbar and tray head icon",
+      "recordedAt": "2026-11-30T06:15:56.204Z"
+    },
+    {
+      "file": "tools/process-assets.mjs",
+      "fromSha256": "b250726741cc1cd68127ad989b5c925be8a7338c62a98efaf20464a2166671e4",
+      "toSha256": "ba1f9c8c8abd0c4a230ebdaf99b1a3736e504b0e60df77da60c8a2a5f2fffbdc",
+      "reason": "batch5 settings search, companion layout, taskbar and tray head icon",
+      "recordedAt": "2026-11-30T06:15:56.204Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "2f0899f222284f0331719372e8c7745b81cfd71ba13dcec1da7c88410de56234",
+      "toSha256": "feb943cfb0de1c074e79f90bb1eca29793c4c7f12c128e879d34da060ee3e4c5",
+      "reason": "登记 package.json 的 npm test 清单新增倒计时单位单测",
+      "recordedAt": "2026-11-30T14:31:01.181Z"
     }
   ]
 }

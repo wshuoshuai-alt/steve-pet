@@ -1,0 +1,1645 @@
+/*
+ * Bloom & Serenity · 日间花园主题层（亮色）
+ * 素材来源：Bloom & Serenity UI（作者 LXHC，CC BY-NC-ND 4.0）。
+ * 只服务本机个人使用，不随应用再分发；纹理通过 --tex-* / --scene-* 变量注入。
+ *
+ * 五页五色：状态=日出色 · 陪伴=樱花粉 · 背包=叶绿 · 效率=冰川青 · 设置=薰衣草
+ * 底色统一是米白纸面，靠主色、卡片形态和页首场景区分，不再整窗压成深木色。
+ */
+
+body.serenity-ui {
+  --paper: #f4ecd8;
+  --paper-2: #f3e4c4;
+  --paper-3: #ece0c6;
+  --ink: #3d2c1b;
+  --ink-2: #7b6449;
+  --line: rgba(126, 94, 60, .2);
+  --wood: #e2bd86;
+  --wood-2: #c2905a;
+
+  --accent: #d2734a;
+  --accent-2: #e79a6c;
+  --accent-soft: #fbe3d3;
+  --accent-ink: #8d4726;
+  --ring: rgba(210, 115, 74, .32);
+
+  --radius: 10px;
+}
+
+body.serenity-ui[data-tab="companion"] {
+  --accent: #c4678b; --accent-2: #dd92ae; --accent-soft: #fbe0e9; --accent-ink: #87405f; --ring: rgba(196, 103, 139, .3);
+}
+body.serenity-ui[data-tab="inventory"] {
+  --accent: #5b8752; --accent-2: #83a977; --accent-soft: #e2efda; --accent-ink: #3f6138; --ring: rgba(91, 135, 82, .3);
+}
+body.serenity-ui[data-tab="efficiency"] {
+  --accent: #3d8794; --accent-2: #6fb0ba; --accent-soft: #daedf0; --accent-ink: #2b5f6a; --ring: rgba(61, 135, 148, .3);
+}
+body.serenity-ui[data-tab="settings"] {
+  --accent: #7466ad; --accent-2: #9c8fc9; --accent-soft: #e7e2f5; --accent-ink: #4f4379; --ring: rgba(116, 102, 173, .3);
+}
+
+/* ---------- 窗口：米白纸面 + 木框 ---------- */
+body.serenity-ui .mc-window {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, var(--accent-soft) 0%, rgba(255, 255, 255, 0) 58%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .22) 0 2px, rgba(228, 214, 186, .22) 2px 4px);
+  background-size: auto, 8px 8px;
+  border: 4px solid var(--wood-2);
+  box-shadow:
+    inset 0 0 0 2px var(--paper-2),
+    inset 0 0 0 4px rgba(194, 144, 90, .55),
+    0 14px 34px rgba(72, 48, 24, .3);
+}
+
+body.serenity-ui .mc-window::before {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, 0) 42%);
+}
+
+body.serenity-ui .mc-window::after { display: none; }
+
+body.serenity-ui .mc-titlebar {
+  background-image: linear-gradient(180deg, #f0d3a4, #e4bd8a 58%, #d3a774);
+  border-bottom: 2px solid rgba(160, 116, 70, .5);
+  box-shadow: inset 0 1px 0 rgba(255, 249, 232, .9), 0 2px 4px rgba(120, 86, 50, .16);
+}
+
+body.serenity-ui .mc-title { color: #4a3418; text-shadow: 1px 1px 0 rgba(255, 250, 236, .8); }
+body.serenity-ui .mc-subtitle { color: rgba(94, 70, 42, .68); }
+
+body.serenity-ui .mc-close {
+  color: #7c4425;
+  background: rgba(255, 252, 242, .72);
+  border: 1px solid rgba(160, 116, 70, .45);
+  border-radius: 6px;
+  box-shadow: 0 1px 0 rgba(120, 86, 50, .18);
+}
+
+body.serenity-ui .mc-close:hover { color: #fff; background: #cf6a5b; }
+
+/* ---------- 页签：纸片小签，当前页压一条主色 ---------- */
+body.serenity-ui .mc-tabs {
+  gap: 4px;
+  padding: 8px 12px 0;
+  background: rgba(255, 255, 255, .42);
+  border-bottom: 1px solid var(--line);
+}
+
+body.serenity-ui .mc-tab {
+  padding: 7px 15px 6px;
+  color: var(--ink-2);
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  font-weight: 600;
+  letter-spacing: .04em;
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, .8) inset;
+}
+
+body.serenity-ui .mc-tab:hover { color: var(--ink); background: #f6e8cb; }
+
+body.serenity-ui .mc-tab.active {
+  color: var(--accent-ink);
+  background: linear-gradient(180deg, var(--accent-soft), #f3e4c4 88%);
+  border-color: var(--line);
+  box-shadow:
+    inset 0 4px 0 var(--accent),
+    0 -1px 0 rgba(0, 0, 0, .04),
+    0 2px 6px rgba(120, 86, 50, .1);
+}
+
+/* ---------- 页首场景：材质图裁成一张带白边的风景卡 ---------- */
+body.serenity-ui .tab-scene { display: none; }
+
+body.serenity-ui .tab-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 250, 240, .06) 0%, rgba(255, 250, 240, .1) 46%, rgba(255, 250, 240, .72) 84%, var(--paper) 100%);
+}
+
+body.serenity-ui .tab-scene::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 4px;
+  z-index: 1;
+  background: var(--accent);
+  opacity: .8;
+}
+
+body.serenity-ui[data-tab="status"] .tab-scene { --scene: var(--scene-status, none); }
+body.serenity-ui[data-tab="companion"] .tab-scene { --scene: var(--scene-companion, none); }
+body.serenity-ui[data-tab="efficiency"] .tab-scene { --scene: var(--scene-efficiency, none); }
+body.serenity-ui[data-tab="settings"] .tab-scene { --scene: var(--scene-settings, none); }
+body.serenity-ui[data-tab="inventory"] .tab-scene { display: none; }
+
+/* ---------- 卡片 ---------- */
+body.serenity-ui .mc-section {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, .9) inset,
+    0 2px 0 rgba(160, 120, 76, .06),
+    0 6px 16px rgba(96, 68, 40, .08);
+}
+
+body.serenity-ui .mc-section-title {
+  color: var(--ink);
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-shadow: none;
+}
+
+body.serenity-ui .mc-section-title::before {
+  content: "◆";
+  margin-right: 6px;
+  color: var(--accent);
+  text-shadow: none;
+}
+
+body.serenity-ui .mc-hint,
+body.serenity-ui .mc-row-desc,
+body.serenity-ui .mc-info-block { color: var(--ink-2); }
+
+body.serenity-ui .mc-info-block {
+  background: var(--paper-3);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  padding: 9px 11px;
+}
+
+body.serenity-ui .mc-page-head {
+  padding: 2px 2px 12px;
+  border-bottom: 1px dashed var(--line);
+}
+
+/* ---------- 按钮：糖果色主按钮 + 米白次按钮 ---------- */
+body.serenity-ui .mc-button {
+  color: #fffaf2;
+  font-weight: 700;
+  background-image: linear-gradient(180deg, var(--accent-2), var(--accent));
+  border: 1px solid var(--accent-ink);
+  border-radius: 7px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .45),
+    inset 0 -2px 0 rgba(0, 0, 0, .12),
+    0 2px 0 rgba(120, 86, 50, .18);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .16);
+}
+
+body.serenity-ui .mc-button:hover {
+  background-image: linear-gradient(180deg, #fff4e6, var(--accent-2));
+  color: #fff;
+}
+
+body.serenity-ui .mc-button:active {
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, .18);
+  transform: translateY(1px);
+}
+
+body.serenity-ui .mc-button.mc-button-quiet {
+  color: var(--accent-ink);
+  background-image: linear-gradient(180deg, #f6e8cb, #f2e7d2);
+  border-color: rgba(126, 94, 60, .34);
+  box-shadow: inset 0 1px 0 #fff, 0 2px 0 rgba(120, 86, 50, .1);
+  text-shadow: none;
+}
+
+body.serenity-ui .mc-button.mc-button-quiet:hover {
+  color: var(--accent-ink);
+  background-image: linear-gradient(180deg, #fff, var(--accent-soft));
+}
+
+body.serenity-ui .mc-button.mc-button-danger {
+  color: #fff8f5;
+  background-image: linear-gradient(180deg, #e08a76, #c9604d);
+  border-color: #8f3f30;
+}
+
+body.serenity-ui .mc-button.mc-toggle { min-width: 54px; }
+
+body.serenity-ui .mc-button.mc-toggle:not(.active) {
+  color: var(--ink-2);
+  background-image: linear-gradient(180deg, #f6e8cb, #ece0c8);
+  border-color: rgba(126, 94, 60, .3);
+  text-shadow: none;
+}
+
+body.serenity-ui .mc-button.mc-toggle.active {
+  color: #17301a;
+  background-image: linear-gradient(180deg, #b7d59a, #8fb972);
+  border-color: #5f7f45;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 2px 0 rgba(70, 96, 50, .18);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .4);
+}
+
+body.serenity-ui .size-btn.mc-button.active {
+  color: #fff;
+  background-image: linear-gradient(180deg, var(--accent-2), var(--accent));
+  border-color: var(--accent-ink);
+}
+
+/* ---------- 输入 ---------- */
+body.serenity-ui .mc-input {
+  color: var(--ink);
+  background: #f7e9cd;
+  border: 1px solid rgba(126, 94, 60, .34);
+  border-radius: 7px;
+  box-shadow: inset 0 1px 2px rgba(120, 86, 50, .14);
+}
+
+body.serenity-ui .mc-input::placeholder { color: #a89277; }
+body.serenity-ui .mc-input:focus {
+  border-color: var(--accent);
+  box-shadow: inset 0 1px 2px rgba(120, 86, 50, .1), 0 0 0 3px var(--ring);
+  outline: none;
+}
+
+body.serenity-ui .mc-search { background: #f7e9cd; }
+
+/* ---------- 行 ---------- */
+body.serenity-ui .mc-row {
+  background: transparent;
+  padding: 9px 4px;
+  border: 0;
+  border-bottom: 1px dashed var(--line);
+}
+body.serenity-ui .mc-row:last-child { border-bottom: 0; }
+body.serenity-ui .mc-row-label { color: var(--ink); font-weight: 600; text-shadow: none; }
+body.serenity-ui .mc-row-desc { color: var(--ink-2); text-shadow: none; }
+body.serenity-ui .mc-form-label { color: var(--ink-2); }
+body.serenity-ui .mc-hand { color: var(--accent-ink); text-shadow: none; }
+body.serenity-ui #companion-summary { color: var(--accent-ink); text-shadow: none; font-size: 11.5px; }
+body.serenity-ui .mc-field > span { color: var(--ink-2); }
+body.serenity-ui .mc-hint { text-shadow: none; }
+body.serenity-ui .mc-vital-row { background: transparent; }
+
+/* ---------- 状态页 ---------- */
+body.serenity-ui .mc-profile {
+  background-color: #f7e9cd;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, .8), rgba(251, 243, 226, .9)),
+    repeating-linear-gradient(90deg, rgba(210, 115, 74, .06) 0 1px, transparent 1px 44px);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 16px rgba(96, 68, 40, .08);
+}
+
+body.serenity-ui .mc-avatar {
+  background: #f7e9cd;
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 6px var(--accent-soft),
+    0 4px 10px rgba(120, 86, 50, .18);
+}
+
+body.serenity-ui .mc-profile-text h2 { color: var(--ink); text-shadow: none; }
+body.serenity-ui .mc-profile-title {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+}
+body.serenity-ui .mc-profile-text p { color: var(--ink-2); text-shadow: none; }
+
+body.serenity-ui .mc-vital-label { color: var(--ink-2); }
+body.serenity-ui .mc-vital-value { color: var(--ink); font-weight: 700; }
+
+body.serenity-ui .mc-vitals {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 16px rgba(96, 68, 40, .08);
+}
+
+body.serenity-ui .mc-effects { background: var(--paper-3); border-radius: 8px; }
+
+body.serenity-ui .mc-slot {
+  background: #f7e9cd;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 3px 10px rgba(96, 68, 40, .07);
+}
+
+body.serenity-ui .mc-slot-label { color: var(--ink-2); }
+body.serenity-ui .mc-slot-value { color: var(--accent-ink); text-shadow: none; font-weight: 700; }
+body.serenity-ui .mc-slot-value small { color: var(--ink-2); font-weight: 500; }
+
+body.serenity-ui .bloom-note {
+  min-height: 0;
+  padding: 12px 14px;
+  color: var(--ink);
+  background-color: #f7e9cd;
+  background-image:
+    repeating-linear-gradient(180deg, transparent 0 26px, rgba(126, 94, 60, .12) 26px 27px);
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 16px rgba(96, 68, 40, .08);
+}
+body.serenity-ui .bloom-note-tape {
+  left: 26px;
+  width: 76px;
+  background: linear-gradient(180deg, rgba(231, 154, 108, .5), rgba(231, 154, 108, .28));
+}
+body.serenity-ui .bloom-note-kicker { color: var(--accent-ink); letter-spacing: 2px; }
+body.serenity-ui .bloom-note-title { color: var(--ink); text-shadow: none; }
+body.serenity-ui .bloom-note-text { color: var(--ink-2); }
+body.serenity-ui .bloom-note-figure { background: none; box-shadow: none; border-radius: 8px; }
+
+/* ---------- 陪伴页：三张卡各自换色，不再一路木纹 ---------- */
+body.serenity-ui .focus-card {
+  background: linear-gradient(180deg, #f4faef, #eaf4e0);
+  border-left-color: #7fa864;
+}
+body.serenity-ui .focus-card .mc-section-title::before { color: #6d9553; }
+body.serenity-ui .focus-clock { color: #3f6138; text-shadow: none; }
+body.serenity-ui .mc-progress {
+  background: #dfebd2;
+  border: 1px solid rgba(95, 127, 69, .3);
+  border-radius: 999px;
+}
+body.serenity-ui .mc-progress-fill {
+  background: linear-gradient(90deg, #a8ca86, #7fa864);
+  border-radius: 999px;
+}
+body.serenity-ui .focus-sub, body.serenity-ui .focus-stats { color: #55703f; }
+body.serenity-ui .focus-stats b { color: #3f6138; }
+
+body.serenity-ui .reminder-card {
+  background: linear-gradient(180deg, #fff8f2, #fdece1);
+  border-left-color: #d88a6a;
+}
+body.serenity-ui .reminder-card .mc-section-title::before { color: #c9744f; }
+
+body.serenity-ui .achievement-card {
+  background: linear-gradient(180deg, #f9f6fe, #efe9fa);
+  border-left-color: #8d7cb8;
+}
+body.serenity-ui .achievement-card .mc-section-title::before { color: #7d6bab; }
+
+body.serenity-ui .anniversary-card {
+  background: linear-gradient(180deg, #f3e4c5, #f9ecd8);
+  border-left-color: #d3a86a;
+}
+
+body.serenity-ui .anniversary-window {
+  min-height: 132px;
+  padding: 10px;
+  background:
+    repeating-linear-gradient(90deg, rgba(126, 94, 60, .07) 0 1px, transparent 1px 46px),
+    #f7e9cd;
+  border: 1px dashed rgba(126, 94, 60, .34);
+  border-radius: 8px;
+  box-shadow: inset 0 2px 6px rgba(120, 86, 50, .06);
+  align-content: start;
+}
+
+body.serenity-ui .anniversary-item {
+  background: #f7e9ce;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(96, 68, 40, .07);
+}
+
+body.serenity-ui .achievement-item,
+body.serenity-ui .reminder-item {
+  background: #f7e9ce;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+/* 纪念日卡片里的文字原来全按深色底写的，亮色主题下要一起翻过来 */
+body.serenity-ui .anniversary-photo {
+  background: linear-gradient(180deg, #f7ecd7, #efdfc2);
+  border-radius: 7px 7px 0 0;
+}
+body.serenity-ui .anniversary-title { color: var(--ink); }
+body.serenity-ui .anniversary-date { color: var(--accent-ink); }
+body.serenity-ui .anniversary-detail { color: var(--ink-2); }
+body.serenity-ui .anniversary-note { color: var(--ink-2); }
+body.serenity-ui .anniversary-countdown {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: 4px;
+}
+body.serenity-ui .anniversary-countdown.today {
+  color: #fff;
+  background: var(--accent);
+}
+body.serenity-ui .anniversary-icon-button {
+  color: var(--ink-2);
+  background: rgba(255, 253, 247, .9);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+body.serenity-ui .anniversary-icon-button:hover { color: var(--accent-ink); background: var(--accent-soft); }
+body.serenity-ui .anniversary-icon-button.danger:hover { color: #fff; background: #c9604d; }
+
+/* ---------- 背包：材质画面精确对位 + 米白侧栏 ---------- */
+body.serenity-ui .inventory-panel {
+  width: 352px;
+  height: 364px;
+  /* 材质图是 256×256，GUI 只占左上 176×166：按 512×512 铺，GUI 正好 352×332。
+     位置偏移 2px 是为了把材质自带格线（x=14 / y=166 起）对齐到 2× 原版槽位（16 / 168）。
+     不要再用 border：border 会把背景起点推 3px，格子和点击区就会整体错开。 */
+  border: 0;
+  border-radius: 6px;
+  background-color: #e9ddc4;
+  background-image: var(--tex-inventory, none);
+  background-size: 512px 512px;
+  background-position: 2px 2px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  box-shadow:
+    0 0 0 3px #f6e8cb,
+    0 0 0 5px var(--accent),
+    0 0 0 6px rgba(126, 94, 60, .22),
+    0 10px 22px rgba(96, 68, 40, .18);
+}
+
+/* 上半区（护甲 / 人物 / 合成位）换成自己的米白台面：
+   材质原图那块画了树、水池和一组 2×2 合成格，和我们的格子对不上，
+   露出来会像"背包范围错了"。主背包 + 快捷栏那半边仍用材质画面打底。 */
+body.serenity-ui .inventory-panel::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 166px;
+  border-radius: 5px 5px 0 0;
+  background:
+    radial-gradient(ellipse at 78% 30%, rgba(210, 115, 74, .10), transparent 60%),
+    linear-gradient(180deg, #fcf6e7, #f2e6cd);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .75),
+    inset 0 -2px 0 rgba(150, 110, 70, .22);
+  pointer-events: none;
+  z-index: 0;
+}
+
+body.serenity-ui .inv-slot,
+body.serenity-ui .inv-head { z-index: 1; }
+
+body.serenity-ui .inv-slot {
+  background: rgba(255, 253, 246, .46);
+  border: 0;
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 0 1px rgba(46, 34, 20, .34),
+    inset 0 0 0 2px rgba(255, 255, 255, .5);
+}
+
+body.serenity-ui .inv-slot:hover {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  background: rgba(255, 255, 255, .22);
+  border-radius: 3px;
+}
+
+body.serenity-ui .inv-slot.selected {
+  outline: 2px solid #e0a93f;
+  outline-offset: -1px;
+  background: rgba(255, 214, 120, .28);
+  border-radius: 3px;
+}
+
+body.serenity-ui .inv-label { display: none; }
+
+body.serenity-ui .inv-count {
+  color: #f6e8cb;
+  text-shadow: 1px 1px 0 rgba(46, 32, 18, .9), 0 0 4px rgba(0, 0, 0, .7);
+}
+
+body.serenity-ui .inv-head {
+  left: 56px;
+  top: 16px;
+  width: 96px;
+  height: 140px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+body.serenity-ui .inv-head span { display: none; }
+
+body.serenity-ui .inv-portrait {
+  width: 88px;
+  height: 128px;
+  border: 0;
+  background-image: var(--pet-portrait, none);
+  background-size: contain;
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 4px 6px rgba(46, 32, 18, .45));
+}
+
+body.serenity-ui .inventory-side,
+body.serenity-ui .creative-section {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 16px rgba(96, 68, 40, .08);
+}
+
+body.serenity-ui .inventory-side { border-left: 4px solid var(--accent); }
+body.serenity-ui .mc-equipment-row { color: var(--ink-2); }
+body.serenity-ui .mc-equipment-row strong { color: var(--ink); }
+
+body.serenity-ui .mc-cursor-info {
+  color: var(--accent-ink);
+  background: #f7e9cd;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: inset 0 1px 2px rgba(120, 86, 50, .1);
+}
+
+body.serenity-ui .hotbar-slot-btn {
+  color: var(--ink-2);
+  background: #f7e9cd;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 1px 0 rgba(120, 86, 50, .1);
+}
+body.serenity-ui .hotbar-slot-btn:hover { color: var(--accent-ink); background: var(--accent-soft); }
+body.serenity-ui .hotbar-slot-btn.active {
+  color: #fff;
+  background: linear-gradient(180deg, var(--accent-2), var(--accent));
+  border-color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4);
+}
+
+body.serenity-ui .creative-section {
+  border-left: 4px solid var(--accent);
+  padding: 12px 14px;
+}
+
+body.serenity-ui .creative-tab {
+  color: var(--ink-2);
+  background: #f7e9cd;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 #fff;
+}
+body.serenity-ui .creative-tab:hover { color: var(--accent-ink); background: var(--accent-soft); }
+body.serenity-ui .creative-tab.active {
+  color: #fff;
+  background: linear-gradient(180deg, var(--accent-2), var(--accent));
+  border-color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4);
+}
+
+body.serenity-ui .creative-grid-wrap {
+  padding: 8px;
+  background: #f7efdd;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: inset 0 2px 6px rgba(120, 86, 50, .08);
+}
+
+body.serenity-ui .creative-item {
+  background: #f7e9cd;
+  border: 1px solid rgba(126, 94, 60, .22);
+  border-radius: 5px;
+  box-shadow: 0 1px 0 rgba(120, 86, 50, .08);
+}
+body.serenity-ui .creative-item:hover {
+  background: var(--accent-soft);
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  border-radius: 5px;
+}
+
+body.serenity-ui .creative-detail {
+  color: var(--ink);
+  background: var(--paper-3);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+body.serenity-ui .inventory-drop-zone {
+  color: #a8452f;
+  border-color: rgba(168, 69, 47, .45);
+  background: rgba(255, 240, 232, .8);
+}
+
+/* ---------- 效率页 ---------- */
+body.serenity-ui .eff-subtabs { border-bottom: 1px solid var(--line); background: transparent; }
+body.serenity-ui .eff-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+body.serenity-ui .eff-toolbar .mc-button { padding: 5px 9px; font-size: 11.5px; }
+body.serenity-ui .eff-block-hint { color: var(--ink-2); text-shadow: none; }
+
+body.serenity-ui .mc-size-row {
+  background: #f7e9cd;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 3px;
+  gap: 3px;
+}
+body.serenity-ui .size-btn {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--ink-2);
+  border-radius: 6px;
+}
+body.serenity-ui .size-btn:hover { background: var(--accent-soft); color: var(--accent-ink); }
+body.serenity-ui .size-btn.active {
+  background: linear-gradient(180deg, var(--accent-2), var(--accent));
+  color: #fff;
+  border: 0;
+  box-shadow: 0 2px 5px rgba(96, 68, 40, .18);
+}
+
+body.serenity-ui .eff-item {
+  background: #f7e9cd;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 2px 6px rgba(96, 68, 40, .06);
+}
+
+body.serenity-ui .eff-item:hover {
+  background: #fff;
+  border-color: var(--accent);
+  box-shadow: 0 3px 10px var(--ring);
+}
+
+body.serenity-ui .eff-item-name { color: var(--ink); }
+body.serenity-ui .eff-item-target { color: var(--ink-2); }
+body.serenity-ui .eff-item-tag {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: 4px;
+}
+
+body.serenity-ui .eff-stat {
+  background: #f7e9cd;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+}
+body.serenity-ui .eff-stat b { color: var(--accent-ink); }
+body.serenity-ui .eff-stat small { color: var(--ink-2); }
+
+body.serenity-ui .eff-subtab {
+  color: var(--ink-2);
+  background: transparent;
+  text-shadow: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  box-shadow: none;
+}
+body.serenity-ui .eff-subtab:hover { color: var(--ink); }
+body.serenity-ui .eff-subtab.active {
+  color: var(--accent-ink);
+  border-bottom-color: var(--accent);
+  font-weight: 700;
+  background: var(--accent-soft);
+  border-radius: 6px 6px 0 0;
+  box-shadow: none;
+}
+
+body.serenity-ui .eff-chip {
+  color: var(--ink-2);
+  background: #f7e9cd;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+body.serenity-ui .eff-chip.active {
+  color: #fff;
+  background: linear-gradient(180deg, var(--accent-2), var(--accent));
+  border-color: var(--accent-ink);
+}
+
+body.serenity-ui .eff-toolbar .mc-button { margin: 0 6px 6px 0; }
+
+/* ---------- 设置页 ---------- */
+body.serenity-ui .settings-search-bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  padding: 10px 2px;
+  background: linear-gradient(180deg, var(--paper) 0%, rgba(244, 236, 216, .94) 72%, rgba(244, 236, 216, .0) 100%);
+}
+
+body.serenity-ui .settings-search-bar .mc-input {
+  box-shadow: 0 3px 10px rgba(96, 68, 40, .1), inset 0 1px 2px rgba(120, 86, 50, .1);
+  border-color: var(--accent-2);
+}
+
+body.serenity-ui .settings-group { border-left-width: 5px; }
+body.serenity-ui .settings-sub {
+  background: #fbf4e6;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+body.serenity-ui .settings-empty {
+  background: #f7e9cd;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  color: var(--ink-2);
+}
+
+/* 模块弹窗也跟着亮起来 */
+body.serenity-ui .mc-modal,
+body.serenity-ui .eff-dialog {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 18px 44px rgba(72, 48, 24, .3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.serenity-ui .mc-button:active { transform: none; }
+}
+
+/* ==========================================================
+ * v2 · 中间调修订（2026-11-29）
+ * 1) 不再是“通体奶白”或“通体深木”：麦色纸面 + 奶油卡片 + 深木标题栏，
+ *    三档明度拉开层次，页首和页签用主色实心块做对比。
+ * 2) 底座 index.css / bloom.css 里的像素描边（1px/2px 硬阴影）叠在浅底上
+ *    会被读成“文字重影”，这里统一清成单层。
+ * ========================================================== */
+
+body.serenity-ui {
+  --paper: #e3cda6;
+  --paper-2: #f5e6c9;
+  --paper-3: #cbb086;
+  --ink: #312317;
+  --ink-2: #6b5335;
+  --line: rgba(104, 74, 44, .3);
+  --wood: #c79c69;
+  --wood-2: #8a5f38;
+}
+
+body.serenity-ui[data-tab="status"] { --accent-soft: #f1cfb7; }
+body.serenity-ui[data-tab="companion"] { --accent-soft: #f2c9d9; }
+body.serenity-ui[data-tab="inventory"] { --accent-soft: #d9e6c8; }
+body.serenity-ui[data-tab="efficiency"] { --accent-soft: #cee1e4; }
+body.serenity-ui[data-tab="settings"] { --accent-soft: #dcd5ef; }
+
+/* —— 文字只留一层（重影根因）—— */
+body.serenity-ui .mc-window * { text-shadow: none; }
+
+/* 彩色实心控件上的白字保留一层贴边阴影，保证可读 */
+body.serenity-ui .mc-button,
+body.serenity-ui .mc-tab.active,
+body.serenity-ui .inv-count { text-shadow: 0 1px 0 rgba(28, 18, 8, .38); }
+
+/* —— 窗口：麦色底 + 木框 —— */
+body.serenity-ui .mc-window {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(120% 62% at 50% 0%, rgba(255, 251, 238, .55) 0%, rgba(255, 251, 238, 0) 64%),
+    repeating-linear-gradient(45deg, rgba(255, 249, 235, .18) 0 2px, rgba(170, 138, 100, .18) 2px 4px),
+    linear-gradient(180deg, #e5cfa8, #d2b88e);
+  background-size: auto, 8px 8px, auto;
+  border-color: var(--wood-2);
+  box-shadow:
+    inset 0 0 0 2px #f4e5c7,
+    inset 0 0 0 5px rgba(120, 82, 46, .42),
+    0 16px 36px rgba(62, 40, 18, .34);
+}
+
+/* —— 标题栏：深胡桃木，给整窗压一个重心 —— */
+body.serenity-ui .mc-titlebar {
+  background-image: linear-gradient(180deg, #7d5129, #5b3a20 62%, #452a16);
+  border-bottom: 2px solid #271808;
+  box-shadow: inset 0 1px 0 rgba(255, 216, 164, .3), 0 2px 6px rgba(40, 24, 10, .28);
+}
+body.serenity-ui .mc-title { color: #fae9c9; letter-spacing: .04em; }
+body.serenity-ui .mc-subtitle { color: rgba(244, 216, 172, .6); }
+body.serenity-ui .mc-close {
+  color: #f6e3bd;
+  background: rgba(58, 36, 18, .55);
+  border: 1px solid rgba(255, 220, 170, .28);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 186, .16);
+}
+body.serenity-ui .mc-close:hover { color: #fff3e2; background: #cf6a5b; }
+
+/* —— 标题栏图标：史蒂夫头（皮肤 8×8 头部区放大 4.25×）—— */
+body.serenity-ui .mc-titlebar::before {
+  width: 34px;
+  height: 34px;
+  margin-right: 10px;
+  border-radius: 5px;
+  background-image: var(--steve-skin, var(--mc-lantern, none));
+  background-size: 272px 272px;
+  background-position: -34px -34px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  filter: none;
+  box-shadow:
+    0 0 0 2px #2f1e10,
+    0 0 0 4px rgba(198, 152, 100, .75),
+    0 3px 6px rgba(0, 0, 0, .35);
+}
+
+/* —— 页签：整条木色拖板，选中页变实心主色 —— */
+body.serenity-ui .mc-tabs {
+  gap: 5px;
+  padding: 9px 12px 0;
+  background-image: linear-gradient(180deg, #e0c69c, #d3b98d);
+  border-bottom: 2px solid #a87e50;
+}
+body.serenity-ui .mc-tab {
+  color: #59432a;
+  background: #f0e0bd;
+  border: 1px solid rgba(126, 92, 56, .45);
+  border-bottom: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 236, .9);
+}
+body.serenity-ui .mc-tab:hover { color: #33241a; background: #f7e9cd; }
+body.serenity-ui .mc-tab.active {
+  color: #fff7e7;
+  background-image: linear-gradient(180deg, var(--accent), var(--accent-ink));
+  border-color: rgba(52, 34, 16, .45);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .3),
+    0 3px 8px rgba(70, 46, 22, .2);
+}
+
+/* —— 页首：浅纸面横幅 + 左侧主题色条，五页共用同一套层级 —— */
+body.serenity-ui .mc-page-head {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px solid #c2a276;
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  background-color: var(--card-top);
+  background-image: linear-gradient(180deg, var(--card-top), var(--card-bottom));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .88), 0 5px 12px rgba(96, 68, 40, .1);
+}
+body.serenity-ui .mc-page-head .mc-section-title {
+  color: var(--ink);
+  padding-bottom: 0;
+  margin-bottom: 3px;
+  border-bottom: 0;
+}
+body.serenity-ui .mc-page-head .mc-section-title::before { color: var(--accent); }
+body.serenity-ui .mc-page-head .mc-hint { color: var(--ink-2); }
+body.serenity-ui .mc-page-head .mc-hand { color: var(--accent-ink); }
+
+/* —— 效率页内容块：暖奶油底，文字落回深棕，不再用深褐压暗 —— */
+body.serenity-ui .eff-search-test,
+body.serenity-ui .eff-settings-block,
+body.serenity-ui .eff-orb-row {
+  background-color: #fbf4e4;
+  background-image: linear-gradient(180deg, #fffaf0, #f6ebd6);
+  border: 1px solid #c9b18d;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .88);
+}
+body.serenity-ui .eff-search-test .mc-section-title { color: #3b2d1e; }
+body.serenity-ui .eff-setting-row { border-bottom-color: rgba(124, 94, 62, .22); }
+body.serenity-ui .eff-setting-row b { color: #3b2c1c; }
+body.serenity-ui .eff-setting-row span { color: #7c6a52; }
+body.serenity-ui .eff-empty {
+  color: #6f5e46;
+  border: 1px dashed #bd9f78;
+  background: rgba(255, 250, 238, .72);
+}
+body.serenity-ui .eff-item {
+  background: #fffaf0;
+  border: 1px solid #cbae82;
+  border-left: 3px solid #79b8ae;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .88);
+}
+body.serenity-ui .eff-item:hover { background: #fbf2df; }
+body.serenity-ui .eff-item-icon {
+  color: #33524b;
+  background: #eaf6f1;
+  border: 1px solid #a9c9c1;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .75);
+}
+body.serenity-ui .eff-item-name { color: #33261a; }
+body.serenity-ui .eff-item-tag { color: #6e5a40; background: #f0e3c9; border: 1px solid #c4a77d; }
+body.serenity-ui .eff-item-target { color: #7c6a52; }
+body.serenity-ui .eff-clip-text { color: #51412d; }
+body.serenity-ui .eff-search-row:hover { background: #f4e7cf; border-color: #bca078; }
+body.serenity-ui .eff-search-row .eff-item-main { color: #33261a; }
+body.serenity-ui .eff-chip { color: #574632; background: #f4e6ca; border-color: #c1a57e; }
+body.serenity-ui .eff-chip:hover { background: #fff8e8; color: #33241a; }
+body.serenity-ui .eff-chip.active { background: #d8eee9; color: #1f4942; border-color: #79b8ae; }
+body.serenity-ui .eff-hotkey-label { color: #5d4b36; }
+body.serenity-ui .eff-orb-index { color: #33524b; background: #eaf6f1; border-color: #a9c9c1; }
+body.serenity-ui .eff-orb-order { color: #7b6a52; }
+body.serenity-ui .eff-dialog-form {
+  background: #fbf4e4;
+  border: 1px solid #a98b63;
+  box-shadow: inset 0 0 0 2px #fffaf0, 0 14px 34px rgba(68, 45, 22, .3);
+}
+body.serenity-ui .eff-dialog-form .mc-field span { color: #6f5b42; }
+
+/* —— 卡片：奶油面 + 木边 + 主色书脊 —— */
+body.serenity-ui .mc-section {
+  background-color: #f6e8cc;
+  background-image: linear-gradient(180deg, #f9edd5, #f2e2c3);
+  border: 1px solid #c2a276;
+  border-left: 4px solid var(--accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 242, .9),
+    0 2px 0 rgba(122, 86, 50, .12),
+    0 8px 18px rgba(80, 54, 26, .1);
+}
+body.serenity-ui .mc-section > .mc-section-title {
+  padding-bottom: 7px;
+  margin-bottom: 8px;
+  border-bottom: 1px dashed rgba(104, 74, 44, .26);
+  letter-spacing: .05em;
+}
+
+/* —— 输入 / 次按钮 / 关闭态开关：统一奶油底 —— */
+body.serenity-ui .mc-input,
+body.serenity-ui .mc-search {
+  color: var(--ink);
+  background: #fbf2dd;
+  border: 1px solid #b08f66;
+  box-shadow: inset 0 1px 2px rgba(120, 86, 50, .18);
+}
+body.serenity-ui .mc-button.mc-button-quiet,
+body.serenity-ui .mc-button.mc-toggle:not(.active) {
+  color: #4a361f;
+  background-image: linear-gradient(180deg, #faeed6, #ecd8b4);
+  border-color: #b08a5e;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 236, .9), 0 2px 0 rgba(120, 86, 50, .14);
+}
+
+/* —— 设置页搜索条：木色托盘 —— */
+body.serenity-ui .settings-search-bar {
+  padding: 10px 12px;
+  background-image: linear-gradient(180deg, #efdcba, #e5cfa8);
+  border: 1px solid #bb9a6f;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 236, .8), 0 4px 10px rgba(80, 54, 26, .1);
+}
+
+/* —— 背包上半区台面：暖奶油，不再是一整块白 —— */
+body.serenity-ui .inventory-panel::before {
+  background:
+    radial-gradient(ellipse at 78% 30%, rgba(210, 115, 74, .12), transparent 60%),
+    linear-gradient(180deg, #f9edd6, #efdfc2);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 249, 235, .8),
+    inset 0 -6px 10px rgba(150, 112, 68, .08);
+}
+
+/* —— 状态页人物卡 / 生命条 / 数值格：跟卡片同一族 —— */
+body.serenity-ui .mc-profile,
+body.serenity-ui .mc-vitals,
+body.serenity-ui .mc-slot {
+  border-top-color: #c2a276;
+  border-right-color: #c2a276;
+  border-bottom-color: #c2a276;
+}
+
+/* —— 纪念日缩略区：原来留的是深色占位，亮色主题下像一块黑洞 —— */
+body.serenity-ui .anniversary-photo {
+  background: linear-gradient(180deg, #f8ead1, #eedcbd);
+  border-bottom: 1px solid rgba(150, 112, 68, .35);
+}
+body.serenity-ui .anniversary-photo-placeholder {
+  color: rgba(140, 100, 62, .45);
+  background:
+    radial-gradient(circle at 50% 46%, #fdf3de 0%, #f2e3c4 62%, #ecd9b6 100%);
+}
+
+/* —— 专注预设：恢复 3 列网格，自定义时长输入独占一行 —— */
+body.serenity-ui .focus-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px 2px;
+}
+body.serenity-ui .focus-presets .mc-button { width: 100%; }
+body.serenity-ui .focus-presets .focus-custom {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+/* —— 卡片再压一档暖调，避免整页读成“白” —— */
+body.serenity-ui .mc-section {
+  background-color: #f1ddba;
+  background-image:
+    linear-gradient(180deg, #f8e9cd, #efd9b3),
+    repeating-linear-gradient(0deg, rgba(255, 250, 236, .06) 0 3px, rgba(150, 112, 68, .06) 3px 6px);
+  border-color: #b89769;
+}
+body.serenity-ui .mc-profile,
+body.serenity-ui .mc-vitals,
+body.serenity-ui .mc-slot,
+body.serenity-ui .bloom-note {
+  background-color: #f5e4c4;
+  background-image: linear-gradient(180deg, #f9ebd0, #f0dcb8);
+  border-top-color: #b89769;
+  border-right-color: #b89769;
+  border-bottom-color: #b89769;
+}
+
+/* —— 卡片标题改“主色浅色条”，让每页都有一段真正的中调色带 —— */
+body.serenity-ui .mc-section > .mc-section-title {
+  padding: 6px 9px 6px 8px;
+  margin: 0 0 10px;
+  border-bottom: 1px solid rgba(104, 74, 44, .22);
+  border-radius: 6px;
+  color: var(--accent-ink);
+  background-image: linear-gradient(90deg, var(--accent-soft), rgba(255, 250, 238, .32) 72%, rgba(255, 250, 238, 0));
+}
+body.serenity-ui .mc-section > .mc-section-title::before { color: var(--accent); }
+
+/* ==========================================================
+ * v3 · 反馈修订（2026-11-29 第二轮）
+ * 1) 设置-悬浮球整块原来还是深棕底，改成奶油行 + 浅色徽标
+ * 2) 陪伴页两栏高矮不齐，改成整列排布
+ * 3) 状态页底部那张“A LITTLE NOTE”被窗口截断，改成完整的小纸条卡
+ * 4) 背包改自绘面板（不再内嵌 Bloom 材质图），人物预览放大并穿装备
+ * ========================================================== */
+
+/* —— 悬浮球设置行 —— */
+body.serenity-ui .eff-orb-list { gap: 7px; }
+body.serenity-ui .eff-orb-row {
+  padding: 6px 8px;
+  background: linear-gradient(180deg, #f9edd5, #f1dfbe);
+  border: 1px solid #c2a276;
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 242, .9), 0 2px 0 rgba(122, 86, 50, .1);
+}
+body.serenity-ui .eff-orb-index {
+  width: 28px;
+  height: 28px;
+  color: var(--accent-ink);
+  font-size: 15px;
+  background: #fff8e8;
+  border: 1px solid #c2a276;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 #fff;
+}
+body.serenity-ui .eff-orb-order { color: var(--ink-2); font-weight: 600; }
+body.serenity-ui .eff-orb-select {
+  background: #fbf2dd;
+  border: 1px solid #b08f66;
+  border-radius: 6px;
+  color: var(--ink);
+  box-shadow: inset 0 1px 2px rgba(120, 86, 50, .16);
+}
+
+/* —— 弹窗（新建条目 / 提醒）也一起翻浅 —— */
+body.serenity-ui .eff-dialog::backdrop { background: rgba(38, 24, 12, .5); }
+body.serenity-ui .eff-dialog-form {
+  background: #f6e7ca;
+  border: 2px solid #b08a5e;
+  border-radius: 12px;
+  box-shadow: 0 18px 40px rgba(48, 30, 14, .38);
+}
+body.serenity-ui .eff-dialog-form .mc-section-title { color: var(--ink); }
+
+/* —— 陪伴页：双栏卡片板，用户可在排版编辑台里排序、显隐和改宽度 —— */
+body.serenity-ui .companion-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+body.serenity-ui .companion-grid > .mc-section { margin-bottom: 0; }
+body.serenity-ui .companion-card[data-companion-width="full"] { grid-column: 1 / -1; }
+body.serenity-ui .companion-card[hidden] { display: none !important; }
+
+/* 倒计时卡在半宽时改成“左时钟 / 右选择器”，避免一根长条把闹钟顶出首屏 */
+body.serenity-ui .countdown-card {
+  display: grid;
+  grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
+  column-gap: 10px;
+  row-gap: 4px;
+  align-items: start;
+}
+body.serenity-ui .countdown-card > .companion-card-head { grid-column: 1 / -1; }
+body.serenity-ui .countdown-head-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  line-height: 1.25;
+}
+body.serenity-ui .countdown-head-meta .mc-hint { font-size: 10px; }
+body.serenity-ui .countdown-card > .countdown-clock {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: start;
+  margin-top: 8px;
+  font-size: 32px;
+}
+body.serenity-ui .countdown-clock.clock-long { font-size: 25px; letter-spacing: -.02em; }
+body.serenity-ui .countdown-card > .focus-sub {
+  grid-column: 1;
+  grid-row: 3;
+  min-height: 0;
+  text-align: left;
+}
+body.serenity-ui .countdown-card > .mc-progress {
+  grid-column: 1;
+  grid-row: 4;
+  align-self: center;
+}
+body.serenity-ui .countdown-card > .countdown-picker {
+  grid-column: 2;
+  grid-row: 2 / 5;
+}
+body.serenity-ui .countdown-card > .focus-actions { grid-column: 1; grid-row: 5; align-content: start; }
+body.serenity-ui .countdown-card > .sound-field { grid-column: 2; grid-row: 5; align-self: start; }
+
+/* 倒计时整行时改成三列：左时钟、中选择器、右开始/铃声，把纵向长卡压成约 260px。 */
+body.serenity-ui .countdown-card[data-companion-width="full"] {
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, .9fr);
+  grid-template-rows: auto auto auto auto auto;
+  column-gap: 14px;
+}
+body.serenity-ui .countdown-card[data-companion-width="full"] > .countdown-clock {
+  grid-column: 1;
+  grid-row: 2;
+  margin-top: 2px;
+  font-size: 40px;
+}
+body.serenity-ui .countdown-card[data-companion-width="full"] > .countdown-clock.clock-long { font-size: 31px; }
+body.serenity-ui .countdown-card[data-companion-width="full"] > .focus-sub {
+  grid-column: 1;
+  grid-row: 3;
+}
+body.serenity-ui .countdown-card[data-companion-width="full"] > .mc-progress {
+  grid-column: 1 / -1;
+  grid-row: 5;
+  margin-top: 6px;
+}
+body.serenity-ui .countdown-card[data-companion-width="full"] > .countdown-picker {
+  grid-column: 2;
+  grid-row: 2 / 5;
+}
+body.serenity-ui .countdown-card[data-companion-width="full"] > .focus-actions {
+  grid-column: 3;
+  grid-row: 2;
+  align-content: start;
+  justify-content: flex-start;
+}
+body.serenity-ui .countdown-card[data-companion-width="full"] > .sound-field {
+  grid-column: 3;
+  grid-row: 3 / 5;
+  align-self: start;
+}
+body.serenity-ui .countdown-card[data-companion-width="full"] .sound-picker-row { flex-wrap: wrap; }
+body.serenity-ui .countdown-card[data-companion-width="full"] .sound-picker-row .mc-button { width: 100%; }
+
+/* 倒计时选择器：秒/分/小时 + 预设 + 自定义，预选时长即时回显 */
+body.serenity-ui .countdown-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+body.serenity-ui .countdown-unit-row,
+body.serenity-ui .countdown-custom-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+body.serenity-ui .countdown-unit-label {
+  flex: 0 0 auto;
+  color: #7a664d;
+  font-size: 10px;
+  letter-spacing: .08em;
+}
+body.serenity-ui .countdown-unit-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid #c2a276;
+  border-radius: 8px;
+  background: #f8edda;
+  box-shadow: inset 0 1px 0 #fff;
+}
+body.serenity-ui .countdown-unit-switch button {
+  min-width: 32px;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #6a5339;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+body.serenity-ui .countdown-unit-switch button.active {
+  color: #17301a;
+  background-image: linear-gradient(180deg, #b7d59a, #8fb972);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55);
+}
+body.serenity-ui .countdown-unit-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+body.serenity-ui .countdown-picker .focus-presets { gap: 6px; padding: 0; }
+body.serenity-ui .countdown-picker .focus-presets .mc-button.active {
+  color: #17301a;
+  background-image: linear-gradient(180deg, #d8eee9, #b9dcd4);
+  border-color: #79b8ae;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+body.serenity-ui .countdown-custom-row .mc-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+body.serenity-ui .countdown-custom-unit { flex: 0 0 auto; color: #6a5339; font-size: 10px; }
+body.serenity-ui .countdown-picked {
+  color: #4f6b3f;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+
+/* 半宽卡再压一档：3 行预设单行显示，开始键和铃声并排收在底部 */
+body.serenity-ui .countdown-card:not([data-companion-width="full"]) .countdown-picker { gap: 5px; }
+body.serenity-ui .countdown-card:not([data-companion-width="full"]) .countdown-picker .focus-presets { gap: 5px; }
+body.serenity-ui .countdown-card:not([data-companion-width="full"]) .countdown-picker .focus-presets .mc-button {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 3px;
+  font-size: 10px;
+}
+body.serenity-ui .countdown-card:not([data-companion-width="full"]) .sound-picker-row { gap: 5px; }
+body.serenity-ui .countdown-card:not([data-companion-width="full"]) .sound-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  margin-top: 0;
+}
+body.serenity-ui .countdown-card:not([data-companion-width="full"]) .sound-field > span {
+  flex: 0 0 auto;
+  font-size: 10px;
+  white-space: nowrap;
+}
+body.serenity-ui .countdown-card:not([data-companion-width="full"]) .sound-field .sound-picker-row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+body.serenity-ui .countdown-card:not([data-companion-width="full"]) .sound-picker-row .mc-button {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 4px;
+  font-size: 9px;
+}
+
+body.serenity-ui .mc-page-head .mc-hand { color: var(--accent-ink); font-weight: 600; }
+body.serenity-ui .reminder-list { min-height: 96px; }
+
+/* —— 状态页底部小纸条：整块可见，标题改成中文 —— */
+body.serenity-ui .mc-body { padding-bottom: 18px; }
+body.serenity-ui .bloom-note {
+  display: block;
+  min-height: 0;
+  padding: 12px 14px 14px;
+  border-radius: 10px;
+  border-left: 5px solid var(--accent);
+  background-color: #f7e9cd;
+  background-image:
+    repeating-linear-gradient(180deg, transparent 0 26px, rgba(126, 94, 60, .12) 26px 27px);
+}
+body.serenity-ui .bloom-note-tape { display: none; }
+body.serenity-ui .bloom-note-kicker {
+  color: var(--accent-ink);
+  font-size: 11px;
+  letter-spacing: 1px;
+  opacity: .9;
+}
+body.serenity-ui .bloom-note-title { color: var(--ink); font-size: 13px; }
+body.serenity-ui .bloom-note-text { color: var(--ink-2); font-size: 11.5px; }
+body.serenity-ui .bloom-note-figure { display: none; }
+
+/* —— 背包：自绘面板（木框 + 奶油格面），不再用第三方材质 —— */
+body.serenity-ui .inventory-panel {
+  background-color: #f4e2c1;
+  background-image:
+    linear-gradient(180deg, #fbf0da 0 198px, #f2ddb8 198px 100%),
+    repeating-linear-gradient(45deg, rgba(255, 250, 236, .16) 0 3px, rgba(168, 134, 94, .14) 3px 6px);
+  background-size: auto, 8px 8px;
+  border: 0;
+  box-shadow:
+    inset 0 0 0 2px #fdf5e4,
+    inset 0 0 0 5px #b98a56,
+    0 10px 22px rgba(96, 68, 40, .18);
+}
+body.serenity-ui .inventory-panel::before {
+  display: none;
+}
+body.serenity-ui .inv-slot {
+  background: rgba(255, 248, 230, .55);
+  border: 0;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 1px rgba(112, 82, 50, .38),
+    inset 0 0 0 2px rgba(255, 255, 255, .55),
+    0 1px 0 rgba(255, 255, 255, .35);
+}
+body.serenity-ui .inv-slot:hover {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  background: rgba(255, 255, 255, .3);
+}
+body.serenity-ui .inv-slot.selected {
+  outline: 2px solid #e0a93f;
+  outline-offset: -1px;
+  background: rgba(255, 214, 120, .32);
+}
+body.serenity-ui .inv-count { color: #fff8e6; }
+
+/* 人物预览：放大到 80×160（皮肤 5×），装备栏让出空间 */
+body.serenity-ui .inv-head {
+  left: 60px;
+  top: 2px;
+  width: 88px;
+  height: 176px;
+}
+body.serenity-ui .inv-portrait {
+  width: 88px;
+  height: 176px;
+  background-image: none;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 5px rgba(46, 32, 18, .3));
+}
+
+/* 陪伴页横幅右上角文字走主题强调色，不再用白字压浅底 */
+body.serenity-ui .mc-page-head #companion-summary { color: var(--accent-ink); }
+
+/* ==========================================================
+ * v4 · 主题预设 + 皮肤管理
+ * 主题只换“纸面/木框/卡片”的色系，结构不变，避免又滑回纯白或纯黑。
+ * ========================================================== */
+
+body.serenity-ui {
+  --win-top: #e5cfa8;
+  --win-bottom: #d2b88e;
+  --card-top: #f9edd5;
+  --card-bottom: #efd9b3;
+  --bar-top: #7d5129;
+  --bar-mid: #5b3a20;
+  --bar-bottom: #452a16;
+  --tabstrip-top: #e0c69c;
+  --tabstrip-bottom: #d3b98d;
+  --field: #fbf2dd;
+}
+
+body.serenity-ui[data-theme="sakura"] {
+  --paper: #eed6d8; --paper-2: #fbe9e7; --paper-3: #ddbfc3;
+  --ink: #3a2629; --ink-2: #7b5a60;
+  --line: rgba(150, 96, 106, .3);
+  --wood: #cf9aa1; --wood-2: #a66c75;
+  --win-top: #f3dcdd; --win-bottom: #e6c6c9;
+  --card-top: #fdf1ee; --card-bottom: #f7e0e0;
+  --bar-top: #a76a74; --bar-mid: #7d4b54; --bar-bottom: #5c3439;
+  --tabstrip-top: #f1d6d6; --tabstrip-bottom: #e4c2c4;
+  --field: #fdf4f1;
+}
+
+body.serenity-ui[data-theme="ocean"] {
+  --paper: #cfdedd; --paper-2: #eef7f4; --paper-3: #b6ccca;
+  --ink: #223433; --ink-2: #55706e;
+  --line: rgba(70, 110, 108, .3);
+  --wood: #93b7b4; --wood-2: #5f8a88;
+  --win-top: #dcebe9; --win-bottom: #c3d9d6;
+  --card-top: #f4fbf8; --card-bottom: #e5f0ed;
+  --bar-top: #3f6f70; --bar-mid: #2e5557; --bar-bottom: #203c3e;
+  --tabstrip-top: #d5e6e3; --tabstrip-bottom: #c4dbd8;
+  --field: #f7fdfb;
+}
+
+body.serenity-ui[data-theme="forest"] {
+  --paper: #d3dcbe; --paper-2: #f1f6e3; --paper-3: #bccba0;
+  --ink: #2b3322; --ink-2: #5d6b4a;
+  --line: rgba(90, 110, 70, .3);
+  --wood: #a8b782; --wood-2: #788a52;
+  --win-top: #e1e9cf; --win-bottom: #cbd8b4;
+  --card-top: #f8fbe9; --card-bottom: #e9f0d6;
+  --bar-top: #4f6132; --bar-mid: #3c4b26; --bar-bottom: #2b371b;
+  --tabstrip-top: #dde7c9; --tabstrip-bottom: #cedcb4;
+  --field: #fafcef;
+}
+
+/* 主题落点 */
+body.serenity-ui .mc-window {
+  background-image:
+    radial-gradient(120% 62% at 50% 0%, rgba(255, 251, 238, .55) 0%, rgba(255, 251, 238, 0) 64%),
+    repeating-linear-gradient(45deg, rgba(255, 249, 235, .18) 0 2px, rgba(170, 138, 100, .18) 2px 4px),
+    linear-gradient(180deg, var(--win-top), var(--win-bottom));
+}
+body.serenity-ui .mc-titlebar {
+  background-image: linear-gradient(180deg, var(--bar-top), var(--bar-mid) 62%, var(--bar-bottom));
+}
+body.serenity-ui .mc-tabs {
+  background-image: linear-gradient(180deg, var(--tabstrip-top), var(--tabstrip-bottom));
+  border-bottom-color: var(--wood-2);
+}
+body.serenity-ui .mc-tab { background: var(--paper-2); }
+body.serenity-ui .mc-section {
+  background-color: var(--paper-2);
+  background-image: linear-gradient(180deg, var(--card-top), var(--card-bottom));
+}
+body.serenity-ui .mc-input,
+body.serenity-ui .mc-search { background: var(--field); }
+
+/* —— 设置页：主题与皮肤 —— */
+body.serenity-ui .theme-row { display: flex; flex-wrap: wrap; gap: 8px; }
+body.serenity-ui .theme-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px 6px 7px;
+  color: var(--ink);
+  background: var(--card-top);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+body.serenity-ui .theme-chip:hover { border-color: var(--accent); }
+body.serenity-ui .theme-chip.active {
+  color: #fff8ec;
+  background-image: linear-gradient(180deg, var(--accent-2), var(--accent));
+  border-color: var(--accent-ink);
+}
+body.serenity-ui .theme-chip i {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, .18);
+  display: inline-block;
+}
+body.serenity-ui .skin-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+body.serenity-ui .skin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; }
+body.serenity-ui .skin-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px 6px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+body.serenity-ui .skin-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--ring), inset 0 1px 0 rgba(255, 255, 255, .7); }
+body.serenity-ui .skin-card img { width: 44px; height: 60px; image-rendering: pixelated; }
+body.serenity-ui .skin-card b { font-size: 10.5px; font-weight: 600; color: var(--ink); max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.serenity-ui .skin-card-actions { display: flex; gap: 4px; }
+body.serenity-ui .skin-card-actions .mc-button { padding: 2px 7px; font-size: 10px; }
+
+body.serenity-ui .skin-face {
+  width: 40px;
+  height: 40px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background-repeat: no-repeat;
+  background-size: 320px 320px;
+  background-position: -40px -40px;
+  image-rendering: pixelated;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5);
+}
+
+/* 标题栏图标：换成自绘小屋标记，不再用史蒂夫头像 */
+body.serenity-ui .mc-titlebar::before {
+  background-image: var(--house-mark, none);
+  background-size: 30px 30px;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: none;
+}
+
+/* 小节图标统一用我的世界物品/方块贴图 */
+body.serenity-ui .mc-ico {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+body.serenity-ui .ico-heart { background-image: var(--ico-heart); }
+body.serenity-ui .ico-apple { background-image: var(--ico-apple); }
+body.serenity-ui .ico-pickaxe { background-image: var(--ico-pickaxe); }
+body.serenity-ui .ico-lantern { background-image: var(--ico-lantern); }
+body.serenity-ui .ico-book { background-image: var(--ico-book); }
+body.serenity-ui .ico-shelf { background-image: var(--ico-shelf); }
+body.serenity-ui .ico-torch { background-image: var(--ico-torch); }
+
+/* ---------- v6：主题各有纹样与版式，不只是换色 ---------- */
+body.serenity-ui[data-theme="sakura"] .mc-window {
+  border-radius: 18px;
+  border: 4px solid #b57a86;
+  box-shadow: inset 0 0 0 3px #ffeff0, 0 16px 34px rgba(120, 66, 78, .22);
+  background-image:
+    radial-gradient(closest-side at 22px 26px, rgba(226, 143, 166, .22), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(closest-side at 96% 88%, rgba(226, 143, 166, .18), rgba(255, 255, 255, 0) 72%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .34) 0 7px, rgba(244, 214, 220, .3) 7px 14px);
+}
+body.serenity-ui[data-theme="sakura"] .mc-titlebar {
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 236, 241, .16) 0 12px, rgba(255, 236, 241, 0) 12px 24px),
+    linear-gradient(180deg, #c98c98, #a86a77 60%, #8a4f5b);
+}
+body.serenity-ui[data-theme="sakura"] .mc-section-title {
+  border-left: 4px solid #c06d85;
+  color: #7c3f52;
+}
+
+body.serenity-ui[data-theme="ocean"] .mc-window {
+  border-radius: 8px;
+  border: 4px solid #4a7c7d;
+  box-shadow: inset 0 0 0 3px #eef8f5, 0 14px 30px rgba(30, 62, 64, .22);
+  background-image:
+    repeating-linear-gradient(0deg, rgba(70, 130, 132, .09) 0 2px, transparent 2px 14px),
+    radial-gradient(closest-side at 84% 18%, rgba(126, 190, 192, .18), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .3) 0 6px, rgba(198, 228, 224, .26) 6px 12px);
+}
+body.serenity-ui[data-theme="ocean"] .mc-titlebar {
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .12) 0 10px, rgba(255, 255, 255, 0) 10px 20px),
+    linear-gradient(180deg, #4d8385, #366264 62%, #274b4d);
+}
+body.serenity-ui[data-theme="ocean"] .mc-section-title {
+  border-left: 4px solid #3d8794;
+  color: #265b60;
+}
+
+body.serenity-ui[data-theme="forest"] .mc-window {
+  border-radius: 12px;
+  border: 5px solid #6f7f4a;
+  box-shadow: inset 0 0 0 3px #f4f8e4, 0 16px 32px rgba(46, 56, 28, .24);
+  background-image:
+    repeating-linear-gradient(135deg, rgba(104, 126, 70, .12) 0 4px, transparent 4px 12px),
+    radial-gradient(closest-side at 16% 12%, rgba(140, 168, 96, .2), transparent 72%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .26) 0 5px, rgba(216, 228, 190, .24) 5px 10px);
+}
+body.serenity-ui[data-theme="forest"] .mc-titlebar {
+  background-image:
+    radial-gradient(ellipse at 24px 60%, rgba(160, 196, 118, .55) 0 8px, transparent 9px),
+    linear-gradient(180deg, #5e7038, #48592a 62%, #34421f);
+}
+body.serenity-ui[data-theme="forest"] .mc-section-title {
+  border-left: 4px solid #6f8b46;
+  color: #3c4f24;
+}
+
+/* 档案卡 / 属性格改用主题变量，避免换主题后仍是奶油色 */
+body.serenity-ui .mc-profile {
+  background-color: var(--card-top);
+  background-image: linear-gradient(180deg, var(--card-top), var(--card-bottom));
+}
+body.serenity-ui .mc-slot {
+  background: linear-gradient(180deg, var(--card-top), var(--card-bottom));
+}
+body.serenity-ui .mc-vitals { background: linear-gradient(180deg, var(--card-top), var(--card-bottom)); }
+body.serenity-ui .mc-effects { background: var(--field); }
+
+/* 主题按钮图标换成对应的我的世界方块 */
+body.serenity-ui .theme-chip .chip-ico {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, .22);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5);
+}
+body.serenity-ui .chip-garden { background-image: var(--chip-block-garden); }
+body.serenity-ui .chip-sakura { background-image: var(--chip-block-sakura); }
+body.serenity-ui .chip-ocean { background-image: var(--chip-block-ocean); }
+body.serenity-ui .chip-forest { background-image: var(--chip-block-forest); }

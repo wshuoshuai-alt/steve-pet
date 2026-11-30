@@ -9,6 +9,7 @@ import {
   parseSettings,
 } from '../../src/main/data-validation';
 import { assertSettingsPatch } from '../../src/shared/contracts';
+import { defaultCompanionLayout } from '../../src/shared/companion-layout';
 
 test('local date keys use calendar fields instead of UTC serialization', () => {
   const fakeLocalDate = {
@@ -21,10 +22,26 @@ test('local date keys use calendar fields instead of UTC serialization', () => {
 
 test('settings accept only complete, finite, whitelisted values', () => {
   const valid = {
-    edgeSnap: true, alwaysOnTop: true, typingReaction: false, clickThrough: false, petScale: 0.8,
+    edgeSnap: true, alwaysOnTop: true, typingReaction: false, clickThrough: false, captureHide: true,
+    petScale: 0.8,
     precisionPlacement: false, showPlacementGrid: true,
+    pinyinFull: true, pinyinInitials: false, dockEnabled: true, dockAutoHideFullscreen: true,
+    orbEnabled: true, orbFunctions: ['safe-boost', 'search', 'screenshot'], hotkeys: {},
+    hotkeySearch: '', hotkeyCapture: '',
+    theme: 'garden' as const,
+    activeSkin: '',
+    skins: [],
+    officeMode: { enabled: true, autoDetect: true, detectMode: 'whitelist' as const, windowedTopmost: true, reminderInterrupt: true, hotkey: '' },
+    audio: { deviceAliases: {} },
+    companionLayout: defaultCompanionLayout(),
   };
   assert.deepEqual(parseSettings(valid), valid);
+  assert.deepEqual(
+    parseSettings({ ...valid, audio: { deviceAliases: { 'endpoint-a': '  主扬声器  ', 'endpoint-b': '   ' } } }).audio,
+    { deviceAliases: { 'endpoint-a': '主扬声器' } },
+  );
+  assert.throws(() => parseSettings({ ...valid, audio: { deviceAliases: { 'endpoint-a': 3 } } }), /audio alias/);
+  assert.doesNotThrow(() => assertSettingsPatch({ audio: { deviceAliases: {} } }));
   assert.throws(() => parseSettings({ ...valid, petScale: Number.NaN }), /petScale/);
   assert.throws(() => parseSettings({ ...valid, petScale: 0.81 }), /petScale/);
   assert.throws(() => parseSettings({ ...valid, surprise: true }), /Unknown/);
@@ -51,3 +68,4 @@ test('long reminders are split at the platform timer limit', () => {
   assert.equal(nextReminderDelay(new Date(now + MAX_TIMER_DELAY_MS + 60_000).toISOString(), now), MAX_TIMER_DELAY_MS);
   assert.equal(nextReminderDelay(new Date(now - 1).toISOString(), now), 0);
 });
+

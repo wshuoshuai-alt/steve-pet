@@ -1,0 +1,3 @@
+import { chromium } from 'playwright';
+async function main(){ const b=await chromium.connectOverCDP('http://127.0.0.1:9336'); const orbs=b.contexts().flatMap(c=>c.pages()).find(p=>p.url().includes('/orbs_window/')); const info=await orbs!.evaluate(()=>({hovered:Array.from(document.querySelectorAll('[data-action]')).map((x:any)=>({a:x.dataset.action,cls:x.className,aria:x.getAttribute('aria-label')})),tip:[...document.querySelectorAll('*')].filter((e:any)=>e.textContent?.includes('单击安全加速')).map((e:any)=>({tag:e.tagName,cls:e.className,hidden:e.hidden,display:getComputedStyle(e).display})).slice(0,5)})); console.log(JSON.stringify(info,null,2)); await b.close(); }
+void main();

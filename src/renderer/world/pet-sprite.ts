@@ -9,7 +9,8 @@
 //    活动切换后的 250ms 平滑过渡仍逐帧实时渲染，否则过渡会被量化成跳变。
 import * as THREE from 'three';
 import { MC_SKINS } from '../../shared/mc-assets';
-import type { PetState } from '../../shared/mc-catalog';
+import type { CatVariant, PetState } from '../../shared/mc-catalog';
+import { catVariantTexture } from '../../shared/mc-catalog';
 import { PET_STEP_MS } from '../../shared/pet-stats';
 import { buildPetRig, type PetRig, type PetSpecies } from '../pet/geo-rig';
 import { blendPose, cycleMsFor, type PetActivity, type RigPose } from '../pet/pet-pose';
@@ -102,8 +103,8 @@ const spriteStats = { cacheHits: 0, renders: 0 };
 function makeTexture(species: PetSpecies, state: PetState): THREE.Texture {
   const key = species === 'wolf'
     ? (state.tame ? 'entity/wolf/wolf_tame.png' : 'entity/wolf/wolf.png')
-    : 'entity/cat/red.png';
-  const source = MC_SKINS[`${key}.png`] ?? MC_SKINS[key] ?? '';
+    : catVariantTexture(state.variant);
+  const source = MC_SKINS[key] ?? '';
   const texture = new THREE.TextureLoader().load(source);
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestFilter;

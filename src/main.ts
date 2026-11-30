@@ -1,10 +1,16 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, screen, shell, Tray, type IpcMainInvokeEvent } from 'electron';
-import { copyFile, lstat, mkdir, readFile } from 'node:fs/promises';
+import {
+  app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, protocol, screen, session, shell, Tray,
+  type IpcMainInvokeEvent,
+} from 'electron';
+import { spawn } from 'node:child_process';
+import { copyFile, lstat, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import specData from '../pet-spec.json';
 import type {
   ActionResult,
+  AlarmInput,
   CursorDrop,
   DesktopMaskPayload,
   EquipmentSnapshot,
@@ -12,6 +18,8 @@ import type {
   InventorySnapshot,
   ItemDestroyResult,
   ItemDropResult,
+  LunarDateParts,
+  OfficeModeState,
   PetInteractionEvent,
   PetNotice,
   PetProfile,
@@ -22,7 +30,7 @@ import type {
   Reminder,
   ReminderCard,
   ReminderPrefs,
-  CompanionTask,
+  AnniversaryCycleUnit,
   RendererRole,
   RuntimeFailureReport,
   RuntimeReadyReport,
@@ -43,15 +51,18 @@ import {
 } from './shared/contracts';
 import { draggedBounds, snapBounds, type Point, type Rect } from './shared/drag';
 import { WindowsBridge } from './main/windows-bridge';
+import { AudioBridge } from './main/audio-bridge';
 import {
   describeSitMiss, fallTargetY, followBounds, pickSitTarget, sitTopY, shouldDropSit, type SitSession,
 } from './main/window-sit';
 import { JsonLogger } from './main/logger';
 import { installRpcDispatcher, rpcHandle } from './main/ipc/rpc';
 import { BroadcastPipeline } from './main/ipc/broadcast';
+import { captureDisplay, stopCaptureHelper, warmCaptureHelper } from './main/efficiency/screen-capture';
 import { atomicWriteJson, uniqueDestination } from './main/persistence';
 import { TypingListener } from './main/typing-listener';
 import { localDateKey, parsePersistedStats, parseReminders, parseSettings, type PersistedStats } from './main/data-validation';
+import { defaultCompanionLayout } from './shared/companion-layout';
 import { readValidatedJson } from './main/persistence';
 import { SIGNAL_PREFIX, SignalWatcher, signalDir } from './main/signals';
 import { noticeFromSignal, parseNotices } from './main/notices';
@@ -80,25 +91,132 @@ import {
   PLACEMENT_COLUMNS,
   PLACEMENT_ROWS,
 } from './main/world';
-import { CompanionStore, companionFilePath, taskProgress } from './main/companion';
+import { CompanionStore, companionFilePath } from './main/companion';
+import { AnniversaryStore, anniversaryFilePath } from './main/anniversary';
+import { AlarmCenter, type AlarmFireEvent } from './main/alarms';
+import {
+  anniversaryAnchor,
+  anniversaryDaysElapsed,
+  anniversaryCycleLabel,
+  anniversaryDateKey,
+  anniversaryDateLabel,
+  anniversaryKey,
+  anniversaryOrdinalLabel,
+  nextAnniversary,
+  parseAnniversaryDate,
+} from './shared/anniversary';
+import { isValidLunarDate, lunarToSolar } from './shared/lunar';
 import { petMaxHealth } from './shared/pet-stats';
 import { planFeed } from './shared/pet-feeding';
-import { ITEM_CATALOG, BLOCK_BY_ID, type ItemStack, type ObjectLayer, type ToolKind, type WorldObject } from './shared/mc-catalog';
+import { ITEM_CATALOG, BLOCK_BY_ID, catVariantLabel, type ItemStack, type ObjectLayer, type ToolKind, type WorldObject } from './shared/mc-catalog';
 import { workSpecForBlock, type WorkSpec } from './main/work-blocks';
 import { seedCrop } from './shared/farming';
 import trayIconPath from './assets/tray/tray-icon.png';
+import { EfficiencyStore, categoryOfFile, efficiencyRoot } from './main/efficiency/store';
+import { readSystemSnapshot, listHeavyProcesses, boostSafe, boostSystem } from './main/efficiency/system';
+import { defaultDockResults, searchEfficiency } from './main/efficiency/search';
+import { searchSettingsGroups } from './shared/settings-search';
+import { recognizeImage } from './main/efficiency/ocr';
+import { scanMinecraft } from './main/efficiency/minecraft-scan';
+import { assertEfficiencyItemInput, type BoostResult, type CaptureFinish, type CaptureOverlay, type CapturePayload, type CaptureSaveRequest, type CaptureSaveResult, type EfficiencyAction, type EfficiencyDockState, type EfficiencyItemInput, type EfficiencyPaletteView, type EfficiencyRunResult, type EfficiencySearchResult, type EfficiencyState, type OrbRenderState, DEFAULT_ORB_FUNCTIONS, EFFICIENCY_ACTIONS, EFFICIENCY_ACTION_LABELS, computeOrbLayout, hitOrbBall, orbHoverZone, isEfficiencyAction, normalizeHotkey } from './shared/efficiency';
 
 const spec = specData as PetSpec;
+
+// 自定义铃声走专用协议，避免把大文件塞进 data URL。
+protocol.registerSchemesAsPrivileged([{
+  scheme: 'pet-alarm',
+  privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+}]);
+
 type Role = RendererRole;
 let petWindow: BrowserWindow | undefined;
 let reminderWindow: BrowserWindow | undefined;
 let dashboardWindow: BrowserWindow | undefined;
 let worldWindow: BrowserWindow | undefined;
+let dockWindow: BrowserWindow | undefined;
+let orbsWindow: BrowserWindow | undefined;
+let captureWindow: BrowserWindow | undefined;
+let efficiency: EfficiencyStore | undefined;
+let alarmCenter: AlarmCenter | undefined;
+let dockState: EfficiencyDockState = { mode: 'bar', visible: false };
+let dockView: EfficiencyPaletteView = 'results';
+let dockSaveTimer: ReturnType<typeof setTimeout> | undefined;
+let dockDragSession: { bounds: Rect; cursor: Point } | undefined;
+let dockHiddenByFullscreen = false;
+let dockLoaded = false;
+let pendingDockMessages: Array<{ channel: string; payload?: unknown }> = [];
+let orbVisible = false;
+let petOrbMouseBypass = false;
+let orbHitWindow: BrowserWindow | undefined;
+let orbHitLoaded = false;
+let orbHitShapeKey = '';
+let orbLoaded = false;
+let orbPendingState: OrbRenderState | undefined;
+let orbPendingToast: string | undefined;
+let orbHovered: EfficiencyAction | undefined;
+let orbPollTimer: ReturnType<typeof setInterval> | undefined;
+let orbLastSignature = '';
+let orbLastStatsAt = 0;
+let orbStats: { cpuLoad: number; memPercent: number } = { cpuLoad: 0, memPercent: 0 };
+let orbBalls: ReturnType<typeof computeOrbLayout> = [];
+/** 光标离开“史蒂夫 + 球簇”后的收回倒计时；留一段缓冲，避免移向球的中途消失。 */
+let orbHideAt = 0;
+let petHover = false;
+let dockShownAt = 0;
+let capturePayload: CapturePayload | undefined;
+let captureOrbsWereVisible = false;
+let captureClosing = false;
+let captureStarting = false;
+let lastClipboardText = '';
+let clipboardTimer: ReturnType<typeof setInterval> | undefined;
+let dockFullscreenTimer: ReturnType<typeof setInterval> | undefined;
+// ---- 办公模式（原游戏模式）：史蒂夫缩成一个头，只留提效功能与用户提醒 ----
+let officeModeActive = false;
+let officeOrigin: 'auto' | 'manual' | null = null;
+let officeReason = '';
+let officeSavedBounds: Electron.Rectangle | undefined;
+let officeSavedAlwaysOnTop = true;
+let officeWorldWasVisible = false;
+let officeDetectTimer: ReturnType<typeof setInterval> | undefined;
+/** 用户手动关掉后，前台窗口没换之前不再自动进入。 */
+let officeSuppressed = false;
+let officeSuppressedHwnd = '';
+/** 办公模式下世界层是隐藏的；右键菜单临时把它放出来，关菜单再收回去。 */
+let worldShownForMenu = false;
+const OFFICE_HEAD_SIZE = 44;
+// 全屏且是这些进程才认为在玩游戏；只读进程名，不注入、不读内存。
+const OFFICE_GAME_PROCESSES = new Set([
+  'javaw.exe', 'java.exe', 'minecraft.windows.exe', 'minecraftlauncher.exe',
+  'valorant.exe', 'valorant-win64-shipping.exe', 'league of legends.exe', 'leagueclientux.exe',
+  'genshinimpact.exe', 'yuanshen.exe', 'starrail.exe', 'zenlesszonezero.exe',
+  'cs2.exe', 'dota2.exe', 'overwatch.exe', 'wow.exe', 'diablo iv.exe',
+  'eldenring.exe', 'sekiro.exe', 'dark souls iii.exe', 'bg3.exe', 'baldur\'s gate 3.exe',
+  'pathofexile.exe', 'terraria.exe', 'factorio.exe', 'stardew valley.exe', 'hollow_knight.exe',
+  'gta5.exe', 'rdr2.exe', 'forzahorizon5.exe', 'fh5.exe', 'apex_legends.exe', 'r5apex.exe',
+  'pubg.exe', 'tslgame.exe', 'naraka.exe', 'narakabladepoint.exe', 'hades.exe', 'hades2.exe',
+  'civilizationvi.exe', 'civ6.exe', 'total war warhammer 3.exe', 'rome2.exe',
+  'destiny2.exe', 'warframe.exe', 'ffxiv_dx11.exe', 'ffxiv.exe', 'wuthering waves.exe',
+]);
+// 这些全屏多半是在看视频/开会/写代码，不能当成游戏把人吓一跳。
+const OFFICE_EXCEPTION_PROCESSES = new Set([
+  'chrome.exe', 'msedge.exe', 'firefox.exe', 'brave.exe', 'opera.exe', 'opera_gx.exe', 'vivaldi.exe',
+  'vlc.exe', 'potplayermini.exe', 'potplayermini64.exe', 'mpc-hc.exe', 'mpc-be.exe', 'mpv.exe',
+  'zoom.exe', 'teams.exe', 'ms-teams.exe', 'wemeetapp.exe', 'dingtalk.exe', 'feishu.exe', 'lark.exe',
+  'code.exe', 'devenv.exe', 'idea64.exe', 'pycharm64.exe', 'webstorm.exe', 'rider64.exe',
+  'winword.exe', 'excel.exe', 'powerpnt.exe', 'wps.exe', 'et.exe', 'wpp.exe',
+  'acrobat.exe', 'acrord32.exe', 'photoshop.exe', 'illustrator.exe', 'premiere pro.exe', 'afterfx.exe',
+  'steam.exe', 'epicgameslauncher.exe', 'battle.net.exe', 'steamwebhelper.exe',
+]);
+/** 自己家的窗口（桌宠悬浮层、面板）参与 z 序，但不算"用户前台窗口"。 */
+const OFFICE_SELF_PROCESSES = new Set(['stevepet.exe', 'electron.exe']);
+let safeBoostAt = 0;
+let systemBoostAt = 0;
 let tray: Tray | undefined;
 let inventory: InventoryStore | undefined;
 let survival: SurvivalEngine | undefined;
 let worldEngine: WorldEngine | undefined;
 let companion: CompanionStore | undefined;
+let anniversaries: AnniversaryStore | undefined;
 let signalWatcher: SignalWatcher | undefined;
 let logger: JsonLogger | undefined;
 let settings: Settings;
@@ -118,6 +236,9 @@ let sessionStartedAt = Date.now();
 let typingStatus: TypingStatus = { enabled: false, reason: 'not-started' };
 let isQuitting = false;
 let dragSession: { bounds: Rect; cursor: Point } | undefined;
+/** 拖动时主进程自己按系统光标高频跟随：渲染层 pointermove 跟不上快甩，窗口会被甩在原地。 */
+let dragPollTimer: ReturnType<typeof setInterval> | undefined;
+let dragLastCursor: Point | undefined;
 let dashboardDragSession: { bounds: Rect; cursor: Point } | undefined;
 let runtimeRendererReport: RuntimeReadyReport | undefined;
 const runtimeReadyRenderers = new Set<Role>();
@@ -129,6 +250,8 @@ let worldBounds: Rect = { x: 0, y: 0, width: 1920, height: 1080 };
 let worldHovered = false;
 /** 别的软件窗口的几何信息；不可用时整块"坐窗口/桌面层裁切/置底"功能降级。 */
 const windowBridge = new WindowsBridge();
+/** 声音中心：懒启动的常驻音频桥，首次请求时才拉起 PowerShell+WASAPI。 */
+const audioBridge = new AudioBridge();
 let bridgeReady = false;
 let desktopMaskSignature = '';
 /** 史蒂夫正坐在某条窗口上沿时记住它是谁。 */
@@ -154,9 +277,56 @@ let precisionCell: { col: number; row: number } | undefined;
 let activeWork: { id: string; spec: WorkSpec } | undefined;
 let lastSelectionKey = '';
 let dashboardEverShown = false;
+let dashboardPrewarm = false;
 let worldTimer: ReturnType<typeof setInterval> | undefined;
 let survivalTimer: ReturnType<typeof setInterval> | undefined;
+let anniversaryTimer: ReturnType<typeof setInterval> | undefined;
 let maskTimer: ReturnType<typeof setInterval> | undefined;
+
+/** 上次退出时的史蒂夫位置；下次启动直接落回原处，而不是屏幕居中。 */
+interface WindowState {
+  pet?: { x: number; y: number };
+}
+let windowState: WindowState = {};
+let windowStateTimer: ReturnType<typeof setTimeout> | undefined;
+let windowStatePollTimer: ReturnType<typeof setInterval> | undefined;
+let petPositionReady = false;
+
+function parseWindowState(value: unknown): WindowState {
+  if (!value || typeof value !== 'object') return {};
+  const pet = (value as Record<string, unknown>).pet;
+  if (!pet || typeof pet !== 'object') return {};
+  const record = pet as Record<string, unknown>;
+  const x = typeof record.x === 'number' && Number.isFinite(record.x) ? Math.round(record.x) : undefined;
+  const y = typeof record.y === 'number' && Number.isFinite(record.y) ? Math.round(record.y) : undefined;
+  if (x === undefined || y === undefined) return {};
+  if (Math.abs(x) > 100_000 || Math.abs(y) > 100_000) return {};
+  return { pet: { x, y } };
+}
+
+function visiblePetPosition(): { x: number; y: number } | undefined {
+  const saved = windowState.pet;
+  if (!saved) return undefined;
+  const visible = screen.getAllDisplays().some(({ workArea }) => (
+    saved.x + 32 >= workArea.x
+    && saved.x + 32 < workArea.x + workArea.width
+    && saved.y + 32 >= workArea.y
+    && saved.y + 32 < workArea.y + workArea.height
+  ));
+  return visible ? saved : undefined;
+}
+
+async function persistWindowState(): Promise<void> {
+  await atomicWriteJson(userFile('window-state.json'), windowState);
+}
+
+function scheduleWindowStateSave(): void {
+  if (windowStateTimer) clearTimeout(windowStateTimer);
+  windowStateTimer = setTimeout(() => {
+    windowStateTimer = undefined;
+    void persistWindowState().catch(() => undefined);
+  }, 400);
+}
 const roles = new Map<number, Role>();
 const broadcaster = new BroadcastPipeline(8);
 broadcaster.register('pet', () => petWindow);
@@ -179,9 +349,32 @@ const defaultSettings: Settings = {
   alwaysOnTop: true,
   typingReaction: spec.features.typingReaction,
   clickThrough: false,
+  captureHide: true,
   petScale: spec.experience.petSizing.defaultScale,
   precisionPlacement: false,
   showPlacementGrid: true,
+  pinyinFull: true,
+  pinyinInitials: false,
+  dockEnabled: true,
+  dockAutoHideFullscreen: true,
+  orbEnabled: true,
+  orbFunctions: [...DEFAULT_ORB_FUNCTIONS],
+  hotkeys: {},
+  hotkeySearch: '',
+  hotkeyCapture: '',
+  theme: 'garden',
+  activeSkin: '',
+  skins: [],
+  officeMode: {
+    enabled: true,
+    autoDetect: true,
+    detectMode: 'whitelist',
+    windowedTopmost: true,
+    reminderInterrupt: true,
+    hotkey: '',
+  },
+  audio: { deviceAliases: {} },
+  companionLayout: defaultCompanionLayout(),
 };
 // 原版交互距离 4.5 格，正好覆盖 9×5 放置范围最远的角（4.47 格）。
 const WORK_REACH = 1.6;
@@ -349,8 +542,11 @@ function registerWindow(window: BrowserWindow, role: Role): BrowserWindow {
 }
 
 function secureWindow(options: Electron.BrowserWindowConstructorOptions, role: Role, preload: string): BrowserWindow {
-  return registerWindow(new BrowserWindow({
+  const window = registerWindow(new BrowserWindow({
     ...options,
+    ...(process.platform === 'win32' && !options.icon
+      ? { icon: path.resolve(app.getAppPath(), 'assets', 'icons', 'steve-head.ico') }
+      : {}),
     paintWhenInitiallyHidden: true,
     webPreferences: {
       preload,
@@ -363,9 +559,29 @@ function secureWindow(options: Electron.BrowserWindowConstructorOptions, role: R
       backgroundThrottling: role === 'reminder' || role === 'dashboard',
     },
   }), role);
+  // 截图隐身只在史蒂夫窗口本体上开（见 applyCaptureHide）。全屏的世界层/悬浮球层/搜索面板
+  // 一旦带上 WDA_EXCLUDEFROMCAPTURE，光标压到这些窗口上时系统会反复重绘光标，
+  // 表现就是"鼠标到哪儿指针都在闪"；那几层本来也不需要从截图里消失。
+  return window;
 }
 
 function petSize(): number { return Math.round(spec.experience.petSizing.baseWindowPx * settings.petScale); }
+
+function applyPetMouseState(): void {
+  if (!petWindow || petWindow.isDestroyed()) return;
+  petWindow.setIgnoreMouseEvents(settings.clickThrough || petOrbMouseBypass, { forward: true });
+}
+
+/**
+ * 球压在史蒂夫窗口边缘时必须临时让史蒂夫鼠标穿透。
+ * 只靠 z 序不够：窗口桥会周期性把史蒂夫重申到 TOPMOST，点击仍可能先落在史蒂夫身上；
+ * 让史蒂夫在球热区内忽略鼠标，点击才会稳定交给下面的悬浮球层。
+ */
+function setPetOrbMouseBypass(on: boolean): void {
+  if (petOrbMouseBypass === on) return;
+  petOrbMouseBypass = on;
+  applyPetMouseState();
+}
 
 function applyWorldMouse(): void {
   if (!worldWindow || worldWindow.isDestroyed()) return;
@@ -373,29 +589,169 @@ function applyWorldMouse(): void {
   worldWindow.setIgnoreMouseEvents(!interactive, { forward: true });
 }
 
-/** 把"鼠标穿透"状态推给世界层：猫狗和史蒂夫吃同一份设置，生成/切换后都要同步。 */
-function broadcastClickThrough(): void {
+/**
+ * 截图隐身只给史蒂夫窗口本体：Windows 的 WDA_EXCLUDEFROMCAPTURE 让窗口对截图/录屏隐身，
+ * 屏幕上照常显示。设置项默认开，关掉后系统截图会拍到史蒂夫（应用内截图不受影响）。
+ */
+function applyCaptureHide(): void {
+  if (e2eMode || !petWindow || petWindow.isDestroyed()) return;
+  petWindow.setContentProtection(settings.captureHide !== false);
+}
+
+/** 把"鼠标穿透"状态推给世界层：猫狗和史蒂夫吃同一份设置，生成/切换后都要同步。 */function broadcastClickThrough(): void {
   broadcaster.send(['world'], 'settings:click-through', settings.clickThrough);
+}
+
+function officeState(): OfficeModeState {
+  return { active: officeModeActive, origin: officeOrigin, reason: officeReason };
+}
+
+function broadcastOfficeState(): void {
+  const state = officeState();
+  for (const window of [dashboardWindow, reminderWindow, worldWindow, orbsWindow, dockWindow]) {
+    if (window && !window.isDestroyed()) window.webContents.send('office:state', state);
+  }
+}
+
+/** 办公模式下宠物是否该置顶：全屏游戏一律不置顶，窗口化/手动按设置。 */
+function petTopmostWanted(): boolean {
+  if (!officeModeActive) return settings.alwaysOnTop;
+  if (windowBridge.ready && windowBridge.foreground?.fullscreen) return false;
+  return settings.officeMode.windowedTopmost;
+}
+
+/** 当前最上层全屏窗口能不能算游戏；只读进程名，保守判断。 */
+function topForeignWindow() {
+  return windowBridge.foreground;
+}
+
+function officeTrigger(): { on: boolean; reason: string } {
+  const top = topForeignWindow();
+  if (!top || !top.fullscreen) return { on: false, reason: '' };
+  const process = top.process;
+  const hit = settings.officeMode.detectMode === 'anyFullscreen'
+    ? Boolean(process) && !OFFICE_EXCEPTION_PROCESSES.has(process)
+    : OFFICE_GAME_PROCESSES.has(process);
+  return { on: hit, reason: `全屏 · ${process || '未知进程'}` };
+}
+
+function enterOfficeMode(origin: 'auto' | 'manual', reason: string): void {
+  if (officeModeActive || !settings.officeMode.enabled) return;
+  if (!petWindow || petWindow.isDestroyed()) return;
+  officeSavedBounds = petWindow.getBounds();
+  officeSavedAlwaysOnTop = settings.alwaysOnTop;
+  officeModeActive = true;
+  officeOrigin = origin;
+  officeReason = reason;
+  officeSuppressed = false;
+  survival?.setPaused(true);
+  // 不依赖 isVisible() 的瞬时值：办公模式一律把整个世界层收起。
+  // 世界层是全屏窗口，哪怕只剩透明背景，只要还在且 worldHovered 为 true 就会截走桌面点击。
+  officeWorldWasVisible = true;
+  worldHovered = false;
+  if (worldWindow && !worldWindow.isDestroyed()) worldWindow.hide();
+  hideDock();
+  closeWorldMenu();
+  hideOrbs('office-mode');
+  applyPetSettings();
+  if (!petWindow.isDestroyed()) petWindow.webContents.send('pet:office-mode', true);
+  broadcastOfficeState();
+  refreshTrayMenu();
+  void logger?.write('info', 'office-mode', { on: true, origin, reason });
+}
+
+function exitOfficeMode(reason: string): void {
+  if (!officeModeActive) return;
+  officeModeActive = false;
+  officeOrigin = null;
+  officeReason = '';
+  survival?.setPaused(false);
+  applyPetSettings();
+  if (petWindow && !petWindow.isDestroyed() && officeSavedBounds) {
+    petWindow.setBounds(officeSavedBounds, false);
+  }
+  officeSavedBounds = undefined;
+  if (!settings.officeMode.reminderInterrupt && dueCardList().length > 0) {
+    // 办公模式里被压住的用户提醒，退出后补一次提示，避免错过。
+    setTimeout(() => { if (!officeModeActive) surfaceCards(); }, 400);
+  }
+  if (officeWorldWasVisible && worldWindow && !worldWindow.isDestroyed()) worldWindow.showInactive();
+  officeWorldWasVisible = false;
+  worldHovered = false;
+  applyWorldMouse();
+  if (petWindow && !petWindow.isDestroyed()) petWindow.webContents.send('pet:office-mode', false);
+  broadcastOfficeState();
+  refreshTrayMenu();
+  void logger?.write('info', 'office-mode', { on: false, reason });
+}
+
+function currentOfficeState(): OfficeModeState { return officeState(); }
+
+function toggleOfficeMode(force?: boolean): OfficeModeState {
+  if (!settings.officeMode.enabled) return officeState();
+  const want = typeof force === 'boolean' ? force : !officeModeActive;
+  if (want) {
+    if (!officeModeActive) enterOfficeMode('manual', '手动 · 办公');
+  } else {
+    if (officeModeActive) exitOfficeMode('手动关闭');
+    // 手动关掉后，前台窗口换来换去之前别再自动把人拽进办公模式。
+    const top = topForeignWindow();
+    officeSuppressed = true;
+    officeSuppressedHwnd = top?.hwnd ?? '';
+  }
+  return officeState();
+}
+
+function tickOfficeMode(): void {
+  if (!settings.officeMode.enabled || !settings.officeMode.autoDetect) {
+    if (officeModeActive && officeOrigin === 'auto') exitOfficeMode('自动检测已关闭');
+    return;
+  }
+  const top = topForeignWindow();
+  if (officeSuppressed && (top?.hwnd ?? '') !== officeSuppressedHwnd) officeSuppressed = false;
+  const trigger = officeTrigger();
+  const suppressed = officeSuppressed && (top?.hwnd ?? '') === officeSuppressedHwnd;
+  if (!officeModeActive) {
+    if (trigger.on && !suppressed) enterOfficeMode('auto', trigger.reason);
+    return;
+  }
+  if (officeOrigin !== 'auto') return;
+  if (trigger.on && !suppressed) {
+    if (trigger.reason !== officeReason) {
+      officeReason = trigger.reason;
+      broadcastOfficeState();
+    }
+    return;
+  }
+  exitOfficeMode('游戏结束');
 }
 
 function applyPetSettings(): void {
   if (!petWindow || petWindow.isDestroyed()) return;
-  const size = petSize();
+  const size = officeModeActive ? OFFICE_HEAD_SIZE : petSize();
   const bounds = petWindow.getBounds();
+  const area = screen.getDisplayMatching(bounds).workArea;
+  const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+  const headX = clamp(bounds.x + bounds.width - size, area.x, area.x + area.width - size);
+  const headY = clamp(bounds.y + bounds.height - size, area.y, area.y + area.height - size);
   // Windows 上 resizable=false 会带最小/最大约束；先放开，再设置目标尺寸，最后恢复。
   petWindow.setResizable(true);
-  petWindow.setMinimumSize(64, 64);
+  petWindow.setMinimumSize(32, 32);
   petWindow.setMaximumSize(4000, 4000);
   petWindow.setBounds({
-    x: bounds.x + Math.round((bounds.width - size) / 2),
-    y: bounds.y + (bounds.height - size),
+    x: officeModeActive ? headX : bounds.x + Math.round((bounds.width - size) / 2),
+    y: officeModeActive ? headY : bounds.y + (bounds.height - size),
     width: size,
     height: size,
   }, false);
   petWindow.setResizable(false);
-  petWindow.setAlwaysOnTop(settings.alwaysOnTop, 'floating');
-  petWindow.setIgnoreMouseEvents(settings.clickThrough, { forward: true });
+  petWindow.setAlwaysOnTop(petTopmostWanted(), 'floating');
+  petOrbMouseBypass = false;
+  applyPetMouseState();
+  applyCaptureHide();
   if (settings.clickThrough) closeWorldMenu();
+  if (settings.clickThrough) hideOrbs('apply-settings-click-through');
+  orbLastSignature = '';
   applyWorldMouse();
   broadcastClickThrough();
   petWindow.moveTop();
@@ -417,7 +773,18 @@ function petHwndHex(): string | undefined {
 function applyPetZOrder(): void {
   const hwnd = petHwndHex();
   if (!hwnd) return;
-  windowBridge.setZ(hwnd, settings.alwaysOnTop ? 'top' : 'bottom');
+  windowBridge.setZ(hwnd, petTopmostWanted() ? 'top' : 'bottom');
+}
+
+/**
+ * 右键菜单画在世界层里，而窗口桥每秒会把史蒂夫重新钉回 TOPMOST，
+ * 结果菜单刚发出去就被按回他身体下面。菜单打开的这段时间先把史蒂夫解钉，
+ * 关掉菜单再按设置钉回去。
+ */
+function unpinPetZOrderForMenu(): void {
+  const hwnd = petHwndHex();
+  if (!hwnd) return;
+  windowBridge.setZ(hwnd, 'normal');
 }
 
 function petWorkArea(): Rect {
@@ -438,7 +805,7 @@ function desktopMaskRects(): Array<{ x: number; y: number; w: number; h: number 
       rects.push({ x: win.x, y: win.y, w: win.w, h: win.h });
     }
   }
-  for (const window of [dashboardWindow, reminderWindow]) {
+  for (const window of [dashboardWindow, reminderWindow, dockWindow]) {
     if (!window || window.isDestroyed() || !window.isVisible()) continue;
     const bounds = window.getBounds();
     rects.push({ x: bounds.x, y: bounds.y, w: bounds.width, h: bounds.height });
@@ -468,6 +835,7 @@ function startWindowBridge(): void {
     }
     broadcastDesktopMask();
     followSitWindow();
+    maybeAutoHideDock();
   });
   windowBridge.on('unavailable', (error: unknown) => {
     if (bridgeReady) {
@@ -636,7 +1004,10 @@ function createWindows(): void {
     opacity: e2eMode ? 0 : 1,
   }, 'world', WORLD_WINDOW_PRELOAD_WEBPACK_ENTRY);
   worldWindow.setIgnoreMouseEvents(true, { forward: true });
-  worldWindow.setAlwaysOnTop(true, 'floating');
+  // 世界层只该浮在桌面上：保持在普通层（史蒂夫自己仍是 screen-saver，一定盖住它）。
+  // 常驻 floating 会让这层全屏透明窗盖住小屋和其它应用，光标在按钮上移动时会被
+  // 反复"命中→转交"，表现出来就是指针闪一下。
+  worldWindow.setAlwaysOnTop(false);
   void worldWindow.loadURL(WORLD_WINDOW_WEBPACK_ENTRY);
   // 世界窗口的渲染层要一上来就知道穿透状态（默认是开着穿透的）。
   worldWindow.webContents.on('did-finish-load', () => { broadcastClickThrough(); broadcastDesktopMask(); });
@@ -667,10 +1038,16 @@ function createWindows(): void {
     opacity: e2eMode ? 0 : 1,
   }, 'pet', PET_WINDOW_PRELOAD_WEBPACK_ENTRY);
   petWindow.setBackgroundColor('#00000000');
+  applyCaptureHide();
   void petWindow.loadURL(PET_WINDOW_WEBPACK_ENTRY);
   petWindow.once('ready-to-show', () => {
     applyPetSettings();
-    petWindow?.center();
+    const saved = visiblePetPosition();
+    if (saved) petWindow?.setPosition(saved.x, saved.y, false);
+    else petWindow?.center();
+    petPositionReady = true;
+    // 系统级移动（多屏拖动、远程桌面改分辨率）不一定触发 moved，低频兜底读一次坐标即可。
+    windowStatePollTimer = setInterval(trackPetPosition, 750);
     petWindow?.moveTop();
     if (e2eMode) petWindow?.showInactive();
     else petWindow?.show();
@@ -678,6 +1055,16 @@ function createWindows(): void {
     runtimeWindowReady = Boolean(petWindow?.isVisible());
     void commitRuntimeReady().catch((error) => fatalExit('runtime-ready-failed', error));
   });
+  const trackPetPosition = (): void => {
+    if (!petPositionReady || !petWindow || petWindow.isDestroyed()) return;
+    const bounds = petWindow.getBounds();
+    if (windowState.pet && windowState.pet.x === bounds.x && windowState.pet.y === bounds.y) return;
+    windowState.pet = { x: bounds.x, y: bounds.y };
+    scheduleWindowStateSave();
+  };
+  petWindow.on('moved', trackPetPosition);
+  petWindow.on('move', trackPetPosition);
+
 
   reminderWindow = secureWindow({
     width: 400,
@@ -702,10 +1089,10 @@ function createWindows(): void {
     minWidth: 640,
     minHeight: 700,
     frame: false,
-    // 不透明深色底 + ready-to-show 屏幕外预热：小屋内容本身就是深色木纹，
-    // 这样 Chromium 首次 show() 的白色空 surface 不会闪到桌面上。
+    // 不透明米白底 + ready-to-show 屏幕外预热：新的小屋是亮色纸面主题，
+    // 底色跟窗口内容一致，Chromium 首次 show() 的空 surface 不会闪成一块白板。
     transparent: false,
-    backgroundColor: '#1b130c',
+    backgroundColor: '#f3ead6',
     show: false,
     resizable: true,
     hasShadow: true,
@@ -717,6 +1104,7 @@ function createWindows(): void {
   // 不会看到 Chromium 首次 show() 时的白色空 surface。
   dashboardWindow.once('ready-to-show', () => {
     if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
+    dashboardPrewarm = true;
     dashboardWindow.setOpacity(0);
     dashboardWindow.setPosition(-10000, -10000);
     dashboardWindow.showInactive();
@@ -724,15 +1112,703 @@ function createWindows(): void {
       if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
       dashboardWindow.hide();
       dashboardWindow.setOpacity(1);
+      dashboardPrewarm = false;
     }, 650);
   });
   dashboardWindow.on('close', (event) => {
     if (!isQuitting) { event.preventDefault(); dashboardWindow?.hide(); }
   });
+  if (spec.features.dashboard) createDockWindow();
+  createOrbsWindow();
 }
 
-function publicStats(): PetStats {
-  const liveMs = stats.totalCompanionMs + Math.max(0, Date.now() - sessionStartedAt);
+function parseDockState(value: unknown): EfficiencyDockState {
+  if (!value || typeof value !== 'object') return { mode: 'bar', visible: false };
+  const record = value as Record<string, unknown>;
+  const mode = record.mode === 'avatar' ? 'avatar' : 'bar';
+  const x = typeof record.x === 'number' && Number.isFinite(record.x) ? Math.round(record.x) : undefined;
+  const y = typeof record.y === 'number' && Number.isFinite(record.y) ? Math.round(record.y) : undefined;
+  // v3 不再恢复常驻坞；持久化的 visible 只作为历史状态保留为 false。
+  return { mode, visible: false, x, y };
+}
+
+function dockBoundsFor(mode: EfficiencyDockState['mode'], height = 430): { width: number; height: number } {
+  const area = screen.getPrimaryDisplay().workArea;
+  return { width: Math.max(420, Math.min(560, area.width - 12)), height: Math.max(300, Math.min(520, height)) };
+}
+
+function paletteSize(height = 430): { width: number; height: number } {
+  return dockBoundsFor('bar', height);
+}
+
+/** 搜索/系统面板贴着史蒂夫显示；上方放不下就翻到下方。 */
+function palettePosition(width: number, height: number): { x: number; y: number; area: { x: number; y: number; width: number; height: number } } {
+  const pet = petWindow && !petWindow.isDestroyed() ? petWindow.getBounds() : undefined;
+  const display = pet ? screen.getDisplayMatching(pet) : screen.getPrimaryDisplay();
+  const area = display.workArea;
+  const gap = 14;
+  // 发现搜索/加速面板会正好盖住悬浮球，用户点第二次时其实点到面板上，
+  // 所以上方弹出时多留出球的高度，让三/八个球仍然露在面板下方。
+  const aboveGap = 92;
+  let x = Math.round((pet ? pet.x + pet.width / 2 : area.x + area.width / 2) - width / 2);
+  x = Math.min(Math.max(x, area.x + 6), area.x + area.width - width - 6);
+  const above = pet ? pet.y - height - aboveGap : area.y + 40;
+  const below = pet ? pet.y + pet.height + gap : above;
+  let y: number;
+  if (above >= area.y + 6) y = above;
+  else if (below + height <= area.y + area.height - 6) y = below;
+  else y = Math.max(area.y + 6, Math.min(above, area.y + area.height - height - 6));
+  return { x, y: Math.round(y), area };
+}
+
+function applyPaletteBounds(height = 430): void {
+  if (!dockWindow || dockWindow.isDestroyed()) return;
+  const size = paletteSize(height);
+  const target = palettePosition(size.width, size.height);
+  dockWindow.setBounds({ x: target.x, y: target.y, width: size.width, height: size.height }, false);
+  dockState.x = target.x;
+  dockState.y = target.y;
+}
+
+
+function scheduleDockStateSave(): void {
+  if (dockSaveTimer) clearTimeout(dockSaveTimer);
+  dockSaveTimer = setTimeout(() => {
+    dockSaveTimer = undefined;
+    void persistDockState().catch(() => undefined);
+  }, 350);
+}
+
+async function persistDockState(): Promise<void> {
+  await atomicWriteJson(userFile('efficiency-dock.json'), dockState);
+}
+
+async function loadDockState(): Promise<void> {
+  try {
+    dockState = parseDockState(JSON.parse(await readFile(userFile('efficiency-dock.json'), 'utf8')));
+  } catch { dockState = { mode: 'bar', visible: false }; }
+}
+
+function createDockWindow(): void {
+  const size = paletteSize();
+  const initial = palettePosition(size.width, size.height);
+  dockWindow = secureWindow({
+    x: initial.x,
+    y: initial.y,
+    width: size.width,
+    height: size.height,
+    transparent: true,
+    backgroundColor: '#00000000',
+    frame: false,
+    resizable: false,
+    movable: false,
+    focusable: true,
+    show: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    hasShadow: false,
+    opacity: e2eMode ? 0 : 1,
+  }, 'dock', DOCK_WINDOW_PRELOAD_WEBPACK_ENTRY);
+  dockWindow.setAlwaysOnTop(true, 'floating');
+  void dockWindow.loadURL(DOCK_WINDOW_WEBPACK_ENTRY);
+  dockWindow.webContents.on('did-finish-load', () => {
+    dockLoaded = true;
+    for (const message of pendingDockMessages) dockWindow?.webContents.send(message.channel, message.payload);
+    pendingDockMessages = [];
+  });
+  dockWindow.once('ready-to-show', () => {
+    if (!dockWindow || dockWindow.isDestroyed()) return;
+    applyPaletteBounds();
+    // v3 不常驻显示；只在用户点悬浮球/快捷键/右键菜单时按需弹出。
+  });
+  dockWindow.on('close', (event) => {
+    if (!isQuitting) { event.preventDefault(); dockWindow?.hide(); }
+  });
+  dockWindow.on('blur', () => {
+    if (isQuitting || !dockWindow?.isVisible()) return;
+    // 刚弹出的 300ms 内 Windows 偶尔还没把前台真正给到面板；此时失焦不能当成“点了别处”。
+    if (Date.now() - dockShownAt < 300) return;
+    hideDock();
+  });
+}
+
+function deliverDockMessage(channel: string, payload?: unknown): void {
+  if (!dockWindow || dockWindow.isDestroyed()) return;
+  if (dockLoaded) {
+    dockWindow.webContents.send(channel, payload);
+    return;
+  }
+  pendingDockMessages.push({ channel, payload });
+}
+
+function showDock(focus = false, view: EfficiencyPaletteView = 'results'): void {
+  if (!dockWindow || dockWindow.isDestroyed()) return;
+  // 面板一弹出就收起球层和隐形点击窗。之前光标还压在球上，主进程每 40ms 把点击窗
+  // 重新设为可聚焦并抬到最上层，会立刻把面板的焦点抢走，面板在 60ms 内被 blur 关掉，
+  // 用户看到的就是“点搜索没反应”。
+  hideOrbs('dock-open');
+  releaseOrbHitFocus();
+  dockHiddenByFullscreen = false;
+  dockView = view;
+  applyPaletteBounds();
+  dockState.visible = true;
+  dockShownAt = Date.now();
+  scheduleDockStateSave();
+  if (!e2eMode) {
+    dockWindow.show();
+    dockWindow.setAlwaysOnTop(true, 'screen-saver');
+    dockWindow.moveTop();
+    if (focus) {
+      dockWindow.focus();
+      // 前台切换偶尔会被 Windows 的前台锁拒绝；60ms 后再补一次，并保证面板仍压在最上面。
+      setTimeout(() => {
+        if (!dockWindow || dockWindow.isDestroyed() || !dockWindow.isVisible()) return;
+        dockWindow.setAlwaysOnTop(true, 'screen-saver');
+        dockWindow.moveTop();
+        if (!dockWindow.isFocused()) dockWindow.focus();
+      }, 60);
+    }
+  } else {
+    dockWindow.showInactive();
+  }
+  deliverDockMessage('efficiency:palette-open', view);
+  if (view === 'results') deliverDockMessage('efficiency:focus-search');
+}
+
+function hideDock(): void {
+  if (dockWindow && !dockWindow.isDestroyed()) dockWindow.hide();
+  if (dockState.visible) {
+    dockState.visible = false;
+    scheduleDockStateSave();
+  }
+}
+
+function maybeAutoHideDock(): void {
+  if (!settings.dockAutoHideFullscreen) return;
+  if (captureWindow && !captureWindow.isDestroyed()) return;
+  const top = bridgeReady ? windowBridge.list.find((item) => item.z === 0 && item.fullscreen) : undefined;
+  if (top) {
+    if (dockWindow?.isVisible()) hideDock();
+    hideOrbs('auto-hide-dock-fullscreen');
+  }
+}
+
+function setDockMode(mode: EfficiencyDockState['mode']): EfficiencyDockState {
+  if (mode !== 'bar' && mode !== 'avatar') throw new TypeError('Invalid dock mode');
+  dockState.mode = mode;
+  scheduleDockStateSave();
+  return { ...dockState };
+}
+
+function setDockVisible(visible: boolean): EfficiencyDockState {
+  if (visible) showDock(true, 'results');
+  else hideDock();
+  scheduleDockStateSave();
+  return { ...dockState };
+}
+
+function dockDrag(phase: 'begin' | 'update' | 'end'): void {
+  if (!dockWindow || dockWindow.isDestroyed()) return;
+  if (phase === 'begin') {
+    dockDragSession = { bounds: dockWindow.getBounds(), cursor: screen.getCursorScreenPoint() };
+    return;
+  }
+  if (!dockDragSession) return;
+  if (phase === 'update') {
+    const cursor = screen.getCursorScreenPoint();
+    dockWindow.setPosition(
+      dockDragSession.bounds.x + cursor.x - dockDragSession.cursor.x,
+      dockDragSession.bounds.y + cursor.y - dockDragSession.cursor.y,
+      false,
+    );
+    return;
+  }
+  dockDragSession = undefined;
+  const bounds = dockWindow.getBounds();
+  dockState.x = bounds.x;
+  dockState.y = bounds.y;
+  scheduleDockStateSave();
+}
+
+function applyDockSettings(): void {
+  if (!settings.orbEnabled) hideOrbs('dock-settings-disabled');
+  maybeAutoHideDock();
+}
+
+function startOrbPolling(): void {
+  if (orbPollTimer) return;
+  // 40ms 轮询，避免鼠标刚落到球上时的第一次点击被 setIgnoreMouseEvents 吞掉。
+  orbPollTimer = setInterval(tickOrbs, 40);
+}
+
+function createOrbsWindow(): void {
+  const area = screen.getPrimaryDisplay().workArea;
+  orbsWindow = secureWindow({
+    x: area.x,
+    y: area.y,
+    width: area.width,
+    height: area.height,
+    transparent: true,
+    backgroundColor: '#00000000',
+    frame: false,
+    resizable: false,
+    movable: false,
+    focusable: false,
+    show: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    type: 'toolbar',
+    hasShadow: false,
+    opacity: e2eMode ? 0 : 1,
+  }, 'orbs', ORBS_WINDOW_PRELOAD_WEBPACK_ENTRY);
+  orbsWindow.setAlwaysOnTop(true, 'screen-saver');
+  orbsWindow.setIgnoreMouseEvents(true);
+  void orbsWindow.loadURL(ORBS_WINDOW_WEBPACK_ENTRY);
+  orbsWindow.webContents.on('did-finish-load', () => {
+    orbLoaded = true;
+    startOrbPolling();
+    if (orbPendingState) {
+      orbsWindow?.webContents.send('orbs:state', orbPendingState);
+      orbPendingState = undefined;
+    }
+    if (orbPendingToast) {
+      orbsWindow?.webContents.send('orbs:toast', orbPendingToast);
+      orbPendingToast = undefined;
+    }
+    pushOrbState(true);
+  });
+  orbsWindow.once('ready-to-show', () => {
+    startOrbPolling();
+  });
+  createOrbHitWindow();
+  startOrbPolling();
+  orbsWindow.on('close', (event) => {
+    if (!isQuitting) { event.preventDefault(); orbsWindow?.hide(); }
+  });
+}
+
+function createOrbHitWindow(): void {
+  const display = screen.getPrimaryDisplay();
+  orbHitWindow = secureWindow({
+    x: display.bounds.x,
+    y: display.bounds.y,
+    width: display.bounds.width,
+    height: display.bounds.height,
+    transparent: true,
+    backgroundColor: '#00000000',
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    // 必须可聚焦：Windows/Chromium 对 WS_EX_NOACTIVATE 的透明窗只派发
+    // pointermove，不派发 pointerdown；showInactive() 仍不会主动抢焦点，
+    // 只有用户点球时才聚焦并触发点击。
+    focusable: true,
+    show: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    // WS_EX_TOOLWINDOW：工具窗永远不会在任务栏生成按钮，也不会进 Alt-Tab，
+    // 避免“光标一压到球上任务栏闪一下小窗”。
+    type: 'toolbar',
+    hasShadow: false,
+    opacity: e2eMode ? 0 : 1,
+  }, 'orbs', ORBS_WINDOW_PRELOAD_WEBPACK_ENTRY);
+  orbHitWindow.setAlwaysOnTop(true, 'screen-saver');
+  orbHitWindow.setMenuBarVisibility(false);
+  orbHitWindow.webContents.on('did-finish-load', () => {
+    orbHitLoaded = true;
+  });
+  // 之前用 about:blank，开发模式下 Electron 会因为没有 CSP 弹安全告警并被启动器判为失败。
+  // 这里换成一个带 CSP 的本地 data 页面，同时把 pointerdown 直接写进页面，少一次注入。
+  const hitPage = [
+    '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
+    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src ws: http: https:">',
+    '<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:transparent}body{cursor:pointer}</style>',
+    '</head><body><script>',
+    "document.body.addEventListener('pointerdown', function (event) { if (event.button !== 0) return; event.preventDefault(); event.stopPropagation(); var api = window.petAPI; if (!api) return; void api.efficiency.orbActionAtCursor().catch(function () {}); }, true);",
+    "document.addEventListener('contextmenu', function (event) { event.preventDefault(); }, true);",
+    '</script></body></html>',
+  ].join('');
+  void orbHitWindow.loadURL(`data:text/html;charset=UTF-8,${encodeURIComponent(hitPage)}`);
+}
+
+function setOrbHitFocusable(want: boolean): void {
+  if (!orbHitWindow || orbHitWindow.isDestroyed()) return;
+  if (orbHitWindow.isFocusable() === want) return;
+  try {
+    orbHitWindow.setFocusable(want);
+    // 切换 focusable 会让 Windows 重建窗口的扩展样式，skipTaskbar 可能被吞掉，
+    // 表现就是“光标一压到球上任务栏就冒出一个小窗”，移开又消失。这里补回来。
+    orbHitWindow.setSkipTaskbar(true);
+  } catch {
+    // 个别 Windows 主题下切换失败不影响已经显示的窗口，下一次 tick 再试。
+  }
+}
+
+function releaseOrbHitFocus(): void {
+  if (!orbHitWindow || orbHitWindow.isDestroyed()) return;
+  if (orbHitWindow.isFocused()) orbHitWindow.blur();
+  setOrbHitFocusable(false);
+}
+
+function hideOrbHitWindow(): void {
+  orbHitShapeKey = '';
+  if (orbHitWindow && !orbHitWindow.isDestroyed() && orbHitWindow.isVisible()) orbHitWindow.hide();
+}
+
+/**
+ * 全屏球层只负责绘制、永久鼠标穿透；真正接收点击的是一个铺满屏幕的
+ * 透明输入窗，但用 Windows 的原生窗口区域 (setShape) 只保留三/八个球
+ * 的圆角矩形。这样球的位置不依赖 40ms 轮询去移动一个小窗口，
+ * 光标一到球上就能点，第一下不会再丢。
+ */
+function syncOrbHitWindow(): void {
+  if (!orbVisible || !orbHitLoaded || !orbHitWindow || orbHitWindow.isDestroyed()) {
+    hideOrbHitWindow();
+    return;
+  }
+  const bounds = orbHitWindow.getBounds();
+  const rects = orbBalls.map((ball) => {
+    const size = Math.round(ball.size / 2 + 8);
+    return {
+      x: Math.round(ball.x) - bounds.x - size,
+      y: Math.round(ball.y) - bounds.y - size,
+      width: size * 2,
+      height: size * 2,
+    };
+  });
+  if (rects.length === 0) {
+    hideOrbHitWindow();
+    return;
+  }
+  const shapeKey = rects.map((rect) => `${rect.x},${rect.y},${rect.width},${rect.height}`).join('|');
+  if (shapeKey !== orbHitShapeKey) {
+    try {
+      orbHitWindow.setShape(rects);
+      orbHitShapeKey = shapeKey;
+    } catch (error) {
+      // 区域设置失败时宁可不显示输入窗，也不能让它铺满屏幕挡住整个桌面。
+      hideOrbHitWindow();
+      void logger?.write('warn', 'orb-hit-shape-failed', {
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return;
+    }
+  }
+  if (!orbHitWindow.isVisible()) {
+    orbHitWindow.showInactive();
+    orbHitWindow.setAlwaysOnTop(true, 'screen-saver');
+    orbHitWindow.moveTop();
+    // 重新显示时再兜一次，确保它不进任务栏、不占 Alt-Tab。
+    orbHitWindow.setSkipTaskbar(true);
+  }
+}
+
+function orbHint(action: EfficiencyAction): string {
+  switch (action) {
+    case 'safe-boost': return `CPU ${Math.round(orbStats.cpuLoad)}% · 内存 ${Math.round(orbStats.memPercent)}% · 单击安全加速`;
+    case 'system-boost': return '查看占用高的进程，手动结束';
+    case 'search': return '搜索软件、文件、网页和 MC 指令';
+    case 'screenshot': return '框选后标注、保存或复制';
+    case 'ocr': return '框选截图并识别文字';
+    case 'color': return '全屏取色，复制十六进制色值';
+    case 'clipboard': return '查看剪贴板记录和固定片段';
+    case 'dashboard': return '打开史蒂夫的小屋';
+    default: return '';
+  }
+}
+
+function orbRenderState(): OrbRenderState | undefined {
+  if (!orbsWindow || orbsWindow.isDestroyed()) return undefined;
+  if (!orbBalls.length && petWindow && !petWindow.isDestroyed() && settings.orbEnabled) {
+    orbBalls = computeOrbLayout(petWindow.getBounds(), settings.orbFunctions, screen.getDisplayMatching(petWindow.getBounds()).workArea, officeModeActive ? 'head' : 'body');
+  }
+  const bounds = orbsWindow.getBounds();
+  const pet = petWindow && !petWindow.isDestroyed() ? petWindow.getBounds() : undefined;
+  // 入场起点放在头部偏上的一点：球从脑后钻出来再散到各自位置。
+  const origin = pet
+    ? { x: Math.round(pet.x + pet.width / 2 - bounds.x), y: Math.round(pet.y + pet.height * 0.18 - bounds.y) }
+    : { x: Math.round(bounds.width / 2), y: Math.round(bounds.height / 2) };
+  return {
+    enabled: settings.orbEnabled,
+    visible: orbVisible,
+    origin,
+    balls: orbBalls.map((ball) => ({
+      ...ball,
+      x: Math.round(ball.x - bounds.x),
+      y: Math.round(ball.y - bounds.y),
+      label: EFFICIENCY_ACTION_LABELS[ball.action],
+      hint: orbHint(ball.action),
+    })),
+    hovered: orbHovered ?? null,
+    cpuLoad: Math.round(orbStats.cpuLoad),
+    memPercent: Math.round(orbStats.memPercent),
+  };
+}
+
+function pushOrbState(force = false): void {
+  const state = orbRenderState();
+  if (!state) return;
+  const signature = state.balls.map((ball) => `${ball.action}:${ball.x},${ball.y},${ball.size}`).join('|')
+    + `#${state.hovered}#${state.cpuLoad}#${state.memPercent}#${state.enabled}#${state.visible}`;
+  if (!force && signature === orbLastSignature) return;
+  orbLastSignature = signature;
+  if (!orbLoaded) {
+    orbPendingState = state;
+    return;
+  }
+  orbsWindow?.webContents.send('orbs:state', state);
+}
+
+/**
+ * 拖动跟随：不再只依赖渲染层的 pointermove（快甩时窗口被甩开、事件断开就停住），
+ * 主进程在拖动期间按系统光标 10ms 跟一次，鼠标停在哪史蒂夫就贴到哪。
+ */
+function applyDragMove(): void {
+  if (!dragSession || !petWindow || petWindow.isDestroyed()) return;
+  const cursor = screen.getCursorScreenPoint();
+  if (dragLastCursor && dragLastCursor.x === cursor.x && dragLastCursor.y === cursor.y) return;
+  dragLastCursor = cursor;
+  const next = draggedBounds(dragSession.bounds, dragSession.cursor, cursor);
+  petWindow.setBounds({ ...next, width: dragSession.bounds.width, height: dragSession.bounds.height }, false);
+}
+
+function startDragFollow(): void {
+  stopDragFollow();
+  dragPollTimer = setInterval(applyDragMove, 10);
+}
+
+function stopDragFollow(): void {
+  if (dragPollTimer) {
+    clearInterval(dragPollTimer);
+    dragPollTimer = undefined;
+  }
+  dragLastCursor = undefined;
+}
+
+function hideOrbs(reason = 'unknown'): void {
+  if (orbVisible) {
+    void logger?.write('info', 'efficiency-orb-window', { visible: false, reason, cursor: screen.getCursorScreenPoint() });
+  }
+  const wasVisible = orbVisible;
+  orbHovered = undefined;
+  setPetOrbMouseBypass(false);
+  hideOrbHitWindow();
+  orbVisible = false;
+  if (!orbsWindow || orbsWindow.isDestroyed()) return;
+  if (wasVisible) {
+    // 先让渲染层把球收回起点（opacity 0），下次浮出才能完整播一遍入场，不会从半空中跳出来。
+    pushOrbState(true);
+    orbsWindow.setIgnoreMouseEvents(true);
+    orbsWindow.hide();
+  }
+}
+
+function showOrbs(): void {
+  if (!orbsWindow || orbsWindow.isDestroyed() || !settings.orbEnabled) return;
+  if (!petWindow || petWindow.isDestroyed() || !petWindow.isVisible()) return;
+  if (settings.clickThrough) return;
+  if (captureWindow && !captureWindow.isDestroyed()) return;
+  if (dashboardWindow?.isVisible() && !dashboardPrewarm) return;
+  const pet = petWindow.getBounds();
+  const area = screen.getDisplayMatching(pet).workArea;
+  const current = orbsWindow.getBounds();
+  if (current.x !== area.x || current.y !== area.y || current.width !== area.width || current.height !== area.height) {
+    orbsWindow.setBounds(area, false);
+  }
+  const wasVisible = orbVisible;
+  if (!wasVisible) {
+    // 先把球层窗口放出来、再推状态：窗口还隐藏时收到状态，Chromium 会把入场动画
+    // 直接快进到结束（页面不可见时动画不按时间走），用户看到的就是"球直接弹出来闪一下"。
+    // 此时球本身仍是 opacity 0 的隐藏态，所以先出窗不会露出旧画面。
+    orbVisible = true;
+    orbsWindow.showInactive();
+    orbsWindow.setAlwaysOnTop(true, 'screen-saver');
+    orbsWindow.setIgnoreMouseEvents(true);
+    orbsWindow.moveTop();
+    // 球层抬到最上面之后再把史蒂夫压回来：入场动画的起点在他脑后，
+    // 只有史蒂夫窗口盖在球层上，球才是“从脑袋后面绕出来”而不是糊在他脸上。
+    petWindow.moveTop();
+    pushOrbState(true);
+    void logger?.write('info', 'efficiency-orb-window', { visible: true, cursor: screen.getCursorScreenPoint() });
+  }
+  // 悬停期间位置/CPU 变化才推，避免每帧重写 DOM 把入场动画打断。
+  if (wasVisible) pushOrbState();
+  syncOrbHitWindow();
+}
+
+function tickOrbs(): void {
+  if (!settings || !orbsWindow || orbsWindow.isDestroyed()) return;
+  if (settings.orbEnabled && Date.now() - orbLastStatsAt > 3000) {
+    orbLastStatsAt = Date.now();
+    void readSystemSnapshot().then((snapshot) => {
+      orbStats = { cpuLoad: snapshot.cpuLoad, memPercent: snapshot.memPercent };
+      if (orbVisible) pushOrbState(true);
+    }).catch(() => undefined);
+  }
+  if (!settings) return;
+  if (dragSession || dropAnimating) {
+    // 拖动史蒂夫时球层会跟着窗口位置每 40ms 重排、重绘，低配机器上会把拖动拖慢。
+    // 拖拽期间直接收起球层，松手后再按光标位置恢复。
+    if (orbVisible) hideOrbs('tick-drag');
+    else hideOrbHitWindow();
+    updatePetHover(false);
+    return;
+  }
+  if (!settings.orbEnabled || settings.clickThrough) { hideOrbs('tick-disabled'); updatePetHover(false); return; }
+  if (!petWindow || petWindow.isDestroyed() || !petWindow.isVisible()) { hideOrbs('tick-pet-hidden'); updatePetHover(false); return; }
+  if (captureStarting || (captureWindow && !captureWindow.isDestroyed())) { hideOrbs('tick-capture'); updatePetHover(false); return; }
+  if (dashboardWindow?.isVisible() && !dashboardPrewarm) { hideOrbs('tick-dashboard'); updatePetHover(false); return; }
+  if (settings.dockAutoHideFullscreen && bridgeReady && windowBridge.list.some((item) => item.z === 0 && item.fullscreen)) {
+    hideOrbs('tick-fullscreen-guard');
+    updatePetHover(false);
+    return;
+  }
+  const pet = petWindow.getBounds();
+  const area = screen.getDisplayMatching(pet).workArea;
+  orbBalls = computeOrbLayout(pet, settings.orbFunctions, area, officeModeActive ? 'head' : 'body');
+  const cursor = screen.getCursorScreenPoint();
+  const ballAction = hitOrbBall(cursor, orbBalls);
+  if (e2eMode) {
+    // Playwright 的鼠标事件不移动系统光标，E2E 下保留常显和可点，悬停逻辑由单测覆盖。
+    setOrbHitFocusable(Boolean(ballAction));
+    if (!ballAction) setPetOrbMouseBypass(false);
+    if (!orbVisible) showOrbs();
+    if (orbVisible) {
+      setPetOrbMouseBypass(Boolean(ballAction));
+      syncOrbHitWindow();
+      if (orbHovered !== ballAction) {
+        orbHovered = ballAction;
+        pushOrbState(true);
+      } else {
+        pushOrbState();
+      }
+    }
+    return;
+  }
+  if (dockWindow?.isVisible()) {
+    // 面板开着时球层彻底退场，避免每 40ms 抢焦点；面板关闭后光标若还在史蒂夫身上会自动回来。
+    hideOrbs('tick-dock');
+    setOrbHitFocusable(false);
+    updatePetHover(false);
+    return;
+  }
+  // 只有光标在“史蒂夫 + 球簇”这块连续区域里才浮出悬浮球；移开 360ms 后收起。
+  // 360ms 是给从史蒂夫移动到头顶球的缓冲，否则球会在半路消失、第一下点击落空。
+  const hoverPet = {
+    x: pet.x + Math.round(pet.width * 0.05),
+    y: pet.y + Math.round(pet.height * 0.04),
+    width: Math.round(pet.width * 0.9),
+    height: Math.round(pet.height * 0.92),
+  };
+  const hover = orbHoverZone(cursor, hoverPet, orbBalls);
+  // HUD 只跟“史蒂夫本体”走：光标停在头顶的球上不算，否则从球点截图会把血条一起拍进去。
+  // 球簇贴着窗口上沿，光靠 hoverPet 的上边距切不干净，这里直接按球命中排除。
+  updatePetHover(ballAction ? false : orbHoverZone(cursor, hoverPet, []));
+  setOrbHitFocusable(Boolean(ballAction));
+  if (!ballAction) setPetOrbMouseBypass(false);
+  if (hover || ballAction) {
+    orbHideAt = Date.now() + 360;
+    if (!orbVisible) showOrbs();
+    if (orbVisible) {
+      // 全屏球层永久鼠标穿透，点击交给光标所在球的那一个命中窗。
+      setPetOrbMouseBypass(Boolean(ballAction));
+      syncOrbHitWindow();
+      const nextHover = ballAction;
+      if (orbHovered !== nextHover) {
+        orbHovered = nextHover;
+        if (nextHover) {
+          // 球会压到史蒂夫窗口边缘；确保球层仍在宠物窗口之上，否则点击会被宠物截走。
+          orbsWindow.setAlwaysOnTop(true, 'screen-saver');
+          orbsWindow.moveTop();
+        }
+        pushOrbState(true);
+      } else {
+        pushOrbState();
+      }
+    }
+    return;
+  }
+  if (orbVisible && Date.now() >= orbHideAt) hideOrbs('cursor-away');
+}
+
+function orbToast(message: string): void {
+  if (orbsWindow && !orbsWindow.isDestroyed() && orbVisible) {
+    if (orbLoaded) orbsWindow.webContents.send('orbs:toast', message);
+    else orbPendingToast = message;
+  }
+  efficiencyToast(message);
+}
+
+async function performSafeBoost(): Promise<BoostResult> {
+  if (Date.now() - safeBoostAt < 3000) throw new Error('刚刚加速过，稍等几秒再试');
+  safeBoostAt = Date.now();
+  const pids = [process.pid, ...app.getAppMetrics().map((metric) => metric.pid)];
+  return boostSafe(pids, async () => {
+    await session.defaultSession.clearCache();
+    for (const window of [dashboardWindow, reminderWindow, dockWindow, petWindow, orbsWindow]) {
+      if (window && !window.isDestroyed()) window.webContents.session.clearCache().catch(() => undefined);
+    }
+  });
+}
+
+async function runEfficiencyAction(action: EfficiencyAction): Promise<EfficiencyRunResult> {
+  switch (action) {
+    case 'safe-boost': {
+      const result = await performSafeBoost();
+      orbToast(result.message);
+      return { ok: true, message: result.message };
+    }
+    case 'system-boost':
+      if (dockWindow?.isVisible() && dockView === 'boost') {
+        hideDock();
+        return { ok: true, message: '已关闭系统加速面板' };
+      }
+      showDock(true, 'boost');
+      return { ok: true, message: '已打开系统加速面板' };
+    case 'search':
+      if (dockWindow?.isVisible() && dockView === 'results') {
+        hideDock();
+        return { ok: true, message: '已关闭搜索面板' };
+      }
+      showDock(true, 'results');
+      return { ok: true, message: '已打开搜索面板' };
+    case 'screenshot':
+      return startCapture('screenshot');
+    case 'ocr':
+      orbToast('框选后点工具栏的 OCR；也可以直接在截图里标注。');
+      return startCapture('screenshot');
+    case 'color':
+      return startCapture('color');
+    case 'clipboard':
+      if (dockWindow?.isVisible() && dockView === 'clipboard') {
+        hideDock();
+        return { ok: true, message: '已关闭剪贴板面板' };
+      }
+      showDock(true, 'clipboard');
+      return { ok: true, message: '已打开剪贴板面板' };
+    case 'dashboard':
+      showDashboard();
+      return { ok: true, message: '已打开史蒂夫的小屋' };
+    default:
+      return { ok: false, message: '未知效率功能' };
+  }
+}
+
+async function handleOrbAction(action: EfficiencyAction): Promise<EfficiencyRunResult> {
+  if (!settings.orbFunctions.includes(action)) return { ok: false, message: '这个功能不在悬浮球里' };
+  void logger?.write('info', 'efficiency-orb-action', {
+    action,
+    visible: orbVisible,
+    cursor: screen.getCursorScreenPoint(),
+    hovered: orbHovered,
+    balls: orbBalls,
+  });
+  return runEfficiencyAction(action);
+}
+
+function publicStats(): PetStats {  const liveMs = stats.totalCompanionMs + Math.max(0, Date.now() - sessionStartedAt);
   return {
     affection: stats.affection,
     mood: stats.mood,
@@ -769,12 +1845,25 @@ function requestQuit(): void {
   if (worldTimer) clearInterval(worldTimer);
   if (maskTimer) clearInterval(maskTimer);
   if (survivalTimer) clearInterval(survivalTimer);
+  if (anniversaryTimer) clearInterval(anniversaryTimer);
+  if (clipboardTimer) { clearInterval(clipboardTimer); clipboardTimer = undefined; }
+  if (dockFullscreenTimer) { clearInterval(dockFullscreenTimer); dockFullscreenTimer = undefined; }
+  if (officeDetectTimer) { clearInterval(officeDetectTimer); officeDetectTimer = undefined; }
+  if (orbPollTimer) { clearInterval(orbPollTimer); orbPollTimer = undefined; }
+  if (dockSaveTimer) { clearTimeout(dockSaveTimer); dockSaveTimer = undefined; }
+  if (app.isReady()) globalShortcut.unregisterAll();
   for (const timer of reminderTimers.values()) clearTimeout(timer);
   reminderTimers.clear();
   for (const timer of cardTimers.values()) clearTimeout(timer);
   cardTimers.clear();
   if (quietTimer) clearTimeout(quietTimer);
   quietTimer = undefined;
+  if (windowStateTimer) { clearTimeout(windowStateTimer); windowStateTimer = undefined; }
+  if (windowStatePollTimer) { clearInterval(windowStatePollTimer); windowStatePollTimer = undefined; }
+  if (petWindow && !petWindow.isDestroyed()) {
+    const bounds = petWindow.getBounds();
+    windowState.pet = { x: bounds.x, y: bounds.y };
+  }
   // 兜底：统计落盘如果被文件锁或异常拖住，也必须退出，不能卡在“已关闭菜单但进程还在”。
   const forceExit = (): void => {
     try { app.exit(0); } catch { /* already exiting */ }
@@ -782,11 +1871,10 @@ function requestQuit(): void {
   const guard = setTimeout(forceExit, 1400);
   if (!stats) {
     clearTimeout(guard);
-    forceExit();
+    void persistWindowState().finally(forceExit);
     return;
   }
-  void persistStats()
-    .catch((error) => logger?.write('error', 'persist-stats-on-quit-failed', { message: error instanceof Error ? error.message : String(error) }))
+  void Promise.allSettled([persistStats(), persistWindowState()])
     .finally(() => {
       clearTimeout(guard);
       forceExit();
@@ -797,7 +1885,22 @@ function broadcastStats(): void {
   broadcaster.send(['pet', 'reminder', 'dashboard'], 'pet:stats', publicStats());
 }
 
+/**
+ * 血条/饥饿值只在光标真正落在史蒂夫身上时显示。
+ * 主进程按系统光标判定并推给宠物窗：窗口在球区临时切成鼠标穿透时，
+ * 网页里的 pointerleave 会丢，这就是之前 HUD 常驻的直接原因。
+ */
+function updatePetHover(hover: boolean): void {
+  if (hover === petHover) return;
+  petHover = hover;
+  void logger?.write('info', 'pet-hover', { hover, cursor: screen.getCursorScreenPoint() });
+  if (e2eMode || !petWindow || petWindow.isDestroyed()) return;
+  petWindow.webContents.send('pet:hover', hover);
+}
+
 function sendActivity(activity: StateActivity): void {
+  // 办公模式：史蒂夫不冒泡、不播动作、不说台词，只有用户提醒走卡片。
+  if (officeModeActive) return;
   broadcaster.send(['pet'], 'state:activity', activity);
 }
 
@@ -1129,7 +2232,10 @@ function placeBlockCore(blockId?: string, explicitCell?: { col: number; row: num
   survival?.addExhaustion(0.005);
   const name = ITEM_CATALOG[slot.stack.id]?.name ?? '方块';
   if (kind === 'tnt') return { ok: true, message: '放下一块 TNT，右键可以点燃' };
-  if (kind === 'spawn_egg') return { ok: true, message: `召唤了一只${name.replace('生成蛋', '')}，右键可以驯服` };
+  if (kind === 'spawn_egg') {
+    const variant = object.pet?.species === 'cat' ? catVariantLabel(object.pet.variant) : '';
+    return { ok: true, message: `召唤了一只${variant || name.replace('生成蛋', '')}，右键可以驯服` };
+  }
   return { ok: true, message: `放下了${name}` };
 }
 
@@ -1386,7 +2492,7 @@ function drinkCore(itemId?: string, slot?: SlotRef): ActionResult {
   return { ok: true, message: drunk.message };
 }
 
-function bucketCore(fluid: 'water' | 'lava' | 'empty'): ActionResult {
+function bucketCore(fluid: 'water' | 'lava' | 'empty', preferredIndex?: number): ActionResult {
   if (!inventory || !worldEngine) return { ok: false, message: '世界还没准备好' };
   const bounds = petBounds();
   if (!bounds) return { ok: false, message: '史蒂夫不在桌面上' };
@@ -1400,7 +2506,13 @@ function bucketCore(fluid: 'water' | 'lava' | 'empty'): ActionResult {
     inventory.add(source.fluid === 'water' ? 'water_bucket' : 'lava_bucket', 1);
     return { ok: true, message: `收起了${source.fluid === 'water' ? '水源' : '岩浆源'}` };
   }
-  const slot = mainSlotForItem(`${fluid}_bucket`);
+  const itemId = `${fluid}_bucket`;
+  let slot: { index: number; stack: ItemStack } | undefined;
+  if (preferredIndex !== undefined) {
+    const stack = inventory.snapshot().main[preferredIndex];
+    if (stack?.id === itemId) slot = { index: preferredIndex, stack };
+  }
+  if (!slot) slot = mainSlotForItem(itemId);
   if (!slot) return { ok: false, message: `背包里没有${fluid === 'water' ? '水桶' : '岩浆桶'}` };
   inventory.consumeSlot({ area: 'main', index: slot.index }, 1);
   inventory.add('bucket', 1);
@@ -1420,6 +2532,7 @@ async function actionWithFeedback(action: ActionResult, visual: string, stateId:
 }
 
 async function actionFeed(itemId?: string, slot?: SlotRef): Promise<ActionResult> {
+  if (officeModeActive) return { ok: false, message: '办公模式下已关闭这个功能' };
   const foodId = itemId ?? (slot ? inventory?.snapshot().main[slot.index]?.id : firstFoodStack()?.stack.id);
   return actionWithFeedback(feedCore(itemId, slot), 'eat', 'eat', 1800, foodId);
 }
@@ -1430,6 +2543,14 @@ async function actionDrink(itemId?: string, slot?: SlotRef): Promise<ActionResul
 }
 
 async function actionPlaceBlock(blockId?: string): Promise<ActionResult> {
+  if (officeModeActive) return { ok: false, message: '办公模式下已关闭这个功能' };
+  if (!blockId) {
+    const snapshot = inventory?.snapshot();
+    const selected = snapshot ? snapshot.main[snapshot.selected] : undefined;
+    if (snapshot && selected && (selected.id === 'water_bucket' || selected.id === 'lava_bucket')) {
+      return actionBucket(selected.id === 'water_bucket' ? 'water' : 'lava', snapshot.selected);
+    }
+  }
   const result = placeBlockCore(blockId);
   if (result.ok) companion?.unlock('first_place');
   return actionWithFeedback(result, 'place', 'place', 1800, inventory?.selectedStack()?.id);
@@ -1447,8 +2568,8 @@ async function actionWake(): Promise<ActionResult> {
   return actionWithFeedback(wakeCore(), 'wake', 'happy', 1200);
 }
 
-async function actionBucket(fluid: 'water' | 'lava' | 'empty'): Promise<ActionResult> {
-  const result = await actionWithFeedback(bucketCore(fluid), 'place', 'place', 1800, fluid === 'empty' ? 'bucket' : `${fluid}_bucket`);
+async function actionBucket(fluid: 'water' | 'lava' | 'empty', preferredIndex?: number): Promise<ActionResult> {
+  const result = await actionWithFeedback(bucketCore(fluid, preferredIndex), 'place', 'place', 1800, fluid === 'empty' ? 'bucket' : `${fluid}_bucket`);
   if (result.ok && fluid === 'empty') companion?.unlock('first_fluid');
   return result;
 }
@@ -1603,6 +2724,7 @@ function pickFluidFromContext(id: string): ActionResult {
 }
 
 async function playMiningAction(feedback?: string): Promise<void> {
+  if (officeModeActive) return;
   const action = await mineNearestWithApproach();
   if (action.ok) companion?.unlock('first_mine');
   sendActivity({ kind: 'interaction', stateId: 'mine', durationMs: 1800, feedback: action.ok ? action.message : feedback ?? action.message, visualItem: 'diamond_pickaxe' });
@@ -1668,10 +2790,14 @@ function showPet(): void {
   worldWindow?.showInactive();
   applyWorldMouse();
   petWindow?.moveTop();
+  orbBalls = [];
+  orbLastSignature = '';
 }
 
 function hidePet(): void {
   closeWorldMenu();
+  hideOrbs('hide-pet');
+  updatePetHover(false);
   petWindow?.hide();
   worldWindow?.hide();
 }
@@ -1696,8 +2822,10 @@ async function handleFocusDue(data: { mode: 'focus' | 'break'; minutes: number; 
   broadcastCompanion();
 }
 
-function showDashboard(): void {
+function showDashboard(tab?: string): void {
   if (!spec.features.dashboard || !dashboardWindow || dashboardWindow.isDestroyed()) return;
+  hideDock();
+  hideOrbs('show-dashboard');
   closeWorldMenu();
   if (!dashboardEverShown) dashboardWindow.center();
   dashboardEverShown = true;
@@ -1717,6 +2845,17 @@ function showDashboard(): void {
     dashboardWindow.focus();
   }
   broadcastStats();
+  if (tab) {
+    // 声音中心已经并入设置页，不再单独开页签；带上锚点让小屋滚到声音分组。
+    const target = tab === 'audio' ? 'settings#audio' : tab;
+    const openTab = () => {
+      if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
+      dashboardWindow.webContents.send('dashboard:open-tab', target);
+    };
+    // 冷启动第一次打开时渲染进程可能还没挂好监听，补发一次即可，成本极低。
+    openTab();
+    setTimeout(openTab, 260);
+  }
 }
 
 function showNoticeWindow(notice: PetNotice): void {
@@ -1817,6 +2956,7 @@ function carriedPet(): WorldObject | undefined {
 
 /** 宠物互动唯一入口：改世界状态 → 通知 pet 窗口编排双端动作。 */
 function runPetInteraction(id: string, action: PetInteractionEvent['action'], itemId?: string): ActionResult {
+  if (officeModeActive) return { ok: false, message: '办公模式下已关闭这个功能' };
   if (!worldEngine || !inventory) return { ok: false, message: '世界还没准备好' };
   const object = worldEngine.publicObjectById(id);
   if (object?.kind !== 'pet' || !object.pet) return { ok: false, message: '宠物已经不在了' };
@@ -1887,7 +3027,7 @@ function runPetInteraction(id: string, action: PetInteractionEvent['action'], it
     sitting: Boolean(object.pet.sitting),
   } : undefined;
   sendPetInteraction({
-    id, species, action, durationMs: PET_INTERACTION_MS[action],
+    id, species, catVariant: object.pet.variant, action, durationMs: PET_INTERACTION_MS[action],
     itemId: foodId, tamed: after?.pet?.tame ?? object.pet.tame, feedback,
     placement,
   });
@@ -1908,6 +3048,17 @@ function menuAction(
 
 function buildPetMenuItems(): WorldMenuItem[] {
   const items: WorldMenuItem[] = [];
+  if (officeModeActive) {
+    menuAction(items, 'office:search', '⚡ 搜索面板', () => showDock(true, 'results'));
+    menuAction(items, 'office:screenshot', '📷 截图', () => void runEfficiencyAction('screenshot'));
+    menuAction(items, 'office:ocr', '🔍 截图识字', () => void runEfficiencyAction('ocr'));
+    menuAction(items, 'office:color', '🎨 取色', () => void runEfficiencyAction('color'));
+    menuAction(items, 'office:clipboard', '📋 剪贴板', () => void runEfficiencyAction('clipboard'));
+    menuAction(items, 'office:dashboard', `🏠 ${currentName()}的小屋`, () => showDashboard());
+    menuAction(items, 'office:reminder', '⏰ 添加提醒', () => showReminderComposer());
+    menuAction(items, 'office:exit', '🎮 退出办公模式', () => { toggleOfficeMode(false); });
+    return items;
+  }
   const held = carriedPet();
   if (held?.pet) {
     menuAction(items, 'pet:putdown', `🤗 放下${held.pet.species === 'wolf' ? '狼' : '猫'}`, () => {
@@ -1916,6 +3067,7 @@ function buildPetMenuItems(): WorldMenuItem[] {
     });
     items.push({ id: 'pet:held-hint', label: '💡 抱着宠物时无法俯身挖矿/搭方块', enabled: false });
   }
+
   const actionGroups = new Map<string, WorldMenuItem[]>();
   for (const actionId of Object.keys(PET_ACTION_SPECS) as PetActionId[]) {
     const action = PET_ACTION_SPECS[actionId];
@@ -1932,26 +3084,21 @@ function buildPetMenuItems(): WorldMenuItem[] {
   const actionItems: WorldMenuItem[] = groupOrder
     .filter(([key]) => actionGroups.has(key))
     .map(([key, label]) => ({ id: `pet:actions:${key}`, label, children: actionGroups.get(key)! }));
-  items.push({ id: 'pet:actions', label: '🎬 动作', children: actionItems });
-  menuAction(items, 'pet:mine-block', '⛏️ 挖方块', () => playMiningAction());
-  menuAction(items, 'pet:place-block', '🧱 搭方块', () => void actionPlaceBlock());
 
+  let foodMenu: WorldMenuItem | undefined;
   if (inventory) {
     const snapshot = inventory.snapshot();
+    const consumeItems: WorldMenuItem[] = [];
     const food = snapshot.main
       .map((stack, index) => ({ stack, index }))
       .filter((entry): entry is { stack: ItemStack; index: number } => Boolean(entry.stack && ITEM_CATALOG[entry.stack.id]?.kind === 'food'))
       .slice(0, 10);
-    if (food.length) {
-      const foodItems: WorldMenuItem[] = [];
-      for (const entry of food) {
-        menuAction(foodItems, `pet:food:${entry.index}`, `${ITEM_CATALOG[entry.stack.id]?.name ?? entry.stack.id} ×${entry.stack.count}`, () => {
-          void actionFeed(entry.stack.id, { area: 'main', index: entry.index }).then((result) => {
-            if (!result.ok) sendActivity({ kind: 'feedback', stateId: 'idle', durationMs: 900, feedback: `⚠️ ${result.message}` });
-          });
+    for (const entry of food) {
+      menuAction(consumeItems, `pet:food:${entry.index}`, `${ITEM_CATALOG[entry.stack.id]?.name ?? entry.stack.id} ×${entry.stack.count}`, () => {
+        void actionFeed(entry.stack.id, { area: 'main', index: entry.index }).then((result) => {
+          if (!result.ok) sendActivity({ kind: 'feedback', stateId: 'idle', durationMs: 900, feedback: `⚠️ ${result.message}` });
         });
-      }
-      items.push({ id: 'pet:food', label: '🍎 食物', children: foodItems });
+      });
     }
     const potions = snapshot.main
       .map((stack, index) => ({ stack, index }))
@@ -1964,37 +3111,27 @@ function buildPetMenuItems(): WorldMenuItem[] {
           void actionDrink(entry.stack.id, { area: 'main', index: entry.index });
         });
       }
-      items.push({ id: 'pet:potion', label: '🧪 药水', children: potionItems });
+      consumeItems.push({ id: 'pet:potion', label: '🧪 药水', children: potionItems });
     }
-
-    // 桶放在主背包任意格也能用，不再只认快捷栏，避免“有桶却倒不出来”。
-    const fluidItems: WorldMenuItem[] = [];
-    if (mainSlotForItem('water_bucket')) {
-      menuAction(fluidItems, 'pet:fluid:water', '💧 倒一桶水', () => { void actionBucket('water'); });
-    } else {
-      fluidItems.push({ id: 'pet:fluid:water-missing', label: '🔒 背包里没有水桶', enabled: false });
-    }
-    if (mainSlotForItem('lava_bucket')) {
-      menuAction(fluidItems, 'pet:fluid:lava', '🌋 倒一桶岩浆', () => { void actionBucket('lava'); });
-    } else {
-      fluidItems.push({ id: 'pet:fluid:lava-missing', label: '🔒 背包里没有岩浆桶', enabled: false });
-    }
-    if (mainSlotForItem('bucket')) {
-      menuAction(fluidItems, 'pet:fluid:empty', '🪣 收起附近流体', () => { void actionBucket('empty'); });
-    }
-    items.push({ id: 'pet:fluid', label: '🪣 流体', children: fluidItems });
+    if (consumeItems.length) foodMenu = { id: 'pet:food', label: '🍎 食物', children: consumeItems };
   }
 
+  menuAction(items, 'pet:mine-block', '⛏️ 挖方块', () => playMiningAction());
+  menuAction(items, 'pet:place-block', '🧱 搭方块', () => void actionPlaceBlock());
+  if (foodMenu) items.push(foodMenu);
+  items.push({ id: 'pet:actions', label: '🎬 动作', children: actionItems });
   if (spec.features.dashboard) {
     menuAction(items, 'pet:dashboard', `🏠 ${currentName()}的小屋`, () => showDashboard());
+    menuAction(items, 'pet:efficiency', '⚡ 搜索面板', () => showDock(true, 'results'));
   }
   if (spec.features.filePocket) {
     menuAction(items, 'pet:files', '📁 文件口袋', () => void openPocket());
   }
+  menuAction(items, 'pet:office', '🎮 进入办公模式', () => { toggleOfficeMode(true); });
   menuAction(items, 'pet:click-through', settings.clickThrough ? '🖱️ 关闭鼠标穿透' : '🖱️ 开启鼠标穿透', () => {
     void saveSettings({ ...settings, clickThrough: !settings.clickThrough });
   });
-  menuAction(items, 'pet:hide', '🙈 隐藏桌宠', () => hidePet());
+  menuAction(items, 'pet:hide', '🙈 隐藏史蒂夫', () => hidePet());
   items.push({ id: 'pet:separator', label: '', enabled: false });
   menuAction(items, 'pet:quit', '🚪 退出', () => requestQuit(), { danger: true });
   return items;
@@ -2037,7 +3174,8 @@ function buildWorldMenuItems(id: string): { title: string; items: WorldMenuItem[
 
   if (object.kind === 'pet' && object.pet) {
     const state = object.pet;
-    const name = state.species === 'wolf' ? '狼' : '猫';
+    const speciesName = state.species === 'wolf' ? '狼' : '猫';
+    const name = state.name?.trim() || speciesName;
     const tameItem = state.species === 'wolf' ? 'bone' : 'cod';
     const maxHealth = petMaxHealth(state.species);
     const health = `${state.health}/${maxHealth}`;
@@ -2045,6 +3183,17 @@ function buildWorldMenuItems(id: string): { title: string; items: WorldMenuItem[
     // 互动已经搬到悬停面板（鼠标指到猫狗就出按钮），右键菜单只留信息和一个原地吆喝。
     if (!state.tame && !inventoryHasItem(tameItem)) {
       items.push({ id: 'world:pet-need-food', label: `🔒 需要背包里有${ITEM_CATALOG[tameItem]?.name ?? tameItem}才能驯服`, enabled: false });
+    }
+    if (state.tame) {
+      menuAction(items, 'world:pet-store', '🎒 收回背包', () => {
+        const result = worldEngine?.storePet(id);
+        if (!result) return;
+        sendActivity({
+          kind: 'feedback', stateId: 'idle', durationMs: 1200,
+          feedback: result.ok ? `🎒 ${result.message}` : `⚠️ ${result.message}`,
+        });
+      });
+      menuAction(items, 'world:pet-rename', '✏️ 改名', () => showDashboard(`inventory#pet:${id}`));
     }
     items.push({ id: 'world:pet-hint', label: '💡 鼠标移到它身上，头顶会弹出摸摸头/抱起/喂食/坐下', enabled: false });
     appendLayerItem(items, object);
@@ -2199,7 +3348,17 @@ function toWorldClientPoint(screenX: number, screenY: number): { x: number; y: n
 
 function openWorldMenu(payload: WorldMenuPayload): void {
   if (!worldWindow || worldWindow.isDestroyed()) return;
+  // 办公模式把世界层隐藏了；菜单画在世界层里，不临时显示的话右键看起来完全没反应。
+  if (!worldWindow.isVisible()) {
+    worldShownForMenu = true;
+    worldWindow.showInactive();
+  }
   worldMenuOpen = true;
+  // 菜单画在世界层里，而世界层平时压在史蒂夫下面；窗口桥还会每秒把史蒂夫钉回最上层。
+  // 打开菜单的这一小段时间先给史蒂夫解钉、把世界层抬到最上面，关掉再恢复。
+  unpinPetZOrderForMenu();
+  worldWindow.setAlwaysOnTop(true, 'screen-saver');
+  worldWindow.moveTop();
   applyWorldMouse();
   worldWindow.webContents.send('world:menu', payload);
 }
@@ -2212,6 +3371,14 @@ function closeWorldMenu(notifyRenderer = true): void {
   worldMenuTarget = undefined;
   if (wasOpen && notifyRenderer && worldWindow && !worldWindow.isDestroyed()) {
     worldWindow.webContents.send('world:menu-close');
+  }
+  if (wasOpen && worldWindow && !worldWindow.isDestroyed()) {
+    worldWindow.setAlwaysOnTop(false);
+    applyPetZOrder();
+  }
+  if (wasOpen && worldShownForMenu && worldWindow && !worldWindow.isDestroyed()) {
+    worldShownForMenu = false;
+    worldWindow.hide();
   }
   applyWorldMouse();
 }
@@ -2263,25 +3430,67 @@ async function actionPickFluid(id: string): Promise<void> {
 
 function createTray(): void {
   if (!spec.features.tray) return;
-  const resolvedTrayIconPath = path.resolve(__dirname, trayIconPath);
-  const trayImage = nativeImage.createFromPath(resolvedTrayIconPath);
-  if (trayImage.isEmpty()) throw new Error(`Tray icon is empty: ${resolvedTrayIconPath}`);
+  const trayImage = nativeImage.createFromPath(path.resolve(__dirname, trayIconPath));
+  if (trayImage.isEmpty()) throw new Error(`Tray icon is empty: ${path.resolve(__dirname, trayIconPath)}`);
   tray = new Tray(trayImage.resize({ width: 32, height: 32, quality: 'best' }));
   tray.setToolTip(spec.app.name);
   refreshTrayMenu();
   tray.on('click', () => petWindow?.isVisible() ? petWindow.hide() : petWindow?.show());
+  // 不再用系统原生菜单（没法换肤），右键改成在同一个世界层菜单里画一套木牌样式。
+  tray.on('right-click', () => showTrayMenu());
 }
 
+function buildTrayMenuItems(): WorldMenuItem[] {
+  const items: WorldMenuItem[] = [];
+  if (officeModeActive) {
+    menuAction(items, 'office:show-pet', '🐾 显示史蒂夫头', showPet);
+    menuAction(items, 'office:search', '⚡ 搜索面板', () => showDock(true, 'results'));
+    menuAction(items, 'office:dashboard', `🏠 ${currentName()}的小屋`, () => showDashboard());
+    menuAction(items, 'office:reminder', '⏰ 添加提醒', () => showReminderComposer());
+    menuAction(items, 'office:exit', '🎮 退出办公模式', () => { toggleOfficeMode(false); });
+    menuAction(items, 'office:quit', '🚪 退出', () => requestQuit(), { danger: true });
+    return items;
+  }
+  menuAction(items, 'tray:show-pet', `🐾 显示${currentName()}`, showPet);
+  menuAction(items, 'tray:dashboard', `🏠 ${currentName()}的小屋`, showDashboard);
+  menuAction(items, 'tray:search', '⚡ 搜索面板', () => showDock(true, 'results'));
+  menuAction(items, 'tray:reminder', '⏰ 提醒与专注', showDashboard);
+  menuAction(items, 'tray:office', '🎮 进入办公模式', () => { toggleOfficeMode(true); });
+  menuAction(items, 'tray:through', settings.clickThrough ? '🖱️ 关闭鼠标穿透' : '🖱️ 开启鼠标穿透', () => {
+    void saveSettings({ ...settings, clickThrough: !settings.clickThrough });
+  });
+  menuAction(items, 'tray:hide', '🙈 隐藏史蒂夫', () => petWindow?.hide());
+  menuAction(items, 'tray:quit', '🚪 退出', () => requestQuit(), { danger: true });
+  return items;
+}
+
+function showTrayMenu(): void {
+  if (!worldWindow || worldWindow.isDestroyed()) return;
+  const cursor = screen.getCursorScreenPoint();
+  const area = screen.getDisplayNearestPoint(cursor).workArea;
+  const width = 236;
+  const height = 300;
+  let x = cursor.x + 2;
+  let y = cursor.y + 2;
+  if (x + width > area.x + area.width) x = Math.max(area.x + 6, cursor.x - width);
+  if (y + height > area.y + area.height) y = Math.max(area.y + 6, cursor.y - height);
+  if (!worldWindow.isVisible()) worldWindow.showInactive();
+  worldMenuActions.clear();
+  worldMenuTargets.clear();
+  worldMenuTarget = undefined;
+  openWorldMenu({
+    source: 'pet',
+    title: `${currentName()} · 托盘`,
+    x: Math.round(x - worldBounds.x),
+    y: Math.round(y - worldBounds.y),
+    items: buildTrayMenuItems(),
+  });
+}
+
+/** 设置变更后刷新托盘提示；菜单每次右键现建，不再需要重建原生菜单。 */
 function refreshTrayMenu(): void {
   if (!tray) return;
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: `🐾 显示${currentName()}`, click: showPet },
-    { label: `🏠 ${currentName()}的小屋`, click: showDashboard },
-    { label: '⏰ 提醒与专注', click: showDashboard },
-    { label: settings.clickThrough ? '🖱️ 关闭鼠标穿透' : '🖱️ 开启鼠标穿透', click: () => void saveSettings({ ...settings, clickThrough: !settings.clickThrough }) },
-    { type: 'separator' },
-    { label: '🚪 退出', click: () => requestQuit() },
-  ]));
+  tray.setToolTip(`${spec.app.name}${settings.clickThrough ? ' · 鼠标穿透中' : ''}`);
 }
 
 async function saveSettings(next: Settings): Promise<Settings> {
@@ -2290,8 +3499,21 @@ async function saveSettings(next: Settings): Promise<Settings> {
   applyPetSettings();
   syncWorldSelection();
   restartTypingListener();
+  applyDockSettings();
+  applyGlobalHotkeys();
+  pushActiveSkin();
   refreshTrayMenu();
   return settings;
+}
+
+function activeSkinData(): string {
+  return settings.skins.find((skin) => skin.id === settings.activeSkin)?.data ?? '';
+}
+
+/** 把当前皮肤推给桌面史蒂夫渲染层；空串表示原版皮肤。 */
+function pushActiveSkin(): void {
+  if (!petWindow || petWindow.isDestroyed()) return;
+  petWindow.webContents.send('pet:skin', activeSkinData());
 }
 
 function broadcastTypingStatus(): void {
@@ -2340,10 +3562,16 @@ function hideReminderIfEmpty(): void {
   if (dueCardList().length === 0 && notices.length === 0) reminderWindow.hide();
 }
 
-function surfaceCards(): void {
+function surfaceCards(force = false): void {
   if (!spec.features.reminders || !reminderWindow) return;
+  // 办公模式下用户可以选择"提醒别打扰我"：这时一张卡都不弹，留在待办里，退出办公模式后再集中提示。
+  if (!force && officeModeActive && !settings.officeMode.reminderInterrupt) return;
   positionAbovePet(reminderWindow);
   // 提醒 2.0：到点只显示、不抢键盘焦点，避免打字被打断。
+  // 办公模式下前台可能是全屏游戏：先关掉后台节流再抬到最高层，保证提醒一定画出来、盖在游戏上面。
+  reminderWindow.webContents.setBackgroundThrottling(false);
+  reminderWindow.setAlwaysOnTop(true, 'screen-saver');
+  reminderWindow.moveTop();
   reminderWindow.showInactive();
   broadcastCards();
   if (notices.length > 0) reminderWindow.webContents.send('notice:show', notices[notices.length - 1]!);
@@ -2371,9 +3599,6 @@ async function handleCardDue(id: string): Promise<void> {
   }
   await persistCards();
   surfaceCards();
-  if (revived.kind === 'task' && revived.sourceId) {
-    void companion?.markReminded(revived.sourceId, revived.title === '任务快到期' ? 'lead' : 'due');
-  }
   const state = stateForTrigger('reminder:due');
   sendActivity({ kind: 'notify', stateId: state?.id ?? 'notify', durationMs: 1800, feedback: `${revived.title}：${revived.body.slice(0, 12)}` });
 }
@@ -2394,23 +3619,42 @@ function scheduleCardTimer(card: ReminderCard): void {
 }
 
 /** 造一张卡并排队；同源同正文在去重窗口内不重复造。 */
-async function pushCard(card: ReminderCard): Promise<ReminderCard | undefined> {
+async function pushCard(card: ReminderCard, options: { force?: boolean } = {}): Promise<ReminderCard | undefined> {
   if (!spec.features.reminders) return undefined;
-  const hit = dedupeHit(cards, card, reminderPrefs.dedupeWindowMinutes);
-  if (hit) return hit;
+  if (!options.force) {
+    const hit = dedupeHit(cards, card, reminderPrefs.dedupeWindowMinutes);
+    if (hit) return hit;
+  }
   cards = [...cards, card].slice(-120);
   await persistCards();
   scheduleCardTimer(card);
   if (isDue(card)) {
-    if (isQuietAt(reminderPrefs, new Date())) {
+    if (!options.force && isQuietAt(reminderPrefs, new Date())) {
       if (dueCardList().length > 0) scheduleQuietWake();
     } else {
-      surfaceCards();
+      surfaceCards(options.force);
     }
     const state = stateForTrigger('reminder:due');
     sendActivity({ kind: 'notify', stateId: state?.id ?? 'notify', durationMs: 2200, feedback: `${card.title}：${card.body.slice(0, 12)}` });
   }
   return card;
+}
+
+async function handleAlarmFire(event: AlarmFireEvent): Promise<void> {
+  const now = new Date().toISOString();
+  await pushCard({
+    id: randomUUID(),
+    kind: event.kind,
+    title: event.title,
+    body: event.body,
+    dueAt: now,
+    createdAt: now,
+    status: 'pending',
+    priority: 2,
+    sourceId: event.sourceId,
+    sound: event.sound,
+    actions: ['complete', 'dismiss'],
+  }, { force: true });
 }
 
 async function finishCard(id: string, status: 'done' | 'dismissed'): Promise<boolean> {
@@ -2428,63 +3672,43 @@ async function finishCard(id: string, status: 'done' | 'dismissed'): Promise<boo
   return true;
 }
 
-/** 任务卡：到期前 N 分钟一张、到点一张；body 带截止时刻和备注。 */
-function createTaskCard(task: CompanionTask, phase: 'lead' | 'due', at: Date): ReminderCard {
-  const dueText = task.dueAt
-    ? new Date(task.dueAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
-    : '';
-  const label = phase === 'lead' ? `还有 ${reminderPrefs.taskLeadMinutes} 分钟到期` : '现在到期';
-  const progress = taskProgress(task);
-  return {
-    id: randomUUID(),
-    kind: 'task',
-    title: phase === 'lead' ? '任务快到期' : '任务到期',
-    body: `${task.title}${dueText ? ` · ${dueText}` : ''} ${label}${task.note ? ` · ${task.note}` : ''}`,
-    dueAt: at.toISOString(),
-    createdAt: new Date().toISOString(),
-    status: 'pending',
-    priority: 1,
-    sourceId: task.id,
-    ...(progress !== undefined ? { percent: progress } : {}),
-    actions: ['complete', 'snooze'],
-  };
-}
-
-async function dismissCardsForTask(taskId: string): Promise<void> {
-  const affected = cards.filter((card) => card.sourceId === taskId
-    && (card.status === 'pending' || card.status === 'snoozed'));
-  if (affected.length === 0) return;
-  for (const card of affected) clearCardTimer(card.id);
-  cards = cards.map((card) => (affected.some((item) => item.id === card.id) ? { ...card, status: 'dismissed' } : card));
-  await persistCards();
-  broadcastCards();
-  hideReminderIfEmpty();
-}
-
-/** 排任务的提醒：到期前 N 分钟 + 到点各一张，里程碑写回任务避免重启后重弹。 */
-async function scheduleTaskCards(task: CompanionTask): Promise<void> {
-  if (!spec.features.reminders || task.done || !task.dueAt) return;
-  const due = Date.parse(task.dueAt);
-  if (!Number.isFinite(due)) return;
-  const now = Date.now();
-  const labels = task.remindedAt ?? [];
-  const existing = cards.filter((card) => card.sourceId === task.id
-    && (card.status === 'pending' || card.status === 'snoozed'));
-  const plan: Array<{ phase: 'lead' | 'due'; at: number }> = [];
-  const lead = due - reminderPrefs.taskLeadMinutes * 60_000;
-  if (reminderPrefs.taskLeadMinutes > 0 && lead > now && !labels.includes('lead')) plan.push({ phase: 'lead', at: lead });
-  if (due > now && !labels.includes('due')) plan.push({ phase: 'due', at: due });
-  for (const step of plan) {
-    const atIso = new Date(step.at).toISOString();
-    if (existing.some((card) => card.dueAt === atIso)) continue;
-    await pushCard(createTaskCard(task, step.phase, new Date(step.at)));
+/** 纪念日：按自定义周期（n 年/季/月/周/日）在命中当天弹一张卡，同一天只弹一次。 */
+async function checkAnniversaryCards(): Promise<void> {
+  if (!spec.features.reminders || !anniversaries) return;
+  const now = new Date();
+  const todayKey = anniversaryDateKey(now);
+  for (const item of anniversaries.list()) {
+    const start = anniversaryAnchor(item);
+    if (!start) continue;
+    if (anniversaryDateKey(nextAnniversary(item, now)) !== todayKey) continue;
+    const key = anniversaryKey(item, now);
+    if (item.lastRemindedKey === key) continue;
+    if (dueCardList().some((card) => card.kind === 'anniversary' && card.sourceId === item.id)) continue;
+    const body = [
+      item.note,
+      anniversaryCycleLabel(item),
+      anniversaryOrdinalLabel(item, now),
+      `距今已经 ${anniversaryDaysElapsed(item, now)} 天`,
+      `起点 ${anniversaryDateLabel(item)}`,
+    ].filter((part): part is string => Boolean(part)).join(' · ');
+    await pushCard({
+      id: randomUUID(),
+      kind: 'anniversary',
+      title: `纪念日：${item.title}`,
+      body,
+      dueAt: now.toISOString(),
+      createdAt: new Date().toISOString(),
+      status: 'pending',
+      priority: 0,
+      sourceId: item.id,
+      actions: ['complete', 'snooze'],
+    });
+    await anniversaries.markReminded(item.id, key);
   }
 }
 
-/** 起点漏排的任务（例如手动改过 dueAt）在启动时补齐。 */
-async function reconcileTaskCards(): Promise<void> {
-  const tasks = companion?.snapshot().tasks ?? [];
-  for (const task of tasks) await scheduleTaskCards(task);
+async function reconcileCompanionCards(): Promise<void> {
+  await checkAnniversaryCards();
 }
 
 async function snoozeCardById(id: string, minutes: number): Promise<boolean> {
@@ -2522,6 +3746,616 @@ function setAutoLaunch(enabled: boolean): boolean {
   return autoLaunchEnabled();
 }
 
+const ANNIVERSARY_PHOTO_MAX_BYTES = 4 * 1024 * 1024;
+
+function anniversaryPhotoDir(): string {
+  return path.join(app.getPath('userData'), 'anniversary-photos');
+}
+
+function parseAnniversaryInput(input: unknown): {
+  title: string;
+  startDate: string;
+  cycleUnit: AnniversaryCycleUnit;
+  cycleEvery: number;
+  note?: string;
+  calendar: 'solar' | 'lunar';
+  lunar?: LunarDateParts;
+} {
+  const record = input && typeof input === 'object' ? input as Record<string, unknown> : {};
+  const title = typeof record.title === 'string' ? record.title.trim() : '';
+  if (!title || title.length > 32) throw new TypeError('Invalid anniversary title');
+  let start = parseAnniversaryDate(record.startDate);
+  const calendar = record.calendar === 'lunar' ? 'lunar' : 'solar';
+  let lunar: LunarDateParts | undefined;
+  if (calendar === 'lunar') {
+    const raw = record.lunar && typeof record.lunar === 'object' ? record.lunar as Record<string, unknown> : {};
+    lunar = {
+      year: Number(raw.year),
+      month: Number(raw.month),
+      day: Number(raw.day),
+      leap: Boolean(raw.leap),
+    };
+    if (!isValidLunarDate(lunar)) throw new TypeError('Invalid lunar anniversary date');
+    start = lunarToSolar(lunar);
+  }
+  if (!start) throw new TypeError('Invalid anniversary date');
+  if (record.cycleUnit !== 'year' && record.cycleUnit !== 'quarter' && record.cycleUnit !== 'month'
+    && record.cycleUnit !== 'week' && record.cycleUnit !== 'day') throw new TypeError('Invalid anniversary cycle');
+  const cycleEvery = typeof record.cycleEvery === 'number' && Number.isInteger(record.cycleEvery)
+    ? record.cycleEvery
+    : 0;
+  if (cycleEvery < 1 || cycleEvery > 99) throw new TypeError('Invalid anniversary cycle count');
+  const note = typeof record.note === 'string' && record.note.trim() ? record.note.trim().slice(0, 80) : undefined;
+  return {
+    title, startDate: anniversaryDateKey(start), cycleUnit: record.cycleUnit, cycleEvery,
+    calendar,
+    ...(lunar ? { lunar } : {}),
+    ...(note ? { note } : {}),
+  };
+}
+
+async function saveAnniversaryPhoto(id: string, dataUrl: unknown): Promise<string> {
+  if (typeof dataUrl !== 'string') throw new TypeError('Invalid anniversary photo');
+  const match = dataUrl.match(/^data:image\/(jpeg|jpg|png);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) throw new TypeError('Invalid anniversary photo');
+  const payload = match[2];
+  if (!payload) throw new TypeError('Invalid anniversary photo');
+  const buffer = Buffer.from(payload, 'base64');
+  if (buffer.length < 1 || buffer.length > ANNIVERSARY_PHOTO_MAX_BYTES) throw new TypeError('Invalid anniversary photo size');
+  const ext = match[1] === 'png' ? 'png' : 'jpg';
+  const stem = createHash('sha1').update(id).digest('hex');
+  const relative = `anniversary-photos/${stem}.${ext}`;
+  const dir = anniversaryPhotoDir();
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, `${stem}.${ext}`), buffer);
+  for (const other of ['jpg', 'png']) {
+    if (other !== ext) await unlink(path.join(dir, `${stem}.${other}`)).catch(() => undefined);
+  }
+  return relative;
+}
+
+async function removeAnniversaryPhotoFile(relative: string | undefined): Promise<void> {
+  if (!relative || !relative.startsWith('anniversary-photos/')) return;
+  const base = path.basename(relative);
+  if (`anniversary-photos/${base}` !== relative) return;
+  await unlink(path.join(anniversaryPhotoDir(), base)).catch(() => undefined);
+}
+
+async function anniversaryPhotoDataUrl(relative: string | undefined): Promise<string | undefined> {
+  if (!relative || !relative.startsWith('anniversary-photos/')) return undefined;
+  const base = path.basename(relative);
+  if (`anniversary-photos/${base}` !== relative) return undefined;
+  try {
+    const file = path.join(anniversaryPhotoDir(), base);
+    const mime = relative.endsWith('.png') ? 'image/png' : 'image/jpeg';
+    return `data:${mime};base64,${(await readFile(file)).toString('base64')}`;
+  } catch {
+    return undefined;
+  }
+}
+
+function efficiencyState(): EfficiencyState {
+  return efficiency?.state() ?? { items: [], clipboard: [], minecraftDirs: [] };
+}
+
+function broadcastEfficiency(): void {
+  const state = efficiencyState();
+  for (const window of [dockWindow, dashboardWindow]) {
+    if (window && !window.isDestroyed()) window.webContents.send('efficiency:changed', state);
+  }
+}
+
+function efficiencyToast(message: string): void {
+  for (const window of [dockWindow, dashboardWindow]) {
+    if (window && !window.isDestroyed()) window.webContents.send('efficiency:toast', message);
+  }
+}
+
+function itemByTarget(target: string): boolean {
+  return efficiencyState().items.some((item) => item.target.toLowerCase() === target.toLowerCase());
+}
+
+async function addEfficiencyItem(input: EfficiencyItemInput): Promise<EfficiencyState> {
+  if (!efficiency) throw new Error('效率中心尚未初始化');
+  await efficiency.addItem(input);
+  const state = efficiencyState();
+  broadcastEfficiency();
+  return state;
+}
+
+async function runEfficiencyItem(id: string): Promise<EfficiencyRunResult> {
+  if (!efficiency) return { ok: false, message: '效率中心尚未初始化' };
+  const item = efficiency.item(id);
+  if (!item) return { ok: false, message: '找不到这个快捷项' };
+  try {
+    if (item.category === 'mc-command') {
+      clipboard.writeText(item.target);
+      lastClipboardText = item.target;
+    } else if (item.category === 'web') {
+      const url = new URL(item.target);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('网页地址必须是 http/https');
+      await shell.openExternal(url.toString());
+    } else if (item.category === 'html') {
+      if (!existsSync(item.target)) throw new Error('本地 HTML 文件已不存在');
+      const failure = await shell.openPath(item.target);
+      if (failure) throw new Error(failure);
+    } else {
+      if (!existsSync(item.target)) throw new Error('目标文件已不存在，可能被移动或删除');
+      if (item.category === 'launch' && item.args?.length && /\.(exe|com)$/i.test(item.target)) {
+        const child = spawn(item.target, item.args, {
+          cwd: path.dirname(item.target), detached: true, stdio: 'ignore', windowsHide: false,
+        });
+        child.on('error', () => undefined);
+        child.unref();
+      } else {
+        const failure = await shell.openPath(item.target);
+        if (failure) throw new Error(failure);
+      }
+    }
+    await efficiency.touchItem(id);
+    const state = efficiencyState();
+    broadcastEfficiency();
+    return {
+      ok: true,
+      message: item.category === 'mc-command' ? `已复制指令：${item.name}` : `已打开：${item.name}`,
+    };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+async function revealEfficiencyItem(id: string): Promise<EfficiencyRunResult> {
+  if (!efficiency) return { ok: false, message: '效率中心尚未初始化' };
+  const item = efficiency.item(id);
+  if (!item) return { ok: false, message: '找不到这个快捷项' };
+  if (item.category === 'mc-command' || item.category === 'web') {
+    return { ok: false, message: '这个快捷项没有可以定位的本地文件' };
+  }
+  if (!existsSync(item.target)) return { ok: false, message: '目标文件已不存在，可能被移动或删除' };
+  if (item.category === 'folder') {
+    const failure = await shell.openPath(path.dirname(item.target));
+    return failure ? { ok: false, message: failure } : { ok: true, message: `已打开所在位置：${item.name}` };
+  }
+  shell.showItemInFolder(item.target);
+  return { ok: true, message: `已定位到：${path.basename(item.target)}` };
+}
+
+async function openWithEfficiencyItem(id: string): Promise<EfficiencyRunResult> {
+  if (!efficiency) return { ok: false, message: '效率中心尚未初始化' };
+  const item = efficiency.item(id);
+  if (!item) return { ok: false, message: '找不到这个快捷项' };
+  if (item.category !== 'file' && item.category !== 'html' && item.category !== 'launch') {
+    return { ok: false, message: '这个快捷项不支持选择打开方式' };
+  }
+  if (!existsSync(item.target)) return { ok: false, message: '目标文件已不存在，可能被移动或删除' };
+  try {
+    if (process.platform === 'win32') {
+      const child = spawn('rundll32.exe', ['shell32.dll,OpenAs_RunDLL', item.target], {
+        detached: true, stdio: 'ignore', windowsHide: true,
+      });
+      child.on('error', () => undefined);
+      child.unref();
+    } else {
+      const failure = await shell.openPath(item.target);
+      if (failure) throw new Error(failure);
+    }
+    await efficiency.touchItem(id);
+    broadcastEfficiency();
+    return { ok: true, message: `已打开“选择打开方式”：${item.name}` };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+async function pickEfficiency(kind: 'app' | 'file' | 'folder' | 'html', parent?: BrowserWindow): Promise<{ ok: boolean; item?: ReturnType<EfficiencyStore['state']>['items'][number]; message: string }> {
+  if (!efficiency) return { ok: false, message: '效率中心尚未初始化' };
+  const options: Electron.OpenDialogOptions = {
+    title: kind === 'app' ? '选择要快捷启动的程序' : kind === 'folder' ? '选择文件夹' : kind === 'html' ? '选择本地 HTML' : '选择文件',
+    properties: kind === 'folder' ? ['openDirectory'] : ['openFile'],
+    filters: kind === 'app' ? [
+      { name: '可执行程序', extensions: ['exe', 'lnk', 'bat', 'cmd'] },
+      { name: '全部文件', extensions: ['*'] },
+    ] : kind === 'html' ? [{ name: '网页文件', extensions: ['html', 'htm', 'xhtml'] }] : undefined,
+  };
+  const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
+  if (result.canceled || !result.filePaths[0]) return { ok: false, message: '已取消' };
+  const target = result.filePaths[0];
+  try {
+    if (kind === 'html') {
+      const item = await efficiency.importHtml(target);
+      broadcastEfficiency();
+      return { ok: true, item, message: '本地 HTML 已收录' };
+    }
+    const category = kind === 'folder' ? 'folder' : kind === 'app' ? categoryOfFile(target) : 'file';
+    const base = path.basename(target, path.extname(target));
+    const item = await efficiency.addItem({ name: base || path.basename(target), category, target });
+    broadcastEfficiency();
+    return { ok: true, item, message: '已添加' };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+async function pickMinecraftDirectory(kind: 'game' | 'launcher'): Promise<{ ok: boolean; item?: ReturnType<EfficiencyStore['state']>['items'][number]; message: string }> {
+  if (!efficiency) return { ok: false, message: '效率中心尚未初始化' };
+  const options: Electron.OpenDialogOptions = {
+    title: kind === 'game' ? '选择 Minecraft 游戏目录（.minecraft）' : '选择 Minecraft 启动器',
+    properties: kind === 'game' ? ['openDirectory'] : ['openFile'],
+    filters: kind === 'launcher' ? [
+      { name: '启动器', extensions: ['exe', 'lnk', 'bat', 'cmd'] },
+      { name: '全部文件', extensions: ['*'] },
+    ] : undefined,
+  };
+  const parent = dashboardWindow && !dashboardWindow.isDestroyed() ? dashboardWindow : undefined;
+  const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
+  if (result.canceled || !result.filePaths[0]) return { ok: false, message: '已取消' };
+  const target = result.filePaths[0];
+  try {
+    const name = path.basename(target, path.extname(target)) || (kind === 'game' ? 'Minecraft' : '启动器');
+    if (!efficiency.state().minecraftDirs.some((dir) => dir.path.toLowerCase() === target.toLowerCase())) {
+      await efficiency.addMinecraftDirectory({ name, path: target, kind });
+    }
+    let item = efficiency.state().items.find((entry) => entry.target.toLowerCase() === target.toLowerCase());
+    if (!item) {
+      item = await efficiency.addItem({
+        name: kind === 'launcher' ? `启动器 · ${name}` : `MC 目录 · ${name}`,
+        category: kind === 'launcher' ? 'launch' : 'mc-dir',
+        target,
+        note: kind === 'launcher' ? 'Minecraft 启动器' : 'Minecraft 游戏目录',
+      });
+    }
+    broadcastEfficiency();
+    return { ok: true, item, message: '已添加我的世界目录' };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+async function scanMinecraftInstallations(): Promise<{ ok: boolean; item?: ReturnType<EfficiencyStore['state']>['items'][number]; message: string }> {
+  if (!efficiency) return { ok: false, message: '效率中心尚未初始化' };
+  try {
+    const found = await scanMinecraft();
+    let added = 0;
+    for (const launcher of found.launchers) {
+      if (!efficiency.state().minecraftDirs.some((dir) => dir.path.toLowerCase() === launcher.path.toLowerCase())) {
+        await efficiency.addMinecraftDirectory({ name: launcher.name, path: launcher.path, kind: 'launcher' });
+        added += 1;
+      }
+      if (!itemByTarget(launcher.path)) {
+        await efficiency.addItem({
+          name: `启动器 · ${launcher.name}`, category: 'launch', target: launcher.path, note: '自动扫描到的 Minecraft 启动器',
+        });
+      }
+    }
+    for (const game of found.games) {
+      if (!efficiency.state().minecraftDirs.some((dir) => dir.path.toLowerCase() === game.path.toLowerCase())) {
+        await efficiency.addMinecraftDirectory({ name: game.name, path: game.path, kind: 'game' });
+        added += 1;
+      }
+      if (!itemByTarget(game.path)) {
+        await efficiency.addItem({
+          name: `MC 目录 · ${game.name}`, category: 'mc-dir', target: game.path, note: '自动扫描到的 Minecraft 游戏目录',
+        });
+      }
+    }
+    broadcastEfficiency();
+    return added > 0
+      ? { ok: true, message: `扫描完成，新增 ${added} 个目录/启动器` }
+      : { ok: true, message: '没有发现新的 Minecraft 目录或启动器' };
+  } catch (error) {
+    return { ok: false, message: `扫描失败：${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
+function startClipboardWatcher(): void {
+  if (clipboardTimer) clearInterval(clipboardTimer);
+  lastClipboardText = clipboard.readText();
+  clipboardTimer = setInterval(() => {
+    if (!efficiency) return;
+    const text = clipboard.readText();
+    if (!text || text === lastClipboardText) return;
+    lastClipboardText = text;
+    const entry = efficiency.addClipboard(text);
+    if (entry) broadcastEfficiency();
+  }, 1000);
+}
+
+let registeredHotkeys: string[] = [];
+
+function applyGlobalHotkeys(): void {
+  if (!app.isReady()) return;
+  for (const accelerator of registeredHotkeys) {
+    try { globalShortcut.unregister(accelerator); } catch { /* already gone */ }
+  }
+  registeredHotkeys = [];
+  const jobs: Array<[string, () => void]> = [];
+  const officeAccelerator = normalizeHotkey(settings.officeMode.hotkey);
+  if (officeAccelerator) jobs.push([officeAccelerator, () => { toggleOfficeMode(); }]);
+  for (const action of EFFICIENCY_ACTIONS) {
+    const accelerator = normalizeHotkey(settings.hotkeys[action] ?? '');
+    if (!accelerator) continue;
+    jobs.push([accelerator, () => { void runEfficiencyAction(action).catch(() => undefined); }]);
+  }
+  for (const [accelerator, action] of jobs) {
+    if (registeredHotkeys.includes(accelerator)) continue;
+    try {
+      if (globalShortcut.register(accelerator, action)) registeredHotkeys.push(accelerator);
+      else void logger?.write('warn', 'efficiency-hotkey-register-failed', { accelerator, reason: 'occupied' });
+    } catch (error) {
+      void logger?.write('warn', 'efficiency-hotkey-register-failed', {
+        accelerator, message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+}
+
+function closeCaptureWindow(): void {
+  if (!captureWindow || captureWindow.isDestroyed()) return;
+  captureClosing = true;
+  const wasOrbsVisible = captureOrbsWereVisible;
+  const window = captureWindow;
+  captureWindow = undefined;
+  capturePayload = undefined;
+  captureOrbsWereVisible = false;
+  try { window.destroy(); } catch { /* already gone */ }
+  captureClosing = false;
+  // 关闭截图后不强行把球层顶出来；光标还在史蒂夫身上时 tickOrbs 会自己恢复。
+  if (wasOrbsVisible && e2eMode) showOrbs();
+}
+
+/**
+ * 应用内“截图”要拍到史蒂夫和方块世界，所以拍摄瞬间临时解除这两层的内容保护，
+ * 拍完立刻恢复，避免它们被系统截图拍进去的规则被自己人破例。
+ */
+function setCaptureContentVisible(visible: boolean): void {
+  if (e2eMode) return;
+  for (const window of [petWindow, worldWindow]) {
+    if (!window || window.isDestroyed()) continue;
+    // 拍完恢复时回到"设置项决定的隐身状态"，而不是无条件重新隐身。
+    const hide = !visible && (window === worldWindow ? false : settings.captureHide !== false);
+    window.setContentProtection(hide);
+  }
+}
+
+/**
+ * 应用内截图单独抓宠物/世界层，再叠回桌面底图。
+ * 办公模式会把世界层整窗隐藏，这里临时以零不透明度把它唤醒抓一帧，
+ * 抓完立即隐藏并还原透明度，保证截图里仍有史蒂夫的小屋。
+ */
+async function captureOverlay(window: BrowserWindow | null | undefined): Promise<CaptureOverlay | undefined> {
+  if (!window || window.isDestroyed() || !window.isVisible()) return undefined;
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const image = await window.webContents.capturePage();
+    if (image.isEmpty()) return undefined;
+    const dataUrl = image.toDataURL();
+    if (!dataUrl || dataUrl.length < 32) return undefined;
+    return { dataUrl, bounds: window.getBounds() };
+  } catch (error) {
+    void logger?.write('warn', 'efficiency-capture-overlay-failed', {
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return undefined;
+  }
+}
+
+async function startCapture(mode: 'screenshot' | 'color'): Promise<{ ok: boolean; message: string }> {
+  if (mode !== 'screenshot' && mode !== 'color') throw new TypeError('Invalid capture mode');
+  if (captureStarting) return { ok: true, message: '截图正在准备中' };
+  captureStarting = true;
+  try {
+    return await startCaptureWindow(mode);
+  } finally {
+    captureStarting = false;
+  }
+}
+
+async function startCaptureWindow(mode: 'screenshot' | 'color'): Promise<{ ok: boolean; message: string }> {
+  if (captureWindow && !captureWindow.isDestroyed()) closeCaptureWindow();
+  const wasDockVisible = Boolean(dockWindow?.isVisible());
+  const wasOrbsVisible = orbVisible;
+  captureOrbsWereVisible = wasOrbsVisible;
+  hideDock();
+  hideOrbs('start-capture');
+  // 点截图球时主进程可能正忙在截屏 IPC 里，tick 来不及把 HUD 收掉；
+  // 这里先明确收一次，等 renderer 画完再抓屏，保证截图里只有史蒂夫本体。
+  updatePetHover(false);
+  // 小屋是用户正在看的界面，截图时不能藏；让它留在桌面底图里一起被截进去。
+  if (wasDockVisible || wasOrbsVisible) await new Promise((resolve) => setTimeout(resolve, 180));
+  else await new Promise((resolve) => setTimeout(resolve, 80));
+  try {
+    const captureStartedAt = Date.now();
+    // 跟史蒂夫/世界所在的显示器走，不跟鼠标：多屏时鼠标移到副屏也不会截错屏。
+    const targetBounds = petWindow && !petWindow.isDestroyed()
+      ? petWindow.getBounds()
+      : worldWindow && !worldWindow.isDestroyed() ? worldWindow.getBounds() : undefined;
+    const display = targetBounds ? screen.getDisplayMatching(targetBounds) : screen.getPrimaryDisplay();
+    const overlays: CaptureOverlay[] = [];
+    let petOverlay: CaptureOverlay | undefined;
+    let worldOverlay: CaptureOverlay | undefined;
+    const petOpacity = petWindow && !petWindow.isDestroyed() ? petWindow.getOpacity() : 1;
+    const worldOpacity = worldWindow && !worldWindow.isDestroyed() ? worldWindow.getOpacity() : 1;
+    let worldRevealed = false;
+    if (mode === 'screenshot' && worldWindow && !worldWindow.isDestroyed() && !worldWindow.isVisible()) {
+      // 办公模式世界层是隐藏状态，capturePage 拿不到内容；先零透明度唤醒再抓，用户看不到闪窗。
+      worldWindow.setOpacity(0);
+      worldWindow.showInactive();
+      worldRevealed = true;
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    }
+    if (mode === 'screenshot') {
+      worldOverlay = await captureOverlay(worldWindow);
+      if (worldRevealed && worldWindow && !worldWindow.isDestroyed()) {
+        worldWindow.hide();
+        worldWindow.setOpacity(worldOpacity);
+        worldRevealed = false;
+      }
+      petOverlay = await captureOverlay(petWindow);
+      if (worldOverlay) overlays.push(worldOverlay);
+      if (petOverlay) overlays.push(petOverlay);
+    }
+    // 有单独层可合成的，就把该窗口临时透明，底图不重复；没抓到的保留在屏幕上走旧路兜底。
+    if (petOverlay && petWindow) petWindow.setOpacity(0);
+    if (worldOverlay && worldWindow && worldWindow.isVisible()) worldWindow.setOpacity(0);
+    setCaptureContentVisible(true);
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    let shot: Awaited<ReturnType<typeof captureDisplay>>;
+    try {
+      shot = await captureDisplay(display, petWindow ?? null);
+    } finally {
+      if (petWindow && !petWindow.isDestroyed()) petWindow.setOpacity(petOpacity);
+      if (worldWindow && !worldWindow.isDestroyed()) worldWindow.setOpacity(worldOpacity);
+      setCaptureContentVisible(false);
+    }
+    capturePayload = {
+      mode,
+      dataUrl: shot.dataUrl,
+      width: shot.width,
+      height: shot.height,
+      scaleFactor: display.scaleFactor,
+      displayBounds: display.workArea,
+      ...(mode === 'screenshot' && overlays.length ? { overlays } : {}),
+    };
+    void logger?.write('info', 'efficiency-capture-ready', {
+      mode,
+      durationMs: Date.now() - captureStartedAt,
+      width: shot.width,
+      height: shot.height,
+      backend: shot.backend,
+      overlays: overlays.length,
+    });
+    const bounds = display.workArea;
+    const window = secureWindow({
+      x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height,
+      transparent: false, backgroundColor: '#000000', frame: false, resizable: false,
+      movable: false, focusable: true, show: false, alwaysOnTop: true, skipTaskbar: true, hasShadow: false,
+    }, 'capture', CAPTURE_WINDOW_PRELOAD_WEBPACK_ENTRY);
+    captureWindow = window;
+    window.setAlwaysOnTop(true, 'screen-saver');
+    window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    let shown = false;
+    const showCapture = () => {
+      if (shown || !captureWindow || captureWindow !== window || window.isDestroyed()) return;
+      shown = true;
+      window.show();
+      window.focus();
+    };
+    // 监听必须先于 loadURL；本地页面加载很快时，ready-to-show 可能在 loadURL 之后才挂上监听，窗口就永远不显示。
+    window.once('ready-to-show', showCapture);
+    window.webContents.once('did-finish-load', showCapture);
+    const showFallback = setTimeout(showCapture, 1500);
+    window.on('closed', () => clearTimeout(showFallback));
+    void window.loadURL(CAPTURE_WINDOW_WEBPACK_ENTRY);
+    window.on('close', (event) => {
+      if (isQuitting) return;
+      event.preventDefault();
+      closeCaptureWindow();
+    });
+    window.on('closed', () => {
+      if (captureClosing) return;
+      captureWindow = undefined;
+      capturePayload = undefined;
+    });
+    return { ok: true, message: mode === 'color' ? '点击屏幕任意位置取色' : '选择区域截图' };
+  } catch (error) {
+    const message = `截图失败：${error instanceof Error ? error.message : String(error)}`;
+    void logger?.write('error', 'efficiency-capture-failed', { mode, message });
+    // 失败时恢复悬浮球，并让错误 toast 出现在仍然可见的悬浮球窗口，避免用户只看到“没反应”。
+    if (wasOrbsVisible) showOrbs();
+    captureOrbsWereVisible = false;
+    return { ok: false, message };
+  }
+}
+
+function defaultCaptureName(format: 'png' | 'jpg' = 'png'): string {
+  const now = new Date();
+  const stamp = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0'),
+    '-',
+    String(now.getHours()).padStart(2, '0'),
+    String(now.getMinutes()).padStart(2, '0'),
+    String(now.getSeconds()).padStart(2, '0'),
+  ].join('');
+  return `截图-${stamp}.${format}`;
+}
+
+async function saveCapture(request: unknown): Promise<CaptureSaveResult> {
+  if (!request || typeof request !== 'object') throw new TypeError('Invalid capture save request');
+  const body = request as Partial<CaptureSaveRequest>;
+  if (typeof body.dataUrl !== 'string' || !body.dataUrl.startsWith('data:image/') || body.dataUrl.length > 60_000_000) {
+    throw new TypeError('Invalid capture image');
+  }
+  const format: 'png' | 'jpg' = body.format === 'jpg' ? 'jpg' : 'png';
+  const raw = body.dataUrl.replace(/^data:image\/(?:png|jpeg|jpg|webp);base64,/i, '');
+  if (!raw) throw new TypeError('截图内容为空');
+  const image = nativeImage.createFromBuffer(Buffer.from(raw, 'base64'));
+  if (image.isEmpty()) throw new Error('截图内容为空');
+  let targetPath = typeof body.path === 'string' && path.isAbsolute(body.path) ? body.path : undefined;
+  if (targetPath) {
+    const ext = path.extname(targetPath).toLowerCase();
+    const expected = format === 'jpg' ? ['.jpg', '.jpeg'] : ['.png'];
+    if (!expected.includes(ext)) targetPath = `${targetPath.slice(0, targetPath.length - ext.length)}.${format}`;
+  }
+  if (!targetPath || body.saveAs) {
+    const directory = path.join(app.getPath('pictures'), 'StevePet');
+    await mkdir(directory, { recursive: true });
+    const options: Electron.SaveDialogOptions = {
+      title: '保存截图',
+      defaultPath: targetPath ?? path.join(directory, defaultCaptureName(format)),
+      filters: format === 'jpg'
+        ? [{ name: 'JPEG 图片', extensions: ['jpg', 'jpeg'] }]
+        : [{ name: 'PNG 图片', extensions: ['png'] }],
+    };
+    const parent = captureWindow && !captureWindow.isDestroyed() ? captureWindow : undefined;
+    const picked = parent ? await dialog.showSaveDialog(parent, options) : await dialog.showSaveDialog(options);
+    if (picked.canceled || !picked.filePath) return { ok: false, message: '已取消保存' };
+    targetPath = picked.filePath;
+    const ext = path.extname(targetPath).toLowerCase();
+    const expected = format === 'jpg' ? ['.jpg', '.jpeg'] : ['.png'];
+    if (!expected.includes(ext)) targetPath = `${targetPath}.${format}`;
+  }
+  const buffer = format === 'jpg' ? image.toJPEG(92) : image.toPNG();
+  await mkdir(path.dirname(targetPath), { recursive: true });
+  await writeFile(targetPath, buffer);
+  return {
+    ok: true,
+    message: `已保存：${targetPath}`,
+    path: targetPath,
+    directory: path.dirname(targetPath),
+  };
+}
+
+async function finishCapture(finish: CaptureFinish): Promise<EfficiencyRunResult> {
+  if (!finish || typeof finish !== 'object') throw new TypeError('Invalid capture result');
+  if (finish.mode === 'color') {
+    if (typeof finish.hex !== 'string' || !/^#[0-9a-f]{6}$/i.test(finish.hex)) throw new TypeError('Invalid color');
+    clipboard.writeText(finish.hex);
+    lastClipboardText = finish.hex;
+    return { ok: true, message: `已复制色值 ${finish.hex.toUpperCase()}` };
+  }
+  if (finish.mode !== 'copy' && finish.mode !== 'ocr') throw new TypeError('Invalid capture mode');
+  if (typeof finish.dataUrl !== 'string' || !finish.dataUrl.startsWith('data:image/') || finish.dataUrl.length > 50_000_000) {
+    throw new TypeError('Invalid capture image');
+  }
+  if (finish.mode === 'copy') {
+    const raw = finish.dataUrl.replace(/^data:image\/(?:png|jpeg|jpg|webp);base64,/i, '');
+    if (!raw) throw new TypeError('截图内容为空');
+    const image = nativeImage.createFromBuffer(Buffer.from(raw, 'base64'));
+    if (image.isEmpty()) throw new Error('截图内容为空');
+    clipboard.writeImage(image);
+    return { ok: true, message: '截图已复制到剪贴板' };
+  }
+  const result = await recognizeImage(finish.dataUrl);
+  if (!result.ok) return { ok: false, message: result.message };
+  if (result.text) {
+    clipboard.writeText(result.text);
+    lastClipboardText = result.text;
+  }
+  return { ok: result.text.length > 0, message: result.text ? `已识别 ${result.text.length} 个字符并复制` : '没有识别到文字' };
+}
+
 function registerIpc(): void {
   if (process.env.PET_E2E === '1') {
     rpcHandle('runtime:e2e-snapshot', (event) => {
@@ -2539,6 +4373,7 @@ function registerIpc(): void {
       throw new TypeError('Invalid renderer-ready report');
     }
     runtimeReadyRenderers.add(role);
+    if (role === 'pet') petWindow?.webContents.send('pet:office-mode', officeModeActive);
     await commitRuntimeReady();
   });
   rpcHandle('runtime:renderer-failed', async (event, payload: unknown) => {
@@ -2569,6 +4404,41 @@ function registerIpc(): void {
     assertSettingsPatch(patch);
     return saveSettings(parseSettings({ ...settings, ...patch }));
   });
+  rpcHandle('office:state', (event) => { assertSender(event, ['pet', 'dashboard', 'world', 'reminder', 'orbs', 'dock']); return currentOfficeState(); });
+  rpcHandle('audio:state', async (event) => {
+    assertSender(event, ['dashboard']);
+    return audioBridge.snapshot(5000);
+  });
+  rpcHandle('audio:set-master', async (event, volume: unknown, muted: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (typeof volume !== 'number' || !Number.isFinite(volume) || volume < 0 || volume > 100) {
+      throw new TypeError('Invalid audio volume');
+    }
+    if (typeof muted !== 'boolean') throw new TypeError('Invalid audio mute');
+    return audioBridge.setMaster(volume, muted);
+  });
+  rpcHandle('audio:set-app', async (event, pid: unknown, volume: unknown, muted: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 0 || pid > 0x7fffffff) {
+      throw new TypeError('Invalid audio pid');
+    }
+    if (typeof volume !== 'number' || !Number.isFinite(volume) || volume < 0 || volume > 100) {
+      throw new TypeError('Invalid audio volume');
+    }
+    if (typeof muted !== 'boolean') throw new TypeError('Invalid audio mute');
+    return audioBridge.setApp(pid, volume, muted);
+  });
+  rpcHandle('audio:set-device', async (event, kind: unknown, id: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (kind !== 'output' && kind !== 'input') throw new TypeError('Invalid audio device kind');
+    if (typeof id !== 'string' || id.length < 1 || id.length > 512) throw new TypeError('Invalid audio device id');
+    return audioBridge.setDevice(kind, id);
+  });
+  rpcHandle('office:toggle', (event, on: unknown) => {
+    assertSender(event, ['pet', 'dashboard', 'world', 'reminder', 'orbs', 'dock']);
+    if (on !== undefined && typeof on !== 'boolean') throw new TypeError('Invalid office mode value');
+    return toggleOfficeMode(on);
+  });
   rpcHandle('system:get-auto-launch', (event) => {
     assertSender(event, ['dashboard']);
     return autoLaunchEnabled();
@@ -2577,6 +4447,293 @@ function registerIpc(): void {
     assertSender(event, ['dashboard']);
     if (typeof enabled !== 'boolean') throw new TypeError('Invalid auto launch value');
     return setAutoLaunch(enabled);
+  });
+  rpcHandle('efficiency:get-state', (event) => {
+    assertSender(event, ['dock', 'dashboard']);
+    return efficiencyState();
+  });
+  rpcHandle('efficiency:add-item', async (event, input: unknown) => {
+    assertSender(event, ['dashboard', 'dock']);
+    assertEfficiencyItemInput(input);
+    return addEfficiencyItem(input);
+  });
+  rpcHandle('efficiency:update-item', async (event, id: unknown, input: unknown) => {
+    assertSender(event, ['dashboard', 'dock']);
+    if (typeof id !== 'string' || id.length > 80) throw new TypeError('Invalid efficiency item id');
+    assertEfficiencyItemInput(input);
+    if (!efficiency) throw new Error('效率中心尚未初始化');
+    await efficiency.updateItem(id, input);
+    const state = efficiencyState();
+    broadcastEfficiency();
+    return state;
+  });
+  rpcHandle('efficiency:remove-item', async (event, id: unknown) => {
+    assertSender(event, ['dashboard', 'dock']);
+    if (typeof id !== 'string' || id.length > 80) throw new TypeError('Invalid efficiency item id');
+    if (!efficiency) throw new Error('效率中心尚未初始化');
+    // 快捷项与 MC 目录是同一份东西的两个入口：删一边，另一边同步消失（只删记录，不动磁盘文件）。
+    const item = efficiency.state().items.find((entry) => entry.id === id);
+    const linked = item && (item.category === 'mc-dir' || item.category === 'launch')
+      ? efficiency.state().minecraftDirs.find((dir) => dir.path.toLowerCase() === item.target.toLowerCase())
+      : undefined;
+    await efficiency.removeItem(id);
+    if (linked) await efficiency.removeMinecraftDirectory(linked.id);
+    const state = efficiencyState();
+    broadcastEfficiency();
+    return state;
+  });
+  rpcHandle('efficiency:run-item', (event, id: unknown) => {
+    assertSender(event, ['dock', 'dashboard']);
+    if (typeof id !== 'string' || id.length > 80) throw new TypeError('Invalid efficiency item id');
+    return runEfficiencyItem(id);
+  });
+  rpcHandle('efficiency:reveal-item', (event, id: unknown) => {
+    assertSender(event, ['dock', 'dashboard']);
+    if (typeof id !== 'string' || id.length > 80) throw new TypeError('Invalid efficiency item id');
+    return revealEfficiencyItem(id);
+  });
+  rpcHandle('efficiency:open-with-item', (event, id: unknown) => {
+    assertSender(event, ['dock', 'dashboard']);
+    if (typeof id !== 'string' || id.length > 80) throw new TypeError('Invalid efficiency item id');
+    return openWithEfficiencyItem(id);
+  });
+  rpcHandle('efficiency:orb-action', (event, action: unknown) => {
+    assertSender(event, ['orbs']);
+    if (!isEfficiencyAction(action)) throw new TypeError('Invalid orb action');
+    return handleOrbAction(action);
+  });
+  rpcHandle('efficiency:orb-action-at-cursor', (event) => {
+    assertSender(event, ['orbs']);
+    // 命中窗只负责"这一下点在球上"，具体动作由主进程按当前光标和球布局现算。
+    // 不再依赖异步 executeJavaScript 把 action 写进窗口，避免第一次点击时 action 还是空的。
+    const action = hitOrbBall(screen.getCursorScreenPoint(), orbBalls);
+    if (!action) {
+      releaseOrbHitFocus();
+      return { ok: false, message: '光标已离开悬浮球' };
+    }
+    // 命中窗必须可聚焦才能收到 pointerdown；动作已经拿到后立刻关掉可聚焦，
+    // 透明窗不会在点击结束后继续占着前台键盘焦点。下一次 tick 在光标仍在球上时
+    // 会重新打开，保证连续点击仍然生效。
+    releaseOrbHitFocus();
+    return handleOrbAction(action);
+  });
+  rpcHandle('efficiency:search', (event, query: unknown) => {
+    assertSender(event, ['dock', 'dashboard']);
+    if (typeof query !== 'string' || query.length > 200) throw new TypeError('Invalid search query');
+    return searchEfficiency(efficiencyState().items, query, {
+      pinyinFull: settings.pinyinFull,
+      pinyinInitials: settings.pinyinInitials,
+    });
+  });
+  rpcHandle('efficiency:search-all', (event, query: unknown) => {
+    assertSender(event, ['dock']);
+    if (typeof query !== 'string' || query.length > 200) throw new TypeError('Invalid search query');
+    const efficiency = searchEfficiency(efficiencyState().items, query, {
+      pinyinFull: settings.pinyinFull,
+      pinyinInitials: settings.pinyinInitials,
+    }, 18);
+    const settingsResults = searchSettingsGroups(query, {
+      pinyinFull: settings.pinyinFull,
+      pinyinInitials: settings.pinyinInitials,
+    }).map((group) => ({
+      id: `settings:${group.id}`,
+      settingsGroup: group.id,
+      name: `设置 · ${group.title}`,
+      category: 'settings' as const,
+      categoryLabel: '设置',
+      detail: '打开史蒂夫的小屋，并定位到这个设置分组',
+      keywords: `${group.title} ${group.keywords}`,
+      useCount: 0,
+    }));
+    return [...efficiency, ...settingsResults].slice(0, 24);
+  });
+  rpcHandle('efficiency:default-results', (event) => {
+    assertSender(event, ['dock', 'dashboard']);
+    return defaultDockResults(efficiencyState().items);
+  });
+  rpcHandle('efficiency:pick', async (event, kind: unknown) => {
+    assertSender(event, ['dashboard', 'dock']);
+    if (kind !== 'app' && kind !== 'file' && kind !== 'folder' && kind !== 'html') throw new TypeError('Invalid pick kind');
+    const role = roles.get(event.sender.id);
+    return pickEfficiency(kind, role === 'dashboard' ? dashboardWindow : undefined);
+  });
+  rpcHandle('efficiency:add-minecraft-directory', (event, kind: unknown) => {
+    assertSender(event, ['dashboard', 'dock']);
+    if (kind !== 'game' && kind !== 'launcher') throw new TypeError('Invalid minecraft directory kind');
+    return pickMinecraftDirectory(kind);
+  });
+  rpcHandle('efficiency:remove-minecraft-directory', async (event, id: unknown) => {
+    assertSender(event, ['dashboard', 'dock']);
+    if (typeof id !== 'string' || id.length > 80) throw new TypeError('Invalid minecraft directory id');
+    if (!efficiency) throw new Error('效率中心尚未初始化');
+    const dir = efficiency.state().minecraftDirs.find((entry) => entry.id === id);
+    await efficiency.removeMinecraftDirectory(id);
+    if (dir) {
+      // 目录删掉后，它带出来的快捷项一并移除；磁盘上的游戏目录本身完全不动。
+      for (const item of efficiency.state().items) {
+        if (item.target.toLowerCase() !== dir.path.toLowerCase()) continue;
+        if (item.category !== 'mc-dir' && item.category !== 'launch') continue;
+        await efficiency.removeItem(item.id);
+      }
+    }
+    const state = efficiencyState();
+    broadcastEfficiency();
+    return state;
+  });
+  rpcHandle('efficiency:open-minecraft-directory', async (event, id: unknown) => {
+    assertSender(event, ['dock', 'dashboard']);
+    if (typeof id !== 'string' || id.length > 80) throw new TypeError('Invalid minecraft directory id');
+    const dir = efficiency?.state().minecraftDirs.find((item) => item.id === id);
+    if (!dir) return { ok: false, message: '找不到这个目录' };
+    const failure = await shell.openPath(dir.path);
+    return failure ? { ok: false, message: failure } : { ok: true, message: `已打开：${dir.name}` };
+  });
+  rpcHandle('efficiency:scan-minecraft', (event) => {
+    assertSender(event, ['dashboard', 'dock']);
+    return scanMinecraftInstallations();
+  });
+  rpcHandle('efficiency:dock-mode', (event, mode: unknown) => {
+    assertSender(event, ['dock', 'dashboard']);
+    if (mode !== 'bar' && mode !== 'avatar') throw new TypeError('Invalid dock mode');
+    return setDockMode(mode);
+  });
+  rpcHandle('efficiency:dock-visible', (event, visible: unknown) => {
+    assertSender(event, ['dashboard', 'dock']);
+    if (typeof visible !== 'boolean') throw new TypeError('Invalid dock visibility');
+    return setDockVisible(visible);
+  });
+  rpcHandle('efficiency:dock-resize', (event, height: unknown) => {
+    assertSender(event, ['dock']);
+    if (typeof height !== 'number' || !Number.isFinite(height)) throw new TypeError('Invalid dock height');
+    applyPaletteBounds(Math.round(height));
+  });
+  rpcHandle('efficiency:dock-drag', (event, phase: unknown) => {
+    assertSender(event, ['dock']);
+    if (phase !== 'begin' && phase !== 'update' && phase !== 'end') throw new TypeError('Invalid dock drag phase');
+    dockDrag(phase);
+  });
+  rpcHandle('efficiency:run-builtin', (event, tool: unknown) => {
+    assertSender(event, ['dock', 'dashboard', 'orbs']);
+    const role = roles.get(event.sender.id);
+    if (typeof tool !== 'string') throw new TypeError('Invalid builtin tool');
+    if (tool === 'capture' || tool === 'ocr' || tool === 'color') {
+      return startCapture(tool === 'color' ? 'color' : 'screenshot');
+    }
+    if (tool === 'dashboard') {
+      showDashboard();
+      return { ok: true, message: '已打开史蒂夫的小屋' };
+    }
+    if (tool === 'boost') {
+      if (role === 'orbs') showDock(true, 'boost');
+      return { ok: true, message: '已打开加速面板' };
+    }
+    if (tool === 'clipboard') {
+      if (role === 'orbs') showDock(true, 'clipboard');
+      return { ok: true, message: '已打开剪贴板面板' };
+    }
+    throw new TypeError('Unknown builtin tool');
+  });
+  rpcHandle('efficiency:clipboard-copy', (event, id: unknown) => {
+    assertSender(event, ['dock', 'dashboard']);
+    if (typeof id !== 'string' || id.length > 80) throw new TypeError('Invalid clipboard id');
+    const entry = efficiency?.state().clipboard.find((item) => item.id === id);
+    if (!entry) return { ok: false, message: '这条剪贴板记录不存在' };
+    clipboard.writeText(entry.text);
+    lastClipboardText = entry.text;
+    return { ok: true, message: '已复制到剪贴板' };
+  });
+  rpcHandle('efficiency:clipboard-pin', (event, id: unknown) => {
+    assertSender(event, ['dock', 'dashboard']);
+    if (typeof id !== 'string' || id.length > 80) throw new TypeError('Invalid clipboard id');
+    const updated = efficiency?.toggleClipboardPin(id);
+    if (!updated) throw new Error('这条剪贴板记录不存在');
+    const state = efficiencyState();
+    broadcastEfficiency();
+    return state;
+  });
+  rpcHandle('efficiency:clipboard-remove', (event, id: unknown) => {
+    assertSender(event, ['dock', 'dashboard']);
+    if (typeof id !== 'string' || id.length > 80) throw new TypeError('Invalid clipboard id');
+    efficiency?.removeClipboard(id);
+    const state = efficiencyState();
+    broadcastEfficiency();
+    return state;
+  });
+  rpcHandle('efficiency:clipboard-clear', (event) => {
+    assertSender(event, ['dock', 'dashboard']);
+    efficiency?.clearClipboard(false);
+    const state = efficiencyState();
+    broadcastEfficiency();
+    return state;
+  });
+  rpcHandle('efficiency:clipboard-snippet', (event, text: unknown) => {
+    assertSender(event, ['dock', 'dashboard']);
+    if (typeof text !== 'string' || !text.trim() || text.length > 30_000) throw new TypeError('Invalid snippet');
+    efficiency?.addSnippet(text);
+    const state = efficiencyState();
+    broadcastEfficiency();
+    return state;
+  });
+  rpcHandle('efficiency:system-snapshot', (event) => {
+    assertSender(event, ['dock', 'dashboard']);
+    return readSystemSnapshot();
+  });
+  rpcHandle('efficiency:heavy-processes', (event) => {
+    assertSender(event, ['dock', 'dashboard']);
+    const ownPids = new Set(app.getAppMetrics().map((metric) => metric.pid));
+    ownPids.add(process.pid);
+    return listHeavyProcesses(10, ownPids);
+  });
+  rpcHandle('efficiency:boost-safe', async (event) => {
+    assertSender(event, ['dock', 'dashboard']);
+    const result = await performSafeBoost();
+    efficiencyToast(result.message);
+    return result;
+  });
+  rpcHandle('efficiency:boost-system', async (event, pids: unknown) => {
+    assertSender(event, ['dock', 'dashboard']);
+    if (!Array.isArray(pids) || pids.length > 10) throw new TypeError('Invalid process list');
+    if (Date.now() - systemBoostAt < 3000) throw new Error('刚刚操作过，稍等几秒再试');
+    systemBoostAt = Date.now();
+    const result = await boostSystem(pids as number[], process.pid);
+    efficiencyToast(result.message);
+    return result;
+  });
+  rpcHandle('efficiency:capture-start', (event, mode: unknown) => {
+    assertSender(event, ['dock', 'dashboard']);
+    if (mode !== 'screenshot' && mode !== 'color') throw new TypeError('Invalid capture mode');
+    return startCapture(mode);
+  });
+  rpcHandle('efficiency:capture-payload', (event) => {
+    assertSender(event, ['capture']);
+    return capturePayload;
+  });
+  rpcHandle('efficiency:capture-finish', async (event, finish: unknown) => {
+    assertSender(event, ['capture']);
+    if (!finish || typeof finish !== 'object') throw new TypeError('Invalid capture result');
+    const result = await finishCapture(finish as CaptureFinish);
+    efficiencyToast(result.message);
+    return result;
+  });
+  rpcHandle('efficiency:capture-save', async (event, request: unknown) => {
+    assertSender(event, ['capture']);
+    return saveCapture(request);
+  });
+  rpcHandle('efficiency:capture-reveal', async (event, target: unknown) => {
+    assertSender(event, ['capture']);
+    if (typeof target !== 'string' || !path.isAbsolute(target) || target.length > 4096) throw new TypeError('Invalid capture path');
+    if (!existsSync(target)) return { ok: false, message: '文件已不存在，可能被移动或删除' };
+    shell.showItemInFolder(target);
+    return { ok: true, message: `已定位到：${path.basename(target)}` };
+  });
+  rpcHandle('efficiency:capture-cancel', (event) => {
+    assertSender(event, ['capture', 'dock']);
+    closeCaptureWindow();
+  });
+  rpcHandle('efficiency:ocr', (event, dataUrl: unknown) => {
+    assertSender(event, ['capture', 'dock', 'dashboard']);
+    if (typeof dataUrl !== 'string' || dataUrl.length > 50_000_000) throw new TypeError('Invalid OCR image');
+    return recognizeImage(dataUrl);
   });
   rpcHandle('profile:get', (event) => {
     assertSender(event, ['pet', 'reminder', 'dashboard']);
@@ -2607,7 +4764,7 @@ function registerIpc(): void {
   });
   rpcHandle('companion:start-focus', async (event, minutes: unknown, mode: unknown) => {
     assertSender(event, ['dashboard', 'reminder']);
-    if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes < 1 || minutes > 60) throw new TypeError('Invalid focus minutes');
+    if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes < 1 || minutes > 120) throw new TypeError('Invalid focus minutes');
     if (mode !== undefined && mode !== 'focus' && mode !== 'break') throw new TypeError('Invalid focus mode');
     const snapshot = await companion?.startFocus(minutes, mode ?? 'focus');
     sendActivity(mode === 'break'
@@ -2626,52 +4783,6 @@ function registerIpc(): void {
     const snapshot = await companion?.startBreak();
     sendActivity({ kind: 'action', stateId: 'idle', visual: 'sit', durationMs: 5000, feedback: '☕ 休息 5 分钟，史蒂夫坐下等你。' });
     return snapshot;
-  });
-  rpcHandle('companion:add-task', async (event, title: unknown, category: unknown, meta: unknown) => {
-    assertSender(event, ['dashboard', 'reminder']);
-    if (typeof title !== 'string' || title.trim().length < 1 || title.length > 48) throw new TypeError('Invalid task title');
-    if (category !== '生存' && category !== '建造' && category !== '探索' && category !== '生活') throw new TypeError('Invalid task category');
-    const cleanMeta = meta && typeof meta === 'object' ? meta as Record<string, unknown> : {};
-    const dueAt = typeof cleanMeta.dueAt === 'string' && Number.isFinite(Date.parse(cleanMeta.dueAt)) ? cleanMeta.dueAt : undefined;
-    const priority = cleanMeta.priority === 'low' || cleanMeta.priority === 'high' ? cleanMeta.priority : undefined;
-    const note = typeof cleanMeta.note === 'string' ? cleanMeta.note.slice(0, 120) : undefined;
-    const snapshot = await companion?.addTask(title, category, { dueAt, priority, note });
-    const task = companion?.snapshot().tasks.find((item) => item.title === title.trim() && !item.done);
-    if (task) await scheduleTaskCards(task);
-    return snapshot;
-  });
-  rpcHandle('companion:toggle-task', async (event, id: unknown) => {
-    assertSender(event, ['dashboard', 'reminder']);
-    if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid task id');
-    const snapshot = await companion?.toggleTask(id);
-    const task = companion?.taskById(id);
-    if (task?.done) await dismissCardsForTask(id);
-    else if (task) await scheduleTaskCards(task);
-    return snapshot;
-  });
-  rpcHandle('companion:remove-task', async (event, id: unknown) => {
-    assertSender(event, ['dashboard']);
-    if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid task id');
-    await dismissCardsForTask(id);
-    return companion?.removeTask(id);
-  });
-  rpcHandle('companion:add-subtask', async (event, taskId: unknown, title: unknown) => {
-    assertSender(event, ['dashboard', 'reminder']);
-    if (typeof taskId !== 'string' || taskId.length > 100) throw new TypeError('Invalid task id');
-    if (typeof title !== 'string' || title.trim().length < 1 || title.length > 48) throw new TypeError('Invalid subtask title');
-    return companion?.addSubtask(taskId, title);
-  });
-  rpcHandle('companion:toggle-subtask', async (event, taskId: unknown, subtaskId: unknown) => {
-    assertSender(event, ['dashboard', 'reminder']);
-    if (typeof taskId !== 'string' || taskId.length > 100) throw new TypeError('Invalid task id');
-    if (typeof subtaskId !== 'string' || subtaskId.length > 100) throw new TypeError('Invalid subtask id');
-    return companion?.toggleSubtask(taskId, subtaskId);
-  });
-  rpcHandle('companion:remove-subtask', async (event, taskId: unknown, subtaskId: unknown) => {
-    assertSender(event, ['dashboard']);
-    if (typeof taskId !== 'string' || taskId.length > 100) throw new TypeError('Invalid task id');
-    if (typeof subtaskId !== 'string' || subtaskId.length > 100) throw new TypeError('Invalid subtask id');
-    return companion?.removeSubtask(taskId, subtaskId);
   });
   rpcHandle('reminders:list', (event) => { assertSender(event, ['dashboard', 'reminder']); return reminders; });
   rpcHandle('reminders:save', async (event, input: unknown) => {
@@ -2692,6 +4803,132 @@ function registerIpc(): void {
     await persistReminders();
     await finishCard(id, 'dismissed');
     return oldLength !== reminders.length;
+  });
+  rpcHandle('anniversary:list', (event) => {
+    assertSender(event, ['dashboard']);
+    return anniversaries?.list() ?? [];
+  });
+  rpcHandle('anniversary:add', async (event, input: unknown) => {
+    assertSender(event, ['dashboard']);
+    const parsed = parseAnniversaryInput(input);
+    const record = input && typeof input === 'object' ? input as Record<string, unknown> : {};
+    let list = await anniversaries?.add(parsed) ?? [];
+    const photoDataUrl = typeof record.photoDataUrl === 'string' ? record.photoDataUrl : undefined;
+    const id = list[list.length - 1]?.id;
+    if (photoDataUrl && id) {
+      let savedPhoto: string | undefined;
+      try {
+        savedPhoto = await saveAnniversaryPhoto(id, photoDataUrl);
+        list = await anniversaries?.setPhoto(id, savedPhoto) ?? list;
+      } catch (error) {
+        if (savedPhoto) await removeAnniversaryPhotoFile(savedPhoto);
+        await anniversaries?.remove(id);
+        throw error;
+      }
+    }
+    return list;
+  });
+  rpcHandle('anniversary:update', async (event, id: unknown, input: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid anniversary id');
+    return anniversaries?.update(id, parseAnniversaryInput(input)) ?? [];
+  });
+  rpcHandle('anniversary:set-photo', async (event, id: unknown, dataUrl: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid anniversary id');
+    const item = anniversaries?.find(id);
+    if (!item) throw new TypeError('Unknown anniversary');
+    const previous = item.photoFile;
+    const saved = await saveAnniversaryPhoto(id, dataUrl);
+    if (previous && previous !== saved) await removeAnniversaryPhotoFile(previous);
+    return anniversaries?.setPhoto(id, saved) ?? [];
+  });
+  rpcHandle('anniversary:remove-photo', async (event, id: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid anniversary id');
+    const item = anniversaries?.find(id);
+    if (item?.photoFile) await removeAnniversaryPhotoFile(item.photoFile);
+    return anniversaries?.setPhoto(id, undefined) ?? [];
+  });
+  rpcHandle('anniversary:photo', async (event, id: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid anniversary id');
+    return anniversaryPhotoDataUrl(anniversaries?.find(id)?.photoFile);
+  });
+  rpcHandle('anniversary:remove', async (event, id: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid anniversary id');
+    const item = anniversaries?.find(id);
+    if (item?.photoFile) await removeAnniversaryPhotoFile(item.photoFile);
+    return anniversaries?.remove(id) ?? [];
+  });
+  rpcHandle('alarms:get', (event) => {
+    assertSender(event, ['dashboard']);
+    if (!alarmCenter) throw new TypeError('Alarm center is not ready');
+    return alarmCenter.snapshot();
+  });
+  rpcHandle('alarms:save', async (event, input: unknown, id: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (!alarmCenter) throw new TypeError('Alarm center is not ready');
+    if (id !== undefined && (typeof id !== 'string' || id.length > 100)) throw new TypeError('Invalid alarm id');
+    if (!input || typeof input !== 'object') throw new TypeError('Invalid alarm input');
+    return alarmCenter.saveAlarm(input as AlarmInput, typeof id === 'string' ? id : undefined);
+  });
+  rpcHandle('alarms:remove', async (event, id: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (!alarmCenter) throw new TypeError('Alarm center is not ready');
+    if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid alarm id');
+    return alarmCenter.removeAlarm(id);
+  });
+  rpcHandle('alarms:set-enabled', async (event, id: unknown, enabled: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (!alarmCenter) throw new TypeError('Alarm center is not ready');
+    if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid alarm id');
+    if (typeof enabled !== 'boolean') throw new TypeError('Invalid alarm enabled state');
+    return alarmCenter.setEnabled(id, enabled);
+  });
+  rpcHandle('alarms:save-sound', async (event, name: unknown, wavBase64: unknown, durationMs: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (!alarmCenter) throw new TypeError('Alarm center is not ready');
+    if (typeof name !== 'string' || name.length > 40) throw new TypeError('Invalid sound name');
+    if (typeof wavBase64 !== 'string') throw new TypeError('Invalid sound data');
+    if (typeof durationMs !== 'number' || !Number.isFinite(durationMs) || durationMs < 0 || durationMs > 60_000) {
+      throw new TypeError('Invalid sound duration');
+    }
+    return alarmCenter.saveSound(name, wavBase64, durationMs);
+  });
+  rpcHandle('alarms:remove-sound', async (event, id: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (!alarmCenter) throw new TypeError('Alarm center is not ready');
+    if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid sound id');
+    return alarmCenter.removeSound(id);
+  });
+  rpcHandle('alarms:countdown-start', async (event, durationMs: unknown, sound: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (!alarmCenter) throw new TypeError('Alarm center is not ready');
+    if (typeof durationMs !== 'number' || !Number.isFinite(durationMs) || durationMs < 1000 || durationMs > 24 * 60 * 60_000) {
+      throw new TypeError('Invalid countdown duration');
+    }
+    if (!sound || typeof sound !== 'object') throw new TypeError('Invalid countdown sound');
+    return alarmCenter.countdownStart(
+      durationMs,
+      sound as Parameters<AlarmCenter['countdownStart']>[1],
+    );
+  });
+  rpcHandle('alarms:countdown-pause', async (event) => {
+    assertSender(event, ['dashboard']);
+    if (!alarmCenter) throw new TypeError('Alarm center is not ready');
+    return alarmCenter.countdownPause();
+  });
+  rpcHandle('alarms:countdown-resume', async (event) => {
+    assertSender(event, ['dashboard']);
+    if (!alarmCenter) throw new TypeError('Alarm center is not ready');
+    return alarmCenter.countdownResume();
+  });
+  rpcHandle('alarms:countdown-reset', async (event) => {
+    assertSender(event, ['dashboard']);
+    if (!alarmCenter) throw new TypeError('Alarm center is not ready');
+    return alarmCenter.countdownReset();
   });
   rpcHandle('cards:list', (event) => { assertSender(event, ['dashboard', 'reminder']); return dueCardList(); });
   rpcHandle('cards:complete', async (event, id: unknown) => {
@@ -2961,7 +5198,7 @@ function registerIpc(): void {
     if (!target) return { ok: false, message: '史蒂夫还没站到世界里' };
     const spawned = worldEngine?.spawnPet(species, target);
     return spawned
-      ? { ok: true, message: `生成了一只${species === 'wolf' ? '狼' : '猫'}` }
+      ? { ok: true, message: `生成了一只${species === 'wolf' ? '狼' : catVariantLabel(spawned.pet?.variant)}` }
       : { ok: false, message: '这一格放不下宠物' };
   });
   rpcHandle('world:feed-pet', (event, id: unknown, itemId: unknown): ActionResult => {
@@ -3000,6 +5237,25 @@ function registerIpc(): void {
         ? (layer === 'top' ? `📌 ${name}浮到所有窗口之上了` : `🖥 ${name}回到桌面层，不再挡窗口`)
         : '层级没有变化',
     };
+  });
+  rpcHandle('world:store-pet', (event, id: unknown): ActionResult => {
+    assertSender(event, ['dashboard', 'world']);
+    if (typeof id !== 'string') throw new TypeError('Invalid pet id');
+    return worldEngine?.storePet(id) ?? { ok: false, message: '世界还没准备好' };
+  });
+  rpcHandle('world:release-pet', (event, id: unknown): ActionResult => {
+    assertSender(event, ['dashboard', 'world']);
+    if (typeof id !== 'string') throw new TypeError('Invalid pet id');
+    const result = worldEngine?.releasePet(id);
+    if (!result) return { ok: false, message: '世界还没准备好' };
+    return { ok: result.ok, message: result.message };
+  });
+  rpcHandle('world:rename-pet', (event, id: unknown, name: unknown): ActionResult => {
+    assertSender(event, ['dashboard', 'world']);
+    if (typeof id !== 'string') throw new TypeError('Invalid pet id');
+    if (typeof name !== 'string' || name.length > 16) throw new TypeError('Invalid pet name');
+    const ok = worldEngine?.renamePet(id, name) ?? false;
+    return ok ? { ok: true, message: '名字已保存' } : { ok: false, message: '这只宠物已经不在了' };
   });
   rpcHandle('world:mask-snapshot', (event): DesktopMaskPayload => {
     assertSender(event, ['world', 'dashboard', 'pet']);
@@ -3042,20 +5298,23 @@ function registerIpc(): void {
     if (sleepingBedId) leaveBed(false, true);
     if (activeWork) stopActiveWork(true);
     closeWorldMenu();
+    hideOrbs('drag-begin');
     precisionCell = undefined;
     approachToken += 1;
     // 被拎起来的时候不再"坐在窗口上"，松手后按新位置重新判定。
     cancelSit();
     dragSession = { bounds: petWindow.getBounds(), cursor: screen.getCursorScreenPoint() };
+    startDragFollow();
   });
   rpcHandle('window:drag-update', (event) => {
     assertSender(event, ['pet']);
     if (!petWindow || !dragSession) return;
-    petWindow.setBounds(draggedBounds(dragSession.bounds, dragSession.cursor, screen.getCursorScreenPoint()), false);
+    applyDragMove();
   });
   rpcHandle('window:drag-end', (event) => {
     assertSender(event, ['pet']);
     if (!petWindow || !dragSession) return;
+    stopDragFollow();
     dragSession = undefined;
     // 松手先看是不是落在某条窗口上沿上；坐上了就不再做贴边吸附。
     if (trySitOnWindow()) return;
@@ -3093,7 +5352,11 @@ function registerIpc(): void {
     showPetMenu(x, y);
   });
   rpcHandle('window:show-reminder', (event) => { assertSender(event, ['pet', 'dashboard']); showReminderComposer(); });
-  rpcHandle('window:show-dashboard', (event) => { assertSender(event, ['pet']); showDashboard(); });
+  rpcHandle('window:show-dashboard', (event, target: unknown) => {
+    assertSender(event, ['pet', 'dock']);
+    if (target !== undefined && (typeof target !== 'string' || target.length > 120)) throw new TypeError('Invalid dashboard target');
+    showDashboard(target);
+  });
   rpcHandle('window:hide-reminder', (event) => { assertSender(event, ['reminder']); reminderWindow?.hide(); });
   rpcHandle('window:hide-dashboard', (event) => { assertSender(event, ['dashboard']); dashboardWindow?.hide(); });
   rpcHandle('window:set-dashboard-height', (event, height: unknown) => {
@@ -3190,6 +5453,22 @@ async function initialize(): Promise<void> {
       await logger?.write?.('warn', 'cards-migrate-persist-failed', { message: error instanceof Error ? error.message : String(error) });
     }
   }
+  // 启动清理：任务板已删除，旧任务卡一并清掉；昨天遗留的「专注完成」卡也不该每次开程序又弹一遍。
+  const focusCardCutoff = Date.now() - 10 * 60 * 1000;
+  const removableCards = cards.filter((card) => (
+    card.kind === 'task'
+    || ((card.kind === 'focus' || card.kind === 'break')
+      && card.status === 'pending'
+      && Date.parse(card.createdAt) < focusCardCutoff)
+  ));
+  if (removableCards.length > 0) {
+    cards = cards.filter((card) => !removableCards.includes(card));
+    try {
+      await persistCards();
+    } catch (error) {
+      await logger?.write?.('warn', 'stale-cards-persist-failed', { message: error instanceof Error ? error.message : String(error) });
+    }
+  }
   stats = await readValidatedJson(userFile('pet-stats.json'), defaultStats, parsePersistedStats);
   profile = await readValidatedJson(userFile('profile.json'), profile, (value) => {
     if (!value || typeof value !== 'object') throw new TypeError('Invalid profile');
@@ -3204,6 +5483,18 @@ async function initialize(): Promise<void> {
   });
   notices = await readValidatedJson(userFile('notices.json'), [] as PetNotice[], parseNotices);
   companion = new CompanionStore(companionFilePath(app.getPath('userData')));
+  anniversaries = new AnniversaryStore(anniversaryFilePath(app.getPath('userData')));
+  alarmCenter = new AlarmCenter(
+    userFile('alarms.json'),
+    path.join(app.getPath('userData'), 'alarm-sounds'),
+    (event) => { void handleAlarmFire(event); },
+  );
+  await alarmCenter.load();
+  alarmCenter.start();
+  efficiency = new EfficiencyStore(efficiencyRoot(app.getPath('userData')));
+  await efficiency.load();
+  await loadDockState();
+  windowState = await readValidatedJson(userFile('window-state.json'), {} as WindowState, parseWindowState);
   companion.events.onChange = () => broadcastCompanion();
   companion.events.onFocusDue = (data) => { void handleFocusDue(data); };
   companion.events.onAchievement = (achievement) => {
@@ -3213,7 +5504,7 @@ async function initialize(): Promise<void> {
       id: randomUUID(),
       kind: 'achievement',
       title: `成就解锁：${achievement.title}`,
-      body: achievement.desc,
+      body: `${achievement.desc}（${achievement.category} · ${achievement.rarity}）`,
       dueAt: now,
       createdAt: now,
       status: 'pending',
@@ -3224,6 +5515,7 @@ async function initialize(): Promise<void> {
     broadcastCompanion();
   };
   await companion.load();
+  await anniversaries.load();
   normalizeStatsDay();
   sessionStartedAt = Date.now();
   registerIpc();
@@ -3235,6 +5527,10 @@ async function initialize(): Promise<void> {
   createWindows();
   createTray();
   startWindowBridge();
+  startClipboardWatcher();
+  applyGlobalHotkeys();
+  dockFullscreenTimer = setInterval(maybeAutoHideDock, 1200);
+  officeDetectTimer = setInterval(tickOfficeMode, 1200);
   // 屋子里的小窗会开关/拖动，遮罩按固定节拍补一次（内容没变就直接跳过）；
   // 每 5 拍再强制重发一次，兜住"渲染层晚挂监听"或丢消息的极端情况。
   let maskTick = 0;
@@ -3262,7 +5558,10 @@ async function initialize(): Promise<void> {
   for (const card of cards) {
     if (card.status === 'pending' || card.status === 'snoozed') scheduleCardTimer(card);
   }
-  await reconcileTaskCards();
+  await reconcileCompanionCards();
+  anniversaryTimer = setInterval(() => {
+    void checkAnniversaryCards();
+  }, 20 * 60_000);
   restartTypingListener();
   if (dueCardList().length > 0) {
     setTimeout(() => surfaceCards(), 1500);
@@ -3284,8 +5583,23 @@ if (hasSingleInstanceLock) {
     }
   });
   app.whenReady().then(() => {
+    if (process.platform === 'win32') app.setAppUserModelId(spec.app.appId);
     if (e2eMode) app.dock?.hide();
-    return initialize();
+    protocol.handle('pet-alarm', async (request) => {
+      try {
+        const url = new URL(request.url);
+        if (url.host !== 'custom') return new Response('Not found', { status: 404 });
+        const fileName = path.basename(decodeURIComponent(url.pathname.replace(/^\/+/, '')));
+        const target = path.join(app.getPath('userData'), 'alarm-sounds', fileName);
+        const data = await readFile(target);
+        return new Response(new Uint8Array(data), {
+          headers: { 'content-type': 'audio/wav', 'cache-control': 'no-store' },
+        });
+      } catch {
+        return new Response('Not found', { status: 404 });
+      }
+    });
+    return initialize().then(() => { void warmCaptureHelper(); });
   }).catch((error) => { void fatalExit('initialize-failed', error); });
 } else {
   app.exit(0);
@@ -3293,6 +5607,8 @@ if (hasSingleInstanceLock) {
 
 app.on('window-all-closed', () => { /* tray app stays alive */ });
 app.on('before-quit', (event) => {
+  stopCaptureHelper();
+  alarmCenter?.stop();
   if (quitPersisting) return;
   event.preventDefault();
   requestQuit();
@@ -3311,3 +5627,6 @@ process.on('unhandledRejection', (reason) => {
   const error = reason instanceof Error ? reason : new Error(String(reason));
   void fatalExit('unhandled-rejection', error, { stack: error.stack });
 });
+
+
+

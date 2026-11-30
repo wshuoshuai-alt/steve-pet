@@ -6,15 +6,32 @@ import os from 'node:os';
 import { atomicWriteJson, readValidatedJson } from '../../src/main/persistence';
 import { parseSettings } from '../../src/main/data-validation';
 import type { Settings } from '../../src/shared/contracts';
+import { defaultCompanionLayout } from '../../src/shared/companion-layout';
 
 const defaults: Settings = {
   edgeSnap: true,
   alwaysOnTop: true,
   typingReaction: false,
   clickThrough: false,
+  captureHide: true,
   petScale: 1,
   precisionPlacement: false,
   showPlacementGrid: true,
+  pinyinFull: true,
+  pinyinInitials: false,
+  dockEnabled: true,
+  dockAutoHideFullscreen: true,
+  orbEnabled: true,
+  orbFunctions: ['safe-boost', 'search', 'screenshot'],
+  hotkeys: {},
+  hotkeySearch: '',
+  hotkeyCapture: '',
+    theme: 'garden' as const,
+    activeSkin: '',
+    skins: [],
+    officeMode: { enabled: true, autoDetect: true, detectMode: 'whitelist', windowedTopmost: true, reminderInterrupt: true, hotkey: '' },
+    audio: { deviceAliases: {} },
+    companionLayout: defaultCompanionLayout(),
 };
 
 test('atomic JSON persistence round-trips without temporary files', async () => {
@@ -53,3 +70,4 @@ test('missing persistence files use defaults without a corrupt backup', async ()
     await rm(directory, { recursive: true, force: true });
   }
 });
+

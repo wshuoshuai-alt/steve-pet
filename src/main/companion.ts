@@ -1,38 +1,25 @@
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
-import type {
-  CompanionAchievement,
-  CompanionFocus,
-  CompanionSnapshot,
-  CompanionTask,
-  CompanionTaskCategory,
-  CompanionSubtask,
-} from '../shared/contracts';
+import type { CompanionAchievement, CompanionFocus, CompanionSnapshot } from '../shared/contracts';
 import { atomicWriteJson, readValidatedJson } from './persistence';
 import { localDateKey } from './data-validation';
 
-const FOCUS_LIMIT_MINUTES = 60;
+const FOCUS_LIMIT_MINUTES = 120;
 
-const ACHIEVEMENT_DEFS: Array<Pick<CompanionAchievement, 'id' | 'title' | 'desc'>> = [
-  { id: 'first_focus', title: '第一次专注', desc: '陪史蒂夫安静地做完一轮专注。' },
-  { id: 'focus_3', title: '三连专注', desc: '累计完成 3 轮专注。' },
-  { id: 'focus_10', title: '专注矿工', desc: '累计完成 10 轮专注。' },
-  { id: 'task_3', title: '任务清单起步', desc: '完成 3 个 Minecraft 小任务。' },
-  { id: 'streak_3', title: '连续三天', desc: '连续 3 天完成至少一轮专注。' },
-  { id: 'first_mine', title: '第一次挖矿', desc: '在桌面方块世界挖掉第一个方块。' },
-  { id: 'first_place', title: '第一次搭建', desc: '把第一个方块放到桌面上。' },
-  { id: 'first_tnt', title: '第一次引爆', desc: '第一次点燃 TNT，并让它炸开。' },
-  { id: 'first_fluid', title: '第一次收水', desc: '用空桶收起一个水源或岩浆源。' },
+const ACHIEVEMENT_DEFS: Array<Pick<CompanionAchievement, 'id' | 'title' | 'desc' | 'category' | 'rarity'>> = [
+  { id: 'first_focus', title: '第一次专注', desc: '陪史蒂夫安静地做完一轮专注。', category: '专注', rarity: '普通' },
+  { id: 'focus_3', title: '三连专注', desc: '累计完成 3 轮专注。', category: '专注', rarity: '普通' },
+  { id: 'focus_10', title: '专注矿工', desc: '累计完成 10 轮专注。', category: '专注', rarity: '稀有' },
+  { id: 'streak_3', title: '连续三天', desc: '连续 3 天完成至少一轮专注。', category: '专注', rarity: '史诗' },
+  { id: 'first_mine', title: '第一次挖矿', desc: '在桌面方块世界挖掉第一个方块。', category: '世界', rarity: '普通' },
+  { id: 'first_place', title: '第一次搭建', desc: '把第一个方块放到桌面上。', category: '世界', rarity: '普通' },
+  { id: 'first_tnt', title: '第一次引爆', desc: '第一次点燃 TNT，并让它炸开。', category: '世界', rarity: '稀有' },
+  { id: 'first_fluid', title: '第一次收水', desc: '用空桶收起一个水源或岩浆源。', category: '世界', rarity: '稀有' },
 ];
 
 function dateKeyOffset(offsetDays: number): string {
   const date = new Date();
   date.setDate(date.getDate() + offsetDays);
   return localDateKey(date);
-}
-
-function isTaskCategory(value: unknown): value is CompanionTaskCategory {
-  return value === '生存' || value === '建造' || value === '探索' || value === '生活';
 }
 
 function parseFocus(value: unknown): CompanionFocus {
@@ -61,44 +48,6 @@ function parseFocus(value: unknown): CompanionFocus {
   };
 }
 
-function parseSubtasks(value: unknown): CompanionSubtask[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  const items = value.filter((item): item is CompanionSubtask => {
-    if (!item || typeof item !== 'object') return false;
-    const record = item as Record<string, unknown>;
-    return typeof record.id === 'string' && typeof record.title === 'string' && Boolean(record.title.trim());
-  }).slice(0, 12).map((item) => ({ id: item.id, title: item.title.trim().slice(0, 48), done: Boolean(item.done) }));
-  return items.length > 0 ? items : undefined;
-}
-
-function parseTasks(value: unknown): CompanionTask[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((item): item is CompanionTask => {
-    if (!item || typeof item !== 'object') return false;
-    const record = item as Record<string, unknown>;
-    return typeof record.id === 'string'
-      && typeof record.title === 'string'
-      && Boolean(record.title.trim())
-      && isTaskCategory(record.category)
-      && typeof record.createdAt === 'string';
-  }).map((item) => {
-    const record = item as unknown as Record<string, unknown>;
-    const dueAt = typeof record.dueAt === 'string' && Number.isFinite(Date.parse(record.dueAt)) ? record.dueAt : undefined;
-    const priority: 'low' | 'high' | undefined = record.priority === 'low' || record.priority === 'high' ? record.priority : undefined;
-    const subtasks = parseSubtasks(record.subtasks);
-    const reminder = Array.isArray(record.remindedAt)
-      ? record.remindedAt.filter((entry): entry is string => typeof entry === 'string').slice(-20)
-      : undefined;
-    return {
-      ...item,
-      ...(dueAt ? { dueAt } : {}),
-      ...(priority ? { priority } : {}),
-      ...(subtasks ? { subtasks } : {}),
-      ...(reminder && reminder.length > 0 ? { remindedAt: reminder } : {}),
-    };
-  }).slice(-80);
-}
-
 function parseAchievements(value: unknown): CompanionAchievement[] {
   const unlocked = new Map<string, string>();
   if (Array.isArray(value)) {
@@ -114,16 +63,22 @@ function parseAchievements(value: unknown): CompanionAchievement[] {
 
 interface PersistedCompanion {
   focus: CompanionFocus;
-  tasks: CompanionTask[];
   achievements: CompanionAchievement[];
+  xp: number;
+}
+
+function parseXp(value: unknown): number {
+  const n = typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : 0;
+  return Math.max(0, Math.min(9_999_999, n));
 }
 
 function parsePersisted(value: unknown): PersistedCompanion {
   const record = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const stats = record.stats && typeof record.stats === 'object' ? record.stats as Record<string, unknown> : {};
   return {
     focus: parseFocus(record.focus),
-    tasks: parseTasks(record.tasks),
     achievements: parseAchievements(record.achievements),
+    xp: parseXp(record.xp ?? stats.xp),
   };
 }
 
@@ -131,17 +86,10 @@ export function companionFilePath(userData: string): string {
   return path.join(userData, 'companion.json');
 }
 
-/** 子任务推导进度；没有子任务时返回 undefined（不显示进度条）。 */
-export function taskProgress(task: CompanionTask): number | undefined {
-  const subtasks = task.subtasks ?? [];
-  if (subtasks.length === 0) return undefined;
-  return Math.round((subtasks.filter((item) => item.done).length / subtasks.length) * 100);
-}
-
 export class CompanionStore {
   private focus: CompanionFocus;
-  private tasks: CompanionTask[];
   private achievements: CompanionAchievement[];
+  private xp = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
 
@@ -153,34 +101,51 @@ export class CompanionStore {
 
   constructor(private readonly filePath: string) {
     this.focus = parseFocus(undefined);
-    this.tasks = [];
     this.achievements = parseAchievements([]);
   }
 
   async load(): Promise<void> {
     const persisted = await readValidatedJson(this.filePath, {
       focus: parseFocus(undefined),
-      tasks: [],
       achievements: parseAchievements([]),
+      xp: 0,
     }, parsePersisted);
     this.focus = persisted.focus;
-    this.tasks = persisted.tasks;
     this.achievements = persisted.achievements;
-    this.resumeTimer();
+    this.xp = persisted.xp;
+    await this.resumeTimer();
+    // 旧版任务板已经删除：第一次启动就把存档里的 tasks 字段清掉，只保留专注/成就/XP。
+    await this.persist();
   }
 
   snapshot(): CompanionSnapshot {
-    const doneTasks = this.tasks.filter((task) => task.done).length;
     return {
       focus: { ...this.focus },
-      tasks: this.tasks.map((task) => ({ ...task })),
-      achievements: this.achievements.map((achievement) => ({ ...achievement })),
+      achievements: this.achievements.map((achievement) => ({
+        ...achievement,
+        ...(achievement.unlockedAt
+          ? { progress: 100 }
+          : (() => {
+            const progress = this.achievementProgress(achievement.id);
+            return progress === undefined ? {} : { progress };
+          })()),
+      })),
       stats: {
-        tasksDone: doneTasks,
-        tasksTotal: this.tasks.length,
         achievementsUnlocked: this.achievements.filter((achievement) => Boolean(achievement.unlockedAt)).length,
+        xp: this.xp,
       },
     };
+  }
+
+  /** 成就进度：只给可累计的成就算，世界类一次性成就不显示进度条。 */
+  private achievementProgress(id: string): number | undefined {
+    const pct = (value: number, target: number): number => Math.max(0, Math.min(100, Math.round((value / target) * 100)));
+    switch (id) {
+      case 'focus_3': return pct(this.focus.completedCount, 3);
+      case 'focus_10': return pct(this.focus.completedCount, 10);
+      case 'streak_3': return pct(this.focus.streak, 3);
+      default: return undefined;
+    }
   }
 
   async startFocus(minutes: number, mode: CompanionFocus['mode'] = 'focus'): Promise<CompanionSnapshot> {
@@ -212,93 +177,6 @@ export class CompanionStore {
     return this.startFocus(5, 'break');
   }
 
-  async addTask(
-    title: string,
-    category: CompanionTaskCategory,
-    meta: { dueAt?: string; priority?: 'low' | 'normal' | 'high'; note?: string } = {},
-  ): Promise<CompanionSnapshot> {
-    const clean = title.trim().slice(0, 48);
-    if (!clean) return this.snapshot();
-    const dueAt = meta.dueAt && Number.isFinite(Date.parse(meta.dueAt)) ? new Date(meta.dueAt).toISOString() : undefined;
-    this.tasks.push({
-      id: randomUUID(),
-      title: clean,
-      category,
-      done: false,
-      createdAt: new Date().toISOString(),
-      ...(dueAt ? { dueAt } : {}),
-      ...(meta.priority && meta.priority !== 'normal' ? { priority: meta.priority } : {}),
-      ...(meta.note && meta.note.trim() ? { note: meta.note.trim().slice(0, 120) } : {}),
-    });
-    this.tasks = this.tasks.slice(-80);
-    await this.persist();
-    this.emitChange();
-    return this.snapshot();
-  }
-
-  /** 子任务：加 / 勾 / 删；进度由子任务推导，不单独存百分比。 */
-  async addSubtask(taskId: string, title: string): Promise<CompanionSnapshot> {
-    const task = this.tasks.find((item) => item.id === taskId);
-    const clean = title.trim().slice(0, 48);
-    if (!task || !clean) return this.snapshot();
-    task.subtasks = [...(task.subtasks ?? []), { id: randomUUID(), title: clean, done: false }].slice(0, 12);
-    await this.persist();
-    this.emitChange();
-    return this.snapshot();
-  }
-
-  async toggleSubtask(taskId: string, subtaskId: string): Promise<CompanionSnapshot> {
-    const task = this.tasks.find((item) => item.id === taskId);
-    const subtask = task?.subtasks?.find((item) => item.id === subtaskId);
-    if (!task || !subtask) return this.snapshot();
-    subtask.done = !subtask.done;
-    await this.persist();
-    this.emitChange();
-    return this.snapshot();
-  }
-
-  async removeSubtask(taskId: string, subtaskId: string): Promise<CompanionSnapshot> {
-    const task = this.tasks.find((item) => item.id === taskId);
-    if (!task) return this.snapshot();
-    task.subtasks = (task.subtasks ?? []).filter((item) => item.id !== subtaskId);
-    await this.persist();
-    this.emitChange();
-    return this.snapshot();
-  }
-
-  async markReminded(taskId: string, milestone: string): Promise<void> {
-    const task = this.tasks.find((item) => item.id === taskId);
-    if (!task) return;
-    task.remindedAt = [...(task.remindedAt ?? []), milestone].slice(-20);
-    await this.persist();
-  }
-
-  taskById(id: string): CompanionTask | undefined {
-    const task = this.tasks.find((item) => item.id === id);
-    return task ? { ...task } : undefined;
-  }
-
-  async toggleTask(id: string): Promise<CompanionSnapshot> {
-    const task = this.tasks.find((item) => item.id === id);
-    if (!task) return this.snapshot();
-    task.done = !task.done;
-    task.completedAt = task.done ? new Date().toISOString() : undefined;
-    if (task.done) {
-      const done = this.tasks.filter((item) => item.done).length;
-      if (done >= 3) this.unlock('task_3');
-    }
-    await this.persist();
-    this.emitChange();
-    return this.snapshot();
-  }
-
-  async removeTask(id: string): Promise<CompanionSnapshot> {
-    this.tasks = this.tasks.filter((task) => task.id !== id);
-    await this.persist();
-    this.emitChange();
-    return this.snapshot();
-  }
-
   unlock(id: string): CompanionAchievement | undefined {
     const achievement = this.achievements.find((item) => item.id === id);
     if (!achievement || achievement.unlockedAt) return undefined;
@@ -327,12 +205,16 @@ export class CompanionStore {
     }, Math.max(0, this.focus.endsAt - Date.now()));
   }
 
-  private resumeTimer(): void {
-    if (this.focus.active && this.focus.endsAt <= Date.now()) {
-      void this.finishFocus();
-    } else if (this.focus.active) {
-      this.scheduleTimer();
+  private async resumeTimer(): Promise<void> {
+    if (!this.focus.active) return;
+    if (this.focus.endsAt <= Date.now()) {
+      // 上次退出/关机时残留的一轮专注：静默作废，不在下次启动时弹「专注完成」卡。
+      this.focus = { ...this.focus, active: false, startedAt: 0, endsAt: 0 };
+      await this.persist();
+      this.emitChange();
+      return;
     }
+    this.scheduleTimer();
   }
 
   private async finishFocus(): Promise<void> {

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>史蒂夫搜索面板</title>
+</head>
+<body class="bloom-ui">
+  <div id="dock" class="palette" data-view="results">
+    <header class="palette-head">
+      <div class="search-wrap" id="search-wrap">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input id="search" class="search" type="text" spellcheck="false" autocomplete="off"
+          placeholder="搜索软件、文件、指令、网页…" aria-label="搜索效率快捷项">
+      </div>
+      <button class="mini-back" id="back-button" title="返回搜索">← 搜索</button>
+      <span class="palette-title" id="palette-title">系统加速</span>
+      <button class="mini-close" id="close-button" title="关闭面板" aria-label="关闭面板">×</button>
+    </header>
+
+    <section class="palette-panel" id="panel">
+      <div class="panel-view" id="view-results">
+        <div class="results-head">
+          <span id="results-title">常用与工具</span>
+          <span class="panel-tip">↑↓ 选择 · Enter 打开 · Alt+E 编辑</span>
+        </div>
+        <div class="result-list" id="result-list"></div>
+        <div class="panel-footer">
+          <span>悬停结果可定位、编辑或选择打开方式</span>
+          <span id="result-count"></span>
+        </div>
+      </div>
+
+      <div class="panel-view" id="view-boost" hidden>
+        <div class="boost-summary">
+          <div class="boost-stat"><span>CPU</span><b id="boost-cpu">--</b><i id="boost-cpu-bar"></i></div>
+          <div class="boost-stat"><span>内存</span><b id="boost-mem">--</b><i id="boost-mem-bar"></i></div>
+          <div class="boost-stat small"><span>已运行</span><b id="boost-uptime">--</b></div>
+        </div>
+        <div class="boost-actions">
+          <button class="mc-action" id="safe-boost">🛡 安全加速</button>
+          <button class="mc-action danger" id="system-boost">⚠ 系统级加速</button>
+        </div>
+        <div class="boost-hint">安全加速只整理史蒂夫自己的工作集并清缓存；系统级加速会先列出占用高的进程，点哪一个、确认哪一个，才会结束哪一个。</div>
+        <div class="process-list" id="process-list" hidden></div>
+        <div class="boost-result" id="boost-result" hidden></div>
+      </div>
+
+      <div class="panel-view" id="view-clipboard" hidden>
+        <div class="clip-add">
+          <input id="snippet-input" class="snippet-input" type="text" maxlength="2000" placeholder="把常用文字钉在这里…" spellcheck="false">
+          <button class="mc-action" id="snippet-add">钉住</button>
+        </div>
+        <div class="clip-list" id="clip-list"></div>
+        <div class="clip-footer">
+          <button class="text-action" id="clipboard-clear">清空未固定记录</button>
+          <span class="panel-tip">固定片段不会自动清掉</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="toast" id="toast" hidden></div>
+
+    <div class="confirm-layer" id="confirm-layer" hidden>
+      <div class="confirm-box">
+        <div class="confirm-title">确认结束进程？</div>
+        <div class="confirm-text" id="confirm-text"></div>
+        <div class="confirm-actions">
+          <button class="mc-action" id="confirm-cancel">取消</button>
+          <button class="mc-action danger" id="confirm-ok">结束这一个</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

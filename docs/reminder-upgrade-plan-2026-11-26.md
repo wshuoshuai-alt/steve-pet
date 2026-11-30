@@ -1,7 +1,7 @@
 # 提醒升级方案（Reminder 2.0 · 卡片中枢）
 
 日期：2026-11-26
-状态：**P0 + P1 + P2 + P3 已落地（2026-11-26 22:55）**，P4 打磨待续。
+状态：**P0–P5 已落地（2026-11-27 15:25）**：奖励、逾期、成就展示、纪念日、专注自定义 5–120 与 soak 全部验完。
 
 ## 实施进度
 
@@ -9,10 +9,11 @@
 | --- | --- | --- |
 | P0 卡片中枢 | ✅ 已上线 | `cards.json` v2 + 旧 `reminders.json` 自动迁移；卡片栈、完成/稍后/丢弃、5 分钟去重、夜间静默、`showInactive` 不抢焦点 |
 | P1 专注陪跑 | ✅ 核心已上线 | 专注/休息结束就地三键（完成本轮 / 休息 5 分钟 / 再来一轮），提醒窗可直接启动专注；「自定义 5–120 分钟」尚未放开 |
-| P2 任务板 | ✅ 已上线 | 子任务、截止时间、优先级、备注、今日/全部/已完成页签、进度条；到期前 lead 卡 + 到期卡（`remindedAt` 里程碑防重启重弹）；XP/物品奖励尚未接 |
-| P3 成就提示 | ✅ 已上线 | 解锁即弹 `achievement` 卡，可完成/稍后；分类与稀有度展示、成就进度条尚未接 |
+| P2 任务板 | ✅ 已上线，奖励已接 | 子任务、截止、优先级、备注、三页签、进度条；lead/到期/逾期每日三档提醒；完成给 XP（高 30 / 普通 20 / 低 10）与分类道具（面包 / 木板 / 火把 / 苹果） |
+| P3 成就提示 | ✅ 已上线，展示已补齐 | 解锁即弹卡（卡正文带分类与稀有度）；小屋成就格显示分类、稀有度配色、可累计成就的进度条 |
+| P5 纪念日 | ✅ 已上线 | 每月/日每年重复，可选起始年算「第 N 年」；小屋可增删、显示倒计时，当天弹 `kind:anniversary` 卡，每年一次 |
 
-验证：`tsc` 0 错；`npm test` 135/135；`npm run check` 七项全绿；`test:dev-smoke` PASS；`test:e2e` PASS；打包 `release/StevePet-win32-x64-ready-to-run` 重出。截图：`docs/qa/reminder-cards-2026-11-26.png`、`docs/qa/task-achievement-cards-2026-11-26.png`、`docs/qa/task-board-2026-11-26.png`。
+验证：`tsc` 0 错；`npm test` 147/147；`npm run check` 七项全绿；`test:dev-smoke` PASS；`test:e2e` PASS；`test:soak` 300s PASS（454 循环，RSS +8 MiB）；打包 `release/StevePet-win32-x64-ready-to-run` 重出。截图：`docs/qa/reminder-cards-2026-11-26.png`、`docs/qa/task-achievement-cards-2026-11-26.png`、`docs/qa/task-board-2026-11-26.png`、`docs/qa/anniversary-card-2026-11-27.png`。
 
 > 备注：E2E 的「确认最后一条通知后隐藏提醒窗」断言已按新语义调整——提醒窗现在承载卡片栈，通知确认后若还有卡片（例如成就卡）会继续停留，等卡片清空才隐藏。同时把 `ackNotice` 的「先落盘再隐藏」改为「先隐藏再落盘」，避免 pending 已为 0 但窗口还亮着的竞态。
 
@@ -230,3 +231,6 @@ remindedAt?: string[];             // 已弹过的里程碑（'lead' / 'due' / '
 | 数据模型 | `Reminder` 裸数组、`notices` 独立队列 | `ReminderCard` v2 + 偏好文件，旧数据自动迁移 |
 | 窗口数量 | 4 个（pet/world/dashboard/reminder） | 仍是 4 个，不新增常驻进程 |
 | 外部信号兼容 | `signals/` 推送 | 接口不变，落成 `kind:'signal'` 卡片 |
+
+
+

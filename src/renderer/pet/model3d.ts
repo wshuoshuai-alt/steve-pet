@@ -3,7 +3,7 @@
 // 手里拿的物品、副手物品和四层护甲全部使用本机客户端的原版贴图。
 import * as THREE from 'three';
 import { MC_BLOCK_TEXTURES, MC_ITEM_TEXTURES, MC_SKINS } from '../../shared/mc-assets';
-import { BLOCK_DEFS, ITEM_CATALOG, type ItemDef, type ItemStack } from '../../shared/mc-catalog';
+import { BLOCK_DEFS, ITEM_CATALOG, type CatVariant, type ItemDef, type ItemStack } from '../../shared/mc-catalog';
 import { QUARK_EMOTES } from './quarkEmotes';
 import { ForegroundPet, type ForegroundPetMode, type PetPlacement, type ChestFrame } from './foreground-pet';
 import type { PetAnchors } from './pet-anchors';
@@ -805,7 +805,7 @@ export class PetModel {
   readonly companionRoot = new THREE.Group();
   private readonly foregroundPet = new ForegroundPet(this.companionRoot);
   private readonly camera: THREE.PerspectiveCamera;
-  private readonly skinTexture: THREE.Texture;
+  private skinTexture: THREE.Texture;
   private readonly skinMaterial: THREE.MeshBasicMaterial;
   private sleepSkinTexture: THREE.Texture | null = null;
   private skinSleeping = false;
@@ -863,6 +863,10 @@ export class PetModel {
   private renderedOffhandKey = '__unset__';
   private armorKey = '';
   private stateId = 'idle';
+  /** 办公模式：只留一个头，身体、四肢、手持物、猫狗、椅子全部隐藏。 */
+  private headOnly = false;
+  /** 进入头形态前的可见性快照；退出时必须原样还原，否则身体会被永久留在隐藏状态。 */
+  private headOnlyRestore: { object: THREE.Object3D; visible: boolean }[] | null = null;
   private stateStartedAt = 0;
   private cycleMs = 3600;
   private blinkUntil = 0;
@@ -1139,6 +1143,52 @@ export class PetModel {
     }
   }
 
+  /** 换肤：传入 PNG data URL，空串表示回到原版史蒂夫皮肤。 */
+  /**
+   * 办公模式头形态：只渲染皮肤头（含头盔），相机拉近到头的尺寸。
+   * 不做重建、不换场景，只切可见性与相机，退出立刻恢复全身。
+   */
+  setHeadOnly(on: boolean): void {
+    if (this.headOnly === on) return;
+    this.headOnly = on;
+    if (on) {
+      // 进入前先记下每一项原本的显隐：坐姿、手持物、猫狗等并不都是常显，
+      // 统一 true 会在退出时把本该隐藏的东西也翻出来。
+      this.headOnlyRestore = [...this.bodyGroup.children, this.sitChair, this.companionRoot]
+        .map((object) => ({ object, visible: object.visible }));
+      this.camera.position.set(0, 28, 19.4);
+      this.camera.lookAt(0, 28, 0);
+    } else {
+      if (this.headOnlyRestore) {
+        for (const entry of this.headOnlyRestore) entry.object.visible = entry.visible;
+        this.headOnlyRestore = null;
+      }
+      this.camera.position.set(0, 20.5, 92);
+      this.camera.lookAt(0, 18, 0);
+    }
+    this.applyHeadOnlyVisibility();
+  }
+
+  private applyHeadOnlyVisibility(): void {
+    if (!this.headOnly) return;
+    for (const child of this.bodyGroup.children) child.visible = child === this.headPivot;
+    this.sitChair.visible = false;
+    this.companionRoot.visible = false;
+  }
+
+  setSkin(dataUrl: string): void {
+    const url = dataUrl || MC_SKINS['entity/player/wide/steve.png'] || '';
+    const texture = textureFor(url);
+    if (!texture) return;
+    this.skinTexture = texture;
+    this.skinMaterial.map = texture;
+    this.skinMaterial.needsUpdate = true;
+    // 睡姿贴图是从旧皮肤重采样出来的，换肤后要重建。
+    if (this.sleepSkinTexture) {
+      this.sleepSkinTexture.dispose();
+      this.sleepSkinTexture = null;
+    }
+  }
   setState(stateId: string, startedAt: number, durationMs?: number): void {
     this.transitionFrom = { ...this.renderedPose };
     this.transitionStartedAt = startedAt;
@@ -1158,6 +1208,7 @@ export class PetModel {
     durationMs = 0,
     placement?: PetPlacement,
     startedAt = performance.now(),
+    catVariant?: CatVariant,
   ): void {
     const fallback: PetPlacement = {
       side: 1, offsetPx: 5 * this.unitsPerPixel(), facing: 1, sitting: false,
@@ -1167,6 +1218,7 @@ export class PetModel {
       placement ?? fallback,
       startedAt,
       this.unitsPerPixel(),
+      catVariant,
     );
   }
 
@@ -1723,6 +1775,7 @@ export class PetModel {
     }
     this.sitChair.visible = this.stateId === 'sit';
     if (this.foregroundPet.finished(now)) this.foregroundPet.hide();
+    if (this.headOnly) this.applyHeadOnlyVisibility();
     this.renderer.render(this.scene, this.camera);
   }
 }

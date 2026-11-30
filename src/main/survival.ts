@@ -58,6 +58,9 @@ export class SurvivalEngine {
   private lastPoisonAt = 0;
   private lastMetabolicAt = 0;
   private lastPersistAt = 0;
+  /** 办公模式暂停：代谢、伤害、状态效果全部冻结，退出后从原数值继续。 */
+  private paused = false;
+  private pausedAt = 0;
 
   constructor(private readonly file: string, private readonly events: SurvivalEvents = {}) {}
 
@@ -128,7 +131,34 @@ export class SurvivalEngine {
     if (changed) this.emit();
   }
 
+  setPaused(paused: boolean, now = Date.now()): void {
+    if (paused === this.paused) return;
+    if (paused) {
+      this.paused = true;
+      this.pausedAt = now;
+      this.lastMetabolicAt = now;
+      return;
+    }
+    const pausedFor = Math.max(0, now - this.pausedAt);
+    this.paused = false;
+    this.pausedAt = 0;
+    this.lastMetabolicAt = now;
+    // 把依赖绝对时间的计时点整体后移，办公期间状态效果、自然回血和伤害冷却都不流逝。
+    this.lastRegenAt += pausedFor;
+    this.lastNaturalRegenAt += pausedFor;
+    this.lastStarveAt += pausedFor;
+    this.lastFireDamageAt += pausedFor;
+    this.lastPoisonAt += pausedFor;
+    if (this.respawnAt) this.respawnAt += pausedFor;
+    for (const effect of this.effects) effect.endsAt += pausedFor;
+    this.emit();
+  }
+
   tick(now = Date.now()): void {
+    if (this.paused) {
+      this.lastMetabolicAt = now;
+      return;
+    }
     if (this.dead) {
       if (this.respawnAt && now >= this.respawnAt) this.respawn(now);
       return;
