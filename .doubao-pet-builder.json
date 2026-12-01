@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "92bdb12e91804cab9deccdc9c15672213308630d675235ca4c582ef84dc5d46a",
+    "src/main.ts": "80da4c0e49250804a960fc6de3f02f60168ab51fc1f49d7d66fc34699f806661",
     "src/preload.ts": "5d8b486462f275cb00378ec4a55a8d94e891100d7b9981614e521497a59d5a61",
     "src/main/data-validation.ts": "8bb0adbf09f33fcf13cc3db63b52688a53c5db67a7ccdd4df11eb76ee94061db",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -3619,6 +3619,13 @@
       "toSha256": "92bdb12e91804cab9deccdc9c15672213308630d675235ca4c582ef84dc5d46a",
       "reason": "修复办公模式下只剩头部仍吸附普通窗口的问题，进入办公暂停坐窗口跟随并在退出后恢复",
       "recordedAt": "2026-12-01T03:32:04.015Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "92bdb12e91804cab9deccdc9c15672213308630d675235ca4c582ef84dc5d46a",
+      "toSha256": "80da4c0e49250804a960fc6de3f02f60168ab51fc1f49d7d66fc34699f806661",
+      "reason": "托盘左键改为隐藏时恢复、已显示时打开菜单，避免单击隐藏和连续点击看起来没反应",
+      "recordedAt": "2026-12-01T04:30:15.576Z"
     }
   ]
 }

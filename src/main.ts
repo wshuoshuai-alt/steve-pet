@@ -52,6 +52,7 @@ import {
 import { draggedBounds, snapBounds, type Point, type Rect } from './shared/drag';
 import { WindowsBridge } from './main/windows-bridge';
 import { AudioBridge } from './main/audio-bridge';
+import { trayClickAction } from './main/tray-click';
 import {
   canAttemptWindowSit, describeSitMiss, fallTargetY, followBounds, pickSitTarget, sitTopY, shouldDropSit, type SitSession,
 } from './main/window-sit';
@@ -2804,10 +2805,19 @@ function showReminderComposer(): void {
 }
 
 function showPet(): void {
-  petWindow?.show();
+  if (!petWindow || petWindow.isDestroyed()) return;
+  if (officeModeActive) {
+    // 办公模式只恢复那颗头；世界层全屏透明，不能跟着弹出来。
+    petWindow.show();
+    petWindow.moveTop();
+    orbBalls = [];
+    orbLastSignature = '';
+    return;
+  }
+  petWindow.show();
   worldWindow?.showInactive();
   applyWorldMouse();
-  petWindow?.moveTop();
+  petWindow.moveTop();
   orbBalls = [];
   orbLastSignature = '';
 }
@@ -3453,7 +3463,13 @@ function createTray(): void {
   tray = new Tray(trayImage.resize({ width: 32, height: 32, quality: 'best' }));
   tray.setToolTip(spec.app.name);
   refreshTrayMenu();
-  tray.on('click', () => petWindow?.isVisible() ? petWindow.hide() : petWindow?.show());
+  tray.on('click', () => {
+    const visible = Boolean(petWindow && !petWindow.isDestroyed() && petWindow.isVisible());
+    const action = trayClickAction(visible);
+    void logger?.write('info', 'tray-click', { action, visible, officeMode: officeModeActive });
+    if (action === 'menu') showTrayMenu();
+    else showPet();
+  });
   // 不再用系统原生菜单（没法换肤），右键改成在同一个世界层菜单里画一套木牌样式。
   tray.on('right-click', () => showTrayMenu());
 }
@@ -3477,7 +3493,7 @@ function buildTrayMenuItems(): WorldMenuItem[] {
   menuAction(items, 'tray:through', settings.clickThrough ? '🖱️ 关闭鼠标穿透' : '🖱️ 开启鼠标穿透', () => {
     void saveSettings({ ...settings, clickThrough: !settings.clickThrough });
   });
-  menuAction(items, 'tray:hide', '🙈 隐藏史蒂夫', () => petWindow?.hide());
+  menuAction(items, 'tray:hide', '🙈 隐藏史蒂夫', hidePet);
   menuAction(items, 'tray:quit', '🚪 退出', () => requestQuit(), { danger: true });
   return items;
 }

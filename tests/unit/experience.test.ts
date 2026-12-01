@@ -10,6 +10,7 @@ import {
 } from '../../src/main/data-validation';
 import { assertSettingsPatch } from '../../src/shared/contracts';
 import { defaultCompanionLayout } from '../../src/shared/companion-layout';
+import { trayClickAction } from '../../src/main/tray-click';
 
 test('local date keys use calendar fields instead of UTC serialization', () => {
   const fakeLocalDate = {
@@ -69,3 +70,7 @@ test('long reminders are split at the platform timer limit', () => {
   assert.equal(nextReminderDelay(new Date(now - 1).toISOString(), now), 0);
 });
 
+test('托盘左键：隐藏时恢复桌宠，已显示时打开菜单而不是直接隐藏', () => {
+  assert.equal(trayClickAction(false), 'show');
+  assert.equal(trayClickAction(true), 'menu');
+});
