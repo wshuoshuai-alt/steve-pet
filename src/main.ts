@@ -3511,7 +3511,7 @@ function buildTrayMenuItems(): WorldMenuItem[] {
   menuAction(items, 'tray:show-pet', `🐾 显示${currentName()}`, showPet);
   menuAction(items, 'tray:dashboard', `🏠 ${currentName()}的小屋`, showDashboard);
   menuAction(items, 'tray:search', '⚡ 搜索面板', () => showDock(true, 'results'));
-  menuAction(items, 'tray:reminder', '⏰ 提醒与专注', showDashboard);
+  menuAction(items, 'tray:reminder', '⏰ 提醒与专注', () => showDashboard('companion'));
   menuAction(items, 'tray:office', '🎮 进入办公模式', () => { toggleOfficeMode(true); });
   menuAction(items, 'tray:through', settings.clickThrough ? '🖱️ 关闭鼠标穿透' : '🖱️ 开启鼠标穿透', () => {
     void saveSettings({ ...settings, clickThrough: !settings.clickThrough });
