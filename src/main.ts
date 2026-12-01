@@ -53,7 +53,7 @@ import { draggedBounds, snapBounds, type Point, type Rect } from './shared/drag'
 import { WindowsBridge } from './main/windows-bridge';
 import { AudioBridge } from './main/audio-bridge';
 import {
-  describeSitMiss, fallTargetY, followBounds, pickSitTarget, sitTopY, shouldDropSit, type SitSession,
+  canAttemptWindowSit, describeSitMiss, fallTargetY, followBounds, pickSitTarget, sitTopY, shouldDropSit, type SitSession,
 } from './main/window-sit';
 import { JsonLogger } from './main/logger';
 import { installRpcDispatcher, rpcHandle } from './main/ipc/rpc';
@@ -644,6 +644,12 @@ function enterOfficeMode(origin: 'auto' | 'manual', reason: string): void {
   officeOrigin = origin;
   officeReason = reason;
   officeSuppressed = false;
+  // 办公模式只渲染头，不能继续把 44px 的头按“坐窗口”几何吸到别人窗口上沿。
+  // 只暂停跟随、保留 sitSession；退出办公模式后原样恢复坐在那扇窗口上。
+  if (sitSession) {
+    windowBridge.setRate(IDLE_FOLLOW_RATE_MS);
+    setSitFollowActive(false);
+  }
   survival?.setPaused(true);
   // 不依赖 isVisible() 的瞬时值：办公模式一律把整个世界层收起。
   // 世界层是全屏窗口，哪怕只剩透明背景，只要还在且 worldHovered 为 true 就会截走桌面点击。
@@ -671,6 +677,12 @@ function exitOfficeMode(reason: string): void {
     petWindow.setBounds(officeSavedBounds, false);
   }
   officeSavedBounds = undefined;
+  // 坐下状态在办公模式期间只是暂停跟随；恢复全身后再接回同一扇窗口。
+  if (sitSession) {
+    windowBridge.setRate(SIT_FOLLOW_RATE_MS);
+    followSitWindow();
+    if (sitSession && !dropAnimating) setSitFollowActive(true);
+  }
   if (!settings.officeMode.reminderInterrupt && dueCardList().length > 0) {
     // 办公模式里被压住的用户提醒，退出后补一次提示，避免错过。
     setTimeout(() => { if (!officeModeActive) surfaceCards(); }, 400);
@@ -852,8 +864,14 @@ function startWindowBridge(): void {
 
 /** 拖拽松手时，脚底正好落在某个窗口上沿附近就坐上去。 */
 function trySitOnWindow(): boolean {
+  if (!canAttemptWindowSit({
+    officeMode: officeModeActive,
+    bridgeReady,
+    alwaysOnTop: settings.alwaysOnTop,
+    dragging: Boolean(dragSession),
+    dropping: dropAnimating,
+  })) return false;
   if (!petWindow || petWindow.isDestroyed()) return false;
-  if (!bridgeReady || !settings.alwaysOnTop || dragSession || dropAnimating) return false;
   const bounds = petWindow.getBounds();
   const workArea = petWorkArea();
   const target = pickSitTarget(bounds, bounds.width, workArea, windowBridge.list);
@@ -882,7 +900,7 @@ function trySitOnWindow(): boolean {
 
 /** 坐着的窗口被挪动/缩放时记下目标点；真正挪窗口交给 60fps 的补间循环。 */
 function followSitWindow(): void {
-  if (!sitSession || !petWindow || petWindow.isDestroyed() || dragSession || dropAnimating) return;
+  if (!sitSession || officeModeActive || !petWindow || petWindow.isDestroyed() || dragSession || dropAnimating) return;
   const session = sitSession;
   const win = windowBridge.list.find((item) => item.hwnd === session.hwnd);
   const bounds = petWindow.getBounds();
@@ -899,7 +917,7 @@ function followSitWindow(): void {
  * 这里每 16ms 按目标点逼近一小步，拖窗口时看着才是连续跟手。
  */
 function tickSitFollowFrame(): void {
-  if (!sitSession || !sitFollowTarget || !petWindow || petWindow.isDestroyed()) return;
+  if (!sitSession || officeModeActive || !sitFollowTarget || !petWindow || petWindow.isDestroyed()) return;
   if (dragSession || dropAnimating) return;
   const bounds = petWindow.getBounds();
   const dx = sitFollowTarget.x - bounds.x;

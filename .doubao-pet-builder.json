@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "de0b6bb8e1c4ba5c3e1ed6752d52dc0ee4df194026522c06f4b28ec699699e7a",
+    "src/main.ts": "92bdb12e91804cab9deccdc9c15672213308630d675235ca4c582ef84dc5d46a",
     "src/preload.ts": "5d8b486462f275cb00378ec4a55a8d94e891100d7b9981614e521497a59d5a61",
     "src/main/data-validation.ts": "8bb0adbf09f33fcf13cc3db63b52688a53c5db67a7ccdd4df11eb76ee94061db",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -3612,6 +3612,13 @@
       "toSha256": "feb943cfb0de1c074e79f90bb1eca29793c4c7f12c128e879d34da060ee3e4c5",
       "reason": "登记 package.json 的 npm test 清单新增倒计时单位单测",
       "recordedAt": "2026-11-30T14:31:01.181Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "de0b6bb8e1c4ba5c3e1ed6752d52dc0ee4df194026522c06f4b28ec699699e7a",
+      "toSha256": "92bdb12e91804cab9deccdc9c15672213308630d675235ca4c582ef84dc5d46a",
+      "reason": "修复办公模式下只剩头部仍吸附普通窗口的问题，进入办公暂停坐窗口跟随并在退出后恢复",
+      "recordedAt": "2026-12-01T03:32:04.015Z"
     }
   ]
 }
