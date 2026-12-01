@@ -3,8 +3,11 @@ node_modules/
 .build/
 out/
 release/
-qa/*
-!qa/manual-checklist.md
+qa/
+tools-local/
+tools/_*
+docs/qa/
+docs/perf/*.png
 *.log
 .DS_Store
 Thumbs.db

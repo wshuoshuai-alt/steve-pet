@@ -48,7 +48,7 @@ npm run package:win
 
 ## 桌面宠物与互动
 
-![桌面上的史蒂夫](docs/qa/pet-window-2026-11-28.png)
+![桌面上的史蒂夫](docs/features/desktop-pet.png)
 
 ### 桌面表现
 
@@ -90,7 +90,7 @@ npm run package:win
 
 ## 状态与成长
 
-![状态页](docs/batch6-screens-2026-11-30/01-status.png)
+![状态页](docs/features/status.png)
 
 状态页把史蒂夫当成一个真正住在方块世界里的人来记录：
 
@@ -108,7 +108,7 @@ npm run package:win
 
 ## 陪伴：倒计时、闹钟、纪念日、成就
 
-![陪伴页](docs/batch7-screens-2026-11-30/01-companion-2x2-default.png)
+![陪伴页](docs/features/companion.png)
 
 ### 倒计时
 
@@ -150,7 +150,7 @@ npm run package:win
 
 ## 背包、装备与伙伴
 
-![背包页](docs/batch6-screens-2026-11-30/08-inventory.png)
+![背包页](docs/features/inventory.png)
 
 ### 背包
 
@@ -192,7 +192,7 @@ npm run package:win
 
 ## 效率中心
 
-![效率页](docs/batch6-screens-2026-11-30/04-efficiency.png)
+![效率页](docs/features/efficiency.png)
 
 效率中心是史蒂夫附带的桌面搜索与快捷工具，入口是常驻的「效率坞」搜索条，也可以从右键菜单、悬浮球或小屋效率页打开。
 
@@ -239,7 +239,7 @@ npm run package:win
 
 ## 声音中心
 
-![设置页](docs/batch6-screens-2026-11-30/05-settings.png)
+![设置页](docs/features/settings.png)
 
 设置页的「声音中心」直接接 Windows 音频服务：
 
@@ -267,7 +267,7 @@ npm run package:win
 
 ## 小屋面板与设置
 
-![设置页搜索](docs/batch6-screens-2026-11-30/06-search-empty.png)
+![设置页搜索](docs/features/settings-search.png)
 
 ### 五个页签
 
