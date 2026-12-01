@@ -154,6 +154,7 @@ let orbHitShapeKey = '';
 let orbLoaded = false;
 let orbPendingState: OrbRenderState | undefined;
 let orbPendingToast: string | undefined;
+let orbToastRestoreTimer: ReturnType<typeof setTimeout> | undefined;
 let orbHovered: EfficiencyAction | undefined;
 let orbPollTimer: ReturnType<typeof setInterval> | undefined;
 let orbLastSignature = '';
@@ -1607,6 +1608,10 @@ function stopDragFollow(): void {
 }
 
 function hideOrbs(reason = 'unknown'): void {
+  if (orbToastRestoreTimer) {
+    clearTimeout(orbToastRestoreTimer);
+    orbToastRestoreTimer = undefined;
+  }
   if (orbVisible) {
     void logger?.write('info', 'efficiency-orb-window', { visible: false, reason, cursor: screen.getCursorScreenPoint() });
   }
@@ -1648,7 +1653,8 @@ function showOrbs(): void {
     orbsWindow.moveTop();
     // 球层抬到最上面之后再把史蒂夫压回来：入场动画的起点在他脑后，
     // 只有史蒂夫窗口盖在球层上，球才是“从脑袋后面绕出来”而不是糊在他脸上。
-    petWindow.moveTop();
+    // 但结果 toast 正在显示时不能压回来，否则 toast 又被挡住。
+    if (!orbToastRestoreTimer) petWindow.moveTop();
     pushOrbState(true);
     void logger?.write('info', 'efficiency-orb-window', { visible: true, cursor: screen.getCursorScreenPoint() });
   }
@@ -1756,8 +1762,25 @@ function orbToast(message: string): void {
   if (orbsWindow && !orbsWindow.isDestroyed() && orbVisible) {
     if (orbLoaded) orbsWindow.webContents.send('orbs:toast', message);
     else orbPendingToast = message;
+    raiseOrbsForToast();
   }
   efficiencyToast(message);
+}
+
+/**
+ * 球层平时为了让球从史蒂夫脑后钻出来，被压在宠物窗口下面。
+ * 结果 toast 出现时临时把球层抬到宠物上面，等 toast 展示完再压回去。
+ */
+function raiseOrbsForToast(): void {
+  if (!orbsWindow || orbsWindow.isDestroyed() || !orbVisible) return;
+  if (orbToastRestoreTimer) clearTimeout(orbToastRestoreTimer);
+  orbsWindow.setAlwaysOnTop(true, 'screen-saver');
+  orbsWindow.moveTop();
+  orbToastRestoreTimer = setTimeout(() => {
+    orbToastRestoreTimer = undefined;
+    if (!orbVisible || !petWindow || petWindow.isDestroyed()) return;
+    petWindow.moveTop();
+  }, 4800);
 }
 
 async function performSafeBoost(): Promise<BoostResult> {

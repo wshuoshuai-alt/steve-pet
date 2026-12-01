@@ -383,6 +383,20 @@ export function computeOrbLayout(
 }
 
 /**
+ * 悬浮球操作结果（toast）的纵向位置：放在最高那颗球的上方，而不是球簇下方。
+ * 球层平时压在史蒂夫窗口下面，toast 放到下方会正好落进他的头/身体范围被挡住。
+ */
+export function orbToastTop(
+  balls: readonly Pick<OrbBall, 'y' | 'size'>[],
+  toastHeight: number,
+  gap = 10,
+): number {
+  if (!balls.length) return 8;
+  const topEdge = Math.min(...balls.map((ball) => ball.y - ball.size / 2));
+  return Math.max(8, Math.round(topEdge - toastHeight - gap));
+}
+
+/**
  * 光标是否还在“史蒂夫 + 球簇”这块连续区域里。
  * 球在头顶外侧，光标从史蒂夫身上移向球时中间有一段空隙；把两者并成一个包围盒，
  * 悬浮球才不会在移动途中消失，第一次点击也就不会落空。

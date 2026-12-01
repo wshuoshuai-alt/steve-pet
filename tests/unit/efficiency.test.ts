@@ -12,6 +12,7 @@ import {
   hitOrbBall,
   isCriticalProcessName,
   orbHoverZone,
+  orbToastTop,
   resultActionsFor,
   type EfficiencyItem,
 } from '../../src/shared/efficiency';
@@ -198,4 +199,14 @@ test('global hotkeys may be empty and cannot reuse one accelerator', () => {
   assert.doesNotThrow(() => assertEfficiencyHotkeys({}));
   assert.doesNotThrow(() => assertEfficiencyHotkeys({ search: '', screenshot: 'Control+Shift+S' }));
   assert.throws(() => assertEfficiencyHotkeys({ search: 'Control+K', screenshot: 'control+k' }), /重复/);
+});
+
+test('悬浮球结果 toast 放在球簇上方，不落进史蒂夫窗口', () => {
+  const area = { x: 0, y: 0, width: 1920, height: 1080 };
+  const pet = { x: 850, y: 400, width: 220, height: 220 };
+  const balls = computeOrbLayout(pet, DEFAULT_ORB_FUNCTIONS, area);
+  const top = orbToastTop(balls, 44);
+  assert.ok(top >= 8);
+  assert.ok(top < pet.y, `toast top ${top} should sit above Steve top ${pet.y}`);
+  assert.equal(orbToastTop([], 44), 8);
 });
