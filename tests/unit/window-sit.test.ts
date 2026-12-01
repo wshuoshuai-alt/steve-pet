@@ -5,8 +5,8 @@ import path from 'node:path';
 import os from 'node:os';
 import { WorldEngine } from '../../src/main/world';
 import {
-  SIT_FEET_RATIO, SIT_HIP_RATIO, SIT_TOLERANCE, fallTargetY, followBounds, pickSitTarget, sitFeetOffset,
-  sitHipOffset, sitTopY, shouldDropSit,
+  SIT_FEET_RATIO, SIT_HIP_RATIO, SIT_TOLERANCE, canAttemptWindowSit, fallTargetY, followBounds, pickSitTarget,
+  sitFeetOffset, sitHipOffset, sitTopY, shouldDropSit,
 } from '../../src/main/window-sit';
 import type { ForeignWindow } from '../../src/main/windows-bridge';
 
@@ -78,6 +78,16 @@ test('坐窗口：窗口挪动/缩放时跟着走，但不会滑出窗口', () =
   assert.equal(pickSitTarget(narrowPet, SIZE, WORK, [win({ hwnd: 'N', x: 100, y: 150, w: 120 })]), undefined);
   const narrow = followBounds(session, win({ hwnd: 'A', x: 100, y: 210, w: 120 }), SIZE, WORK);
   assert.equal(narrow.x, 85);
+});
+
+test('坐窗口：办公模式只剩头，不尝试吸附', () => {
+  const gate = { officeMode: false, bridgeReady: true, alwaysOnTop: true, dragging: false, dropping: false };
+  assert.equal(canAttemptWindowSit(gate), true);
+  assert.equal(canAttemptWindowSit({ ...gate, officeMode: true }), false);
+  assert.equal(canAttemptWindowSit({ ...gate, bridgeReady: false }), false);
+  assert.equal(canAttemptWindowSit({ ...gate, alwaysOnTop: false }), false);
+  assert.equal(canAttemptWindowSit({ ...gate, dragging: true }), false);
+  assert.equal(canAttemptWindowSit({ ...gate, dropping: true }), false);
 });
 
 test('坐窗口：关掉、最大化、被顶出屏幕上下都要跳下来', () => {

@@ -20,6 +20,20 @@ export const SIT_FEET_RATIO = 0.86;
 /** 允许桌宠窗口探出工作区上边的高度比例：那一段是头顶的空白，不会切到脸。 */
 const SIT_HEAD_RATIO = 0.26;
 
+export interface WindowSitGate {
+  /** 办公模式只剩一个头，没有腿可以坐到窗口上。 */
+  officeMode: boolean;
+  bridgeReady: boolean;
+  alwaysOnTop: boolean;
+  dragging: boolean;
+  dropping: boolean;
+}
+
+/** 松手时是否允许尝试吸附窗口；几何判定由 pickSitTarget 继续负责。 */
+export function canAttemptWindowSit(gate: WindowSitGate): boolean {
+  return !gate.officeMode && gate.bridgeReady && gate.alwaysOnTop && !gate.dragging && !gate.dropping;
+}
+
 export interface SitCandidate {
   hwnd: string;
   edgeY: number;
