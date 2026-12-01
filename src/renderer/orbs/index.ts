@@ -2,6 +2,7 @@ import './index.css';
 import '../theme/bloom.css';
 import './bloom.css';
 import type { EfficiencyAction, OrbRenderState } from '../../shared/efficiency';
+import { orbToastTop } from '../../shared/efficiency';
 import safeBoostIcon from '../../assets/efficiency/orbs/safe-boost.png';
 import systemBoostIcon from '../../assets/efficiency/orbs/system-boost.png';
 import searchIcon from '../../assets/efficiency/orbs/search.png';
@@ -239,11 +240,9 @@ function showToast(message: string, error = false): void {
   if (balls.length) {
     const minX = Math.min(...balls.map((ball) => ball.x));
     const maxX = Math.max(...balls.map((ball) => ball.x));
-    const maxY = Math.max(...balls.map((ball) => ball.y));
-    const minY = Math.min(...balls.map((ball) => ball.y));
     toast.style.left = `${Math.round((minX + maxX) / 2)}px`;
-    const belowY = maxY + 34;
-    toast.style.top = `${Math.round(belowY + 34 < window.innerHeight ? belowY : Math.max(8, minY - 52))}px`;
+    // 放在球簇上方：球层平时压在史蒂夫窗口下面，放下面会落进头/身体里被挡住。
+    toast.style.top = `${orbToastTop(balls, toast.offsetHeight || 44)}px`;
     toast.style.transform = 'translateX(-50%)';
   } else {
     toast.style.left = '50%';
