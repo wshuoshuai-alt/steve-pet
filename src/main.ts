@@ -4323,31 +4323,28 @@ async function startCaptureWindow(mode: 'screenshot' | 'color'): Promise<{ ok: b
     const overlays: CaptureOverlay[] = [];
     const petOpacity = petWindow && !petWindow.isDestroyed() ? petWindow.getOpacity() : 1;
     const worldOpacity = worldWindow && !worldWindow.isDestroyed() ? worldWindow.getOpacity() : 1;
-    let worldRevealed = false;
-    if (mode === 'screenshot' && worldWindow && !worldWindow.isDestroyed() && !worldWindow.isVisible()) {
-      // 办公模式世界层是隐藏状态，capturePage 拿不到内容；先零透明度唤醒再抓，用户看不到闪窗。
-      worldWindow.setOpacity(0);
-      worldWindow.showInactive();
-      worldRevealed = true;
-      await new Promise((resolve) => setTimeout(resolve, 80));
-    }
+    // 只有本来就在桌面上看得见的世界层才合进截图：办公模式里它是隐身的，
+    // 拿它的内容等于把用户根本没看到的地皮贴进截图。
+    const worldShown = Boolean(
+      worldWindow && !worldWindow.isDestroyed() && worldWindow.isVisible() && worldWindow.getOpacity() > 0.05,
+    );
+    const petShown = Boolean(
+      petWindow && !petWindow.isDestroyed() && petWindow.isVisible() && petWindow.getOpacity() > 0.05,
+    );
+    let worldCaptured = false;
+    let petCaptured = false;
     if (mode === 'screenshot') {
       // 两层同时抓：以前串行加上各自的 40ms sleep，白白多花一百多毫秒。
       const [worldOverlay, petOverlay] = await Promise.all([
-        captureOverlay(worldWindow),
-        captureOverlay(petWindow),
+        worldShown ? captureOverlay(worldWindow) : Promise.resolve(undefined),
+        petShown ? captureOverlay(petWindow) : Promise.resolve(undefined),
       ]);
-      if (worldRevealed && worldWindow && !worldWindow.isDestroyed()) {
-        worldWindow.hide();
-        worldWindow.setOpacity(worldOpacity);
-        worldRevealed = false;
-      }
-      if (worldOverlay) overlays.push(worldOverlay);
-      if (petOverlay) overlays.push(petOverlay);
+      if (worldOverlay) { overlays.push(worldOverlay); worldCaptured = true; }
+      if (petOverlay) { overlays.push(petOverlay); petCaptured = true; }
     }
-    // 有单独层可合成的，就把该窗口临时透明，底图不重复；没抓到的保留在屏幕上走旧路兜底。
-    if (overlays.length && petWindow && !petWindow.isDestroyed()) petWindow.setOpacity(0);
-    if (overlays.length && worldWindow && !worldWindow.isDestroyed() && worldWindow.isVisible()) worldWindow.setOpacity(0);
+    // 抓到了单独层才把该窗口临时透明，否则底图里会少掉它；没抓到的保留在屏幕上走旧路兜底。
+    if (petCaptured && petWindow && !petWindow.isDestroyed()) petWindow.setOpacity(0);
+    if (worldCaptured && worldWindow && !worldWindow.isDestroyed()) worldWindow.setOpacity(0);
     setCaptureContentVisible(true);
     // 等两帧让透明度和内容保护真正生效，再抓底图；以前这里固定睡 180ms。
     await new Promise((resolve) => setTimeout(resolve, 32));

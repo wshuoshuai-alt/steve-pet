@@ -266,6 +266,17 @@ function updateWinTag(): void {
   winTag.hidden = false;
 }
 
+/** 悬停高亮每次移动都要重绘全屏，用 rAF 合并成一帧一次。 */
+let drawScheduled = false;
+function scheduleDraw(): void {
+  if (drawScheduled) return;
+  drawScheduled = true;
+  requestAnimationFrame(() => {
+    drawScheduled = false;
+    draw();
+  });
+}
+
 function updateHover(x: number, y: number): void {
   const next = pickWindowAt(x, y);
   if (next === hoverWindow) { updateWinTag(); return; }
@@ -273,7 +284,7 @@ function updateHover(x: number, y: number): void {
   hoverWindow = next;
   // 从一个窗口挪到另一个窗口时才重置层级；同一位置不动时 Tab 的循环不能被打断。
   if (!before || !next || before.x !== next.x || before.y !== next.y) windowCycle = 0;
-  draw();
+  scheduleDraw();
   updateWinTag();
 }
 
@@ -627,6 +638,7 @@ function showToolbars(): void {
   toolbar.hidden = false;
   actionbar.hidden = false;
   hint.hidden = true;
+  winPickButton.hidden = true;
   sizeLabel.hidden = false;
 }
 
@@ -674,6 +686,7 @@ function reselect(): void {
   toolbar.hidden = true;
   actionbar.hidden = true;
   hint.hidden = false;
+  winPickButton.hidden = false;
   sizeLabel.hidden = true;
   textEditor.hidden = true;
   status.hidden = true;
@@ -682,7 +695,7 @@ function reselect(): void {
 }
 
 function isUiTarget(target: EventTarget | null): boolean {
-  return Boolean((target as HTMLElement | null)?.closest?.('.toolbar, .actionbar, .text-editor, .status, .magnifier, .hint'));
+  return Boolean((target as HTMLElement | null)?.closest?.('.toolbar, .actionbar, .text-editor, .status, .magnifier, .hint, .hint-toggle'));
 }
 
 function pointInSelection(x: number, y: number): boolean {
@@ -1041,6 +1054,7 @@ function resetCapture(): void {
   status.hidden = true;
   magnifier.hidden = true;
   hint.hidden = true;
+  winPickButton.hidden = true;
   shot.onload = null;
   shot.onerror = null;
   shot.removeAttribute('src');
@@ -1057,6 +1071,7 @@ async function applyPayload(next: CapturePayload): Promise<void> {
     ? '移动鼠标取色，点击复制色值 · Esc 取消'
     : '移动高亮窗口 · 单击选窗 · 拖动框选 · Esc 取消';
   hint.hidden = false;
+  winPickButton.hidden = mode !== 'screenshot';
   magnifier.hidden = mode !== 'color';
   windowRects = mode === 'screenshot' ? next.windows ?? [] : [];
   const url = baseImageUrl(next);
