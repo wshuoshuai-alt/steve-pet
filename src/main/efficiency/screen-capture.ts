@@ -5,7 +5,10 @@ import path from 'node:path';
 import { desktopCapturer, screen, type BrowserWindow, type Display } from 'electron';
 
 export interface CapturedDisplay {
-  dataUrl: string;
+  /** BMP 原始字节；渲染端直接解码，省掉 PNG 压缩与 base64。 */
+  bitmap?: Buffer;
+  /** 非 Windows 兜底路径仍然产 PNG dataUrl。 */
+  dataUrl?: string;
   width: number;
   height: number;
   backend: 'powershell' | 'electron';
@@ -13,7 +16,9 @@ export interface CapturedDisplay {
 
 /**
  * 常驻 PowerShell 抓屏进程。首次启动确实要几百毫秒，但把 Add-Type / 进程启动的成本
- * 挪到 app 启动阶段预热后，后面每次截图只剩 GDI CopyFromScreen + PNG 编码。
+ * 挪到 app 启动阶段预热后，后面每次截图只剩 GDI CopyFromScreen + BMP 落盘。
+ *
+ * 这里刻意不用 PNG：2560×1529 的 PNG 压缩要 200–300ms，BMP 只是一次行拷贝。
  */
 const HELPER_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
@@ -40,10 +45,11 @@ while ($true) {
     $w = [int]$parts[2]
     $h = [int]$parts[3]
     $file = $parts[4]
-    $bitmap = New-Object System.Drawing.Bitmap($w, $h)
+    # 24bpp：BMP 是 BI_RGB 真彩色，没有 alpha 通道，渲染端解码后一定是不透明画面。
+    $bitmap = New-Object System.Drawing.Bitmap($w, $h, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-    $graphics.CopyFromScreen($x, $y, 0, 0, $bitmap.Size)
-    $bitmap.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
+    $graphics.CopyFromScreen($x, $y, 0, 0, (New-Object System.Drawing.Size($w, $h)))
+    $bitmap.Save($file, [System.Drawing.Imaging.ImageFormat]::Bmp)
     $graphics.Dispose()
     $bitmap.Dispose()
     [Console]::Out.WriteLine('OK')
@@ -192,10 +198,20 @@ function readPngAsDataUrl(bytes: Buffer): CapturedDisplay {
   };
 }
 
+/** 只读 BMP 头拿尺寸，不解码像素：BITMAPINFOHEADER 的宽高在偏移 18 / 22。 */
+function readBmpAsBitmap(bytes: Buffer): CapturedDisplay {
+  if (bytes.length < 54 || bytes.toString('ascii', 0, 2) !== 'BM') throw new Error('屏幕画面格式无效');
+  const width = bytes.readInt32LE(18);
+  const height = Math.abs(bytes.readInt32LE(22));
+  if (!width || !height) throw new Error('屏幕画面尺寸无效');
+  return { bitmap: bytes, width, height, backend: 'powershell' };
+}
+
 async function captureWithPowerShell(display: Display, window: BrowserWindow | null): Promise<CapturedDisplay> {
-  const physical = screen.dipToScreenRect(window, display.workArea);
+  // 整屏而不是工作区：任务栏上方/下方被挡住的窗口也要能框全。
+  const physical = screen.dipToScreenRect(window, display.bounds);
   const dir = await mkdtemp(path.join(tmpdir(), 'steve-capture-'));
-  const file = path.join(dir, 'screen.png');
+  const file = path.join(dir, 'screen.bmp');
   try {
     const current = await ensureHelper();
     await new Promise<void>((resolve, reject) => {
@@ -227,15 +243,15 @@ async function captureWithPowerShell(display: Display, window: BrowserWindow | n
         if (helper === current) resetHelper('截图服务写入失败');
       }
     });
-    return readPngAsDataUrl(await readFile(file));
+    return readBmpAsBitmap(await readFile(file));
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }
 }
 
 async function captureWithElectron(display: Display): Promise<CapturedDisplay> {
-  const hd = Math.max(1, Math.round(display.workArea.width * display.scaleFactor));
-  const vd = Math.max(1, Math.round(display.workArea.height * display.scaleFactor));
+  const hd = Math.max(1, Math.round(display.bounds.width * display.scaleFactor));
+  const vd = Math.max(1, Math.round(display.bounds.height * display.scaleFactor));
   const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: hd, height: vd } });
   const source = sources.find((item) => item.display_id === String(display.id)) ?? sources[0];
   if (!source || source.thumbnail.isEmpty()) throw new Error('无法读取屏幕画面');
@@ -263,4 +279,29 @@ export async function captureDisplay(display: Display, window: BrowserWindow | n
     }
   }
   return captureWithElectron(display);
+}
+
+export interface CapturedLayer {
+  /** BGRA（预乘 alpha）原始像素。 */
+  bitmap: Buffer;
+  width: number;
+  height: number;
+  bounds: Electron.Rectangle;
+}
+
+/**
+ * 单独抓一层窗口（史蒂夫 / 世界）。
+ * 用 getBitmap() 而不是 toDataURL()：小窗口也省掉一次 PNG 压缩，主进程不被编码卡住。
+ */
+export async function captureWindowLayer(window: BrowserWindow): Promise<CapturedLayer | undefined> {
+  try {
+    const image = await window.webContents.capturePage();
+    if (image.isEmpty()) return undefined;
+    const size = image.getSize();
+    const bitmap = image.toBitmap();
+    if (!bitmap.length || !size.width || !size.height) return undefined;
+    return { bitmap, width: size.width, height: size.height, bounds: window.getBounds() };
+  } catch {
+    return undefined;
+  }
 }

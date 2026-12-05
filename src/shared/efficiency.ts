@@ -142,21 +142,40 @@ export interface BoostResult {
 }
 
 export interface CaptureOverlay {
-  /** 单独抓到的宠物/世界层 PNG（保留透明背景）。 */
-  dataUrl: string;
+  /** 单独抓到的宠物/世界层 PNG（保留透明背景）；仅在拿不到原始像素时使用。 */
+  dataUrl?: string;
+  /** 原始像素（BGRA，预乘 alpha），优先于 dataUrl。 */
+  bitmap?: Uint8Array;
+  width: number;
+  height: number;
   /** 这一层在屏幕上的 DIP 矩形，截图页按 displayBounds 换算后叠回底图。 */
   bounds: { x: number; y: number; width: number; height: number };
 }
 
+/** 截图页用来做窗口吸附的矩形，坐标是屏幕 DIP。 */
+export interface CaptureWindowRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** 进程可执行文件名，仅用于角标提示。 */
+  process?: string;
+}
+
 export interface CapturePayload {
   mode: 'screenshot' | 'color';
-  dataUrl: string;
+  /** PNG / dataUrl 兜底。 */
+  dataUrl?: string;
+  /** BMP 原始字节：截图页解码成 <img>，省掉 PNG 压缩与 base64。 */
+  bitmap?: Uint8Array;
   width: number;
   height: number;
   scaleFactor: number;
   displayBounds: { x: number; y: number; width: number; height: number };
   /** 应用内截图合成层：世界层在下，史蒂夫层在上。 */
   overlays?: CaptureOverlay[];
+  /** 当前屏幕上的可见窗口（z 序从上到下），用于单击选窗。 */
+  windows?: CaptureWindowRect[];
 }
 
 export type CaptureFinish =

@@ -72,6 +72,8 @@ const api: PetAPI = {
     boostSystem: (pids) => rpcInvoke('efficiency:boost-system', pids) as Promise<BoostResult>,
     captureStart: (mode) => rpcInvoke('efficiency:capture-start', mode) as Promise<CaptureStartResult>,
     capturePayload: () => rpcInvoke('efficiency:capture-payload') as Promise<CapturePayload | undefined>,
+    onCapturePayload: (listener) => subscribe<CapturePayload>('efficiency:capture-payload-push', listener),
+    onCaptureReset: (listener) => subscribe<void>('efficiency:capture-reset', () => listener()),
     captureFinish: (finish) => rpcInvoke('efficiency:capture-finish', finish) as Promise<EfficiencyRunResult>,
     captureSave: (request: CaptureSaveRequest) => rpcInvoke('efficiency:capture-save', request) as Promise<CaptureSaveResult>,
     captureReveal: (path) => rpcInvoke('efficiency:capture-reveal', path) as Promise<EfficiencyRunResult>,

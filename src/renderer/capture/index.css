@@ -17,6 +17,16 @@ body {
 #shot { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
 #overlay { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
+/* 史蒂夫/世界层：单独一次抓取，直接按屏幕坐标叠在底图上，不再合成回 dataURL。 */
+.capture-layer { position: fixed; pointer-events: none; z-index: 1; }
+
+.win-tag {
+  position: fixed; z-index: 7; padding: 3px 8px; max-width: 60vw; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+  background: rgba(18, 26, 14, .94); border: 1px solid #8fbd68; color: #e6f4d2;
+  font-size: 11px; letter-spacing: .2px; pointer-events: none;
+}
+
 .hint {
   position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
   padding: 8px 12px; background: rgba(26, 20, 14, .92); border: 2px solid var(--mc-border);

@@ -1,7 +1,7 @@
 import './index.css';
 import '../theme/bloom.css';
 import './bloom.css';
-import type { CapturePayload, CaptureSaveFormat } from '../../shared/efficiency';
+import type { CapturePayload, CaptureWindowRect, CaptureSaveFormat } from '../../shared/efficiency';
 
 const api = window.petAPI?.efficiency;
 const shot = document.getElementById('shot') as HTMLImageElement;
@@ -10,6 +10,8 @@ const hint = document.getElementById('hint') as HTMLElement;
 const toolbar = document.getElementById('toolbar') as HTMLElement;
 const actionbar = document.getElementById('actionbar') as HTMLElement;
 const sizeLabel = document.getElementById('size-label') as HTMLElement;
+const winTag = document.getElementById('win-tag') as HTMLElement;
+const winPickButton = document.getElementById('win-pick') as HTMLButtonElement;
 const status = document.getElementById('status') as HTMLElement;
 const magnifier = document.getElementById('magnifier') as HTMLElement;
 const zoom = document.getElementById('zoom') as HTMLCanvasElement;
@@ -71,6 +73,19 @@ let draftSnapshot: Annotation[] | undefined;
 let savedPath: string | undefined;
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
 let pendingTextPoint: Point | undefined;
+/** 单独抓到的史蒂夫/世界层，按屏幕坐标叠在底图上。 */
+let layers: Array<{ image: HTMLImageElement; bounds: { x: number; y: number; width: number; height: number } }> = [];
+/** 当前屏幕上的可见窗口，按 z 序从上到下。 */
+let windowRects: CaptureWindowRect[] = [];
+let hoverWindow: CaptureWindowRect | undefined;
+let pressWindow: CaptureWindowRect | undefined;
+let pressPoint: Point | undefined;
+let windowPickEnabled = true;
+let windowCycle = 0;
+/** blob URL 必须显式回收，否则常驻窗口每截一次就漏一份全屏像素。 */
+let objectUrls: string[] = [];
+/** 载荷序号：连点截图时旧的那次解码要能自觉退出，不能把新图覆盖掉。 */
+let captureSeq = 0;
 
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -81,39 +96,93 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
+function bitmapBytes(bitmap: Uint8Array): Uint8Array {
+  return bitmap instanceof Uint8Array ? bitmap : new Uint8Array(bitmap as unknown as ArrayBuffer);
+}
+
+/** 底图：优先用 BMP 原始字节，省掉主进程的 PNG 压缩；老路径仍支持 dataUrl。 */
+function baseImageUrl(source: CapturePayload): string {
+  if (source.bitmap) {
+    const bytes = bitmapBytes(source.bitmap);
+    const url = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: 'image/bmp' }));
+    objectUrls.push(url);
+    return url;
+  }
+  if (source.dataUrl) return source.dataUrl;
+  throw new Error('截图数据为空');
+}
+
+/**
+ * Electron 的 getBitmap() 给的是 BGRA + 预乘 alpha。
+ * 这里还原成直通 alpha 的 RGBA，否则半透明边缘会发黑。
+ */
+function overlayToCanvas(layer: NonNullable<CapturePayload['overlays']>[number]): HTMLCanvasElement | undefined {
+  if (!layer.bitmap) return undefined;
+  const src = bitmapBytes(layer.bitmap);
+  const width = Math.max(1, layer.width);
+  const height = Math.max(1, layer.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) return undefined;
+  const image = context.createImageData(width, height);
+  const out = image.data;
+  const total = Math.min(src.length, out.length);
+  for (let i = 0; i + 3 < total; i += 4) {
+    const b = src[i] as number;
+    const g = src[i + 1] as number;
+    const r = src[i + 2] as number;
+    const a = src[i + 3] as number;
+    if (a === 0) {
+      out[i] = 0; out[i + 1] = 0; out[i + 2] = 0; out[i + 3] = 0;
+      continue;
+    }
+    if (a === 255) {
+      out[i] = r; out[i + 1] = g; out[i + 2] = b; out[i + 3] = 255;
+      continue;
+    }
+    const scale = 255 / a;
+    out[i] = Math.min(255, Math.round(r * scale));
+    out[i + 1] = Math.min(255, Math.round(g * scale));
+    out[i + 2] = Math.min(255, Math.round(b * scale));
+    out[i + 3] = a;
+  }
+  context.putImageData(image, 0, 0);
+  return canvas;
+}
+
 /**
  * 把主进程单独抓的世界层/史蒂夫层按屏幕坐标叠回底图。
- * 这一步是应用内截图一定能拍到史蒂夫和小屋的保证，不能依赖系统截图是否放行。
+ * 不再 canvas.toDataURL() 合成：那等于为一层小图再压一次全屏 PNG。
  */
 async function applyOverlays(): Promise<void> {
-  const layers = payload?.overlays ?? [];
-  if (!payload || !layers.length) return;
-  const canvas = document.createElement('canvas');
-  canvas.width = payload.width;
-  canvas.height = payload.height;
-  const context = canvas.getContext('2d');
-  if (!context) return;
-  context.drawImage(shot, 0, 0, canvas.width, canvas.height);
-  const scaleX = canvas.width / Math.max(1, payload.displayBounds.width);
-  const scaleY = canvas.height / Math.max(1, payload.displayBounds.height);
-  for (const layer of layers) {
+  const source = payload?.overlays ?? [];
+  if (!payload || !source.length) return;
+  const seq = captureSeq;
+  const area = payload.displayBounds;
+  for (const layer of source) {
     try {
-      const image = await loadImage(layer.dataUrl);
-      const dx = (layer.bounds.x - payload.displayBounds.x) * scaleX;
-      const dy = (layer.bounds.y - payload.displayBounds.y) * scaleY;
-      const dw = layer.bounds.width * scaleX;
-      const dh = layer.bounds.height * scaleY;
-      context.drawImage(image, dx, dy, dw, dh);
+      const canvas = overlayToCanvas(layer);
+      if (!canvas) continue;
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) continue;
+      if (seq !== captureSeq) return;
+      const url = URL.createObjectURL(blob);
+      objectUrls.push(url);
+      const image = await loadImage(url);
+      if (seq !== captureSeq) { image.remove(); return; }
+      image.className = 'capture-layer';
+      image.style.left = `${layer.bounds.x - area.x}px`;
+      image.style.top = `${layer.bounds.y - area.y}px`;
+      image.style.width = `${layer.bounds.width}px`;
+      image.style.height = `${layer.bounds.height}px`;
+      document.body.append(image);
+      layers.push({ image, bounds: layer.bounds });
     } catch {
       // 单层失败时保留底图兜底，不让整张截图打不开。
     }
   }
-  const dataUrl = canvas.toDataURL('image/png');
-  await new Promise<void>((resolve, reject) => {
-    shot.onload = () => resolve();
-    shot.onerror = () => reject(new Error('无法合成截图'));
-    shot.src = dataUrl;
-  });
 }
 
 function setStatus(message: string, error = false, keep = true): void {
@@ -160,6 +229,61 @@ function drawDimOutside(rect: Rect): void {
   ctx.fillRect(0, rect.y + rect.h, window.innerWidth, window.innerHeight - rect.y - rect.h);
   ctx.fillRect(0, rect.y, rect.x, rect.h);
   ctx.fillRect(rect.x + rect.w, rect.y, window.innerWidth - rect.x - rect.w, rect.h);
+}
+
+function localWindowRect(win: CaptureWindowRect): Rect {
+  const area = payload?.displayBounds;
+  return {
+    x: win.x - (area?.x ?? 0),
+    y: win.y - (area?.y ?? 0),
+    w: win.w,
+    h: win.h,
+  };
+}
+
+/** 光标下的所有窗口，按 z 序从上到下；Tab 用来逐层下探。 */
+function windowsAt(x: number, y: number): CaptureWindowRect[] {
+  const area = payload?.displayBounds;
+  if (!area || editing || !windowPickEnabled) return [];
+  const px = x + area.x;
+  const py = y + area.y;
+  return windowRects.filter((win) => px >= win.x && px <= win.x + win.w && py >= win.y && py <= win.y + win.h);
+}
+
+function pickWindowAt(x: number, y: number): CaptureWindowRect | undefined {
+  const list = windowsAt(x, y);
+  if (!list.length) return undefined;
+  return list[windowCycle % list.length];
+}
+
+function updateWinTag(): void {
+  if (!hoverWindow) { winTag.hidden = true; return; }
+  const rect = localWindowRect(hoverWindow);
+  const name = hoverWindow.process ? hoverWindow.process.replace(/\.exe$/i, '') : '窗口';
+  winTag.textContent = `${name} · ${Math.round(hoverWindow.w)} × ${Math.round(hoverWindow.h)}`;
+  winTag.style.left = `${Math.max(6, rect.x + 6)}px`;
+  winTag.style.top = `${Math.max(6, rect.y + 6)}px`;
+  winTag.hidden = false;
+}
+
+function updateHover(x: number, y: number): void {
+  const next = pickWindowAt(x, y);
+  if (next === hoverWindow) { updateWinTag(); return; }
+  const before = hoverWindow;
+  hoverWindow = next;
+  // 从一个窗口挪到另一个窗口时才重置层级；同一位置不动时 Tab 的循环不能被打断。
+  if (!before || !next || before.x !== next.x || before.y !== next.y) windowCycle = 0;
+  draw();
+  updateWinTag();
+}
+
+function clearHover(): void {
+  if (!hoverWindow && winTag.hidden) return;
+  hoverWindow = undefined;
+  pressWindow = undefined;
+  windowCycle = 0;
+  winTag.hidden = true;
+  draw();
 }
 
 function drawSelectionBorder(rect: Rect, edit: boolean): void {
@@ -287,6 +411,12 @@ function drawScreenshot(): void {
   if (!ctx || !imageReady) return;
   ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   if (!selection) {
+    if (hoverWindow) {
+      const rect = localWindowRect(hoverWindow);
+      drawDimOutside(rect);
+      drawSelectionBorder(rect, false);
+      return;
+    }
     drawDimOutside({ x: 0, y: 0, w: 0, h: 0 });
     return;
   }
@@ -394,6 +524,17 @@ function buildBaseCanvas(rect: Rect): HTMLCanvasElement {
   const crop = canvas.getContext('2d');
   if (!crop) throw new Error('无法创建裁剪画布');
   crop.drawImage(shot, sx, sy, sw, sh, 0, 0, sw, sh);
+  // 史蒂夫/世界层按同样的换算贴回裁剪图，保证导出和预览一致。
+  if (payload) {
+    const area = payload.displayBounds;
+    for (const layer of layers) {
+      const lx = (layer.bounds.x - area.x) * scaleX - sx;
+      const ly = (layer.bounds.y - area.y) * scaleY - sy;
+      const lw = layer.bounds.width * scaleX;
+      const lh = layer.bounds.height * scaleY;
+      try { crop.drawImage(layer.image, lx, ly, lw, lh); } catch { /* ignore */ }
+    }
+  }
   return canvas;
 }
 
@@ -709,6 +850,8 @@ function installPointer(): void {
     }
     if (!editing) {
       if (!imageReady) return;
+      pressWindow = hoverWindow;
+      pressPoint = { x: event.clientX, y: event.clientY };
       selection = undefined;
       dragging = true;
       dragStart = { x: event.clientX, y: event.clientY };
@@ -727,6 +870,10 @@ function installPointer(): void {
       return;
     }
     if (!editing && dragging) {
+      const moved = pressPoint ? Math.hypot(event.clientX - pressPoint.x, event.clientY - pressPoint.y) : 99;
+      if (moved < 4) return;
+      hoverWindow = undefined;
+      winTag.hidden = true;
       selection = normalizeRect(dragStart, { x: event.clientX, y: event.clientY });
       draw();
       if (selection) {
@@ -737,12 +884,28 @@ function installPointer(): void {
       }
       return;
     }
+    if (!editing) {
+      updateHover(event.clientX, event.clientY);
+      return;
+    }
     if (editing && draft) updateDraft(event.clientX, event.clientY, event.shiftKey);
   });
   window.addEventListener('pointerup', (event) => {
     if (mode !== 'screenshot') return;
     if (!editing && dragging) {
       dragging = false;
+      const moved = pressPoint ? Math.hypot(event.clientX - pressPoint.x, event.clientY - pressPoint.y) : 99;
+      const target = pressWindow;
+      pressWindow = undefined;
+      pressPoint = undefined;
+      if (moved < 4 && target) {
+        // 单击选窗：直接选中整个窗口进入标注；拖动仍然是自由框选。
+        selection = undefined;
+        hoverWindow = undefined;
+        winTag.hidden = true;
+        enterEdit(localWindowRect(target));
+        return;
+      }
       const rect = normalizeRect(dragStart, { x: event.clientX, y: event.clientY });
       if (rect.w < 8 || rect.h < 8) {
         selection = undefined;
@@ -772,6 +935,18 @@ function installKeys(): void {
     if (mode === 'color' && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
       void finishColor();
+      return;
+    }
+    if (mode === 'screenshot' && !editing && event.key === 'Tab') {
+      // 同一位置压着多层窗口时，Tab 逐层下探，Shift+Tab 回到上层。
+      const list = windowsAt(pointer.x, pointer.y);
+      if (list.length > 1) {
+        event.preventDefault();
+        windowCycle = (windowCycle + (event.shiftKey ? list.length - 1 : 1)) % list.length;
+        hoverWindow = list[windowCycle];
+        draw();
+        updateWinTag();
+      }
       return;
     }
     if (mode !== 'screenshot' || !editing) return;
@@ -817,26 +992,81 @@ function bindToolbar(): void {
     if (event.key === 'Escape') { event.preventDefault(); textEditor.hidden = true; pendingTextPoint = undefined; }
   });
   document.getElementById('text-ok')?.addEventListener('click', commitText);
+  winPickButton.addEventListener('click', () => {
+    windowPickEnabled = !windowPickEnabled;
+    winPickButton.classList.toggle('active', windowPickEnabled);
+    if (!windowPickEnabled) clearHover();
+    else updateHover(pointer.x, pointer.y);
+  });
 }
 
-async function initialize(): Promise<void> {
-  if (!api) { setStatus('效率接口不可用', true); return; }
-  payload = await api.capturePayload().catch(() => undefined);
-  if (!payload) {
-    setStatus('截图数据丢失，请重新截图', true, false);
-    setTimeout(cancel, 900);
-    return;
+function releaseObjects(): void {
+  for (const url of objectUrls) {
+    try { URL.revokeObjectURL(url); } catch { /* ignore */ }
   }
-  mode = payload.mode;
-  hint.textContent = mode === 'color' ? '移动鼠标取色，点击复制色值 · Esc 取消' : '拖动框选区域 · Esc 取消';
-  if (mode === 'color') magnifier.hidden = false;
-  const sourceDataUrl = payload.dataUrl;
+  objectUrls = [];
+}
+
+/** 关闭截图后清干净：窗口常驻，上一次的图层和大画布不能留着。 */
+function resetCapture(): void {
+  captureSeq += 1;
+  releaseObjects();
+  for (const layer of layers) layer.image.remove();
+  layers = [];
+  windowRects = [];
+  hoverWindow = undefined;
+  pressWindow = undefined;
+  pressPoint = undefined;
+  windowCycle = 0;
+  payload = undefined;
+  editing = false;
+  dragging = false;
+  selection = undefined;
+  baseCanvas = undefined;
+  sampleCanvas = undefined;
+  annotations = [];
+  undoStack = [];
+  redoStack = [];
+  draft = undefined;
+  draftSnapshot = undefined;
+  savedPath = undefined;
+  pendingTextPoint = undefined;
+  imageReady = false;
+  busy = false;
+  textEditor.hidden = true;
+  toolbar.hidden = true;
+  actionbar.hidden = true;
+  sizeLabel.hidden = true;
+  winTag.hidden = true;
+  status.hidden = true;
+  magnifier.hidden = true;
+  hint.hidden = true;
+  shot.onload = null;
+  shot.onerror = null;
+  shot.removeAttribute('src');
+  ctx?.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  updateHistoryButtons();
+}
+
+async function applyPayload(next: CapturePayload): Promise<void> {
+  resetCapture();
+  const seq = captureSeq;
+  payload = next;
+  mode = next.mode;
+  hint.textContent = mode === 'color'
+    ? '移动鼠标取色，点击复制色值 · Esc 取消'
+    : '移动高亮窗口 · 单击选窗 · 拖动框选 · Esc 取消';
+  hint.hidden = false;
+  magnifier.hidden = mode !== 'color';
+  windowRects = mode === 'screenshot' ? next.windows ?? [] : [];
+  const url = baseImageUrl(next);
   await new Promise<void>((resolve, reject) => {
     shot.onload = () => resolve();
     shot.onerror = () => reject(new Error('无法解码截图'));
-    shot.src = sourceDataUrl;
+    shot.src = url;
   });
-  await applyOverlays();
+  if (seq !== captureSeq) return;
+  // 底图一解码就允许交互：世界层/史蒂夫层是叠加装饰，晚几十毫秒到也不该挡着框选。
   imageReady = true;
   resize();
   if (mode === 'color') {
@@ -848,12 +1078,28 @@ async function initialize(): Promise<void> {
     updateMagnifier(pointer.x, pointer.y);
     drawColor();
   }
+  await applyOverlays();
+  if (seq !== captureSeq) return;
   window.focus();
+}
+
+function bindCaptureStream(): void {
+  if (!api) { setStatus('效率接口不可用', true); return; }
+  // 常驻窗口：主进程把载荷直接推进来，页面不再反向拉取，省掉一次 IPC 往返。
+  api.onCapturePayload((next) => {
+    void applyPayload(next).catch((error) => {
+      setStatus(error instanceof Error ? error.message : String(error), true);
+    });
+  });
+  api.onCaptureReset(() => { resetCapture(); });
 }
 
 buildSwatches();
 bindToolbar();
 installPointer();
 installKeys();
+bindCaptureStream();
+// 预热的页面先摆成“空”状态，第一次显示前不会漏出上一次的提示或画布。
+resetCapture();
 window.addEventListener('resize', resize);
-void initialize().catch((error) => setStatus(error instanceof Error ? error.message : String(error), true));
+window.addEventListener('blur', () => { if (!editing) clearHover(); });
