@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "9012452c499a8eeebadaac41b956bced50bcb77c0b55a445130f5453fa963e21",
+    "src/main.ts": "4a340213ba294545add3b244179a111a20fc55194007d6dd687a8fa858ab463d",
     "src/preload.ts": "be59cb3d883077ccf7a82fab5f153ec40cf1724b698ddabdbd05a4fd5ecf3702",
     "src/main/data-validation.ts": "8bb0adbf09f33fcf13cc3db63b52688a53c5db67a7ccdd4df11eb76ee94061db",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -2472,6 +2472,14 @@
       ],
       "originalHashesBackup": ".doubao-pet-builder.pre-1796458117837.json",
       "rebasedAt": "2026-12-05T08:08:37.839Z"
+    },
+    {
+      "reason": "截图提速与窗口识别：常驻截图窗口、BMP 像素通道、窗口矩形桥与载荷推送",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796459400281.json",
+      "rebasedAt": "2026-12-05T08:30:00.283Z"
     }
   ],
   "customizations": [
@@ -3657,6 +3665,13 @@
       "toSha256": "58d6be67057332293a6d9d6f83c1c964ed80c67bce3e03fdecbfbd8e9ec6bac2",
       "reason": "截图提速与窗口识别：常驻截图窗口、BMP 像素通道、窗口矩形桥与载荷推送",
       "recordedAt": "2026-12-05T08:08:37.839Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "9012452c499a8eeebadaac41b956bced50bcb77c0b55a445130f5453fa963e21",
+      "toSha256": "4a340213ba294545add3b244179a111a20fc55194007d6dd687a8fa858ab463d",
+      "reason": "截图提速与窗口识别：常驻截图窗口、BMP 像素通道、窗口矩形桥与载荷推送",
+      "recordedAt": "2026-12-05T08:30:00.283Z"
     }
   ]
 }
