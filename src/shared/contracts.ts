@@ -596,6 +596,10 @@ export interface PetAPI {
     boostSystem: (pids: number[]) => Promise<BoostResult>;
     captureStart: (mode: 'screenshot' | 'color') => Promise<CaptureStartResult>;
     capturePayload: () => Promise<CapturePayload | undefined>;
+    /** 常驻截图窗：主进程直接把载荷推给已经加载好的页面。 */
+    onCapturePayload: (listener: (payload: CapturePayload) => void) => () => void;
+    /** 关闭截图后让页面释放画布和图层。 */
+    onCaptureReset: (listener: () => void) => () => void;
     captureFinish: (finish: CaptureFinish) => Promise<EfficiencyRunResult>;
     captureSave: (request: CaptureSaveRequest) => Promise<CaptureSaveResult>;
     captureReveal: (path: string) => Promise<EfficiencyRunResult>;

@@ -27,6 +27,11 @@ export interface ForeignWindow {
   z: number;
   /** 前台进程可执行文件名（小写，如 javaw.exe）；只读，不碰内存。 */
   process: string;
+  /** 物理像素矩形：截图吸附按显示器缩放统一换算，跨 DPI 屏不会偏。 */
+  px?: number;
+  py?: number;
+  pw?: number;
+  ph?: number;
 }
 
 export type ZMode = 'top' | 'bottom' | 'normal';
@@ -174,6 +179,10 @@ public class PetWinProbe {
         .Append(",\"y\":").Append(dy)
         .Append(",\"w\":").Append(dw)
         .Append(",\"hh\":").Append(dh)
+        .Append(",\"px\":").Append(r.Left)
+        .Append(",\"py\":").Append(r.Top)
+        .Append(",\"pw\":").Append(w)
+        .Append(",\"ph\":").Append(hh)
         .Append(",\"fs\":").Append(fs ? "1" : "0")
         .Append(",\"mx\":").Append(mx ? "1" : "0")
         .Append(",\"z\":").Append(z)
@@ -198,8 +207,7 @@ public class PetWinProbe {
     }
     int w = r.Right - r.Left;
     int hh = r.Bottom - r.Top;
-    if (w < 120 || hh < 60) return "null";
-    bool fs = false, mx = IsZoomed(h);
+    if (w < 120 || hh < 60) return "null";    bool fs = false, mx = IsZoomed(h);
     IntPtr mon = MonitorFromWindow(h, 2);
     MONITORINFO mi = new MONITORINFO();
     mi.cbSize = (uint)Marshal.SizeOf(typeof(MONITORINFO));
@@ -270,6 +278,10 @@ while ($true) {
       else { $pins[$hwndText] = $mode }
     } elseif ($parts[0] -eq 'X') {
       break
+    } elseif ($parts[0] -eq 'S') {
+      # 立即出一次快照：截图要按当前窗口位置做吸附，不能等下一个 250ms 轮询。
+      [Console]::Out.WriteLine([PetWinProbe]::Snapshot($parentPid))
+      [Console]::Out.Flush()
     } elseif ($parts[0] -eq 'R' -and $parts.Length -ge 2) {
       $r = [int]$parts[1]
       if ($r -lt 40) { $r = 40 }
@@ -315,6 +327,9 @@ export class WindowsBridge extends EventEmitter {
   private rateMs = 250;
 
   get ready(): boolean { return this.available; }
+
+  /** 最近一次快照的时间戳；截图前用它判断是否已经收到新数据。 */
+  get snapshotAt(): number { return this.lastDataAt; }
 
   get list(): readonly ForeignWindow[] { return this.windows; }
 
@@ -403,6 +418,17 @@ export class WindowsBridge extends EventEmitter {
     }
   }
 
+  /** 让窗口桥立刻吐一次快照；截图吸附用，避免拿到 250ms 前的旧坐标。 */
+  requestSnapshot(): boolean {
+    if (!this.child || !this.available) return false;
+    try {
+      this.child.stdin.write('S\n');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * 临时改采样间隔（毫秒，40~1000）。
    * 坐着跟窗口拖动时要跟手，调到 60ms 左右；跳下来再调回 250ms，平时别白烧 CPU。
@@ -427,7 +453,7 @@ export class WindowsBridge extends EventEmitter {
     for (const line of chunk.split(/\r?\n/)) {
       const text = line.trim();
       if (!text.startsWith('{')) continue;
-      let parsed: { t?: string; windows?: Array<{ h: string; x: number; y: number; w: number; hh: number; fs: number; mx: number; z: number; p?: string }>; fg?: { h: string; x: number; y: number; w: number; hh: number; fs: number; mx: number; p?: string } | null };
+      let parsed: { t?: string; windows?: Array<{ h: string; x: number; y: number; w: number; hh: number; px?: number; py?: number; pw?: number; ph?: number; fs: number; mx: number; z: number; p?: string }>; fg?: { h: string; x: number; y: number; w: number; hh: number; fs: number; mx: number; p?: string } | null };
       try { parsed = JSON.parse(text); } catch { continue; }
       if (parsed.t !== 'snap' || !Array.isArray(parsed.windows)) continue;
       this.lastDataAt = Date.now();
@@ -459,6 +485,9 @@ export class WindowsBridge extends EventEmitter {
           maximized: win.mx === 1,
           z: win.z,
           process: typeof win.p === 'string' ? win.p : '',
+          ...(Number.isFinite(win.px) && Number.isFinite(win.py) && Number.isFinite(win.pw) && Number.isFinite(win.ph)
+            ? { px: Math.round(win.px as number), py: Math.round(win.py as number), pw: Math.round(win.pw as number), ph: Math.round(win.ph as number) }
+            : {}),
         }));
       const signature = JSON.stringify(next);
       if (signature === this.lastSignature) continue;

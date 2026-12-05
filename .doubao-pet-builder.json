@@ -5,8 +5,8 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "8f686ff19e3e798b9528fe6709ac6a160ef5fe025cc5f239469dedac34752901",
-    "src/preload.ts": "5d8b486462f275cb00378ec4a55a8d94e891100d7b9981614e521497a59d5a61",
+    "src/main.ts": "9012452c499a8eeebadaac41b956bced50bcb77c0b55a445130f5453fa963e21",
+    "src/preload.ts": "be59cb3d883077ccf7a82fab5f153ec40cf1724b698ddabdbd05a4fd5ecf3702",
     "src/main/data-validation.ts": "8bb0adbf09f33fcf13cc3db63b52688a53c5db67a7ccdd4df11eb76ee94061db",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
@@ -22,7 +22,7 @@
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
     "package.json": "feb943cfb0de1c074e79f90bb1eca29793c4c7f12c128e879d34da060ee3e4c5",
     "package-lock.json": "7b784a4f56c88980b12d8004a45d2a8748dc78305295f457f56e9468952e0403",
-    "src/shared/contracts.ts": "72dcb1b5bfeaf330da9a15febc230b8301cc61d791e7999d0b970aaba5549d52",
+    "src/shared/contracts.ts": "58d6be67057332293a6d9d6f83c1c964ed80c67bce3e03fdecbfbd8e9ec6bac2",
     "src/renderer/pet/index.ts": "c2fcd19cfa8b93c0195bd46279be76cba0f9ee8f19d6feffcadec3e37bef3d2d",
     "tests/e2e/app.e2e.ts": "d711123d2285bf1c061a82f81ac36f0ca6b847aa6329fbe14deb8159ae47c036",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
@@ -2462,6 +2462,16 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "截图提速与窗口识别：常驻截图窗口、BMP 像素通道、窗口矩形桥与载荷推送",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796458117837.json",
+      "rebasedAt": "2026-12-05T08:08:37.839Z"
     }
   ],
   "customizations": [
@@ -3626,6 +3636,27 @@
       "toSha256": "8f686ff19e3e798b9528fe6709ac6a160ef5fe025cc5f239469dedac34752901",
       "reason": "托盘“提醒与专注”改为直达小屋的陪伴页，不再和“史蒂夫的小屋”一起落在状态页",
       "recordedAt": "2026-12-01T05:03:00.000Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "8f686ff19e3e798b9528fe6709ac6a160ef5fe025cc5f239469dedac34752901",
+      "toSha256": "9012452c499a8eeebadaac41b956bced50bcb77c0b55a445130f5453fa963e21",
+      "reason": "截图提速与窗口识别：常驻截图窗口、BMP 像素通道、窗口矩形桥与载荷推送",
+      "recordedAt": "2026-12-05T08:08:37.839Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "5d8b486462f275cb00378ec4a55a8d94e891100d7b9981614e521497a59d5a61",
+      "toSha256": "be59cb3d883077ccf7a82fab5f153ec40cf1724b698ddabdbd05a4fd5ecf3702",
+      "reason": "截图提速与窗口识别：常驻截图窗口、BMP 像素通道、窗口矩形桥与载荷推送",
+      "recordedAt": "2026-12-05T08:08:37.839Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "72dcb1b5bfeaf330da9a15febc230b8301cc61d791e7999d0b970aaba5549d52",
+      "toSha256": "58d6be67057332293a6d9d6f83c1c964ed80c67bce3e03fdecbfbd8e9ec6bac2",
+      "reason": "截图提速与窗口识别：常驻截图窗口、BMP 像素通道、窗口矩形桥与载荷推送",
+      "recordedAt": "2026-12-05T08:08:37.839Z"
     }
   ]
 }

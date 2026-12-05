@@ -1,5 +1,6 @@
 import {
   app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, protocol, screen, session, shell, Tray,
+  type Display,
   type IpcMainInvokeEvent,
 } from 'electron';
 import { spawn } from 'node:child_process';
@@ -59,7 +60,7 @@ import {
 import { JsonLogger } from './main/logger';
 import { installRpcDispatcher, rpcHandle } from './main/ipc/rpc';
 import { BroadcastPipeline } from './main/ipc/broadcast';
-import { captureDisplay, stopCaptureHelper, warmCaptureHelper } from './main/efficiency/screen-capture';
+import { captureDisplay, captureWindowLayer, stopCaptureHelper, warmCaptureHelper } from './main/efficiency/screen-capture';
 import { atomicWriteJson, uniqueDestination } from './main/persistence';
 import { TypingListener } from './main/typing-listener';
 import { localDateKey, parsePersistedStats, parseReminders, parseSettings, type PersistedStats } from './main/data-validation';
@@ -119,7 +120,7 @@ import { defaultDockResults, searchEfficiency } from './main/efficiency/search';
 import { searchSettingsGroups } from './shared/settings-search';
 import { recognizeImage } from './main/efficiency/ocr';
 import { scanMinecraft } from './main/efficiency/minecraft-scan';
-import { assertEfficiencyItemInput, type BoostResult, type CaptureFinish, type CaptureOverlay, type CapturePayload, type CaptureSaveRequest, type CaptureSaveResult, type EfficiencyAction, type EfficiencyDockState, type EfficiencyItemInput, type EfficiencyPaletteView, type EfficiencyRunResult, type EfficiencySearchResult, type EfficiencyState, type OrbRenderState, DEFAULT_ORB_FUNCTIONS, EFFICIENCY_ACTIONS, EFFICIENCY_ACTION_LABELS, computeOrbLayout, hitOrbBall, orbHoverZone, isEfficiencyAction, normalizeHotkey } from './shared/efficiency';
+import { assertEfficiencyItemInput, type BoostResult, type CaptureFinish, type CaptureOverlay, type CapturePayload, type CaptureSaveRequest, type CaptureSaveResult, type CaptureWindowRect, type EfficiencyAction, type EfficiencyDockState, type EfficiencyItemInput, type EfficiencyPaletteView, type EfficiencyRunResult, type EfficiencySearchResult, type EfficiencyState, type OrbRenderState, DEFAULT_ORB_FUNCTIONS, EFFICIENCY_ACTIONS, EFFICIENCY_ACTION_LABELS, computeOrbLayout, hitOrbBall, orbHoverZone, isEfficiencyAction, normalizeHotkey } from './shared/efficiency';
 
 const spec = specData as PetSpec;
 
@@ -166,6 +167,9 @@ let orbHideAt = 0;
 let petHover = false;
 let dockShownAt = 0;
 let capturePayload: CapturePayload | undefined;
+/** 截图窗口常驻；这个标记表示“正在截图”，窗口是否存在不再代表占用。 */
+let captureActive = false;
+let captureWindowReady: Promise<void> | undefined;
 let captureOrbsWereVisible = false;
 let captureClosing = false;
 let captureStarting = false;
@@ -1305,7 +1309,7 @@ function hideDock(): void {
 
 function maybeAutoHideDock(): void {
   if (!settings.dockAutoHideFullscreen) return;
-  if (captureWindow && !captureWindow.isDestroyed()) return;
+  if (captureActive) return;
   const top = bridgeReady ? windowBridge.list.find((item) => item.z === 0 && item.fullscreen) : undefined;
   if (top) {
     if (dockWindow?.isVisible()) hideDock();
@@ -1633,7 +1637,7 @@ function showOrbs(): void {
   if (!orbsWindow || orbsWindow.isDestroyed() || !settings.orbEnabled) return;
   if (!petWindow || petWindow.isDestroyed() || !petWindow.isVisible()) return;
   if (settings.clickThrough) return;
-  if (captureWindow && !captureWindow.isDestroyed()) return;
+  if (captureActive) return;
   if (dashboardWindow?.isVisible() && !dashboardPrewarm) return;
   const pet = petWindow.getBounds();
   const area = screen.getDisplayMatching(pet).workArea;
@@ -1683,7 +1687,7 @@ function tickOrbs(): void {
   }
   if (!settings.orbEnabled || settings.clickThrough) { hideOrbs('tick-disabled'); updatePetHover(false); return; }
   if (!petWindow || petWindow.isDestroyed() || !petWindow.isVisible()) { hideOrbs('tick-pet-hidden'); updatePetHover(false); return; }
-  if (captureStarting || (captureWindow && !captureWindow.isDestroyed())) { hideOrbs('tick-capture'); updatePetHover(false); return; }
+  if (captureStarting || captureActive) { hideOrbs('tick-capture'); updatePetHover(false); return; }
   if (dashboardWindow?.isVisible() && !dashboardPrewarm) { hideOrbs('tick-dashboard'); updatePetHover(false); return; }
   if (settings.dockAutoHideFullscreen && bridgeReady && windowBridge.list.some((item) => item.z === 0 && item.fullscreen)) {
     hideOrbs('tick-fullscreen-guard');
@@ -4146,15 +4150,58 @@ function applyGlobalHotkeys(): void {
   }
 }
 
+/**
+ * 常驻截图窗口：启动时在后台把页面加载好并藏起来，点击截图只做
+ * resize → 推送载荷 → show，省掉每次 300–600ms 的建窗和页面加载。
+ */
+function ensureCaptureWindow(): Promise<void> {
+  if (captureWindowReady) return captureWindowReady;
+  let resolveReady!: () => void;
+  let rejectReady!: (error: Error) => void;
+  captureWindowReady = new Promise<void>((resolve, reject) => {
+    resolveReady = resolve;
+    rejectReady = reject;
+  });
+  const window = secureWindow({
+    x: 0, y: 0, width: 1, height: 1,
+    transparent: false, backgroundColor: '#000000', frame: false, resizable: false,
+    movable: false, focusable: true, show: false, alwaysOnTop: true, skipTaskbar: true, hasShadow: false,
+  }, 'capture', CAPTURE_WINDOW_PRELOAD_WEBPACK_ENTRY);
+  captureWindow = window;
+  window.setAlwaysOnTop(true, 'screen-saver');
+  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  window.webContents.once('did-finish-load', () => resolveReady());
+  window.webContents.once('did-fail-load', () => {
+    // 页面加载失败就别把这个 rejected Promise 留着，否则之后每次截图都直接失败。
+    captureWindowReady = undefined;
+    rejectReady(new Error('截图页面加载失败'));
+  });
+  window.on('close', (event) => {
+    if (isQuitting) return;
+    event.preventDefault();
+    closeCaptureWindow();
+  });
+  window.on('closed', () => {
+    captureWindow = undefined;
+    captureWindowReady = undefined;
+  });
+  void window.loadURL(CAPTURE_WINDOW_WEBPACK_ENTRY);
+  return captureWindowReady;
+}
+
 function closeCaptureWindow(): void {
-  if (!captureWindow || captureWindow.isDestroyed()) return;
   captureClosing = true;
+  captureActive = false;
   const wasOrbsVisible = captureOrbsWereVisible;
   const window = captureWindow;
-  captureWindow = undefined;
   capturePayload = undefined;
   captureOrbsWereVisible = false;
-  try { window.destroy(); } catch { /* already gone */ }
+  if (window && !window.isDestroyed()) {
+    // 不销毁窗口：下次截图还要用它，销毁就把预加载的收益一起扔了。
+    try { window.webContents.send('efficiency:capture-reset'); } catch { /* ignore */ }
+    try { window.setOpacity(1); } catch { /* ignore */ }
+    try { window.hide(); } catch { /* ignore */ }
+  }
   captureClosing = false;
   // 关闭截图后不强行把球层顶出来；光标还在史蒂夫身上时 tickOrbs 会自己恢复。
   if (wasOrbsVisible && e2eMode) showOrbs();
@@ -4176,24 +4223,67 @@ function setCaptureContentVisible(visible: boolean): void {
 
 /**
  * 应用内截图单独抓宠物/世界层，再叠回桌面底图。
- * 办公模式会把世界层整窗隐藏，这里临时以零不透明度把它唤醒抓一帧，
- * 抓完立即隐藏并还原透明度，保证截图里仍有史蒂夫的小屋。
+ * 用 getBitmap() 拿原始像素：这两层以前各自 toDataURL() 编一次 PNG，开一次截图光编码就多花 100–300ms。
  */
 async function captureOverlay(window: BrowserWindow | null | undefined): Promise<CaptureOverlay | undefined> {
   if (!window || window.isDestroyed() || !window.isVisible()) return undefined;
-  try {
-    await new Promise((resolve) => setTimeout(resolve, 40));
-    const image = await window.webContents.capturePage();
-    if (image.isEmpty()) return undefined;
-    const dataUrl = image.toDataURL();
-    if (!dataUrl || dataUrl.length < 32) return undefined;
-    return { dataUrl, bounds: window.getBounds() };
-  } catch (error) {
-    void logger?.write('warn', 'efficiency-capture-overlay-failed', {
-      message: error instanceof Error ? error.message : String(error),
-    });
+  const layer = await captureWindowLayer(window);
+  if (!layer) {
+    void logger?.write('warn', 'efficiency-capture-overlay-failed', { reason: 'empty-layer' });
     return undefined;
   }
+  return {
+    bitmap: layer.bitmap,
+    width: layer.width,
+    height: layer.height,
+    bounds: layer.bounds,
+  };
+}
+
+/**
+ * 从窗口桥取一份“刚刚”的窗口矩形，换算成目标显示器的本地 DIP。
+ * 优先用物理像素除以显示器缩放：bridge 自带的 x/y 是按各窗口自身 DPI 归一的，
+ * 跨屏窗口会偏几像素。
+ */
+function captureWindowRects(display: Display): CaptureWindowRect[] {
+  const scale = display.scaleFactor > 0 ? display.scaleFactor : 1;
+  const area = display.bounds;
+  const rects: CaptureWindowRect[] = [];
+  for (const item of windowBridge.list) {
+    const usePhysical = item.px !== undefined && item.py !== undefined && item.pw && item.ph;
+    const x = usePhysical ? (item.px as number) / scale : item.x;
+    const y = usePhysical ? (item.py as number) / scale : item.y;
+    const w = usePhysical ? (item.pw as number) / scale : item.w;
+    const h = usePhysical ? (item.ph as number) / scale : item.h;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || w <= 0 || h <= 0) continue;
+    const left = Math.max(x, area.x);
+    const top = Math.max(y, area.y);
+    const right = Math.min(x + w, area.x + area.width);
+    const bottom = Math.min(y + h, area.y + area.height);
+    if (right - left < 40 || bottom - top < 30) continue;
+    rects.push({
+      x: Math.round(left),
+      y: Math.round(top),
+      w: Math.round(right - left),
+      h: Math.round(bottom - top),
+      ...(item.process ? { process: item.process } : {}),
+    });
+    if (rects.length >= 24) break;
+  }
+  return rects;
+}
+
+/** 让窗口桥立刻出一次快照；拿不到新的就退回上一份缓存，不让截图等太久。 */
+async function freshCaptureWindowRects(display: Display): Promise<CaptureWindowRect[]> {
+  if (!bridgeReady) return [];
+  const before = windowBridge.snapshotAt;
+  windowBridge.requestSnapshot();
+  const deadline = Date.now() + 110;
+  while (Date.now() < deadline) {
+    if (windowBridge.snapshotAt !== before) break;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  return captureWindowRects(display);
 }
 
 async function startCapture(mode: 'screenshot' | 'color'): Promise<{ ok: boolean; message: string }> {
@@ -4208,18 +4298,18 @@ async function startCapture(mode: 'screenshot' | 'color'): Promise<{ ok: boolean
 }
 
 async function startCaptureWindow(mode: 'screenshot' | 'color'): Promise<{ ok: boolean; message: string }> {
-  if (captureWindow && !captureWindow.isDestroyed()) closeCaptureWindow();
+  if (captureActive) return { ok: true, message: '截图正在准备中' };
+  const ready = ensureCaptureWindow();
   const wasDockVisible = Boolean(dockWindow?.isVisible());
   const wasOrbsVisible = orbVisible;
   captureOrbsWereVisible = wasOrbsVisible;
   hideDock();
   hideOrbs('start-capture');
   // 点截图球时主进程可能正忙在截屏 IPC 里，tick 来不及把 HUD 收掉；
-  // 这里先明确收一次，等 renderer 画完再抓屏，保证截图里只有史蒂夫本体。
+  // 这里先明确收一次，等一帧让球层淡出，保证截图里只有史蒂夫本体。
   updatePetHover(false);
-  // 小屋是用户正在看的界面，截图时不能藏；让它留在桌面底图里一起被截进去。
-  if (wasDockVisible || wasOrbsVisible) await new Promise((resolve) => setTimeout(resolve, 180));
-  else await new Promise((resolve) => setTimeout(resolve, 80));
+  await new Promise((resolve) => setTimeout(resolve, 32));
+  captureActive = true;
   try {
     const captureStartedAt = Date.now();
     // 跟史蒂夫/世界所在的显示器走，不跟鼠标：多屏时鼠标移到副屏也不会截错屏。
@@ -4227,9 +4317,10 @@ async function startCaptureWindow(mode: 'screenshot' | 'color'): Promise<{ ok: b
       ? petWindow.getBounds()
       : worldWindow && !worldWindow.isDestroyed() ? worldWindow.getBounds() : undefined;
     const display = targetBounds ? screen.getDisplayMatching(targetBounds) : screen.getPrimaryDisplay();
+    const area = display.bounds;
+    // 窗口吸附数据和抓屏并行跑，不占额外时间。
+    const windowsTask = mode === 'screenshot' ? freshCaptureWindowRects(display) : Promise.resolve([]);
     const overlays: CaptureOverlay[] = [];
-    let petOverlay: CaptureOverlay | undefined;
-    let worldOverlay: CaptureOverlay | undefined;
     const petOpacity = petWindow && !petWindow.isDestroyed() ? petWindow.getOpacity() : 1;
     const worldOpacity = worldWindow && !worldWindow.isDestroyed() ? worldWindow.getOpacity() : 1;
     let worldRevealed = false;
@@ -4238,24 +4329,28 @@ async function startCaptureWindow(mode: 'screenshot' | 'color'): Promise<{ ok: b
       worldWindow.setOpacity(0);
       worldWindow.showInactive();
       worldRevealed = true;
-      await new Promise((resolve) => setTimeout(resolve, 120));
+      await new Promise((resolve) => setTimeout(resolve, 80));
     }
     if (mode === 'screenshot') {
-      worldOverlay = await captureOverlay(worldWindow);
+      // 两层同时抓：以前串行加上各自的 40ms sleep，白白多花一百多毫秒。
+      const [worldOverlay, petOverlay] = await Promise.all([
+        captureOverlay(worldWindow),
+        captureOverlay(petWindow),
+      ]);
       if (worldRevealed && worldWindow && !worldWindow.isDestroyed()) {
         worldWindow.hide();
         worldWindow.setOpacity(worldOpacity);
         worldRevealed = false;
       }
-      petOverlay = await captureOverlay(petWindow);
       if (worldOverlay) overlays.push(worldOverlay);
       if (petOverlay) overlays.push(petOverlay);
     }
     // 有单独层可合成的，就把该窗口临时透明，底图不重复；没抓到的保留在屏幕上走旧路兜底。
-    if (petOverlay && petWindow) petWindow.setOpacity(0);
-    if (worldOverlay && worldWindow && worldWindow.isVisible()) worldWindow.setOpacity(0);
+    if (overlays.length && petWindow && !petWindow.isDestroyed()) petWindow.setOpacity(0);
+    if (overlays.length && worldWindow && !worldWindow.isDestroyed() && worldWindow.isVisible()) worldWindow.setOpacity(0);
     setCaptureContentVisible(true);
-    await new Promise((resolve) => setTimeout(resolve, 180));
+    // 等两帧让透明度和内容保护真正生效，再抓底图；以前这里固定睡 180ms。
+    await new Promise((resolve) => setTimeout(resolve, 32));
     let shot: Awaited<ReturnType<typeof captureDisplay>>;
     try {
       shot = await captureDisplay(display, petWindow ?? null);
@@ -4264,62 +4359,47 @@ async function startCaptureWindow(mode: 'screenshot' | 'color'): Promise<{ ok: b
       if (worldWindow && !worldWindow.isDestroyed()) worldWindow.setOpacity(worldOpacity);
       setCaptureContentVisible(false);
     }
+    const windows = await windowsTask.catch(() => [] as CaptureWindowRect[]);
     capturePayload = {
       mode,
-      dataUrl: shot.dataUrl,
+      ...(shot.bitmap ? { bitmap: shot.bitmap } : {}),
+      ...(shot.dataUrl ? { dataUrl: shot.dataUrl } : {}),
       width: shot.width,
       height: shot.height,
       scaleFactor: display.scaleFactor,
-      displayBounds: display.workArea,
+      displayBounds: area,
       ...(mode === 'screenshot' && overlays.length ? { overlays } : {}),
+      ...(mode === 'screenshot' && windows.length ? { windows } : {}),
     };
+    const window = await ready.then(() => captureWindow);
+    if (!window || window.isDestroyed()) throw new Error('截图窗口不可用');
+    window.setBounds({ x: area.x, y: area.y, width: area.width, height: area.height });
+    // 先推载荷再显示：第一帧就带画面，避免黑屏闪一下再出图。
+    window.webContents.send('efficiency:capture-payload-push', capturePayload);
+    window.show();
+    window.focus();
+    const durationMs = Date.now() - captureStartedAt;
     void logger?.write('info', 'efficiency-capture-ready', {
       mode,
-      durationMs: Date.now() - captureStartedAt,
+      durationMs,
       width: shot.width,
       height: shot.height,
       backend: shot.backend,
       overlays: overlays.length,
+      windows: windows.length,
+      byteSize: shot.bitmap ? shot.bitmap.length : 0,
     });
-    const bounds = display.workArea;
-    const window = secureWindow({
-      x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height,
-      transparent: false, backgroundColor: '#000000', frame: false, resizable: false,
-      movable: false, focusable: true, show: false, alwaysOnTop: true, skipTaskbar: true, hasShadow: false,
-    }, 'capture', CAPTURE_WINDOW_PRELOAD_WEBPACK_ENTRY);
-    captureWindow = window;
-    window.setAlwaysOnTop(true, 'screen-saver');
-    window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    let shown = false;
-    const showCapture = () => {
-      if (shown || !captureWindow || captureWindow !== window || window.isDestroyed()) return;
-      shown = true;
-      window.show();
-      window.focus();
-    };
-    // 监听必须先于 loadURL；本地页面加载很快时，ready-to-show 可能在 loadURL 之后才挂上监听，窗口就永远不显示。
-    window.once('ready-to-show', showCapture);
-    window.webContents.once('did-finish-load', showCapture);
-    const showFallback = setTimeout(showCapture, 1500);
-    window.on('closed', () => clearTimeout(showFallback));
-    void window.loadURL(CAPTURE_WINDOW_WEBPACK_ENTRY);
-    window.on('close', (event) => {
-      if (isQuitting) return;
-      event.preventDefault();
-      closeCaptureWindow();
-    });
-    window.on('closed', () => {
-      if (captureClosing) return;
-      captureWindow = undefined;
-      capturePayload = undefined;
-    });
-    return { ok: true, message: mode === 'color' ? '点击屏幕任意位置取色' : '选择区域截图' };
+    return { ok: true, message: mode === 'color' ? '点击屏幕任意位置取色' : '选择屏幕区域或窗口截图' };
   } catch (error) {
     const message = `截图失败：${error instanceof Error ? error.message : String(error)}`;
     void logger?.write('error', 'efficiency-capture-failed', { mode, message });
+    captureActive = false;
     // 失败时恢复悬浮球，并让错误 toast 出现在仍然可见的悬浮球窗口，避免用户只看到“没反应”。
     if (wasOrbsVisible) showOrbs();
     captureOrbsWereVisible = false;
+    if (captureWindow && !captureWindow.isDestroyed()) {
+      try { captureWindow.hide(); } catch { /* ignore */ }
+    }
     return { ok: false, message };
   }
 }
@@ -5656,7 +5736,15 @@ if (hasSingleInstanceLock) {
         return new Response('Not found', { status: 404 });
       }
     });
-    return initialize().then(() => { void warmCaptureHelper(); });
+    return initialize().then(() => {
+      void warmCaptureHelper();
+      // 截图窗口提前建好并加载页面：点击截图时只剩 resize + 推送，不再等建窗和页面。
+      void ensureCaptureWindow().catch((error) => {
+        void logger?.write('warn', 'capture-window-prewarm-failed', {
+          message: error instanceof Error ? error.message : String(error),
+        });
+      });
+    });
   }).catch((error) => { void fatalExit('initialize-failed', error); });
 } else {
   app.exit(0);
