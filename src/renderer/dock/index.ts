@@ -5,6 +5,7 @@ import type {
   EfficiencyItem, EfficiencyPaletteView, EfficiencySearchResult, EfficiencyState, HeavyProcess,
 } from '../../shared/efficiency';
 import { resultActionsFor, type EfficiencyResultAction } from '../../shared/efficiency';
+import { openCommandPanel } from '../shared/command-panel';
 
 type View = EfficiencyPaletteView;
 
@@ -342,6 +343,21 @@ async function performAction(result: EfficiencySearchResult, action: EfficiencyR
     return;
   }
   if (action === 'copy') {
+    if (item?.category === 'mc-command' && item.fields?.length) {
+      // 带字段的指令先把值填好再复制；这里和小屋用的是同一个面板。
+      openCommandPanel({
+        item,
+        onCopy: async (values) => {
+          const response = await api?.copyCommand(item.id, values).catch((error: unknown) => ({
+            ok: false, message: error instanceof Error ? error.message : String(error),
+          }));
+          return response ?? { ok: false, message: '复制失败' };
+        },
+        onToast: (message, isError) => showToast(message, isError),
+        onClosed: () => { void refreshResults(); },
+      });
+      return;
+    }
     const text = item?.target ?? '';
     if (!text) { showToast('找不到要复制的内容', true); return; }
     const ok = await copyText(text);

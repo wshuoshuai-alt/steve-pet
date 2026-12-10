@@ -15,6 +15,14 @@ import {
   ORB_ACTIONS,
   assertEfficiencyHotkeys,
   assertOrbFunctions,
+  commandFieldValues,
+  commandFieldsForTarget,
+  expandCommandNumbers,
+  isValidCommandFieldName,
+  parseCommandFieldNames,
+  renderCommandText,
+  type CommandField,
+  type CommandFieldKind,
   type EfficiencyAction,
   type EfficiencyCategory,
   type EfficiencyHotkeys,
@@ -22,6 +30,7 @@ import {
   type EfficiencySearchResult,
   type EfficiencyState,
 } from '../../shared/efficiency';
+import { commandPreviewText, openCommandPanel } from '../shared/command-panel';
 
 const api = window.petAPI;
 let root: HTMLElement | undefined;
@@ -142,6 +151,18 @@ function template(): string {
         <div class="mc-section-title" id="eff-dialog-title">新建快捷项</div>
         <label class="mc-field"><span>名称</span><input class="mc-input" id="eff-name" maxlength="40" required autocomplete="off"></label>
         <label class="mc-field" id="eff-target-field"><span>目标</span><input class="mc-input" id="eff-target" maxlength="4096" required autocomplete="off" spellcheck="false"></label>
+        <div class="cmd-edit" id="eff-cmd" hidden>
+          <div class="cmd-edit-head">
+            <span class="cmd-edit-title">可编辑字段</span>
+            <span class="mc-hint" id="eff-cmd-hint">写成 $(数量) 就是可编辑段；选中数字点「插入字段」能直接变字段。</span>
+          </div>
+          <div class="cmd-edit-tools">
+            <button type="button" class="mc-button mc-button-quiet" id="eff-cmd-numbers">从数字生成字段</button>
+            <button type="button" class="mc-button mc-button-quiet" id="eff-cmd-insert">插入字段</button>
+          </div>
+          <div class="cmd-edit-list" id="eff-cmd-list"></div>
+          <div class="cmd-edit-preview"><span>预览</span><code id="eff-cmd-preview"></code></div>
+        </div>
         <label class="mc-field"><span>备注（可选）</span><input class="mc-input" id="eff-note" maxlength="200" autocomplete="off"></label>
         <div class="mc-form-actions">
           <span class="mc-hint" id="eff-dialog-hint">保存后就能在搜索面板搜索到。</span>
@@ -216,14 +237,15 @@ function itemRow(item: EfficiencyItem): HTMLElement {
   nameLine.append(tag);
   const detail = document.createElement('div');
   detail.className = 'eff-item-target';
-  detail.textContent = item.note ? `${item.note} · ${item.target}` : item.target;
+  const shown = item.category === 'mc-command' && item.fields?.length ? commandPreviewText(item) : item.target;
+  detail.textContent = item.note ? `${item.note} · ${shown}` : shown;
   detail.title = item.target;
   main.append(nameLine, detail);
   const actions = document.createElement('div');
   actions.className = 'eff-item-actions';
   const run = document.createElement('button');
   run.className = 'mc-button mc-button-quiet eff-small';
-  run.textContent = item.category === 'mc-command' ? '复制' : '打开';
+  run.textContent = item.category === 'mc-command' ? (item.fields?.length ? '填写并复制' : '复制') : '打开';
   run.addEventListener('click', () => void runItem(item));
   const edit = document.createElement('button');
   edit.className = 'mc-button mc-button-quiet eff-small';
@@ -577,6 +599,21 @@ async function reload(): Promise<void> {
 }
 
 async function runItem(item: EfficiencyItem): Promise<void> {
+  if (item.category === 'mc-command' && item.fields?.length) {
+    // 带字段的指令先让人改值，再复制；填过的值会被主进程记住。
+    openCommandPanel({
+      item,
+      onCopy: async (values) => {
+        const result = await api?.efficiency.copyCommand(item.id, values).catch((error: unknown) => ({
+          ok: false, message: error instanceof Error ? error.message : String(error),
+        }));
+        return result ?? { ok: false, message: '复制失败' };
+      },
+      onToast: (message, isError) => showStatus(message, isError),
+      onClosed: () => { void reload(); },
+    });
+    return;
+  }
   const result = await api?.efficiency.runItem(item.id).catch((error: unknown) => ({
     ok: false, message: error instanceof Error ? error.message : String(error),
   }));
@@ -607,6 +644,156 @@ function targetHintFor(category: EfficiencyCategory): { placeholder: string; hin
   return { placeholder: 'C:\\路径\\程序.exe 或文件夹路径', hint: '可以修改名称、路径和备注；文件或文件夹不存在时，搜索结果会提示目标已失效。' };
 }
 
+let dialogFields: CommandField[] = [];
+
+function currentTargetInput(): HTMLInputElement | null {
+  return $<HTMLInputElement>('eff-target');
+}
+
+function updateCmdPreview(): void {
+  const preview = $('eff-cmd-preview');
+  const input = currentTargetInput();
+  if (!preview || !input) return;
+  preview.textContent = renderCommandText(input.value, commandFieldValues(dialogFields));
+}
+
+function removeCmdField(field: CommandField): void {
+  const input = currentTargetInput();
+  if (!input) return;
+  // 删字段 = 把占位还原成它的值，指令仍然是完整可用的一条。
+  input.value = input.value.split(`$(${field.name})`).join(field.value);
+  dialogFields = commandFieldsForTarget(input.value, dialogFields.filter((entry) => entry.name !== field.name));
+  renderCmdFields();
+  showStatus(`已把 $(${field.name}) 还原成固定文本`);
+}
+
+function cmdFieldRow(field: CommandField): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'cmd-field';
+  const name = document.createElement('code');
+  name.className = 'cmd-field-name';
+  name.textContent = `$(${field.name})`;
+  name.title = field.name;
+
+  const kind = document.createElement('select');
+  kind.className = 'mc-select cmd-field-kind';
+  for (const [value, label] of [['number', '数字'], ['text', '文本']] as Array<[CommandFieldKind, string]>) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    kind.append(option);
+  }
+  kind.value = field.kind;
+  kind.addEventListener('change', () => {
+    field.kind = kind.value === 'number' ? 'number' : 'text';
+    if (field.kind === 'number') field.step = field.step ?? 1;
+    renderCmdFields();
+  });
+
+  const value = document.createElement('input');
+  value.className = 'mc-input cmd-field-value';
+  value.value = field.value;
+  value.placeholder = field.kind === 'number' ? '默认数字' : '默认文本';
+  value.spellcheck = false;
+  value.autocomplete = 'off';
+  value.addEventListener('input', () => {
+    field.value = value.value;
+    updateCmdPreview();
+  });
+
+  row.append(name, kind, value);
+
+  if (field.kind === 'number') {
+    const step = document.createElement('input');
+    step.className = 'mc-input cmd-field-step';
+    step.value = String(field.step ?? 1);
+    step.placeholder = '步长';
+    step.inputMode = 'decimal';
+    step.title = '每次 − / + 变化多少（默认 1）';
+    step.addEventListener('input', () => {
+      const parsed = Number(step.value.trim());
+      field.step = Number.isFinite(parsed) && parsed !== 0 ? Math.abs(parsed) : 1;
+    });
+    row.append(step);
+  }
+
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'mc-button mc-button-danger cmd-field-remove';
+  remove.textContent = '×';
+  remove.title = '删掉这个字段，指令里还原成固定文本';
+  remove.addEventListener('click', () => removeCmdField(field));
+  row.append(remove);
+  return row;
+}
+
+function renderCmdFields(): void {
+  const box = $('eff-cmd');
+  const list = $('eff-cmd-list');
+  if (!box || !list) return;
+  box.hidden = dialogCategory !== 'mc-command';
+  if (box.hidden) {
+    list.textContent = '';
+    return;
+  }
+  const input = currentTargetInput();
+  dialogFields = commandFieldsForTarget(input?.value ?? '', dialogFields);
+  list.textContent = '';
+  if (!dialogFields.length) {
+    const empty = document.createElement('div');
+    empty.className = 'cmd-edit-empty';
+    empty.textContent = '还没有字段：可以点「从数字生成字段」，或选中一段数字后点「插入字段」。';
+    list.append(empty);
+  }
+  for (const field of dialogFields) list.append(cmdFieldRow(field));
+  updateCmdPreview();
+}
+
+function insertCmdField(): void {
+  const input = currentTargetInput();
+  if (!input) return;
+  const start = input.selectionStart ?? input.value.length;
+  const end = input.selectionEnd ?? start;
+  const selected = input.value.slice(start, end).trim();
+  const existing = parseCommandFieldNames(input.value);
+  const selectedIsNumber = /^-?\d+(?:\.\d+)?$/.test(selected);
+  let name: string;
+  if (selected && !selectedIsNumber && isValidCommandFieldName(selected) && !existing.includes(selected)) {
+    name = selected;
+  } else {
+    // 纯数字当字段名不好认，统一叫「数量」「数量2」。
+    let index = existing.filter((entry) => entry.startsWith('数量')).length + 1;
+    name = index === 1 ? '数量' : `数量${index}`;
+    while (existing.includes(name)) { index += 1; name = index === 1 ? '数量' : `数量${index}`; }
+  }
+  const kind: CommandFieldKind = selectedIsNumber ? 'number' : 'text';
+  const insertion = `$(${name})`;
+  input.value = `${input.value.slice(0, start)}${insertion}${input.value.slice(end)}`;
+  const caret = start + insertion.length;
+  input.focus();
+  input.setSelectionRange(caret, caret);
+  dialogFields = commandFieldsForTarget(input.value, [
+    ...dialogFields.filter((field) => field.name !== name),
+    { name, kind, value: selected, ...(kind === 'number' ? { step: 1 } : {}) },
+  ]);
+  renderCmdFields();
+  showStatus(selected ? `已把「${selected}」变成可编辑字段` : `已插入字段 $(${name})`);
+}
+
+function cmdFieldsFromNumbers(): void {
+  const input = currentTargetInput();
+  if (!input) return;
+  const { target, fields } = expandCommandNumbers(input.value);
+  if (!fields.length) {
+    showStatus('这条指令里没有可以拆出来的独立数字', true);
+    return;
+  }
+  input.value = target;
+  dialogFields = commandFieldsForTarget(target, [...dialogFields, ...fields]);
+  renderCmdFields();
+  showStatus(`已生成 ${fields.length} 个数字字段，默认值就是原来的数字`);
+}
+
 function openEditor(item?: EfficiencyItem): void {
   const dialog = $<HTMLDialogElement>('eff-dialog');
   if (!dialog) return;
@@ -635,6 +822,8 @@ function openEditor(item?: EfficiencyItem): void {
     target.placeholder = text.placeholder;
     hint.textContent = text.hint;
   }
+  dialogFields = item?.category === 'mc-command' ? (item.fields ?? []).map((field) => ({ ...field })) : [];
+  renderCmdFields();
   dialog.showModal();
 }
 
@@ -654,7 +843,9 @@ function openAdd(category: 'web' | 'mc-command'): void {
   target.value = '';
   note.value = '';
   target.placeholder = category === 'mc-command' ? '例如 /give @s diamond 64' : 'https://example.com';
-  hint.textContent = category === 'mc-command' ? '点击后会直接复制指令到剪贴板，不会自动发送到游戏。' : '只支持 http/https 网页。';
+  hint.textContent = category === 'mc-command' ? '用 $(数量) 这种写法把数字段留成可编辑字段，复制前可以随时改。' : '只支持 http/https 网页。';
+  dialogFields = [];
+  renderCmdFields();
   dialog.showModal();
 }
 
@@ -667,7 +858,13 @@ async function saveDialog(): Promise<void> {
     ? (state.items.find((item) => item.id === editingId)?.category ?? dialogCategory)
     : dialogCategory;
   try {
-    const input = { name, target, note: note || undefined, category };
+    const input = {
+      name,
+      target,
+      note: note || undefined,
+      category,
+      fields: category === 'mc-command' ? commandFieldsForTarget(target, dialogFields) : undefined,
+    };
     if (editingId) await api!.efficiency.updateItem(editingId, input);
     else await api!.efficiency.addItem(input);
   } catch (error) {
@@ -876,6 +1073,12 @@ function bind(): void {
   preview?.addEventListener('input', () => void previewSearch(preview.value));
   const dialog = $<HTMLDialogElement>('eff-dialog');
   $('eff-dialog-cancel')?.addEventListener('click', () => dialog?.close());
+  $<HTMLInputElement>('eff-target')?.addEventListener('input', () => {
+    dialogFields = commandFieldsForTarget($<HTMLInputElement>('eff-target')?.value ?? '', dialogFields);
+    renderCmdFields();
+  });
+  $('eff-cmd-numbers')?.addEventListener('click', () => cmdFieldsFromNumbers());
+  $('eff-cmd-insert')?.addEventListener('click', () => insertCmdField());
   $('eff-form')?.addEventListener('submit', (event) => {
     event.preventDefault();
     void saveDialog();

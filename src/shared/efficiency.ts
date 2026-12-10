@@ -69,12 +69,28 @@ export const EFFICIENCY_CATEGORY_LABELS: Record<EfficiencyCategory, string> = {
   'mc-dir': 'MC 目录',
 };
 
+/** MC 指令模板里可编辑字段的种类：数字带 − / + 与步长，文本直接输入。 */
+export type CommandFieldKind = 'number' | 'text';
+
+/** 指令模板里的一个可编辑字段，正文里写作 $(字段名)。 */
+export interface CommandField {
+  name: string;
+  kind: CommandFieldKind;
+  /** 默认值，同时也是这次要复制的值。 */
+  value: string;
+  step?: number;
+  min?: number;
+  max?: number;
+}
+
 export interface EfficiencyItemInput {
   name: string;
   category: EfficiencyCategory;
   target: string;
   args?: string[];
   note?: string;
+  /** 只有 MC 指令用：指令里 $(字段名) 的定义，顺序与占位出现顺序一致。 */
+  fields?: CommandField[];
 }
 
 export interface EfficiencyItem extends EfficiencyItemInput {
@@ -224,6 +240,90 @@ export interface CaptureStartResult {
 
 const CATEGORY_SET: ReadonlySet<string> = new Set(EFFICIENCY_CATEGORIES);
 
+const COMMAND_FIELD_TOKEN = /\$\(([^()\s]{1,24})\)/g;
+const COMMAND_FIELD_NAME = /^[\w\u4e00-\u9fff.-]{1,24}$/;
+const COMMAND_NUMBER_LITERAL = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
+/** 独立数字：前面不能紧贴标识符/中文/路径符号，后面不能接字母或属性访问。 */
+const COMMAND_NUMBER_TOKEN = /(?<![\w\u4e00-\u9fff.:$-])-?(?:\d+(?:\.\d+)?|\.\d+)(?![\w.:\u4e00-\u9fff])/g;
+
+/** 字段名能否直接当占位用。 */
+export function isValidCommandFieldName(name: string): boolean {
+  return COMMAND_FIELD_NAME.test(name);
+}
+
+/** 按出现顺序取出指令里用到的字段名（去重）。 */
+export function parseCommandFieldNames(target: string): string[] {
+  const names: string[] = [];
+  for (const match of target.matchAll(COMMAND_FIELD_TOKEN)) {
+    const name = match[1];
+    if (name && !names.includes(name)) names.push(name);
+  }
+  return names;
+}
+
+/** 把 $(字段) 换成给定值；没给值的字段保留占位原样。 */
+export function renderCommandText(target: string, values?: Record<string, string>): string {
+  if (!values) return target;
+  return target.replace(COMMAND_FIELD_TOKEN, (whole: string, name: string) => {
+    const value = values[name];
+    return value === undefined ? whole : value;
+  });
+}
+
+export function commandFieldValues(fields?: CommandField[]): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const field of fields ?? []) values[field.name] = field.value;
+  return values;
+}
+
+/** 按指令里的占位顺序整理字段；缺定义的补一条，指令里已经不存在的字段丢掉。 */
+export function commandFieldsForTarget(target: string, fields?: CommandField[]): CommandField[] {
+  const names = parseCommandFieldNames(target);
+  if (!names.length) return [];
+  const byName = new Map((fields ?? []).map((field) => [field.name, field]));
+  return names.map((name) => {
+    const field = byName.get(name);
+    const value = field?.value ?? '';
+    const kind: CommandFieldKind = field
+      ? field.kind
+      : (COMMAND_NUMBER_LITERAL.test(value.trim()) ? 'number' : 'text');
+    if (kind === 'text') return { name, kind, value };
+    const numeric: CommandField = { name, kind, value, step: field?.step ?? 1 };
+    if (typeof field?.min === 'number') numeric.min = field.min;
+    if (typeof field?.max === 'number') numeric.max = field.max;
+    return numeric;
+  });
+}
+
+/** 把指令里的独立数字批量换成字段，原数字留作默认值；已在 $(占位) 里的内容不动。 */
+export function expandCommandNumbers(target: string): { target: string; fields: CommandField[] } {
+  const used = new Set(parseCommandFieldNames(target));
+  const created: CommandField[] = [];
+  let index = 0;
+  const nextName = (): string => {
+    let name: string;
+    do {
+      name = index === 0 ? '数量' : `数量${index + 1}`;
+      index += 1;
+    } while (used.has(name));
+    used.add(name);
+    return name;
+  };
+  // 按占位符切开，只处理非占位的纯文本段，避免把 $(数量2) 里的 2 又拆成字段。
+  const pieces = target.split(/(\$\([^()\s]{1,24}\))/g);
+  const nextTarget = pieces
+    .map((piece, position) => {
+      if (position % 2 === 1) return piece;
+      return piece.replace(COMMAND_NUMBER_TOKEN, (literal: string) => {
+        const name = nextName();
+        created.push({ name, kind: 'number', value: literal, step: 1 });
+        return `$(${name})`;
+      });
+    })
+    .join('');
+  return { target: nextTarget, fields: created };
+}
+
 export function isEfficiencyCategory(value: unknown): value is EfficiencyCategory {
   return typeof value === 'string' && CATEGORY_SET.has(value);
 }
@@ -250,6 +350,27 @@ export function assertEfficiencyItemInput(value: unknown): asserts value is Effi
   if (obj.note !== undefined && (typeof obj.note !== 'string' || obj.note.length > 200)) {
     throw new TypeError('备注不能超过 200 个字符');
   }
+  if (obj.fields !== undefined) {
+    if (!Array.isArray(obj.fields) || obj.fields.length > 24) throw new TypeError('可编辑字段最多 24 个');
+    const names = new Set<string>();
+    for (const raw of obj.fields) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new TypeError('可编辑字段格式无效');
+      const field = raw as Record<string, unknown>;
+      const fieldName = field.name;
+      if (typeof fieldName !== 'string' || !COMMAND_FIELD_NAME.test(fieldName)) {
+        throw new TypeError('字段名只能包含中英文、数字、下划线、点和横线（1–24 个字符）');
+      }
+      if (names.has(fieldName)) throw new TypeError(`字段名「${fieldName}」重复了`);
+      names.add(fieldName);
+      if (field.kind !== 'number' && field.kind !== 'text') throw new TypeError('字段类型只能是数字或文本');
+      if (typeof field.value !== 'string' || field.value.length > 200) throw new TypeError('字段默认值不能超过 200 个字符');
+      for (const key of ['step', 'min', 'max'] as const) {
+        const number = field[key];
+        if (number === undefined) continue;
+        if (typeof number !== 'number' || !Number.isFinite(number)) throw new TypeError('字段步长或范围必须是数字');
+      }
+    }
+  }
   if (obj.category === 'web') {
     let url: URL;
     try { url = new URL(target.trim()); } catch { throw new TypeError('网页地址格式无效'); }
@@ -258,12 +379,17 @@ export function assertEfficiencyItemInput(value: unknown): asserts value is Effi
 }
 
 export function normalizeEfficiencyItemInput(input: EfficiencyItemInput): EfficiencyItemInput {
+  const target = input.target.trim();
+  const fields = input.category === 'mc-command'
+    ? commandFieldsForTarget(target, input.fields).map((field) => ({ ...field, value: field.value.trim() }))
+    : [];
   return {
     name: input.name.trim(),
     category: input.category,
-    target: input.target.trim(),
+    target,
     args: input.args?.map((arg) => arg.trim()).filter(Boolean),
     note: input.note?.trim() || undefined,
+    fields: fields.length ? fields : undefined,
   };
 }
 

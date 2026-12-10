@@ -110,7 +110,11 @@ export class EfficiencyStore {
 
   state(): EfficiencyState {
     return {
-      items: this.items.map((item) => ({ ...item, args: item.args ? [...item.args] : undefined })),
+      items: this.items.map((item) => ({
+        ...item,
+        args: item.args ? [...item.args] : undefined,
+        fields: item.fields ? item.fields.map((field) => ({ ...field })) : undefined,
+      })),
       clipboard: this.clipboardEntries.map((entry) => ({ ...entry })),
       minecraftDirs: this.minecraftDirs.map((dir) => ({ ...dir })),
     };
@@ -168,6 +172,23 @@ export class EfficiencyStore {
     if (!item) return;
     item.useCount += 1;
     item.lastUsedAt = new Date().toISOString();
+    await this.persistItems();
+  }
+
+  /** 记住这次填的字段值，下次打开面板就是这些数。 */
+  async rememberFieldValues(id: string, values: Record<string, string>): Promise<void> {
+    const item = this.items.find((entry) => entry.id === id);
+    if (!item?.fields?.length) return;
+    let changed = false;
+    const next = item.fields.map((field) => {
+      const value = values[field.name];
+      if (value === undefined || value === field.value) return field;
+      changed = true;
+      return { ...field, value: value.slice(0, 200) };
+    });
+    if (!changed) return;
+    item.fields = next;
+    item.updatedAt = new Date().toISOString();
     await this.persistItems();
   }
 

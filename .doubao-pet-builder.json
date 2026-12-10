@@ -5,8 +5,8 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "a3addaeccc2a0b792df107c6ca705f3ead3b67e3d68224c1f1e450c58489d48a",
-    "src/preload.ts": "29b5098181521aa78a37ae842cd6349132eb642d28c76279d13e481a26d6a39f",
+    "src/main.ts": "69c7588963634b68bdfce4c020fe3969364d6b838ece4502b42420e7714ee58e",
+    "src/preload.ts": "52b4d1b1b0e7c340576d9b47a80fa76f9730211e4e8096ab8d07062f1817187b",
     "src/main/data-validation.ts": "f0b61fcd7b6ddc26b6f3648080d2d9643b791f6c35c6baa2209da3cd66c7fa51",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
@@ -22,8 +22,8 @@
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
     "package.json": "feb943cfb0de1c074e79f90bb1eca29793c4c7f12c128e879d34da060ee3e4c5",
     "package-lock.json": "7b784a4f56c88980b12d8004a45d2a8748dc78305295f457f56e9468952e0403",
-    "src/shared/contracts.ts": "f4c9f7beae6ab7abef57e0da5d6363d9d5301340f1f4bfacf8f5e34e8d2820a0",
-    "src/renderer/pet/index.ts": "8b4e8a5b6e133fc410716ff08011c0d47ecb307f0343f254af8682c2d8714432",
+    "src/shared/contracts.ts": "f5bea1efde5edfbae94cedb90c0c247fcc723911667298c0b80e0e3940f576d6",
+    "src/renderer/pet/index.ts": "0efdb45eb3fa2233717591a5b103442c2a225bd5b8f8cef101c0348410dfbf2b",
     "tests/e2e/app.e2e.ts": "d711123d2285bf1c061a82f81ac36f0ca6b847aa6329fbe14deb8159ae47c036",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
     "tools/vision-cutout.swift": "47cd7606dde925be36d2f053265c95070a4d75d0b63b516825a15bf0045a6cdf",
@@ -2511,6 +2511,40 @@
       ],
       "originalHashesBackup": ".doubao-pet-builder.pre-1796898588923.json",
       "rebasedAt": "2026-12-10T10:29:48.923Z"
+    },
+    {
+      "reason": "第四批：MC 指令支持 $(字段) 可编辑字段（契约新增 fields、主进程渲染复制与记住取值、新增 efficiency:copy-command 通道）",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796901194082.json",
+      "rebasedAt": "2026-12-10T11:13:14.082Z"
+    },
+    {
+      "reason": "修复：拖拽松手后 1.2 秒静默窗吞掉用户主动互动（挖矿/搭方块/喂食），改为对 action 类互动状态放行",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796902772657.json",
+      "rebasedAt": "2026-12-10T11:39:32.656Z"
+    },
+    {
+      "reason": "修复：拖拽松手后 1.2 秒静默窗吞掉用户主动互动（挖矿/搭方块/喂食），改为对 action 类互动状态放行",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796902950573.json",
+      "rebasedAt": "2026-12-10T11:42:30.573Z"
+    },
+    {
+      "reason": "修复：拖拽松手后 1.2 秒静默窗吞掉用户主动互动（挖矿/搭方块/喂食），改为对 action 类互动状态放行",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796903133289.json",
+      "rebasedAt": "2026-12-10T11:45:33.289Z"
     }
   ],
   "customizations": [
@@ -3773,6 +3807,48 @@
       "toSha256": "8b4e8a5b6e133fc410716ff08011c0d47ecb307f0343f254af8682c2d8714432",
       "reason": "第三批体验修正：办公模式去掉头下 HUD（窗口回到正方形头）、截图底图按设备像素 1:1 铺、框选后可拖动与边角缩放",
       "recordedAt": "2026-12-10T10:29:48.923Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "a3addaeccc2a0b792df107c6ca705f3ead3b67e3d68224c1f1e450c58489d48a",
+      "toSha256": "69c7588963634b68bdfce4c020fe3969364d6b838ece4502b42420e7714ee58e",
+      "reason": "第四批：MC 指令支持 $(字段) 可编辑字段（契约新增 fields、主进程渲染复制与记住取值、新增 efficiency:copy-command 通道）",
+      "recordedAt": "2026-12-10T11:13:14.082Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "29b5098181521aa78a37ae842cd6349132eb642d28c76279d13e481a26d6a39f",
+      "toSha256": "52b4d1b1b0e7c340576d9b47a80fa76f9730211e4e8096ab8d07062f1817187b",
+      "reason": "第四批：MC 指令支持 $(字段) 可编辑字段（契约新增 fields、主进程渲染复制与记住取值、新增 efficiency:copy-command 通道）",
+      "recordedAt": "2026-12-10T11:13:14.082Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "f4c9f7beae6ab7abef57e0da5d6363d9d5301340f1f4bfacf8f5e34e8d2820a0",
+      "toSha256": "f5bea1efde5edfbae94cedb90c0c247fcc723911667298c0b80e0e3940f576d6",
+      "reason": "第四批：MC 指令支持 $(字段) 可编辑字段（契约新增 fields、主进程渲染复制与记住取值、新增 efficiency:copy-command 通道）",
+      "recordedAt": "2026-12-10T11:13:14.082Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "8b4e8a5b6e133fc410716ff08011c0d47ecb307f0343f254af8682c2d8714432",
+      "toSha256": "1a43275a8f45343e4071bb16b93d2985cce2b1f7058fdb612e51a63034643ff6",
+      "reason": "修复：拖拽松手后 1.2 秒静默窗吞掉用户主动互动（挖矿/搭方块/喂食），改为对 action 类互动状态放行",
+      "recordedAt": "2026-12-10T11:39:32.656Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "1a43275a8f45343e4071bb16b93d2985cce2b1f7058fdb612e51a63034643ff6",
+      "toSha256": "4c71b0fc0842f5336177f97cde35e2fad7820942bc94cb29cd60b044e2162859",
+      "reason": "修复：拖拽松手后 1.2 秒静默窗吞掉用户主动互动（挖矿/搭方块/喂食），改为对 action 类互动状态放行",
+      "recordedAt": "2026-12-10T11:42:30.573Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "4c71b0fc0842f5336177f97cde35e2fad7820942bc94cb29cd60b044e2162859",
+      "toSha256": "0efdb45eb3fa2233717591a5b103442c2a225bd5b8f8cef101c0348410dfbf2b",
+      "reason": "修复：拖拽松手后 1.2 秒静默窗吞掉用户主动互动（挖矿/搭方块/喂食），改为对 action 类互动状态放行",
+      "recordedAt": "2026-12-10T11:45:33.289Z"
     }
   ]
 }

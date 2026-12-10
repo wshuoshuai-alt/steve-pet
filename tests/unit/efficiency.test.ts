@@ -5,16 +5,23 @@ import { parseSettings } from '../../src/main/data-validation';
 import { searchSettingsGroups, settingsTextMatches } from '../../src/shared/settings-search';
 import {
   assertEfficiencyHotkeys,
+  assertEfficiencyItemInput,
   assertOrbFunctions,
+  commandFieldValues,
+  commandFieldsForTarget,
   computeOrbLayout,
   DEFAULT_ORB_FUNCTIONS,
   EFFICIENCY_ACTIONS,
+  expandCommandNumbers,
   hitOrbBall,
   isCriticalProcessName,
+  normalizeEfficiencyItemInput,
   normalizeOrbFunctions,
   ORB_ACTIONS,
   orbHoverZone,
   orbToastTop,
+  parseCommandFieldNames,
+  renderCommandText,
   resultActionsFor,
   type EfficiencyItem,
 } from '../../src/shared/efficiency';
@@ -218,4 +225,61 @@ test('悬浮球结果 toast 放在球簇上方，不落进史蒂夫窗口', () =
   assert.ok(top >= 8);
   assert.ok(top < pet.y, `toast top ${top} should sit above Steve top ${pet.y}`);
   assert.equal(orbToastTop([], 44), 8);
+});
+
+test('MC 指令占位：解析、渲染与按占位整理字段', () => {
+  const target = '/give @s diamond $(数量)';
+  assert.deepEqual(parseCommandFieldNames(target), ['数量']);
+  assert.deepEqual(parseCommandFieldNames('$(a) $(b) $(a)'), ['a', 'b']);
+  assert.equal(renderCommandText(target, { 数量: '64' }), '/give @s diamond 64');
+  assert.equal(renderCommandText('$(a) $(b)', { a: '1' }), '1 $(b)', '没给值的字段保留占位');
+  assert.equal(renderCommandText(target, {}), target);
+
+  const merged = commandFieldsForTarget('/tp @s $(x) $(y) $(z)', [
+    { name: 'y', kind: 'number', value: '64', step: 2 },
+    { name: 'gone', kind: 'text', value: 'x' },
+  ]);
+  assert.deepEqual(merged.map((field) => field.name), ['x', 'y', 'z'], '顺序跟指令一致，多余字段丢掉');
+  assert.equal(merged[1]?.step, 2, '已有字段的步长要保住');
+  assert.equal(merged[0]?.kind, 'text', '缺定义的字段先按文本补');
+  assert.deepEqual(commandFieldValues(merged), { x: '', y: '64', z: '' });
+});
+
+test('MC 指令：把独立数字拆成字段，不动已有占位和 ID', () => {
+  const once = expandCommandNumbers('/give @s diamond 64');
+  assert.equal(once.target, '/give @s diamond $(数量)');
+  assert.deepEqual(once.fields, [{ name: '数量', kind: 'number', value: '64', step: 1 }]);
+
+  const twice = expandCommandNumbers('/setblock ~1 ~-2 ~3 minecraft:stone');
+  assert.equal(twice.target, '/setblock ~$(数量) ~$(数量2) ~$(数量3) minecraft:stone');
+  assert.deepEqual(twice.fields.map((field) => field.value), ['1', '-2', '3']);
+
+  const keep = expandCommandNumbers('/give @s diamond $(数量) 8');
+  assert.equal(keep.target, '/give @s diamond $(数量) $(数量2)', '已有占位里的数字不能被再拆一次');
+  assert.equal(keep.fields.length, 1);
+  assert.equal(keep.fields[0]?.name, '数量2');
+
+  assert.equal(expandCommandNumbers('/give @s minecraft:diamond_sword').fields.length, 0, 'ID 里的字符不拆');
+});
+
+test('MC 指令字段校验与归一化', () => {
+  const base = { name: '给钻石', category: 'mc-command' as const, target: '/give @s diamond $(数量)' };
+  assert.doesNotThrow(() => assertEfficiencyItemInput({ ...base, fields: [{ name: '数量', kind: 'number', value: '64', step: 1 }] }));
+  assert.throws(() => assertEfficiencyItemInput({ ...base, fields: [{ name: '数量', kind: 'bones', value: '1' }] }), /类型/);
+  assert.throws(() => assertEfficiencyItemInput({ ...base, fields: [{ name: '数量 空格', kind: 'text', value: '1' }] }), /字段名/);
+  assert.throws(() => assertEfficiencyItemInput({ ...base, fields: [
+    { name: '数量', kind: 'text', value: '1' },
+    { name: '数量', kind: 'text', value: '2' },
+  ] }), /重复/);
+  assert.throws(() => assertEfficiencyItemInput({ ...base, fields: [{ name: '数量', kind: 'number', value: '1', step: Number.NaN }] }), /步长/);
+
+  const normalized = normalizeEfficiencyItemInput({
+    ...base,
+    fields: [{ name: '数量', kind: 'number', value: ' 8 ' }],
+  });
+  assert.deepEqual(normalized.fields, [{ name: '数量', kind: 'number', value: '8', step: 1 }]);
+  assert.equal(normalizeEfficiencyItemInput({ ...base, target: '/give @s diamond 64' }).fields, undefined, '没有占位就不留字段');
+  assert.equal(normalizeEfficiencyItemInput({
+    name: '网页', category: 'web', target: 'https://example.com', fields: [{ name: 'x', kind: 'text', value: '1' }],
+  }).fields, undefined, '非 MC 指令不存字段');
 });

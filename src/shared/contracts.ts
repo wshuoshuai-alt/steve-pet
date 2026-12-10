@@ -567,6 +567,8 @@ export interface PetAPI {
     updateItem: (id: string, input: EfficiencyItemInput) => Promise<EfficiencyState>;
     removeItem: (id: string) => Promise<EfficiencyState>;
     runItem: (id: string) => Promise<EfficiencyRunResult>;
+    /** MC 指令：填入字段值后渲染并复制，同时记住这次的值。 */
+    copyCommand: (id: string, values: Record<string, string>) => Promise<EfficiencyRunResult>;
     revealItem: (id: string) => Promise<EfficiencyRunResult>;
     openWithItem: (id: string) => Promise<EfficiencyRunResult>;
     search: (query: string) => Promise<EfficiencySearchResult[]>;

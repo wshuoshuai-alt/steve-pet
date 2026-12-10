@@ -109,3 +109,38 @@
 .eff-dialog-form .mc-field { display: flex; flex-direction: column; gap: 4px; margin: 9px 0; }
 .eff-dialog-form .mc-field span { color: #bfae92; font-size: 10px; }
 .eff-dialog-form .mc-input { width: 100%; }
+
+/* MC 指令可编辑字段：编辑器里的字段区 + 预览。 */
+.cmd-edit {
+  display: grid; gap: 6px; margin: 9px 0; padding: 8px 9px;
+  background: #241b12; border: 1px solid #55412e; box-shadow: inset 0 0 0 1px #3a2c1f;
+}
+.cmd-edit-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.cmd-edit-title { color: #e8cf9f; font-size: 11px; font-weight: 700; }
+.cmd-edit-head .mc-hint { flex: 1 1 220px; margin: 0; font-size: 10px; line-height: 1.6; color: #9f8c72; }
+.cmd-edit-tools { display: flex; flex-wrap: wrap; gap: 5px; }
+.cmd-edit-tools .mc-button { height: 24px; min-height: 24px; padding: 0 9px; font-size: 10px; }
+.cmd-edit-list { display: grid; gap: 5px; }
+.cmd-edit-empty { padding: 8px 6px; color: #8f7d66; font-size: 10px; line-height: 1.6; }
+.cmd-field {
+  display: grid; grid-template-columns: minmax(64px, auto) 62px minmax(0, 1fr) auto auto;
+  align-items: center; gap: 5px;
+}
+.cmd-field-name {
+  min-width: 0; padding: 2px 5px; color: #f2d9a0; font-family: Consolas, monospace; font-size: 10px;
+  background: #32261a; border: 1px solid #5a452e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cmd-field-kind { height: 24px; padding: 0 4px; font-size: 10px; }
+.cmd-field-value { min-width: 0; height: 24px; font-size: 11px; }
+.cmd-field-step { width: 58px; height: 24px; font-size: 10px; }
+.cmd-field-remove { min-width: 26px; height: 24px; padding: 0 6px; font-size: 12px; }
+.cmd-edit-preview { display: flex; align-items: baseline; gap: 7px; }
+.cmd-edit-preview > span { flex: none; color: #9f8c72; font-size: 10px; }
+.cmd-edit-preview code {
+  flex: 1 1 auto; min-width: 0; padding: 5px 8px; color: #e8d9b8; font-family: Consolas, monospace; font-size: 11px;
+  background: #12100b; border: 1px solid #3a2c1f; word-break: break-all; user-select: text;
+}
+
+/* 步长输入要被对话框里的 .mc-input{width:100%} 让路。 */
+.eff-dialog-form .cmd-field-step { width: 58px; flex: none; }
+.eff-dialog-form .cmd-field-remove { min-width: 26px; width: 26px; padding: 0; }

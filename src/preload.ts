@@ -44,6 +44,7 @@ const api: PetAPI = {
     updateItem: (id, input) => rpcInvoke('efficiency:update-item', id, input) as Promise<EfficiencyState>,
     removeItem: (id) => rpcInvoke('efficiency:remove-item', id) as Promise<EfficiencyState>,
     runItem: (id) => rpcInvoke('efficiency:run-item', id) as Promise<EfficiencyRunResult>,
+    copyCommand: (id, values) => rpcInvoke('efficiency:copy-command', id, values) as Promise<EfficiencyRunResult>,
     revealItem: (id) => rpcInvoke('efficiency:reveal-item', id) as Promise<EfficiencyRunResult>,
     openWithItem: (id) => rpcInvoke('efficiency:open-with-item', id) as Promise<EfficiencyRunResult>,
     search: (query) => rpcInvoke('efficiency:search', query) as Promise<EfficiencySearchResult[]>,
