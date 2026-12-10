@@ -219,6 +219,7 @@ const api: PetAPI = {
     hideDashboard: () => rpcInvoke('window:hide-dashboard') as Promise<void>,
     setDashboardHeight: (height: number) => rpcInvoke('window:set-dashboard-height', height) as Promise<void>,
     hidePet: () => rpcInvoke('window:hide-pet') as Promise<void>,
+    bodyHover: (over: boolean) => rpcInvoke('pet:body-hover', over) as Promise<void>,
   },
   runtime: {
     ready: (report: RuntimeReadyReport) => rpcInvoke('runtime:ready', report) as Promise<void>,

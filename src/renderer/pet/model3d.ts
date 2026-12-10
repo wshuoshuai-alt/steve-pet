@@ -867,6 +867,8 @@ export class PetModel {
   private headOnly = false;
   /** 进入头形态前的可见性快照；退出时必须原样还原，否则身体会被永久留在隐藏状态。 */
   private headOnlyRestore: { object: THREE.Object3D; visible: boolean }[] | null = null;
+  /** 贴身命中查询：等本帧渲染完读 alpha，才能知道光标像素有没有落在模型上。 */
+  private hitQuery: { x: number; y: number; resolve: (hit: boolean) => void } | null = null;
   private stateStartedAt = 0;
   private cycleMs = 3600;
   private blinkUntil = 0;
@@ -1156,8 +1158,12 @@ export class PetModel {
       // 统一 true 会在退出时把本该隐藏的东西也翻出来。
       this.headOnlyRestore = [...this.bodyGroup.children, this.sitChair, this.companionRoot]
         .map((object) => ({ object, visible: object.visible }));
-      this.camera.position.set(0, 28, 19.4);
+      // 用窄视场远相机取景：头约占画面高度七成，在任何 petScale 下都和
+      // 全身模式的头部像素尺寸一致（旧实现 19.4 近距相机会把头透视放大 30–45%）。
+      this.camera.position.set(0, 28, 80);
       this.camera.lookAt(0, 28, 0);
+      this.camera.fov = 8.6;
+      this.camera.updateProjectionMatrix();
     } else {
       if (this.headOnlyRestore) {
         for (const entry of this.headOnlyRestore) entry.object.visible = entry.visible;
@@ -1165,6 +1171,8 @@ export class PetModel {
       }
       this.camera.position.set(0, 20.5, 92);
       this.camera.lookAt(0, 18, 0);
+      this.camera.fov = 30;
+      this.camera.updateProjectionMatrix();
     }
     this.applyHeadOnlyVisibility();
   }
@@ -1174,6 +1182,38 @@ export class PetModel {
     for (const child of this.bodyGroup.children) child.visible = child === this.headPivot;
     this.sitChair.visible = false;
     this.companionRoot.visible = false;
+  }
+
+  /**
+   * 贴身命中：光标（CSS 像素）是否落在模型渲染出的像素上。
+   * 在 update() 渲染完同一帧内读绘制缓冲的 alpha（preserveDrawingBuffer=false，
+   * 脱离渲染帧读会拿到空数据，所以做成请求式）。
+   */
+  requestHitTest(cssX: number, cssY: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      this.hitQuery?.resolve(false);
+      this.hitQuery = { x: cssX, y: cssY, resolve };
+    });
+  }
+
+  private resolveHitQuery(): void {
+    const query = this.hitQuery;
+    if (!query) return;
+    this.hitQuery = null;
+    const rect = this.canvas.getBoundingClientRect();
+    // 光标不在画布上（比如脚下的 HUD 条）一律算没命中。
+    if (query.x < rect.left || query.x >= rect.right || query.y < rect.top || query.y >= rect.bottom) {
+      query.resolve(false);
+      return;
+    }
+    const gl = this.renderer.getContext();
+    const ratio = this.renderer.getPixelRatio();
+    const x = Math.min(Math.max(Math.round((query.x - rect.left) * ratio), 0), gl.drawingBufferWidth - 1);
+    // readPixels 原点在左下角，CSS 坐标要上下翻转。
+    const y = Math.min(Math.max(Math.round((rect.bottom - query.y) * ratio), 0), gl.drawingBufferHeight - 1);
+    const pixel = new Uint8Array(4);
+    gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    query.resolve((pixel[3] ?? 0) > 8);
   }
 
   setSkin(dataUrl: string): void {
@@ -1777,5 +1817,6 @@ export class PetModel {
     if (this.foregroundPet.finished(now)) this.foregroundPet.hide();
     if (this.headOnly) this.applyHeadOnlyVisibility();
     this.renderer.render(this.scene, this.camera);
+    this.resolveHitQuery();
   }
 }

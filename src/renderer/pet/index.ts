@@ -348,6 +348,16 @@ function animate(timestamp: number): void {
   animationFrame = requestAnimationFrame(animate);
 }
 
+// 窗口被隐藏（隐藏桌宠）时停掉渲染循环，回来再继续。
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (animationFrame) cancelAnimationFrame(animationFrame);
+    animationFrame = null;
+  } else if (!animationFrame) {
+    animationFrame = requestAnimationFrame(animate);
+  }
+});
+
 function scheduleIdleEvents(): void {
   if (idleEventsPaused) return;
   if (blinkTimer) clearTimeout(blinkTimer);
@@ -484,6 +494,35 @@ container.addEventListener('pointercancel', finishPointer);
 container.addEventListener('contextmenu', (event) => {
   event.preventDefault();
   window.petAPI?.window.showContextMenu(event.clientX, event.clientY).catch(() => {});
+});
+
+// ---- 贴身命中：窗口透明区域把鼠标穿给下层，只有史蒂夫身体像素接住鼠标 ----
+let bodyHoverState: boolean | null = null;
+let hitTestPending = false;
+let lastPointerPos = { x: 0, y: 0 };
+
+function reportBodyHover(over: boolean): void {
+  if (bodyHoverState === over) return;
+  bodyHoverState = over;
+  void window.petAPI?.window.bodyHover(over).catch(() => {});
+}
+
+function scheduleHitTest(event: MouseEvent): void {
+  lastPointerPos = { x: event.clientX, y: event.clientY };
+  if (hitTestPending) return;
+  hitTestPending = true;
+  requestAnimationFrame(() => {
+    hitTestPending = false;
+    void model?.requestHitTest(lastPointerPos.x, lastPointerPos.y)
+      .then(reportBodyHover)
+      .catch(() => undefined);
+  });
+}
+
+document.addEventListener('mousemove', scheduleHitTest, { passive: true });
+// 主进程还会按系统光标位置复核；这里兜住光标直接离开窗口的情况。
+window.addEventListener('mouseout', (event) => {
+  if (!event.relatedTarget) reportBodyHover(false);
 });
 
 window.petAPI?.events.onStateActivity((activity: StateActivity) => {

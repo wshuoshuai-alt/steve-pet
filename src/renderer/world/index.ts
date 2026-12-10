@@ -741,6 +741,12 @@ function markDirty(): void {
   scheduler.markDirty();
 }
 
+// 窗口被隐藏（办公模式收起世界层）时整层停渲染，回到可见再恢复。
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) scheduler.stop();
+  else { scheduler.start(); markDirty(); }
+});
+
 function hitTest(clientX: number, clientY: number): WorldObject | null {
   if (!snapshot) return null;
   const masked = maskAt(clientX, clientY);

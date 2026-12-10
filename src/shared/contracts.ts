@@ -750,6 +750,8 @@ export interface PetAPI {
     hideDashboard: () => Promise<void>;
     setDashboardHeight: (height: number) => Promise<void>;
     hidePet: () => Promise<void>;
+    /** 贴身命中：宠物窗上报光标是否真的压在史蒂夫身体像素上。 */
+    bodyHover: (over: boolean) => Promise<void>;
   };
   runtime: {
     ready: (report: RuntimeReadyReport) => Promise<void>;
@@ -854,7 +856,7 @@ export function assertSettingsPatch(value: unknown): asserts value is Partial<Se
       throw new TypeError('Invalid settings field: theme');
     }
     if (key === 'skins') assertSkinRecords(item);
-    if (key === 'petScale' && (typeof item !== 'number' || !Number.isFinite(item) || ![0.65, 0.8, 1, 1.2].includes(item))) {
+    if (key === 'petScale' && (typeof item !== 'number' || !Number.isFinite(item) || item < 0.55 || item > 1.35)) {
       throw new TypeError('Invalid settings field: petScale');
     }
     if (key === 'orbFunctions') assertOrbFunctions(item);

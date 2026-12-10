@@ -92,6 +92,7 @@ export const IPC_CHANNELS = [
   'notices:pending',
   'office:state',
   'office:toggle',
+  'pet:body-hover',
   'audio:state',
   'audio:set-master',
   'audio:set-app',

@@ -15,7 +15,9 @@ export interface PersistedStats {
 }
 
 export const MAX_TIMER_DELAY_MS = 2_147_000_000;
-export const PET_SCALES = [0.65, 0.8, 1, 1.2] as const;
+/** 桌宠大小滑条取值范围；0.65/0.8/1/1.2 四档按钮是它的预设值。 */
+export const PET_SCALE_MIN = 0.55;
+export const PET_SCALE_MAX = 1.35;
 
 function record(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError(`Invalid ${label}`);
@@ -83,7 +85,7 @@ export function parseSettings(value: unknown): Settings {
     const normalized = normalizeHotkey(value);
     if (normalized) normalizedHotkeys[action as EfficiencyAction] = normalized;
   }
-  if (typeof obj.petScale !== 'number' || !Number.isFinite(obj.petScale) || !PET_SCALES.includes(obj.petScale as typeof PET_SCALES[number])) {
+  if (typeof obj.petScale !== 'number' || !Number.isFinite(obj.petScale) || obj.petScale < PET_SCALE_MIN || obj.petScale > PET_SCALE_MAX) {
     throw new TypeError('Invalid settings field: petScale');
   }
   const officeMode = parseOfficeModeSettings(obj.officeMode);

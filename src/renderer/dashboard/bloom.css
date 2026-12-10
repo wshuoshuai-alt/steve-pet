@@ -1107,6 +1107,23 @@ body.bloom-ui .size-btn {
   border-color: #9d7b56;
 }
 
+body.bloom-ui .mc-slider-row input[type='range']::-webkit-slider-runnable-track {
+  background: #efe0c2;
+  border-color: #9d7b56;
+  box-shadow: inset 1px 1px 0 #d8c19a;
+}
+
+body.bloom-ui .mc-slider-row input[type='range']::-webkit-slider-thumb {
+  background: linear-gradient(180deg, #9b7853, #735135);
+  border-color: #9d7b56;
+  box-shadow: inset 1px 1px 0 #c9a877, inset -1px -1px 0 #5c3f27;
+}
+
+body.bloom-ui .mc-slider-value {
+  color: var(--bloom-ink-soft);
+  text-shadow: none;
+}
+
 /* 滚动条与页脚提示 */
 body.bloom-ui .mc-tab-page::-webkit-scrollbar {
   width: 9px;

@@ -120,7 +120,7 @@ import { defaultDockResults, searchEfficiency } from './main/efficiency/search';
 import { searchSettingsGroups } from './shared/settings-search';
 import { recognizeImage } from './main/efficiency/ocr';
 import { scanMinecraft } from './main/efficiency/minecraft-scan';
-import { assertEfficiencyItemInput, type BoostResult, type CaptureFinish, type CaptureOverlay, type CapturePayload, type CaptureSaveRequest, type CaptureSaveResult, type CaptureWindowRect, type EfficiencyAction, type EfficiencyDockState, type EfficiencyItemInput, type EfficiencyPaletteView, type EfficiencyRunResult, type EfficiencySearchResult, type EfficiencyState, type OrbRenderState, DEFAULT_ORB_FUNCTIONS, EFFICIENCY_ACTIONS, EFFICIENCY_ACTION_LABELS, computeOrbLayout, hitOrbBall, orbHoverZone, isEfficiencyAction, normalizeHotkey } from './shared/efficiency';
+import { assertEfficiencyItemInput, type BoostResult, type CaptureFinish, type CaptureOverlay, type CapturePayload, type CaptureSaveRequest, type CaptureSaveResult, type CaptureWindowRect, type EfficiencyAction, type EfficiencyDockState, type EfficiencyItemInput, type EfficiencyPaletteView, type EfficiencyRunResult, type EfficiencySearchResult, type EfficiencyState, type OrbRenderState, DEFAULT_ORB_FUNCTIONS, EFFICIENCY_ACTIONS, EFFICIENCY_ACTION_LABELS, computeOrbLayout, hitOrbBall, isEfficiencyAction, normalizeHotkey } from './shared/efficiency';
 
 const spec = specData as PetSpec;
 
@@ -149,6 +149,10 @@ let dockLoaded = false;
 let pendingDockMessages: Array<{ channel: string; payload?: unknown }> = [];
 let orbVisible = false;
 let petOrbMouseBypass = false;
+/** 宠物窗渲染层上报的贴身命中：光标像素真的落在史蒂夫身上才为 true。 */
+let petBodyHoverReport = false;
+/** applyPetMouseState 幂等记忆，避免每个轮询周期都调系统 API。 */
+let petMouseIgnored = false;
 let orbHitWindow: BrowserWindow | undefined;
 let orbHitLoaded = false;
 let orbHitShapeKey = '';
@@ -189,7 +193,9 @@ let officeSuppressed = false;
 let officeSuppressedHwnd = '';
 /** 办公模式下世界层是隐藏的；右键菜单临时把它放出来，关菜单再收回去。 */
 let worldShownForMenu = false;
-const OFFICE_HEAD_SIZE = 44;
+/** 办公模式头窗边长基准：按 petScale 等比缩放（petScale 0.8 时正好是 44px）。 */
+const OFFICE_HEAD_BASE_PX = 55;
+function officeHeadSize(): number { return Math.round(OFFICE_HEAD_BASE_PX * settings.petScale); }
 // 全屏且是这些进程才认为在玩游戏；只读进程名，不注入、不读内存。
 const OFFICE_GAME_PROCESSES = new Set([
   'javaw.exe', 'java.exe', 'minecraft.windows.exe', 'minecraftlauncher.exe',
@@ -562,7 +568,9 @@ function secureWindow(options: Electron.BrowserWindowConstructorOptions, role: R
       devTools: !app.isPackaged,
       // pet/world 常年不聚焦，必须关掉后台节流；dashboard/reminder 隐藏时允许 Chromium 降到 1Hz，
       // 重新显示会自动恢复，省掉"面板开着但没看"时的常驻绘制。
-      backgroundThrottling: role === 'reminder' || role === 'dashboard',
+      // 除常开的宠物窗外都允许后台节流：隐藏/被遮住时渲染进程自动降频，
+      // 办公模式收起世界层、悬浮球收起时不再空转烧 CPU。
+      backgroundThrottling: role !== 'pet',
     },
   }), role);
   // 截图隐身只在史蒂夫窗口本体上开（见 applyCaptureHide）。全屏的世界层/悬浮球层/搜索面板
@@ -575,7 +583,26 @@ function petSize(): number { return Math.round(spec.experience.petSizing.baseWin
 
 function applyPetMouseState(): void {
   if (!petWindow || petWindow.isDestroyed()) return;
-  petWindow.setIgnoreMouseEvents(settings.clickThrough || petOrbMouseBypass, { forward: true });
+  // 贴身命中：只有光标真的压在史蒂夫身体像素上才接住鼠标，
+  // 窗口的其余透明区域把点击穿给下面的桌面/窗口。
+  const ignore = settings.clickThrough || (!dragSession && (petOrbMouseBypass || !petHitActive()));
+  if (petMouseIgnored === ignore) return;
+  petMouseIgnored = ignore;
+  petWindow.setIgnoreMouseEvents(ignore, { forward: true });
+}
+
+/**
+ * 光标是否真的在史蒂夫身上：渲染层按像素上报（pet:body-hover），
+ * 这里再按系统光标位置复核一次，光标离开窗口就立刻失配。
+ */
+function petHitActive(): boolean {
+  if (e2eMode) return true;
+  if (!petBodyHoverReport) return false;
+  if (!petWindow || petWindow.isDestroyed()) return false;
+  const bounds = petWindow.getBounds();
+  const cursor = screen.getCursorScreenPoint();
+  return cursor.x >= bounds.x && cursor.x < bounds.x + bounds.width
+    && cursor.y >= bounds.y && cursor.y < bounds.y + bounds.height;
 }
 
 /**
@@ -746,7 +773,7 @@ function tickOfficeMode(): void {
 
 function applyPetSettings(): void {
   if (!petWindow || petWindow.isDestroyed()) return;
-  const size = officeModeActive ? OFFICE_HEAD_SIZE : petSize();
+  const size = officeModeActive ? officeHeadSize() : petSize();
   const bounds = petWindow.getBounds();
   const area = screen.getDisplayMatching(bounds).workArea;
   const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
@@ -1362,7 +1389,10 @@ function applyDockSettings(): void {
 function startOrbPolling(): void {
   if (orbPollTimer) return;
   // 40ms 轮询，避免鼠标刚落到球上时的第一次点击被 setIgnoreMouseEvents 吞掉。
-  orbPollTimer = setInterval(tickOrbs, 40);
+  orbPollTimer = setInterval(() => {
+    applyPetMouseState();
+    tickOrbs();
+  }, 40);
 }
 
 function createOrbsWindow(): void {
@@ -1723,21 +1753,16 @@ function tickOrbs(): void {
     updatePetHover(false);
     return;
   }
-  // 只有光标在“史蒂夫 + 球簇”这块连续区域里才浮出悬浮球；移开 360ms 后收起。
+  // 悬浮球只认“光标真的压在史蒂夫身上”（贴身命中）：隐藏的球不接受悬停触发，
+  // 只有球已经显示且光标停在球上才继续留住；移开 360ms 后收起。
   // 360ms 是给从史蒂夫移动到头顶球的缓冲，否则球会在半路消失、第一下点击落空。
-  const hoverPet = {
-    x: pet.x + Math.round(pet.width * 0.05),
-    y: pet.y + Math.round(pet.height * 0.04),
-    width: Math.round(pet.width * 0.9),
-    height: Math.round(pet.height * 0.92),
-  };
-  const hover = orbHoverZone(cursor, hoverPet, orbBalls);
+  const onBall = orbVisible && Boolean(ballAction);
+  const hover = petHitActive() || onBall;
   // HUD 只跟“史蒂夫本体”走：光标停在头顶的球上不算，否则从球点截图会把血条一起拍进去。
-  // 球簇贴着窗口上沿，光靠 hoverPet 的上边距切不干净，这里直接按球命中排除。
-  updatePetHover(ballAction ? false : orbHoverZone(cursor, hoverPet, []));
-  setOrbHitFocusable(Boolean(ballAction));
-  if (!ballAction) setPetOrbMouseBypass(false);
-  if (hover || ballAction) {
+  updatePetHover(onBall ? false : petHitActive());
+  setOrbHitFocusable(onBall);
+  if (!onBall) setPetOrbMouseBypass(false);
+  if (hover) {
     orbHideAt = Date.now() + 360;
     if (!orbVisible) showOrbs();
     if (orbVisible) {
@@ -4150,11 +4175,36 @@ function applyGlobalHotkeys(): void {
   }
 }
 
+/** 截图窗空闲回收：5 分钟没截图就销毁，省下常驻渲染进程的内存；下次截图重建（约 +150ms）。 */
+const CAPTURE_IDLE_RECYCLE_MS = 5 * 60_000;
+let captureIdleTimer: ReturnType<typeof setTimeout> | undefined;
+
+function scheduleCaptureIdleRecycle(): void {
+  if (captureIdleTimer) clearTimeout(captureIdleTimer);
+  captureIdleTimer = setTimeout(() => {
+    captureIdleTimer = undefined;
+    if (captureStarting || captureActive) return;
+    const window = captureWindow;
+    if (!window || window.isDestroyed()) return;
+    try { window.webContents.send('efficiency:capture-reset'); } catch { /* ignore */ }
+    try { window.destroy(); } catch { /* ignore */ }
+    void logger?.write('info', 'capture-window-recycled', { reason: 'idle', afterMs: CAPTURE_IDLE_RECYCLE_MS });
+  }, CAPTURE_IDLE_RECYCLE_MS);
+}
+
+function cancelCaptureIdleRecycle(): void {
+  if (captureIdleTimer) {
+    clearTimeout(captureIdleTimer);
+    captureIdleTimer = undefined;
+  }
+}
+
 /**
  * 常驻截图窗口：启动时在后台把页面加载好并藏起来，点击截图只做
  * resize → 推送载荷 → show，省掉每次 300–600ms 的建窗和页面加载。
  */
 function ensureCaptureWindow(): Promise<void> {
+  cancelCaptureIdleRecycle();
   if (captureWindowReady) return captureWindowReady;
   let resolveReady!: () => void;
   let rejectReady!: (error: Error) => void;
@@ -4205,6 +4255,7 @@ function closeCaptureWindow(): void {
   captureClosing = false;
   // 关闭截图后不强行把球层顶出来；光标还在史蒂夫身上时 tickOrbs 会自己恢复。
   if (wasOrbsVisible && e2eMode) showOrbs();
+  scheduleCaptureIdleRecycle();
 }
 
 /**
@@ -5424,6 +5475,12 @@ function registerIpc(): void {
     return result;
   });
   rpcHandle('files:open-pocket', async (event) => { assertSender(event, ['pet', 'dashboard']); await openPocket(); });
+  rpcHandle('pet:body-hover', (event, over: unknown) => {
+    assertSender(event, ['pet']);
+    if (typeof over !== 'boolean') throw new TypeError('Invalid body hover flag');
+    petBodyHoverReport = over;
+    applyPetMouseState();
+  });
   rpcHandle('window:drag-begin', (event) => {
     assertSender(event, ['pet']);
     if (!petWindow || !spec.features.drag) return;
@@ -5450,6 +5507,7 @@ function registerIpc(): void {
     if (!petWindow || !dragSession) return;
     stopDragFollow();
     dragSession = undefined;
+    applyPetMouseState();
     // 松手先看是不是落在某条窗口上沿上；坐上了就不再做贴边吸附。
     if (trySitOnWindow()) return;
     // 没坐上时记一条落点带：谁被哪条门槛挡掉，排查"压在沿上却坐不上去"用。
@@ -5736,11 +5794,14 @@ if (hasSingleInstanceLock) {
     return initialize().then(() => {
       void warmCaptureHelper();
       // 截图窗口提前建好并加载页面：点击截图时只剩 resize + 推送，不再等建窗和页面。
-      void ensureCaptureWindow().catch((error) => {
-        void logger?.write('warn', 'capture-window-prewarm-failed', {
-          message: error instanceof Error ? error.message : String(error),
+      // 空闲 5 分钟自动回收，真正要用时重建，常驻内存不白占。
+      void ensureCaptureWindow()
+        .then(() => scheduleCaptureIdleRecycle())
+        .catch((error) => {
+          void logger?.write('warn', 'capture-window-prewarm-failed', {
+            message: error instanceof Error ? error.message : String(error),
+          });
         });
-      });
     });
   }).catch((error) => { void fatalExit('initialize-failed', error); });
 } else {
