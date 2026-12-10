@@ -2244,6 +2244,8 @@ const toggleCaptureHide = $('toggle-capture-hide') as HTMLButtonElement;
 const toggleAutoLaunch = $('toggle-auto-launch') as HTMLButtonElement;
 const togglePlacementGrid = $('toggle-placement-grid') as HTMLButtonElement;
 const sizeSelector = $('size-selector');
+const sizeSlider = $('size-slider') as HTMLInputElement | null;
+const sizeSliderValue = $('size-slider-value');
 let currentSettings: Settings | null = null;
 let autoLaunchEnabled = false;
 const officeToggleEnabled = $('office-toggle-enabled') as HTMLButtonElement | null;
@@ -2320,6 +2322,9 @@ function applySettings(settings: Settings): void {
     const scale = Number(button.dataset.scale ?? '1');
     button.classList.toggle('active', Math.abs(scale - settings.petScale) < 0.01);
   }
+  // 拖动滑条时不回写，避免和手指下的值打架。
+  if (sizeSlider && document.activeElement !== sizeSlider) sizeSlider.value = String(settings.petScale);
+  if (sizeSliderValue) sizeSliderValue.textContent = `${Math.round(settings.petScale * 100)}%`;
 }
 
 async function loadSettings(): Promise<void> {
@@ -2439,6 +2444,25 @@ sizeSelector.addEventListener('click', async (event) => {
   } catch (error) {
     console.error('Failed to update pet scale:', error);
   }
+});
+
+// 滑条微调：松手/停顿 150ms 后写一次，拖动过程中不打断手感。
+let sizeSliderTimer: ReturnType<typeof setTimeout> | undefined;
+sizeSlider?.addEventListener('input', () => {
+  const scale = Math.round(Number(sizeSlider.value) * 100) / 100;
+  if (sizeSliderValue) sizeSliderValue.textContent = `${Math.round(scale * 100)}%`;
+  if (sizeSliderTimer) clearTimeout(sizeSliderTimer);
+  sizeSliderTimer = setTimeout(() => {
+    void (async () => {
+      if (!api) return;
+      try {
+        const settings = await api.settings.update({ petScale: scale });
+        applySettings(settings);
+      } catch (error) {
+        console.error('Failed to update pet scale:', error);
+      }
+    })();
+  }, 150);
 });
 
 // 手动拖动小屋，不再依赖 -webkit-app-region。

@@ -5,9 +5,9 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "4a340213ba294545add3b244179a111a20fc55194007d6dd687a8fa858ab463d",
-    "src/preload.ts": "be59cb3d883077ccf7a82fab5f153ec40cf1724b698ddabdbd05a4fd5ecf3702",
-    "src/main/data-validation.ts": "8bb0adbf09f33fcf13cc3db63b52688a53c5db67a7ccdd4df11eb76ee94061db",
+    "src/main.ts": "e195c0cdd55f1e40883c86aee1fe08fff40b757cef57b875562beb0f02be0e0b",
+    "src/preload.ts": "29b5098181521aa78a37ae842cd6349132eb642d28c76279d13e481a26d6a39f",
+    "src/main/data-validation.ts": "2b4fee0e0f85d79a2a47fcde7a0b4cc05904bc43a14730b97aa59c6bcb483d4b",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
     "tools/process-assets.mjs": "ba1f9c8c8abd0c4a230ebdaf99b1a3736e504b0e60df77da60c8a2a5f2fffbdc",
@@ -22,8 +22,8 @@
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
     "package.json": "feb943cfb0de1c074e79f90bb1eca29793c4c7f12c128e879d34da060ee3e4c5",
     "package-lock.json": "7b784a4f56c88980b12d8004a45d2a8748dc78305295f457f56e9468952e0403",
-    "src/shared/contracts.ts": "58d6be67057332293a6d9d6f83c1c964ed80c67bce3e03fdecbfbd8e9ec6bac2",
-    "src/renderer/pet/index.ts": "c2fcd19cfa8b93c0195bd46279be76cba0f9ee8f19d6feffcadec3e37bef3d2d",
+    "src/shared/contracts.ts": "f4c9f7beae6ab7abef57e0da5d6363d9d5301340f1f4bfacf8f5e34e8d2820a0",
+    "src/renderer/pet/index.ts": "749e8f25410ca64edfa315225329eb80e715e3ac201f5e8902176d43a6d32d7b",
     "tests/e2e/app.e2e.ts": "d711123d2285bf1c061a82f81ac36f0ca6b847aa6329fbe14deb8159ae47c036",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
     "tools/vision-cutout.swift": "47cd7606dde925be36d2f053265c95070a4d75d0b63b516825a15bf0045a6cdf",
@@ -2480,6 +2480,18 @@
       ],
       "originalHashesBackup": ".doubao-pet-builder.pre-1796459400281.json",
       "rebasedAt": "2026-12-05T08:30:00.283Z"
+    },
+    {
+      "reason": "防挡鼠标与内存优化：贴身命中、悬浮球悬停触发、尺寸滑条、办公头等比缩放、截图窗空闲回收与后台节流",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts",
+        "src/main/data-validation.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796891751842.json",
+      "rebasedAt": "2026-12-10T08:35:51.842Z"
     }
   ],
   "customizations": [
@@ -3672,6 +3684,41 @@
       "toSha256": "4a340213ba294545add3b244179a111a20fc55194007d6dd687a8fa858ab463d",
       "reason": "截图提速与窗口识别：常驻截图窗口、BMP 像素通道、窗口矩形桥与载荷推送",
       "recordedAt": "2026-12-05T08:30:00.283Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "4a340213ba294545add3b244179a111a20fc55194007d6dd687a8fa858ab463d",
+      "toSha256": "e195c0cdd55f1e40883c86aee1fe08fff40b757cef57b875562beb0f02be0e0b",
+      "reason": "防挡鼠标与内存优化：贴身命中、悬浮球悬停触发、尺寸滑条、办公头等比缩放、截图窗空闲回收与后台节流",
+      "recordedAt": "2026-12-10T08:35:51.842Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "be59cb3d883077ccf7a82fab5f153ec40cf1724b698ddabdbd05a4fd5ecf3702",
+      "toSha256": "29b5098181521aa78a37ae842cd6349132eb642d28c76279d13e481a26d6a39f",
+      "reason": "防挡鼠标与内存优化：贴身命中、悬浮球悬停触发、尺寸滑条、办公头等比缩放、截图窗空闲回收与后台节流",
+      "recordedAt": "2026-12-10T08:35:51.842Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "58d6be67057332293a6d9d6f83c1c964ed80c67bce3e03fdecbfbd8e9ec6bac2",
+      "toSha256": "f4c9f7beae6ab7abef57e0da5d6363d9d5301340f1f4bfacf8f5e34e8d2820a0",
+      "reason": "防挡鼠标与内存优化：贴身命中、悬浮球悬停触发、尺寸滑条、办公头等比缩放、截图窗空闲回收与后台节流",
+      "recordedAt": "2026-12-10T08:35:51.842Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "8bb0adbf09f33fcf13cc3db63b52688a53c5db67a7ccdd4df11eb76ee94061db",
+      "toSha256": "2b4fee0e0f85d79a2a47fcde7a0b4cc05904bc43a14730b97aa59c6bcb483d4b",
+      "reason": "防挡鼠标与内存优化：贴身命中、悬浮球悬停触发、尺寸滑条、办公头等比缩放、截图窗空闲回收与后台节流",
+      "recordedAt": "2026-12-10T08:35:51.842Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "c2fcd19cfa8b93c0195bd46279be76cba0f9ee8f19d6feffcadec3e37bef3d2d",
+      "toSha256": "749e8f25410ca64edfa315225329eb80e715e3ac201f5e8902176d43a6d32d7b",
+      "reason": "防挡鼠标与内存优化：贴身命中、悬浮球悬停触发、尺寸滑条、办公头等比缩放、截图窗空闲回收与后台节流",
+      "recordedAt": "2026-12-10T08:35:51.842Z"
     }
   ]
 }

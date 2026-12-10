@@ -604,16 +604,20 @@
 
             <section class="mc-section settings-group" data-settings-group="pet" data-keywords="桌宠 外观 大小 尺寸 缩放">
               <div class="mc-section-title">桌宠外观</div>
-              <div class="mc-row mc-row-column" data-setting-item data-keywords="桌宠 大小 尺寸 缩放 迷你 标准">
+              <div class="mc-row mc-row-column" data-setting-item data-keywords="桌宠 大小 尺寸 缩放 滑条 迷你 标准">
                 <div class="mc-row-text">
                   <div class="mc-row-label">桌宠大小</div>
-                  <div class="mc-row-desc">四档都可以双向调整，脚底位置不会跳</div>
+                  <div class="mc-row-desc">四档预设 + 滑条微调（55%–135%），脚底位置不会跳</div>
                 </div>
                 <div class="mc-size-row" id="size-selector">
                   <button class="mc-button size-btn" data-scale="0.65">迷你</button>
                   <button class="mc-button size-btn" data-scale="0.8">小</button>
                   <button class="mc-button size-btn active" data-scale="1">标准</button>
                   <button class="mc-button size-btn" data-scale="1.2">大</button>
+                </div>
+                <div class="mc-size-row mc-slider-row">
+                  <input type="range" id="size-slider" min="0.55" max="1.35" step="0.05" />
+                  <span class="mc-slider-value" id="size-slider-value">80%</span>
                 </div>
               </div>
             </section>
