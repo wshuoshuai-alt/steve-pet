@@ -136,6 +136,29 @@
       image-rendering: pixelated;
     }
     #pet-hud[hidden] { display: none !important; }
+    /* 办公模式：头底下的迷你血条/饥饿条，像素尺寸固定，不再按窗口比例缩。
+       10 颗 4px 心 = 40px，正好塞进 44px 的头窗。 */
+    #pet-hud.office {
+      padding: 0;
+      gap: 0;
+      background: rgba(0, 0, 0, 0.55);
+      border-color: #101010;
+    }
+    #pet-hud.office .hud-row { height: 4px; }
+    #pet-hud.office .hud-row img { width: 4px; height: 4px; }
+    #pet-hud.office #hud-armor {
+      grid-template-columns: repeat(5, 4px);
+      grid-auto-rows: 4px;
+      width: 20px;
+      height: 8px;
+    }
+    #pet-hud.office #hud-effects {
+      grid-template-columns: repeat(3, 4px);
+      grid-auto-rows: 4px;
+      width: 12px;
+      height: 8px;
+    }
+    #pet-hud.office #hud-effects img { width: 4px; height: 4px; }
     /* 宠物互动的爱心/音符粒子：只做前景提示，不吃鼠标事件。 */
     #pet-particles {
       position: absolute;

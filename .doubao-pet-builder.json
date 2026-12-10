@@ -5,9 +5,9 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "e195c0cdd55f1e40883c86aee1fe08fff40b757cef57b875562beb0f02be0e0b",
+    "src/main.ts": "02366e770b0c97473fe7df7bc370ccab92afbb2763f44196e2fdf175e9e224f4",
     "src/preload.ts": "29b5098181521aa78a37ae842cd6349132eb642d28c76279d13e481a26d6a39f",
-    "src/main/data-validation.ts": "2b4fee0e0f85d79a2a47fcde7a0b4cc05904bc43a14730b97aa59c6bcb483d4b",
+    "src/main/data-validation.ts": "f0b61fcd7b6ddc26b6f3648080d2d9643b791f6c35c6baa2209da3cd66c7fa51",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
     "tools/process-assets.mjs": "ba1f9c8c8abd0c4a230ebdaf99b1a3736e504b0e60df77da60c8a2a5f2fffbdc",
@@ -23,7 +23,7 @@
     "package.json": "feb943cfb0de1c074e79f90bb1eca29793c4c7f12c128e879d34da060ee3e4c5",
     "package-lock.json": "7b784a4f56c88980b12d8004a45d2a8748dc78305295f457f56e9468952e0403",
     "src/shared/contracts.ts": "f4c9f7beae6ab7abef57e0da5d6363d9d5301340f1f4bfacf8f5e34e8d2820a0",
-    "src/renderer/pet/index.ts": "749e8f25410ca64edfa315225329eb80e715e3ac201f5e8902176d43a6d32d7b",
+    "src/renderer/pet/index.ts": "2f48696a968f384e9cf63def3cefad055817a3a73c5a4ffa6b543d9fb7d33b48",
     "tests/e2e/app.e2e.ts": "d711123d2285bf1c061a82f81ac36f0ca6b847aa6329fbe14deb8159ae47c036",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
     "tools/vision-cutout.swift": "47cd7606dde925be36d2f053265c95070a4d75d0b63b516825a15bf0045a6cdf",
@@ -2492,6 +2492,16 @@
       ],
       "originalHashesBackup": ".doubao-pet-builder.pre-1796891751842.json",
       "rebasedAt": "2026-12-10T08:35:51.842Z"
+    },
+    {
+      "reason": "第二批体验改造：取色/识字收回截图窗、OCR 结果可校对面板、悬浮球入场预暖与 z 序节流、办公模式过渡动画与头下 HUD",
+      "changedFiles": [
+        "src/main.ts",
+        "src/main/data-validation.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796895120660.json",
+      "rebasedAt": "2026-12-10T09:32:00.659Z"
     }
   ],
   "customizations": [
@@ -3719,6 +3729,27 @@
       "toSha256": "749e8f25410ca64edfa315225329eb80e715e3ac201f5e8902176d43a6d32d7b",
       "reason": "防挡鼠标与内存优化：贴身命中、悬浮球悬停触发、尺寸滑条、办公头等比缩放、截图窗空闲回收与后台节流",
       "recordedAt": "2026-12-10T08:35:51.842Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "e195c0cdd55f1e40883c86aee1fe08fff40b757cef57b875562beb0f02be0e0b",
+      "toSha256": "02366e770b0c97473fe7df7bc370ccab92afbb2763f44196e2fdf175e9e224f4",
+      "reason": "第二批体验改造：取色/识字收回截图窗、OCR 结果可校对面板、悬浮球入场预暖与 z 序节流、办公模式过渡动画与头下 HUD",
+      "recordedAt": "2026-12-10T09:32:00.659Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "2b4fee0e0f85d79a2a47fcde7a0b4cc05904bc43a14730b97aa59c6bcb483d4b",
+      "toSha256": "f0b61fcd7b6ddc26b6f3648080d2d9643b791f6c35c6baa2209da3cd66c7fa51",
+      "reason": "第二批体验改造：取色/识字收回截图窗、OCR 结果可校对面板、悬浮球入场预暖与 z 序节流、办公模式过渡动画与头下 HUD",
+      "recordedAt": "2026-12-10T09:32:00.659Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "749e8f25410ca64edfa315225329eb80e715e3ac201f5e8902176d43a6d32d7b",
+      "toSha256": "2f48696a968f384e9cf63def3cefad055817a3a73c5a4ffa6b543d9fb7d33b48",
+      "reason": "第二批体验改造：取色/识字收回截图窗、OCR 结果可校对面板、悬浮球入场预暖与 z 序节流、办公模式过渡动画与头下 HUD",
+      "recordedAt": "2026-12-10T09:32:00.659Z"
     }
   ]
 }

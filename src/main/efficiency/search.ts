@@ -21,9 +21,8 @@ export interface SearchPinyinOptions {
 
 const BUILTINS: BuiltinEntry[] = [
   { tool: 'boost', name: '一键加速', categoryLabel: '效率工具', detail: '清理史蒂夫缓存、整理工作集；系统级可结束占用高的进程', keywords: 'cpu 内存 清理 加速 卡顿 boost' },
-  { tool: 'capture', name: '截图', categoryLabel: '效率工具', detail: '框选屏幕区域，复制到剪贴板', keywords: 'screenshot 截屏 截图' },
-  { tool: 'ocr', name: '截图识字 OCR', categoryLabel: '效率工具', detail: '框选屏幕并识别其中的文字', keywords: 'ocr 文字 识别 截图识字' },
-  { tool: 'color', name: '屏幕取色', categoryLabel: '效率工具', detail: '点击屏幕任意位置取出颜色值', keywords: '颜色 色值 取色器 color' },
+  // 取色和识字只在截图窗口里有意义，搜索面板不再单列；截图里分别有取色工具和 OCR 按钮。
+  { tool: 'capture', name: '截图', categoryLabel: '效率工具', detail: '框选屏幕区域，标注、取色、识别文字或复制', keywords: 'screenshot 截屏 截图 取色 ocr 文字 识别' },
   { tool: 'dashboard', name: '打开史蒂夫的小屋', categoryLabel: '效率工具', detail: '管理快捷项、搜索偏好与我的世界目录', keywords: 'dashboard 设置 管理 小屋' },
   { tool: 'clipboard', name: '剪贴板历史', categoryLabel: '效率工具', detail: '查看最近的复制内容与文本片段', keywords: 'clipboard 剪贴板 历史 片段' },
 ];

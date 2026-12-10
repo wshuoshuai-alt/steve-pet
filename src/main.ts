@@ -120,7 +120,7 @@ import { defaultDockResults, searchEfficiency } from './main/efficiency/search';
 import { searchSettingsGroups } from './shared/settings-search';
 import { recognizeImage } from './main/efficiency/ocr';
 import { scanMinecraft } from './main/efficiency/minecraft-scan';
-import { assertEfficiencyItemInput, type BoostResult, type CaptureFinish, type CaptureOverlay, type CapturePayload, type CaptureSaveRequest, type CaptureSaveResult, type CaptureWindowRect, type EfficiencyAction, type EfficiencyDockState, type EfficiencyItemInput, type EfficiencyPaletteView, type EfficiencyRunResult, type EfficiencySearchResult, type EfficiencyState, type OrbRenderState, DEFAULT_ORB_FUNCTIONS, EFFICIENCY_ACTIONS, EFFICIENCY_ACTION_LABELS, computeOrbLayout, hitOrbBall, isEfficiencyAction, normalizeHotkey } from './shared/efficiency';
+import { assertEfficiencyItemInput, type BoostResult, type CaptureFinish, type CaptureOverlay, type CapturePayload, type CaptureSaveRequest, type CaptureSaveResult, type CaptureWindowRect, type EfficiencyAction, type EfficiencyDockState, type EfficiencyItemInput, type EfficiencyPaletteView, type EfficiencyRunResult, type EfficiencySearchResult, type EfficiencyState, type OrbRenderState, DEFAULT_ORB_FUNCTIONS, ORB_ACTIONS, EFFICIENCY_ACTION_LABELS, computeOrbLayout, hitOrbBall, isEfficiencyAction, normalizeHotkey } from './shared/efficiency';
 
 const spec = specData as PetSpec;
 
@@ -168,6 +168,19 @@ let orbStats: { cpuLoad: number; memPercent: number } = { cpuLoad: 0, memPercent
 let orbBalls: ReturnType<typeof computeOrbLayout> = [];
 /** 光标离开“史蒂夫 + 球簇”后的收回倒计时；留一段缓冲，避免移向球的中途消失。 */
 let orbHideAt = 0;
+/**
+ * 球层窗口预热状态。全屏透明置顶窗每次 show 都要重建合成面，首帧会吃掉几十毫秒，
+ * 正好撞在入场动画的起跑线上——所以光标刚进史蒂夫边界就先把它“空着”放出来，
+ * 真浮出时只剩内容变化；收回后也留一段时间不销毁，避免来回悬停反复付这笔钱。
+ */
+let orbWindowWarm = false;
+let orbWarmAt = 0;
+let orbWarmTimer: ReturnType<typeof setTimeout> | undefined;
+/** 球层真正浮出的时刻：入场动画播完之前不做 z 序调整，否则会在动画中途卡一下。 */
+let orbShownAt = 0;
+let orbRaisedAt = 0;
+const ORB_WARM_IDLE_MS = 6000;
+const ORB_INTRO_MS = 620;
 let petHover = false;
 let dockShownAt = 0;
 let capturePayload: CapturePayload | undefined;
@@ -196,6 +209,25 @@ let worldShownForMenu = false;
 /** 办公模式头窗边长基准：按 petScale 等比缩放（petScale 0.8 时正好是 44px）。 */
 const OFFICE_HEAD_BASE_PX = 55;
 function officeHeadSize(): number { return Math.round(OFFICE_HEAD_BASE_PX * settings.petScale); }
+/** 头下面那条缩小的血量/饥饿带（渲染层用同样的 12px 高度）。 */
+const OFFICE_HUD_BASE_PX = 12;
+const OFFICE_HUD_GAP_PX = 2;
+/** 血量一排 10 颗 4px 心，至少要有 44px 宽才放得下。 */
+const OFFICE_HUD_MIN_WIDTH = 44;
+/** 进/出办公模式的过渡时长，窗口尺寸和相机用同一条曲线。 */
+const OFFICE_MORPH_MS = 280;
+let officeMorphTimer: ReturnType<typeof setInterval> | undefined;
+/** 本次 applyPetSettings 是否要带过渡（只给进/出办公模式用，其余调用保持瞬时）。 */
+let officeMorphing = false;
+
+/** 办公模式窗口：宽要装得下缩小的血量条，高 = 头 + HUD 带。 */
+function officeWindowSize(): { width: number; height: number } {
+  const head = officeHeadSize();
+  return {
+    width: Math.max(head, OFFICE_HUD_MIN_WIDTH),
+    height: head + OFFICE_HUD_BASE_PX + OFFICE_HUD_GAP_PX,
+  };
+}
 // 全屏且是这些进程才认为在玩游戏；只读进程名，不注入、不读内存。
 const OFFICE_GAME_PROCESSES = new Set([
   'javaw.exe', 'java.exe', 'minecraft.windows.exe', 'minecraftlauncher.exe',
@@ -692,7 +724,10 @@ function enterOfficeMode(origin: 'auto' | 'manual', reason: string): void {
   hideDock();
   closeWorldMenu();
   hideOrbs('office-mode');
+  // 窗口尺寸和相机一起走 280ms 的过渡，不再一步跳到 44px。
+  officeMorphing = true;
   applyPetSettings();
+  officeMorphing = false;
   if (!petWindow.isDestroyed()) petWindow.webContents.send('pet:office-mode', true);
   broadcastOfficeState();
   refreshTrayMenu();
@@ -705,10 +740,11 @@ function exitOfficeMode(reason: string): void {
   officeOrigin = null;
   officeReason = '';
   survival?.setPaused(false);
-  applyPetSettings();
-  if (petWindow && !petWindow.isDestroyed() && officeSavedBounds) {
-    petWindow.setBounds(officeSavedBounds, false);
-  }
+  // 目标位置就是进办公模式前那块矩形；带过渡推回去，脚落回原处。
+  officeMorphing = true;
+  const restore = officeSavedBounds;
+  applyPetSettings(restore);
+  officeMorphing = false;
   officeSavedBounds = undefined;
   // 坐下状态在办公模式期间只是暂停跟随；恢复全身后再接回同一扇窗口。
   if (sitSession) {
@@ -771,25 +807,77 @@ function tickOfficeMode(): void {
   exitOfficeMode('游戏结束');
 }
 
-function applyPetSettings(): void {
+/** 缓入缓出：0→1 的过渡曲线，窗口和相机共用。 */
+function morphEase(t: number): number { return t * t * (3 - 2 * t); }
+
+/**
+ * 办公模式进/出时窗口尺寸不能一步跳（44px 的突变最显僵硬）：
+ * 按 60fps 把 bounds 从当前位置推到目标位置，右下角锚点不动。
+ */
+function morphPetBounds(target: Electron.Rectangle): void {
   if (!petWindow || petWindow.isDestroyed()) return;
-  const size = officeModeActive ? officeHeadSize() : petSize();
+  if (officeMorphTimer) { clearInterval(officeMorphTimer); officeMorphTimer = undefined; }
+  const from = petWindow.getBounds();
+  if (from.width === target.width && from.height === target.height && from.x === target.x && from.y === target.y) {
+    petWindow.setBounds(target, false);
+    petWindow.setResizable(false);
+    return;
+  }
+  const startedAt = Date.now();
+  petWindow.setResizable(true);
+  officeMorphTimer = setInterval(() => {
+    if (!petWindow || petWindow.isDestroyed()) {
+      if (officeMorphTimer) clearInterval(officeMorphTimer);
+      officeMorphTimer = undefined;
+      return;
+    }
+    const k = Math.min(1, (Date.now() - startedAt) / OFFICE_MORPH_MS);
+    const ease = morphEase(k);
+    const lerp = (a: number, b: number) => Math.round(a + (b - a) * ease);
+    petWindow.setBounds({
+      x: lerp(from.x, target.x),
+      y: lerp(from.y, target.y),
+      width: lerp(from.width, target.width),
+      height: lerp(from.height, target.height),
+    }, false);
+    if (k >= 1) {
+      if (officeMorphTimer) clearInterval(officeMorphTimer);
+      officeMorphTimer = undefined;
+      petWindow.setBounds(target, false);
+      petWindow.setResizable(false);
+    }
+  }, 16);
+}
+
+function applyPetSettings(morphTarget?: Electron.Rectangle): void {
+  if (!petWindow || petWindow.isDestroyed()) return;
   const bounds = petWindow.getBounds();
   const area = screen.getDisplayMatching(bounds).workArea;
   const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
-  const headX = clamp(bounds.x + bounds.width - size, area.x, area.x + area.width - size);
-  const headY = clamp(bounds.y + bounds.height - size, area.y, area.y + area.height - size);
+  const officeSize = officeModeActive ? officeWindowSize() : undefined;
+  const body = petSize();
+  const width = officeSize ? officeSize.width : body;
+  const height = officeSize ? officeSize.height : body;
+  const headX = clamp(bounds.x + bounds.width - width, area.x, area.x + area.width - width);
+  // 头窗底边 = HUD 带底边，退出办公模式时脚正好落回 HUD 原来的位置，不会上下跳。
+  const headY = clamp(bounds.y + bounds.height - height, area.y, area.y + area.height - height);
   // Windows 上 resizable=false 会带最小/最大约束；先放开，再设置目标尺寸，最后恢复。
   petWindow.setResizable(true);
   petWindow.setMinimumSize(32, 32);
   petWindow.setMaximumSize(4000, 4000);
-  petWindow.setBounds({
-    x: officeModeActive ? headX : bounds.x + Math.round((bounds.width - size) / 2),
-    y: officeModeActive ? headY : bounds.y + (bounds.height - size),
-    width: size,
-    height: size,
-  }, false);
-  petWindow.setResizable(false);
+  const target = officeSize
+    ? { x: headX, y: headY, width, height }
+    : morphTarget ?? {
+      x: bounds.x + Math.round((bounds.width - width) / 2),
+      y: bounds.y + Math.round(bounds.height - height),
+      width,
+      height,
+    };
+  if (officeMorphing || morphTarget) morphPetBounds(target);
+  else {
+    petWindow.setBounds(target, false);
+    petWindow.setResizable(false);
+  }
   petWindow.setAlwaysOnTop(petTopmostWanted(), 'floating');
   petOrbMouseBypass = false;
   applyPetMouseState();
@@ -1654,13 +1742,52 @@ function hideOrbs(reason = 'unknown'): void {
   setPetOrbMouseBypass(false);
   hideOrbHitWindow();
   orbVisible = false;
+  orbShownAt = 0;
   if (!orbsWindow || orbsWindow.isDestroyed()) return;
   if (wasVisible) {
     // 先让渲染层把球收回起点（opacity 0），下次浮出才能完整播一遍入场，不会从半空中跳出来。
     pushOrbState(true);
     orbsWindow.setIgnoreMouseEvents(true);
-    orbsWindow.hide();
+    // 不立刻隐藏窗口：全屏透明窗重新 show 的首帧合成要几十毫秒，来回悬停会反复付这笔钱。
+    // 空窗保持在最底层、且完全鼠标穿透，过几秒确定不再用才真正收回。
+    if (petWindow && !petWindow.isDestroyed()) petWindow.moveTop();
+    orbWindowWarm = true;
+    scheduleOrbWindowSleep();
   }
+}
+
+/** 光标刚进史蒂夫边界就把球层窗口空着放出来，等真正浮出时首帧已经在合成。 */
+function prewarmOrbsWindow(): void {
+  if (!orbsWindow || orbsWindow.isDestroyed()) return;
+  if (!settings?.orbEnabled || orbVisible || orbWindowWarm) return;
+  if (!petWindow || petWindow.isDestroyed() || !petWindow.isVisible()) return;
+  if (captureStarting || captureActive) return;
+  if (dashboardWindow?.isVisible() && !dashboardPrewarm) return;
+  const pet = petWindow.getBounds();
+  const area = screen.getDisplayMatching(pet).workArea;
+  const current = orbsWindow.getBounds();
+  if (current.x !== area.x || current.y !== area.y || current.width !== area.width || current.height !== area.height) {
+    orbsWindow.setBounds(area, false);
+  }
+  orbWindowWarm = true;
+  orbWarmAt = Date.now();
+  orbsWindow.setIgnoreMouseEvents(true);
+  orbsWindow.showInactive();
+  orbsWindow.setAlwaysOnTop(true, 'screen-saver');
+  // 预热期间球层压在史蒂夫下面（此时内容全透明），免得空窗盖在他脸上。
+  petWindow.moveTop();
+  pushOrbState(true);
+}
+
+function scheduleOrbWindowSleep(): void {
+  if (orbWarmTimer) clearTimeout(orbWarmTimer);
+  orbWarmTimer = setTimeout(() => {
+    orbWarmTimer = undefined;
+    if (orbVisible || !orbWindowWarm) return;
+    orbWindowWarm = false;
+    orbWarmAt = 0;
+    if (orbsWindow && !orbsWindow.isDestroyed()) orbsWindow.hide();
+  }, ORB_WARM_IDLE_MS);
 }
 
 function showOrbs(): void {
@@ -1669,26 +1796,29 @@ function showOrbs(): void {
   if (settings.clickThrough) return;
   if (captureActive) return;
   if (dashboardWindow?.isVisible() && !dashboardPrewarm) return;
-  const pet = petWindow.getBounds();
-  const area = screen.getDisplayMatching(pet).workArea;
-  const current = orbsWindow.getBounds();
-  if (current.x !== area.x || current.y !== area.y || current.width !== area.width || current.height !== area.height) {
-    orbsWindow.setBounds(area, false);
-  }
   const wasVisible = orbVisible;
   if (!wasVisible) {
-    // 先把球层窗口放出来、再推状态：窗口还隐藏时收到状态，Chromium 会把入场动画
-    // 直接快进到结束（页面不可见时动画不按时间走），用户看到的就是"球直接弹出来闪一下"。
-    // 此时球本身仍是 opacity 0 的隐藏态，所以先出窗不会露出旧画面。
+    if (orbWarmTimer) { clearTimeout(orbWarmTimer); orbWarmTimer = undefined; }
+    if (!orbWindowWarm) {
+      // 没预热过才走完整的一次建面：定位、显示、置顶、再压回史蒂夫。
+      const pet = petWindow.getBounds();
+      const area = screen.getDisplayMatching(pet).workArea;
+      const current = orbsWindow.getBounds();
+      if (current.x !== area.x || current.y !== area.y || current.width !== area.width || current.height !== area.height) {
+        orbsWindow.setBounds(area, false);
+      }
+      orbsWindow.showInactive();
+      orbsWindow.setAlwaysOnTop(true, 'screen-saver');
+      orbsWindow.moveTop();
+      // 球层抬到最上面之后再把史蒂夫压回来：入场动画的起点在他脑后，
+      // 只有史蒂夫窗口盖在球层上，球才是“从脑袋后面绕出来”而不是糊在他脸上。
+      if (!orbToastRestoreTimer) petWindow.moveTop();
+      orbWindowWarm = true;
+    }
+    // 预热过的窗口这里只剩“让内容浮出”，不再动任何原生 z 序/尺寸，入场动画不会被打断。
     orbVisible = true;
-    orbsWindow.showInactive();
-    orbsWindow.setAlwaysOnTop(true, 'screen-saver');
+    orbShownAt = Date.now();
     orbsWindow.setIgnoreMouseEvents(true);
-    orbsWindow.moveTop();
-    // 球层抬到最上面之后再把史蒂夫压回来：入场动画的起点在他脑后，
-    // 只有史蒂夫窗口盖在球层上，球才是“从脑袋后面绕出来”而不是糊在他脸上。
-    // 但结果 toast 正在显示时不能压回来，否则 toast 又被挡住。
-    if (!orbToastRestoreTimer) petWindow.moveTop();
     pushOrbState(true);
     void logger?.write('info', 'efficiency-orb-window', { visible: true, cursor: screen.getCursorScreenPoint() });
   }
@@ -1758,6 +1888,16 @@ function tickOrbs(): void {
   // 360ms 是给从史蒂夫移动到头顶球的缓冲，否则球会在半路消失、第一下点击落空。
   const onBall = orbVisible && Boolean(ballAction);
   const hover = petHitActive() || onBall;
+  // 光标在史蒂夫窗口范围内（还没压到身体上也算）就先预热球层窗口：
+  // 等真的命中身体时，全屏透明窗的首次合成已经做完了。
+  if (!hover && !orbVisible) {
+    const bounds = petWindow!.getBounds();
+    const margin = 12;
+    if (cursor.x >= bounds.x - margin && cursor.x < bounds.x + bounds.width + margin
+      && cursor.y >= bounds.y - margin && cursor.y < bounds.y + bounds.height + margin) {
+      prewarmOrbsWindow();
+    }
+  }
   // HUD 只跟“史蒂夫本体”走：光标停在头顶的球上不算，否则从球点截图会把血条一起拍进去。
   updatePetHover(onBall ? false : petHitActive());
   setOrbHitFocusable(onBall);
@@ -1773,9 +1913,15 @@ function tickOrbs(): void {
       if (orbHovered !== nextHover) {
         orbHovered = nextHover;
         if (nextHover) {
-          // 球会压到史蒂夫窗口边缘；确保球层仍在宠物窗口之上，否则点击会被宠物截走。
-          orbsWindow.setAlwaysOnTop(true, 'screen-saver');
-          orbsWindow.moveTop();
+          // 球会压到史蒂夫窗口边缘，必须确保球层在宠物窗口之上。
+          // 但入场动画期间（球从脑后绕出）改 z 序会让动画卡一下：等它播完再抬，
+          // 而且抬一次之后 400ms 内不重复抬（tick 是 40ms 一轮，重复调用全是纯浪费）。
+          const settled = orbShownAt > 0 && Date.now() - orbShownAt > ORB_INTRO_MS;
+          if (settled && Date.now() - orbRaisedAt > 400) {
+            orbRaisedAt = Date.now();
+            orbsWindow.setAlwaysOnTop(true, 'screen-saver');
+            orbsWindow.moveTop();
+          }
         }
         pushOrbState(true);
       } else {
@@ -3131,8 +3277,7 @@ function buildPetMenuItems(): WorldMenuItem[] {
   if (officeModeActive) {
     menuAction(items, 'office:search', '⚡ 搜索面板', () => showDock(true, 'results'));
     menuAction(items, 'office:screenshot', '📷 截图', () => void runEfficiencyAction('screenshot'));
-    menuAction(items, 'office:ocr', '🔍 截图识字', () => void runEfficiencyAction('ocr'));
-    menuAction(items, 'office:color', '🎨 取色', () => void runEfficiencyAction('color'));
+    // 取色和识字已经收进截图工具栏（取色工具 / OCR 按钮），这里不再单列。
     menuAction(items, 'office:clipboard', '📋 剪贴板', () => void runEfficiencyAction('clipboard'));
     menuAction(items, 'office:dashboard', `🏠 ${currentName()}的小屋`, () => showDashboard());
     menuAction(items, 'office:reminder', '⏰ 添加提醒', () => showReminderComposer());
@@ -4157,7 +4302,7 @@ function applyGlobalHotkeys(): void {
   const jobs: Array<[string, () => void]> = [];
   const officeAccelerator = normalizeHotkey(settings.officeMode.hotkey);
   if (officeAccelerator) jobs.push([officeAccelerator, () => { toggleOfficeMode(); }]);
-  for (const action of EFFICIENCY_ACTIONS) {
+  for (const action of ORB_ACTIONS) {
     const accelerator = normalizeHotkey(settings.hotkeys[action] ?? '');
     if (!accelerator) continue;
     jobs.push([accelerator, () => { void runEfficiencyAction(action).catch(() => undefined); }]);
@@ -4520,25 +4665,16 @@ async function finishCapture(finish: CaptureFinish): Promise<EfficiencyRunResult
     lastClipboardText = finish.hex;
     return { ok: true, message: `已复制色值 ${finish.hex.toUpperCase()}` };
   }
-  if (finish.mode !== 'copy' && finish.mode !== 'ocr') throw new TypeError('Invalid capture mode');
+  if (finish.mode !== 'copy') throw new TypeError('Invalid capture mode');
   if (typeof finish.dataUrl !== 'string' || !finish.dataUrl.startsWith('data:image/') || finish.dataUrl.length > 50_000_000) {
     throw new TypeError('Invalid capture image');
   }
-  if (finish.mode === 'copy') {
-    const raw = finish.dataUrl.replace(/^data:image\/(?:png|jpeg|jpg|webp);base64,/i, '');
-    if (!raw) throw new TypeError('截图内容为空');
-    const image = nativeImage.createFromBuffer(Buffer.from(raw, 'base64'));
-    if (image.isEmpty()) throw new Error('截图内容为空');
-    clipboard.writeImage(image);
-    return { ok: true, message: '截图已复制到剪贴板' };
-  }
-  const result = await recognizeImage(finish.dataUrl);
-  if (!result.ok) return { ok: false, message: result.message };
-  if (result.text) {
-    clipboard.writeText(result.text);
-    lastClipboardText = result.text;
-  }
-  return { ok: result.text.length > 0, message: result.text ? `已识别 ${result.text.length} 个字符并复制` : '没有识别到文字' };
+  const raw = finish.dataUrl.replace(/^data:image\/(?:png|jpeg|jpg|webp);base64,/i, '');
+  if (!raw) throw new TypeError('截图内容为空');
+  const image = nativeImage.createFromBuffer(Buffer.from(raw, 'base64'));
+  if (image.isEmpty()) throw new Error('截图内容为空');
+  clipboard.writeImage(image);
+  return { ok: true, message: '截图已复制到剪贴板' };
 }
 
 function registerIpc(): void {

@@ -1151,29 +1151,36 @@ export class PetModel {
    * 不做重建、不换场景，只切可见性与相机，退出立刻恢复全身。
    */
   setHeadOnly(on: boolean): void {
-    if (this.headOnly === on) return;
-    this.headOnly = on;
-    if (on) {
-      // 进入前先记下每一项原本的显隐：坐姿、手持物、猫狗等并不都是常显，
-      // 统一 true 会在退出时把本该隐藏的东西也翻出来。
-      this.headOnlyRestore = [...this.bodyGroup.children, this.sitChair, this.companionRoot]
-        .map((object) => ({ object, visible: object.visible }));
-      // 用窄视场远相机取景：头约占画面高度七成，在任何 petScale 下都和
-      // 全身模式的头部像素尺寸一致（旧实现 19.4 近距相机会把头透视放大 30–45%）。
-      this.camera.position.set(0, 28, 80);
-      this.camera.lookAt(0, 28, 0);
-      this.camera.fov = 8.6;
-      this.camera.updateProjectionMatrix();
-    } else {
-      if (this.headOnlyRestore) {
+    this.setHeadMorph(on ? 1 : 0);
+  }
+
+  /**
+   * 办公模式过渡：0 = 全身，1 = 办公头。
+   * 相机按进度在两种取景之间插值，显隐在过半时切换，进退都是同一条曲线。
+   */
+  setHeadMorph(value: number): void {
+    const progress = Math.max(0, Math.min(1, value));
+    const wantHead = progress >= 0.5;
+    if (wantHead !== this.headOnly) {
+      this.headOnly = wantHead;
+      if (wantHead) {
+        // 进入前先记下每一项原本的显隐：坐姿、手持物、猫狗等并不都是常显，
+        // 统一 true 会在退出时把本该隐藏的东西也翻出来。
+        this.headOnlyRestore = [...this.bodyGroup.children, this.sitChair, this.companionRoot]
+          .map((object) => ({ object, visible: object.visible }));
+      } else if (this.headOnlyRestore) {
         for (const entry of this.headOnlyRestore) entry.object.visible = entry.visible;
         this.headOnlyRestore = null;
       }
-      this.camera.position.set(0, 20.5, 92);
-      this.camera.lookAt(0, 18, 0);
-      this.camera.fov = 30;
-      this.camera.updateProjectionMatrix();
     }
+    // 用窄视场远相机取景：头约占画面高度七成，在任何 petScale 下都和
+    // 全身模式的头部像素尺寸一致（旧实现 19.4 近距相机会把头透视放大 30–45%）。
+    const eased = progress * progress * (3 - 2 * progress);
+    const mix = (a: number, b: number) => a + (b - a) * eased;
+    this.camera.position.set(0, mix(20.5, 28), mix(92, 80));
+    this.camera.lookAt(0, mix(18, 28), 0);
+    this.camera.fov = mix(30, 8.6);
+    this.camera.updateProjectionMatrix();
     this.applyHeadOnlyVisibility();
   }
 

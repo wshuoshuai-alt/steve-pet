@@ -135,6 +135,32 @@ body {
   line-height: 1.5;
 }
 
+/* OCR 结果面板：识别完先给人看，可改可复制，不直接写剪贴板 */
+.ocr-panel {
+  position: fixed; right: 24px; bottom: 92px; z-index: 14; width: 380px;
+  display: flex; flex-direction: column; gap: 6px; padding: 8px;
+  background: rgba(30, 24, 17, .98); border: 2px solid var(--mc-border);
+  box-shadow: inset 0 0 0 1px #6f5538, 0 10px 28px rgba(0, 0, 0, .55);
+}
+.ocr-panel[hidden] { display: none !important; }
+.ocr-panel header { display: flex; align-items: center; gap: 8px; }
+.ocr-panel header b { color: #f2e0be; font-size: 12px; letter-spacing: .5px; }
+.ocr-panel header span { color: #a9977d; font-size: 10px; margin-left: auto; }
+.ocr-x {
+  width: 20px; height: 20px; padding: 0; border: 2px solid #0c0906; background: #4a3728;
+  color: #e8d5b4; font-size: 12px; line-height: 1; cursor: pointer;
+}
+.ocr-x:hover { background: #6b5134; }
+#ocr-text {
+  width: 100%; height: 190px; resize: vertical; padding: 7px 8px;
+  background: #16110c; border: 1px solid #5a4430; color: #f1dfbd; outline: none;
+  font-family: Consolas, "Microsoft YaHei", monospace; font-size: 12px; line-height: 1.6;
+}
+#ocr-text:focus { border-color: #8fbd68; box-shadow: inset 0 0 0 1px #4c6636; }
+.ocr-panel footer { display: flex; align-items: center; gap: 6px; }
+.ocr-hint { color: #9c8f7c; font-size: 10px; margin-right: auto; }
+.ocr-panel .cap-button { height: 26px; padding: 0 10px; }
+
 .magnifier {
   position: fixed; z-index: 10; width: 96px; padding: 3px;
   background: #2b2117; border: 2px solid var(--mc-border); box-shadow: inset 0 0 0 1px #73573a, 0 5px 14px rgba(0,0,0,.5);

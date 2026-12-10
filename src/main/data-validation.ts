@@ -2,7 +2,7 @@ import type { AudioSettings, OfficeModeSettings, Reminder, Settings } from '../s
 import { assertSkinRecords } from '../shared/contracts';
 import { normalizeCompanionLayout } from '../shared/companion-layout';
 import {
-  DEFAULT_ORB_FUNCTIONS, assertEfficiencyHotkeys, assertOrbFunctions, normalizeHotkey,
+  DEFAULT_ORB_FUNCTIONS, assertEfficiencyHotkeys, assertOrbFunctions, normalizeHotkey, normalizeOrbFunctions,
   type EfficiencyAction, type EfficiencyHotkeys,
 } from '../shared/efficiency';
 
@@ -68,7 +68,10 @@ export function parseSettings(value: unknown): Settings {
   for (const [key, item] of [['hotkeySearch', hotkeySearch], ['hotkeyCapture', hotkeyCapture]] as const) {
     if (typeof item !== 'string' || item.length > 80) throw new TypeError(`Invalid settings field: ${key}`);
   }
-  const orbFunctions = obj.orbFunctions === undefined ? [...DEFAULT_ORB_FUNCTIONS] : obj.orbFunctions;
+  const orbFunctions = obj.orbFunctions === undefined
+    ? [...DEFAULT_ORB_FUNCTIONS]
+    // 旧档里挂着的取色/识字球会在归一时被丢掉（它们只存在于截图窗口里）。
+    : normalizeOrbFunctions(obj.orbFunctions);
   assertOrbFunctions(orbFunctions);
   const hotkeys: EfficiencyHotkeys = obj.hotkeys === undefined ? {} : obj.hotkeys as EfficiencyHotkeys;
   assertEfficiencyHotkeys(hotkeys);

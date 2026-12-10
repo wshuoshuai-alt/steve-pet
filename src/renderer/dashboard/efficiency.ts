@@ -10,9 +10,9 @@ import orbDashboard from '../../assets/efficiency/orbs/dashboard.png';
 import './efficiency.css';
 import {
   EFFICIENCY_ACTION_LABELS,
-  EFFICIENCY_ACTIONS,
   EFFICIENCY_CATEGORIES,
   EFFICIENCY_CATEGORY_LABELS,
+  ORB_ACTIONS,
   assertEfficiencyHotkeys,
   assertOrbFunctions,
   type EfficiencyAction,
@@ -405,7 +405,7 @@ function renderOrbs(): void {
     badge.appendChild(badgeIcon);
     const select = document.createElement('select');
     select.className = 'mc-input eff-orb-select';
-    for (const option of EFFICIENCY_ACTIONS) {
+    for (const option of ORB_ACTIONS) {
       const item = document.createElement('option');
       item.value = option;
       item.textContent = EFFICIENCY_ACTION_LABELS[option];
@@ -456,9 +456,9 @@ function renderOrbs(): void {
     list.append(row);
   });
   const composite = $('eff-orb-hint');
-  if (composite) composite.textContent = `已用 ${functions.length} / 8 个位置 · 按顺序沿弧线环绕`;
+  if (composite) composite.textContent = `已用 ${functions.length} / ${ORB_ACTIONS.length} 个位置 · 按顺序沿弧线环绕`;
   const add = $<HTMLButtonElement>('eff-orb-add');
-  if (add) add.disabled = functions.length >= 8;
+  if (add) add.disabled = functions.length >= ORB_ACTIONS.length;
 }
 
 async function saveOrbFunctions(next: EfficiencyAction[]): Promise<void> {
@@ -509,7 +509,7 @@ function renderHotkeys(): void {
   const list = $('eff-hotkey-list');
   if (!list) return;
   list.textContent = '';
-  for (const action of EFFICIENCY_ACTIONS) {
+  for (const action of ORB_ACTIONS) {
     const row = document.createElement('div');
     row.className = 'eff-hotkey-row';
     const label = document.createElement('span');
@@ -835,9 +835,9 @@ function bind(): void {
   $('eff-toggle-fullscreen')?.addEventListener('click', () => void savePatch({ dockAutoHideFullscreen: !settings?.dockAutoHideFullscreen }));
   $('eff-orb-add')?.addEventListener('click', () => {
     if (!settings) return;
-    if (settings.orbFunctions.length >= 8) { showStatus('最多 8 个悬浮球', true); return; }
-    const unused = EFFICIENCY_ACTIONS.find((action) => !settings!.orbFunctions.includes(action));
-    if (!unused) { showStatus('8 个功能已经全部放上去了', true); return; }
+    if (settings.orbFunctions.length >= ORB_ACTIONS.length) { showStatus(`最多 ${ORB_ACTIONS.length} 个悬浮球`, true); return; }
+    const unused = ORB_ACTIONS.find((action) => !settings!.orbFunctions.includes(action));
+    if (!unused) { showStatus('可选的功能已经全部放上去了', true); return; }
     void saveOrbFunctions([...settings.orbFunctions, unused]);
   });
   $('eff-save-hotkeys')?.addEventListener('click', () => void saveHotkeys());

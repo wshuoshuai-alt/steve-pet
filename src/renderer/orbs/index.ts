@@ -179,6 +179,18 @@ function removeOrb(action: EfficiencyAction): void {
   states.delete(action);
 }
 
+/**
+ * 窗口刚显示出来的那一两帧，Chromium 还没把这一层的合成面准备好；
+ * 这时候起动画，前几帧会被丢掉，看起来就是"卡一下"。等两帧再起跑。
+ */
+function scheduleIntro(): void {
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      if (layerVisible) playIntro();
+    });
+  });
+}
+
 function render(next: OrbRenderState): void {
   const nowVisible = next.visible !== false;
   if (next.origin) lastOrigin = next.origin;
@@ -226,7 +238,7 @@ function render(next: OrbRenderState): void {
   for (const action of [...elements.keys()]) if (!seen.has(action)) removeOrb(action);
   if (!next.balls.length) hideToast();
   if (!nowVisible) return;
-  if (becameVisible) playIntro();
+  if (becameVisible) scheduleIntro();
   else if (created) playIntro([...elements.values()].filter((button) => !button.classList.contains('shown')));
 }
 

@@ -24,6 +24,10 @@ const currentColor = document.getElementById('current-color') as HTMLElement;
 const swatches = document.getElementById('swatches') as HTMLElement;
 const formatSelect = document.getElementById('format-select') as HTMLSelectElement;
 const revealButton = document.getElementById('reveal-btn') as HTMLButtonElement;
+const ocrPanel = document.getElementById('ocr-panel') as HTMLElement;
+const ocrCount = document.getElementById('ocr-count') as HTMLElement;
+const ocrText = document.getElementById('ocr-text') as HTMLTextAreaElement;
+const ocrCopyButton = document.getElementById('ocr-copy') as HTMLButtonElement;
 const ctx = overlay.getContext('2d');
 const zoomCtx = zoom.getContext('2d');
 
@@ -695,7 +699,7 @@ function reselect(): void {
 }
 
 function isUiTarget(target: EventTarget | null): boolean {
-  return Boolean((target as HTMLElement | null)?.closest?.('.toolbar, .actionbar, .text-editor, .status, .magnifier, .hint, .hint-toggle'));
+  return Boolean((target as HTMLElement | null)?.closest?.('.toolbar, .actionbar, .text-editor, .status, .magnifier, .hint, .hint-toggle, .ocr-panel'));
 }
 
 function pointInSelection(x: number, y: number): boolean {
@@ -818,13 +822,95 @@ async function ocrSelection(): Promise<void> {
   if (busy || !api || !baseCanvas) return;
   try {
     busy = true;
-    const result = await api.captureFinish({ mode: 'ocr', dataUrl: baseCanvas.toDataURL('image/png') });
-    setStatus(result.message, !result.ok);
+    // 有框选就只识别框内的字，没框选就识全屏。
+    const target = ocrSourceCanvas();
+    // 只做识别，不碰剪贴板：结果先落到面板里给人校对。
+    const result = await api.ocr(target.toDataURL('image/png'));
+    if (!result.ok && !result.text) {
+      setStatus(result.message || '识别失败', true);
+      return;
+    }
+    showOcrPanel(result.text, result.message);
   } catch (error) {
     setStatus(`OCR 失败：${error instanceof Error ? error.message : String(error)}`, true);
   } finally {
     busy = false;
   }
+}
+
+function ocrSourceCanvas(): HTMLCanvasElement {
+  const base = baseCanvas as HTMLCanvasElement;
+  if (!selection || selection.w < 4 || selection.h < 4) return base;
+  const ratio = base.width / Math.max(1, window.innerWidth);
+  const crop = document.createElement('canvas');
+  crop.width = Math.max(1, Math.round(selection.w * ratio));
+  crop.height = Math.max(1, Math.round(selection.h * ratio));
+  crop.getContext('2d')?.drawImage(
+    base,
+    Math.round(selection.x * ratio),
+    Math.round(selection.y * ratio),
+    crop.width,
+    crop.height,
+    0,
+    0,
+    crop.width,
+    crop.height,
+  );
+  return crop;
+}
+
+function updateOcrCount(): void {
+  const length = ocrText.value.trim().length;
+  ocrCount.textContent = length > 0 ? `${length} 字` : '空';
+  ocrCopyButton.disabled = length === 0;
+}
+
+function showOcrPanel(text: string, message?: string): void {
+  ocrText.value = text;
+  ocrPanel.hidden = false;
+  updateOcrCount();
+  ocrText.focus();
+  ocrText.setSelectionRange(0, 0);
+  ocrText.scrollTop = 0;
+  if (text) setStatus(message ? `${message} · 可校对后复制` : `已识别 ${text.length} 个字符，可校对后复制`);
+  else setStatus('没有识别到文字，可以在面板里手动补充', true);
+}
+
+function hideOcrPanel(): void {
+  if (ocrPanel.hidden) return;
+  ocrPanel.hidden = true;
+  ocrText.value = '';
+  ocrCount.textContent = '';
+  ocrCopyButton.disabled = false;
+}
+
+/** 降级复制：navigator.clipboard 在没拿到用户激活时可能被拒，用 execCommand 兜底。 */
+function legacyCopy(text: string): boolean {
+  const helper = document.createElement('textarea');
+  helper.value = text;
+  helper.setAttribute('readonly', 'readonly');
+  helper.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+  document.body.appendChild(helper);
+  helper.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  helper.remove();
+  return ok;
+}
+
+async function copyOcrText(closeAfter: boolean): Promise<void> {
+  const text = ocrText.value;
+  if (!text.trim()) { setStatus('没有可复制的文字', true); return; }
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch {
+    ok = legacyCopy(text);
+  }
+  if (!ok) { setStatus('复制失败，请手动选中文本复制', true); return; }
+  setStatus(`已复制 ${text.trim().length} 个字符`);
+  if (closeAfter) hideOcrPanel();
 }
 
 async function saveImage(saveAs: boolean): Promise<void> {
@@ -941,10 +1027,13 @@ function installKeys(): void {
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       event.preventDefault();
+      if (!ocrPanel.hidden) { hideOcrPanel(); return; }
       if (!textEditor.hidden) { textEditor.hidden = true; pendingTextPoint = undefined; return; }
       cancel();
       return;
     }
+    // 焦点在识字面板里时，Ctrl+C / Ctrl+A 等留给文本框自己的默认行为。
+    if ((event.target as HTMLElement | null)?.closest?.('.ocr-panel')) return;
     if (mode === 'color' && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
       void finishColor();
@@ -993,6 +1082,14 @@ function bindToolbar(): void {
   document.getElementById('reselect')?.addEventListener('click', reselect);
   document.getElementById('copy-btn')?.addEventListener('click', () => void copyComposite());
   document.getElementById('ocr-btn')?.addEventListener('click', () => void ocrSelection());
+  document.getElementById('ocr-close')?.addEventListener('click', hideOcrPanel);
+  document.getElementById('ocr-select')?.addEventListener('click', () => {
+    ocrText.focus();
+    ocrText.select();
+  });
+  ocrCopyButton.addEventListener('click', () => void copyOcrText(false));
+  document.getElementById('ocr-copy-close')?.addEventListener('click', () => void copyOcrText(true));
+  ocrText.addEventListener('input', updateOcrCount);
   document.getElementById('save-btn')?.addEventListener('click', () => void saveImage(false));
   document.getElementById('save-as-btn')?.addEventListener('click', () => void saveImage(true));
   document.getElementById('cancel-btn')?.addEventListener('click', cancel);
@@ -1047,6 +1144,7 @@ function resetCapture(): void {
   imageReady = false;
   busy = false;
   textEditor.hidden = true;
+  hideOcrPanel();
   toolbar.hidden = true;
   actionbar.hidden = true;
   sizeLabel.hidden = true;
