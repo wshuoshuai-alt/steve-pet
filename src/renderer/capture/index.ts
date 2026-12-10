@@ -60,6 +60,11 @@ let mode: 'screenshot' | 'color' = 'screenshot';
 let selection: Rect | undefined;
 let dragging = false;
 let dragStart = { x: 0, y: 0 };
+/** 框选完成但还没进入标注：这一段允许拖动整块、拖边角改大小。 */
+let adjusting = false;
+type AdjustHandle = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw' | 'move';
+let adjustDrag: { handle: AdjustHandle; origin: Rect; startX: number; startY: number } | undefined;
+let adjustMoved = false;
 let imageReady = false;
 let sampleCanvas: HTMLCanvasElement | undefined;
 let baseCanvas: HTMLCanvasElement | undefined;
@@ -219,7 +224,27 @@ function resize(): void {
   overlay.style.width = `${window.innerWidth}px`;
   overlay.style.height = `${window.innerHeight}px`;
   ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+  fitShot();
   draw();
+}
+
+/**
+ * 底图按设备像素 1:1 铺：抓屏拿到的是物理像素（如 2561×1601），窗口 CSS 尺寸是 DIP
+ * （1708×1068）。以前用 width:100% 让浏览器把 2561 各向拉伸到 2562，整屏文字会被
+ * 插值一次、看着发虚。这里把图片 CSS 尺寸定成 物理尺寸 / dpr，保证 1 图片像素 = 1 屏幕像素。
+ */
+function fitShot(): void {
+  if (!shot.naturalWidth) return;
+  const dpr = window.devicePixelRatio || 1;
+  shot.style.width = `${shot.naturalWidth / dpr}px`;
+  shot.style.height = `${shot.naturalHeight / dpr}px`;
+}
+
+/** CSS 坐标 → 底图像素的换算比例：底图按 1 图片像素 = 1 屏幕像素贴，所以就是 dpr。 */
+function shotScale(): { x: number; y: number } {
+  const dpr = window.devicePixelRatio || 1;
+  if (!shot.naturalWidth) return { x: 1, y: 1 };
+  return { x: dpr, y: dpr };
 }
 
 function drawDimOutside(rect: Rect): void {
@@ -248,7 +273,7 @@ function localWindowRect(win: CaptureWindowRect): Rect {
 /** 光标下的所有窗口，按 z 序从上到下；Tab 用来逐层下探。 */
 function windowsAt(x: number, y: number): CaptureWindowRect[] {
   const area = payload?.displayBounds;
-  if (!area || editing || !windowPickEnabled) return [];
+  if (!area || editing || adjusting || !windowPickEnabled) return [];
   const px = x + area.x;
   const py = y + area.y;
   return windowRects.filter((win) => px >= win.x && px <= win.x + win.w && py >= win.y && py <= win.y + win.h);
@@ -310,12 +335,16 @@ function drawSelectionBorder(rect: Rect, edit: boolean): void {
   ctx.lineWidth = 1;
   ctx.strokeRect(rect.x + 3, rect.y + 3, Math.max(0, rect.w - 6), Math.max(0, rect.h - 6));
   if (!edit) {
-    ctx.fillStyle = '#d9efb2';
-    const corners: Array<[number, number]> = [
-      [rect.x, rect.y], [rect.x + rect.w - 6, rect.y],
-      [rect.x, rect.y + rect.h - 6], [rect.x + rect.w - 6, rect.y + rect.h - 6],
+    // 可调阶段画八个把手（四角 + 四边中点），提示这里能拖。
+    const midX = rect.x + rect.w / 2;
+    const midY = rect.y + rect.h / 2;
+    const handles: Array<[number, number]> = [
+      [rect.x, rect.y], [midX, rect.y], [rect.x + rect.w, rect.y],
+      [rect.x, midY], [rect.x + rect.w, midY],
+      [rect.x, rect.y + rect.h], [midX, rect.y + rect.h], [rect.x + rect.w, rect.y + rect.h],
     ];
-    for (const [x, y] of corners) ctx.fillRect(x, y, 6, 6);
+    ctx.fillStyle = '#d9efb2';
+    for (const [x, y] of handles) ctx.fillRect(Math.round(x - 3), Math.round(y - 3), 6, 6);
     ctx.strokeStyle = 'rgba(217, 239, 178, .22)';
     ctx.lineWidth = 1;
     for (let i = 1; i < 3; i += 1) {
@@ -476,8 +505,9 @@ function sampleBaseColor(localX: number, localY: number): { hex: string; r: numb
 
 function sampleColor(x: number, y: number): { hex: string; r: number; g: number; b: number } | undefined {
   if (!sampleCanvas) return undefined;
-  const scaleX = sampleCanvas.width / window.innerWidth;
-  const scaleY = sampleCanvas.height / window.innerHeight;
+  const scale = shotScale();
+  const scaleX = scale.x;
+  const scaleY = scale.y;
   const px = Math.max(0, Math.min(sampleCanvas.width - 1, Math.round(x * scaleX)));
   const py = Math.max(0, Math.min(sampleCanvas.height - 1, Math.round(y * scaleY)));
   const data = sampleCanvas.getContext('2d')?.getImageData(px, py, 1, 1).data;
@@ -489,8 +519,9 @@ function sampleColor(x: number, y: number): { hex: string; r: number; g: number;
 
 function updateMagnifier(x: number, y: number): void {
   if (!sampleCanvas || !zoomCtx) return;
-  const scaleX = sampleCanvas.width / window.innerWidth;
-  const scaleY = sampleCanvas.height / window.innerHeight;
+  const scale = shotScale();
+  const scaleX = scale.x;
+  const scaleY = scale.y;
   const sx = Math.max(0, Math.min(sampleCanvas.width - 12, Math.round(x * scaleX) - 6));
   const sy = Math.max(0, Math.min(sampleCanvas.height - 12, Math.round(y * scaleY) - 6));
   zoomCtx.imageSmoothingEnabled = false;
@@ -527,8 +558,9 @@ async function finishColor(): Promise<void> {
 
 function buildBaseCanvas(rect: Rect): HTMLCanvasElement {
   if (!imageReady) throw new Error('截图尚未加载');
-  const scaleX = shot.naturalWidth / window.innerWidth;
-  const scaleY = shot.naturalHeight / window.innerHeight;
+  const scale = shotScale();
+  const scaleX = scale.x;
+  const scaleY = scale.y;
   const sx = Math.max(0, Math.round(rect.x * scaleX));
   const sy = Math.max(0, Math.round(rect.y * scaleY));
   const sw = Math.max(1, Math.min(shot.naturalWidth - sx, Math.round(rect.w * scaleX)));
@@ -654,7 +686,8 @@ function updateSizeLabel(): void {
   sizeLabel.hidden = false;
 }
 
-function enterEdit(rect: Rect): void {
+/** 进入标注（框选可调阶段也能进来）：keepAnnotations 用于“调整框选”回来时保留已画的标注。 */
+function enterEdit(rect: Rect, keepAnnotations = false): void {
   try {
     baseCanvas = buildBaseCanvas(rect);
   } catch (error) {
@@ -663,21 +696,135 @@ function enterEdit(rect: Rect): void {
   }
   selection = rect;
   editing = true;
-  annotations = [];
-  undoStack = [];
-  redoStack = [];
+  adjusting = false;
+  adjustDrag = undefined;
+  document.body.style.cursor = 'crosshair';
+  if (!keepAnnotations) {
+    annotations = [];
+    undoStack = [];
+    redoStack = [];
+  } else if (annotations.length) {
+    pushHistory(cloneAnnotations(annotations));
+  }
   savedPath = undefined;
   revealButton.hidden = true;
   showToolbars();
   updateSizeLabel();
-  setTool('pen');
-  setWidth(1);
+  if (!keepAnnotations) { setTool('pen'); setWidth(1); }
   updateHistoryButtons();
   draw();
 }
 
+/** 框选完成、还没进标注：这一阶段可以拖动整块、拖八个边角改大小。 */
+function beginAdjust(rect: Rect): void {
+  selection = {
+    x: Math.round(rect.x), y: Math.round(rect.y),
+    w: Math.max(8, Math.round(rect.w)), h: Math.max(8, Math.round(rect.h)),
+  };
+  editing = false;
+  adjusting = true;
+  adjustDrag = undefined;
+  adjustMoved = false;
+  baseCanvas = undefined;
+  draft = undefined;
+  draftSnapshot = undefined;
+  savedPath = undefined;
+  revealButton.hidden = true;
+  toolbar.hidden = true;
+  actionbar.hidden = true;
+  winPickButton.hidden = true;
+  sizeLabel.hidden = false;
+  textEditor.hidden = true;
+  status.hidden = true;
+  hint.textContent = '拖动边框调整范围 · 拖动中间移动 · 单击框内开始标注 · Esc 重新框选';
+  hint.hidden = false;
+  document.body.style.cursor = 'crosshair';
+  updateSizeLabel();
+  draw();
+}
+
+const DEFAULT_HINT = '移动高亮窗口 · 单击选窗 · 拖动框选 · Esc 取消';
+const HANDLE_HIT = 10;
+const MIN_SELECTION = 8;
+const HANDLE_CURSORS: Record<AdjustHandle, string> = {
+  n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize',
+  ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize', move: 'move',
+};
+
+/** 命中的调整把手：先判角、再判边，最后才是“框内移动”。 */
+function handleAt(x: number, y: number): AdjustHandle | undefined {
+  if (!selection) return undefined;
+  const r = selection;
+  if (x < r.x - HANDLE_HIT || x > r.x + r.w + HANDLE_HIT || y < r.y - HANDLE_HIT || y > r.y + r.h + HANDLE_HIT) return undefined;
+  const nearL = Math.abs(x - r.x) <= HANDLE_HIT;
+  const nearR = Math.abs(x - (r.x + r.w)) <= HANDLE_HIT;
+  const nearT = Math.abs(y - r.y) <= HANDLE_HIT;
+  const nearB = Math.abs(y - (r.y + r.h)) <= HANDLE_HIT;
+  if (nearL && nearT) return 'nw';
+  if (nearR && nearT) return 'ne';
+  if (nearL && nearB) return 'sw';
+  if (nearR && nearB) return 'se';
+  if (nearT) return 'n';
+  if (nearB) return 's';
+  if (nearL) return 'w';
+  if (nearR) return 'e';
+  if (x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h) return 'move';
+  return undefined;
+}
+
+function adjustRect(handle: AdjustHandle, origin: Rect, dx: number, dy: number): Rect {
+  if (handle === 'move') {
+    return {
+      x: Math.min(Math.max(0, origin.x + dx), Math.max(0, window.innerWidth - origin.w)),
+      y: Math.min(Math.max(0, origin.y + dy), Math.max(0, window.innerHeight - origin.h)),
+      w: origin.w,
+      h: origin.h,
+    };
+  }
+  let left = origin.x;
+  let top = origin.y;
+  let right = origin.x + origin.w;
+  let bottom = origin.y + origin.h;
+  if (handle.includes('w')) left = Math.min(Math.max(0, origin.x + dx), right - MIN_SELECTION);
+  if (handle.includes('e')) right = Math.max(Math.min(window.innerWidth, origin.x + origin.w + dx), left + MIN_SELECTION);
+  if (handle.includes('n')) top = Math.min(Math.max(0, origin.y + dy), bottom - MIN_SELECTION);
+  if (handle.includes('s')) bottom = Math.max(Math.min(window.innerHeight, origin.y + origin.h + dy), top + MIN_SELECTION);
+  return {
+    x: Math.round(left), y: Math.round(top),
+    w: Math.max(MIN_SELECTION, Math.round(right - left)),
+    h: Math.max(MIN_SELECTION, Math.round(bottom - top)),
+  };
+}
+
+/** 框选范围变了，已画的标注按比例跟着缩放，别和内容错位。 */
+function scaleAnnotationsFor(origin: Rect, next: Rect): void {
+  if (!annotations.length || origin.w <= 0 || origin.h <= 0) return;
+  if (origin.w === next.w && origin.h === next.h) return;
+  const sx = next.w / origin.w;
+  const sy = next.h / origin.h;
+  const lineScale = Math.min(sx, sy);
+  for (const ann of annotations) {
+    if (ann.type === 'pen' || ann.type === 'highlight') {
+      ann.points = ann.points.map((point) => ({ x: point.x * sx, y: point.y * sy }));
+      ann.width = Math.max(1, ann.width * lineScale);
+    } else if (ann.type === 'text') {
+      ann.x *= sx; ann.y *= sy;
+      ann.size = Math.max(6, ann.size * lineScale);
+    } else if (ann.type === 'mosaic') {
+      ann.x1 *= sx; ann.y1 *= sy; ann.x2 *= sx; ann.y2 *= sy;
+    } else {
+      ann.x1 *= sx; ann.y1 *= sy; ann.x2 *= sx; ann.y2 *= sy;
+      ann.width = Math.max(1, ann.width * lineScale);
+    }
+  }
+}
+
 function reselect(): void {
   editing = false;
+  adjusting = false;
+  adjustDrag = undefined;
+  adjustMoved = false;
+  document.body.style.cursor = 'crosshair';
   selection = undefined;
   baseCanvas = undefined;
   annotations = [];
@@ -689,11 +836,12 @@ function reselect(): void {
   revealButton.hidden = true;
   toolbar.hidden = true;
   actionbar.hidden = true;
-  hint.hidden = false;
   winPickButton.hidden = false;
   sizeLabel.hidden = true;
   textEditor.hidden = true;
   status.hidden = true;
+  hint.textContent = DEFAULT_HINT;
+  hint.hidden = false;
   updateHistoryButtons();
   draw();
 }
@@ -839,24 +987,9 @@ async function ocrSelection(): Promise<void> {
 }
 
 function ocrSourceCanvas(): HTMLCanvasElement {
-  const base = baseCanvas as HTMLCanvasElement;
-  if (!selection || selection.w < 4 || selection.h < 4) return base;
-  const ratio = base.width / Math.max(1, window.innerWidth);
-  const crop = document.createElement('canvas');
-  crop.width = Math.max(1, Math.round(selection.w * ratio));
-  crop.height = Math.max(1, Math.round(selection.h * ratio));
-  crop.getContext('2d')?.drawImage(
-    base,
-    Math.round(selection.x * ratio),
-    Math.round(selection.y * ratio),
-    crop.width,
-    crop.height,
-    0,
-    0,
-    crop.width,
-    crop.height,
-  );
-  return crop;
+  // baseCanvas 本身就是“框选范围”按设备像素 1:1 裁出来的图，
+  // 直接拿去识别即可；不能再按 base.width/innerWidth 二次换算，否则会截到错误区域。
+  return baseCanvas as HTMLCanvasElement;
 }
 
 function updateOcrCount(): void {
@@ -872,8 +1005,8 @@ function showOcrPanel(text: string, message?: string): void {
   ocrText.focus();
   ocrText.setSelectionRange(0, 0);
   ocrText.scrollTop = 0;
-  if (text) setStatus(message ? `${message} · 可校对后复制` : `已识别 ${text.length} 个字符，可校对后复制`);
-  else setStatus('没有识别到文字，可以在面板里手动补充', true);
+  if (text) setStatus(`已识别 ${text.length} 个字符，可校对后复制`);
+  else setStatus(message || '没有识别到文字，可以在面板里手动补充', true);
 }
 
 function hideOcrPanel(): void {
@@ -947,11 +1080,22 @@ function installPointer(): void {
       void finishColor();
       return;
     }
+    // 框选可调阶段：优先接边角/框内拖动，落到框外才开始新的框选。
+    if (!editing && adjusting && selection) {
+      const handle = handleAt(event.clientX, event.clientY);
+      if (handle) {
+        adjustDrag = { handle, origin: { ...selection }, startX: event.clientX, startY: event.clientY };
+        adjustMoved = false;
+        document.body.style.cursor = HANDLE_CURSORS[handle];
+        return;
+      }
+    }
     if (!editing) {
       if (!imageReady) return;
       pressWindow = hoverWindow;
       pressPoint = { x: event.clientX, y: event.clientY };
       selection = undefined;
+      adjusting = false;
       dragging = true;
       dragStart = { x: event.clientX, y: event.clientY };
       sizeLabel.hidden = true;
@@ -966,6 +1110,15 @@ function installPointer(): void {
     if (mode === 'color') {
       updateMagnifier(pointer.x, pointer.y);
       drawColor();
+      return;
+    }
+    if (adjustDrag) {
+      const dx = event.clientX - adjustDrag.startX;
+      const dy = event.clientY - adjustDrag.startY;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) adjustMoved = true;
+      selection = adjustRect(adjustDrag.handle, adjustDrag.origin, dx, dy);
+      updateSizeLabel();
+      draw();
       return;
     }
     if (!editing && dragging) {
@@ -984,6 +1137,11 @@ function installPointer(): void {
       return;
     }
     if (!editing) {
+      if (adjusting) {
+        const handle = handleAt(event.clientX, event.clientY);
+        document.body.style.cursor = handle ? HANDLE_CURSORS[handle] : 'crosshair';
+        return;
+      }
       updateHover(event.clientX, event.clientY);
       return;
     }
@@ -991,6 +1149,20 @@ function installPointer(): void {
   });
   window.addEventListener('pointerup', (event) => {
     if (mode !== 'screenshot') return;
+    if (adjustDrag) {
+      const { handle, origin } = adjustDrag;
+      adjustDrag = undefined;
+      document.body.style.cursor = 'crosshair';
+      if (!adjustMoved && handle === 'move') {
+        // 原地单击框内 = 确认范围，开始标注。
+        enterEdit({ ...(selection ?? origin) }, true);
+        return;
+      }
+      if (selection) scaleAnnotationsFor(origin, selection);
+      updateSizeLabel();
+      draw();
+      return;
+    }
     if (!editing && dragging) {
       dragging = false;
       const moved = pressPoint ? Math.hypot(event.clientX - pressPoint.x, event.clientY - pressPoint.y) : 99;
@@ -998,21 +1170,23 @@ function installPointer(): void {
       pressWindow = undefined;
       pressPoint = undefined;
       if (moved < 4 && target) {
-        // 单击选窗：直接选中整个窗口进入标注；拖动仍然是自由框选。
+        // 单击选窗：先落到可调阶段，想改就直接拖边框，确认再进标注。
         selection = undefined;
         hoverWindow = undefined;
         winTag.hidden = true;
-        enterEdit(localWindowRect(target));
+        beginAdjust(localWindowRect(target));
         return;
       }
       const rect = normalizeRect(dragStart, { x: event.clientX, y: event.clientY });
       if (rect.w < 8 || rect.h < 8) {
         selection = undefined;
         sizeLabel.hidden = true;
+        adjusting = false;
+        hint.textContent = DEFAULT_HINT;
         draw();
         return;
       }
-      enterEdit(rect);
+      beginAdjust(rect);
       return;
     }
     if (editing && draft) endDraft();
@@ -1029,6 +1203,8 @@ function installKeys(): void {
       event.preventDefault();
       if (!ocrPanel.hidden) { hideOcrPanel(); return; }
       if (!textEditor.hidden) { textEditor.hidden = true; pendingTextPoint = undefined; return; }
+      // 框选可调阶段先退回“重新框选”，再按一次才退出截图。
+      if (adjusting) { reselect(); return; }
       cancel();
       return;
     }
@@ -1049,6 +1225,11 @@ function installKeys(): void {
         draw();
         updateWinTag();
       }
+      return;
+    }
+    if (mode === 'screenshot' && adjusting && selection && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      enterEdit({ ...selection }, true);
       return;
     }
     if (mode !== 'screenshot' || !editing) return;
@@ -1080,6 +1261,12 @@ function bindToolbar(): void {
   document.getElementById('undo-btn')?.addEventListener('click', undo);
   document.getElementById('redo-btn')?.addEventListener('click', redo);
   document.getElementById('reselect')?.addEventListener('click', reselect);
+  document.getElementById('adjust-btn')?.addEventListener('click', () => {
+    if (!selection) return;
+    const rect = { ...selection };
+    // 回可调阶段：保留已画标注，改完范围再按比例跟着缩放。
+    beginAdjust(rect);
+  });
   document.getElementById('copy-btn')?.addEventListener('click', () => void copyComposite());
   document.getElementById('ocr-btn')?.addEventListener('click', () => void ocrSelection());
   document.getElementById('ocr-close')?.addEventListener('click', hideOcrPanel);
@@ -1131,6 +1318,10 @@ function resetCapture(): void {
   payload = undefined;
   editing = false;
   dragging = false;
+  adjusting = false;
+  adjustDrag = undefined;
+  adjustMoved = false;
+  document.body.style.cursor = 'crosshair';
   selection = undefined;
   baseCanvas = undefined;
   sampleCanvas = undefined;
