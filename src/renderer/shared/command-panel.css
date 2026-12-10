@@ -1,0 +1,246 @@
+/* MC 指令填值面板：小屋与效率坞共用，颜色固定在 Bloom & Serenity 纸木色系，不依赖宿主窗口主题。 */
+.cmdc-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(43, 28, 18, .42);
+}
+
+.cmdc-panel {
+  width: 440px;
+  max-width: 92vw;
+  display: flex;
+  flex-direction: column;
+  color: #3d2a21;
+  font: 13px/1.5 "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  background: #f4e8cd;
+  border: 2px solid #3e2a1c;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 248, 232, .55),
+    0 14px 30px rgba(43, 28, 18, .45);
+}
+
+.cmdc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 2px solid rgba(110, 76, 49, .35);
+  background: linear-gradient(180deg, rgba(255, 248, 232, .65), rgba(210, 181, 138, .25));
+}
+
+.cmdc-title {
+  font-size: 13px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmdc-subtitle {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #8f7764;
+}
+
+.cmdc-close {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: #6e5647;
+  font: 700 14px/1 sans-serif;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.cmdc-close:hover {
+  color: #3d2a21;
+  border-color: #b99770;
+  background: rgba(255, 248, 232, .8);
+}
+
+.cmdc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 44vh;
+  padding: 10px 12px;
+  overflow-y: auto;
+}
+
+.cmdc-row {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.cmdc-label {
+  font-size: 12px;
+  color: #6e5647;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmdc-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cmdc-step {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: #3d2a21;
+  font: 700 15px/1 sans-serif;
+  background: #e8d9b8;
+  border: 2px solid #b99770;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.cmdc-step:hover {
+  background: #dcc9a2;
+}
+
+.cmdc-step:active {
+  transform: translateY(1px);
+}
+
+.cmdc-input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  color: #3d2a21;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  background: #fff8e8;
+  border: 2px solid #b99770;
+  border-radius: 3px;
+}
+
+.cmdc-input:focus {
+  outline: none;
+  border-color: #738659;
+  box-shadow: 0 0 0 2px rgba(115, 134, 89, .25);
+}
+
+.cmdc-preview {
+  padding: 7px 10px;
+  color: #e8d9b8;
+  font: 12px/1.6 Consolas, "Courier New", monospace;
+  word-break: break-all;
+  background: #2b1c12;
+  border: 1px solid #3e2a1c;
+  border-radius: 3px;
+  max-height: 104px;
+  overflow-y: auto;
+  user-select: text;
+}
+
+.cmdc-preview .cmdc-preview-label {
+  display: block;
+  margin-bottom: 2px;
+  color: #a6b781;
+  font-size: 11px;
+}
+
+.cmdc-preview .cmdc-gap {
+  color: #d795a5;
+  text-decoration: underline dotted;
+}
+
+.cmdc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-top: 2px solid rgba(110, 76, 49, .35);
+}
+
+.cmdc-hint {
+  font-size: 11px;
+  color: #8f7764;
+}
+
+.cmdc-hint[data-warn="1"] {
+  color: #c47a67;
+  font-weight: 700;
+}
+
+.cmdc-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.cmdc-button {
+  min-width: 64px;
+  padding: 5px 14px;
+  color: #3d2a21;
+  font: 700 12px/1.4 inherit;
+  background: #e8d9b8;
+  border: 2px solid #6e4c31;
+  border-radius: 3px;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(255, 249, 232, .85);
+}
+
+.cmdc-button:hover {
+  background: #dcc9a2;
+}
+
+.cmdc-button:active {
+  transform: translateY(1px);
+}
+
+.cmdc-button-primary {
+  color: #2f3a24;
+  background: #cfe0b0;
+}
+
+.cmdc-button-primary:hover {
+  background: #c0d59c;
+}
+
+.cmdc-button:disabled {
+  opacity: .55;
+  cursor: default;
+  transform: none;
+}
+
+body.serenity-ui .cmdc-mask,
+body.bloom-ui .cmdc-mask {
+  backdrop-filter: blur(1px);
+}
+
+/* 文本字段右侧的对齐标签，宽度跟一个步进按钮一致。 */
+.cmdc-kindtag {
+  flex: none;
+  width: 26px;
+  color: #8f7764;
+  font-size: 10px;
+  line-height: 1;
+  text-align: center;
+}
+
+/* 文本行的左侧占位，只占宽度不上色。 */
+.cmdc-step-spacer {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  cursor: default;
+}

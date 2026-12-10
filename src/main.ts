@@ -120,7 +120,7 @@ import { defaultDockResults, searchEfficiency } from './main/efficiency/search';
 import { searchSettingsGroups } from './shared/settings-search';
 import { recognizeImage } from './main/efficiency/ocr';
 import { scanMinecraft } from './main/efficiency/minecraft-scan';
-import { assertEfficiencyItemInput, type BoostResult, type CaptureFinish, type CaptureOverlay, type CapturePayload, type CaptureSaveRequest, type CaptureSaveResult, type CaptureWindowRect, type EfficiencyAction, type EfficiencyDockState, type EfficiencyItemInput, type EfficiencyPaletteView, type EfficiencyRunResult, type EfficiencySearchResult, type EfficiencyState, type OrbRenderState, DEFAULT_ORB_FUNCTIONS, ORB_ACTIONS, EFFICIENCY_ACTION_LABELS, computeOrbLayout, hitOrbBall, isEfficiencyAction, normalizeHotkey } from './shared/efficiency';
+import { assertEfficiencyItemInput, renderCommandText, commandFieldValues, type BoostResult, type CaptureFinish, type CaptureOverlay, type CapturePayload, type CaptureSaveRequest, type CaptureSaveResult, type CaptureWindowRect, type EfficiencyAction, type EfficiencyDockState, type EfficiencyItemInput, type EfficiencyPaletteView, type EfficiencyRunResult, type EfficiencySearchResult, type EfficiencyState, type OrbRenderState, DEFAULT_ORB_FUNCTIONS, ORB_ACTIONS, EFFICIENCY_ACTION_LABELS, computeOrbLayout, hitOrbBall, isEfficiencyAction, normalizeHotkey } from './shared/efficiency';
 
 const spec = specData as PetSpec;
 
@@ -4092,8 +4092,10 @@ async function runEfficiencyItem(id: string): Promise<EfficiencyRunResult> {
   if (!item) return { ok: false, message: '找不到这个快捷项' };
   try {
     if (item.category === 'mc-command') {
-      clipboard.writeText(item.target);
-      lastClipboardText = item.target;
+      // 带字段的指令按当前字段值渲染后再复制，不会把 $(字段) 原样塞给游戏。
+      const command = renderCommandText(item.target, commandFieldValues(item.fields));
+      clipboard.writeText(command);
+      lastClipboardText = command;
     } else if (item.category === 'web') {
       const url = new URL(item.target);
       if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('网页地址必须是 http/https');
@@ -4799,6 +4801,28 @@ function registerIpc(): void {
     assertSender(event, ['dock', 'dashboard']);
     if (typeof id !== 'string' || id.length > 80) throw new TypeError('Invalid efficiency item id');
     return runEfficiencyItem(id);
+  });
+  rpcHandle('efficiency:copy-command', async (event, id: unknown, values: unknown) => {
+    assertSender(event, ['dock', 'dashboard']);
+    if (typeof id !== 'string' || id.length > 80) throw new TypeError('Invalid efficiency item id');
+    if (!efficiency) throw new Error('效率中心尚未初始化');
+    const item = efficiency.item(id);
+    if (!item || item.category !== 'mc-command') return { ok: false, message: '找不到这条 MC 指令' };
+    const filled: Record<string, string> = {};
+    if (values !== undefined) {
+      if (!values || typeof values !== 'object' || Array.isArray(values)) throw new TypeError('Invalid command values');
+      for (const [key, raw] of Object.entries(values as Record<string, unknown>)) {
+        if (typeof raw !== 'string' || raw.length > 200) throw new TypeError('字段值过长');
+        filled[key.slice(0, 24)] = raw;
+      }
+    }
+    const command = renderCommandText(item.target, { ...commandFieldValues(item.fields), ...filled });
+    clipboard.writeText(command);
+    lastClipboardText = command;
+    await efficiency.touchItem(item.id);
+    await efficiency.rememberFieldValues(item.id, filled);
+    broadcastEfficiency();
+    return { ok: true, message: `已复制指令：${item.name}` };
   });
   rpcHandle('efficiency:reveal-item', (event, id: unknown) => {
     assertSender(event, ['dock', 'dashboard']);

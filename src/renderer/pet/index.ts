@@ -564,8 +564,11 @@ window.petAPI?.events.onStateActivity((activity: StateActivity) => {
   if (officeMode) return;
   // 坐上/跳下窗口的动作紧跟在松手之后，会被"拖拽后 1.2 秒静默"吞掉，这里单独放行。
   const windowPosture = activity.visual === 'sit_edge' || activity.visual === 'fall' || activity.visual === 'land';
+  // 用户主动点的互动（挖矿、搭方块、喂食……）同样要越过静默窗，否则拖完史蒂夫立刻点互动像卡死。
+  const userTriggered = activity.kind === 'interaction'
+    || (activity.kind === 'action' && Boolean(activity.stateId) && activity.stateId !== 'idle' && activity.stateId !== 'walk');
   if (dragVisualActive) return;
-  if (!windowPosture && performance.now() < dragSettleUntil) return;
+  if (!windowPosture && !userTriggered && performance.now() < dragSettleUntil) return;
   // 互动期间由前景宠物的接触解算独占姿态；只放行气泡反馈，避免别的动作把手臂抢回去。
   if (model?.foregroundActive) {
     if (activity.feedback) showFeedback(activity.feedback, 2000);

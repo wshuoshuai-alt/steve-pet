@@ -48,6 +48,7 @@ export const IPC_CHANNELS = [
   'efficiency:clipboard-pin',
   'efficiency:clipboard-remove',
   'efficiency:clipboard-snippet',
+  'efficiency:copy-command',
   'efficiency:default-results',
   'efficiency:dock-drag',
   'efficiency:dock-mode',

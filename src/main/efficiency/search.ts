@@ -1,6 +1,8 @@
 import { pinyin } from 'pinyin-pro';
 import {
   EFFICIENCY_CATEGORY_LABELS,
+  commandFieldValues,
+  renderCommandText,
   type BuiltinTool,
   type EfficiencyItem,
   type EfficiencySearchResult,
@@ -148,7 +150,9 @@ export function searchEfficiency(stateItems: EfficiencyItem[], query: string, op
         name: entry.item.name,
         category: entry.item.category,
         categoryLabel: label,
-        detail: entry.item.note || (entry.item.category === 'mc-command' ? entry.item.target : entry.item.target),
+        detail: entry.item.note || (entry.item.fields?.length
+          ? renderCommandText(entry.item.target, commandFieldValues(entry.item.fields))
+          : entry.item.target),
         keywords: `${entry.item.name} ${entry.item.note ?? ''} ${entry.item.target}`,
         lastUsedAt: entry.item.lastUsedAt,
         useCount: entry.item.useCount,
