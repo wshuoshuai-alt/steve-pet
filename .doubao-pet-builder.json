@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "02366e770b0c97473fe7df7bc370ccab92afbb2763f44196e2fdf175e9e224f4",
+    "src/main.ts": "a3addaeccc2a0b792df107c6ca705f3ead3b67e3d68224c1f1e450c58489d48a",
     "src/preload.ts": "29b5098181521aa78a37ae842cd6349132eb642d28c76279d13e481a26d6a39f",
     "src/main/data-validation.ts": "f0b61fcd7b6ddc26b6f3648080d2d9643b791f6c35c6baa2209da3cd66c7fa51",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -23,7 +23,7 @@
     "package.json": "feb943cfb0de1c074e79f90bb1eca29793c4c7f12c128e879d34da060ee3e4c5",
     "package-lock.json": "7b784a4f56c88980b12d8004a45d2a8748dc78305295f457f56e9468952e0403",
     "src/shared/contracts.ts": "f4c9f7beae6ab7abef57e0da5d6363d9d5301340f1f4bfacf8f5e34e8d2820a0",
-    "src/renderer/pet/index.ts": "2f48696a968f384e9cf63def3cefad055817a3a73c5a4ffa6b543d9fb7d33b48",
+    "src/renderer/pet/index.ts": "8b4e8a5b6e133fc410716ff08011c0d47ecb307f0343f254af8682c2d8714432",
     "tests/e2e/app.e2e.ts": "d711123d2285bf1c061a82f81ac36f0ca6b847aa6329fbe14deb8159ae47c036",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
     "tools/vision-cutout.swift": "47cd7606dde925be36d2f053265c95070a4d75d0b63b516825a15bf0045a6cdf",
@@ -2502,6 +2502,15 @@
       ],
       "originalHashesBackup": ".doubao-pet-builder.pre-1796895120660.json",
       "rebasedAt": "2026-12-10T09:32:00.659Z"
+    },
+    {
+      "reason": "第三批体验修正：办公模式去掉头下 HUD（窗口回到正方形头）、截图底图按设备像素 1:1 铺、框选后可拖动与边角缩放",
+      "changedFiles": [
+        "src/main.ts",
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796898588923.json",
+      "rebasedAt": "2026-12-10T10:29:48.923Z"
     }
   ],
   "customizations": [
@@ -3750,6 +3759,20 @@
       "toSha256": "2f48696a968f384e9cf63def3cefad055817a3a73c5a4ffa6b543d9fb7d33b48",
       "reason": "第二批体验改造：取色/识字收回截图窗、OCR 结果可校对面板、悬浮球入场预暖与 z 序节流、办公模式过渡动画与头下 HUD",
       "recordedAt": "2026-12-10T09:32:00.659Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "02366e770b0c97473fe7df7bc370ccab92afbb2763f44196e2fdf175e9e224f4",
+      "toSha256": "a3addaeccc2a0b792df107c6ca705f3ead3b67e3d68224c1f1e450c58489d48a",
+      "reason": "第三批体验修正：办公模式去掉头下 HUD（窗口回到正方形头）、截图底图按设备像素 1:1 铺、框选后可拖动与边角缩放",
+      "recordedAt": "2026-12-10T10:29:48.923Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "2f48696a968f384e9cf63def3cefad055817a3a73c5a4ffa6b543d9fb7d33b48",
+      "toSha256": "8b4e8a5b6e133fc410716ff08011c0d47ecb307f0343f254af8682c2d8714432",
+      "reason": "第三批体验修正：办公模式去掉头下 HUD（窗口回到正方形头）、截图底图按设备像素 1:1 铺、框选后可拖动与边角缩放",
+      "recordedAt": "2026-12-10T10:29:48.923Z"
     }
   ]
 }

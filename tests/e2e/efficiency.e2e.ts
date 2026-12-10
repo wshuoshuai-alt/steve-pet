@@ -329,6 +329,33 @@ async function main(): Promise<void> {
     await shotPage.mouse.down();
     await shotPage.mouse.move(760, 470, { steps: 8 });
     await shotPage.mouse.up();
+    // 框选完成后先进“可调”阶段：能拖整块、拖边角改大小，单击框内才进标注。
+    await shotPage.waitForFunction(() => (document.getElementById('size-label')?.textContent ?? '') === '680 × 360', undefined, { timeout: 5_000 });
+    assert.equal(await shotPage.isHidden('#toolbar'), true);
+    assert.equal(await shotPage.isHidden('#actionbar'), true);
+    assert.match((await shotPage.textContent('#hint')) ?? '', /调整/);
+    await shotPage.mouse.move(400, 300);
+    await shotPage.mouse.down();
+    await shotPage.mouse.move(460, 340, { steps: 6 });
+    await shotPage.mouse.up();
+    const movedLabel = await shotPage.evaluate(() => ({
+      left: document.getElementById('size-label')?.style.left,
+      top: document.getElementById('size-label')?.style.top,
+      size: document.getElementById('size-label')?.textContent,
+    }));
+    console.log('selection moved', movedLabel);
+    assert.equal(movedLabel.left, '144px', '拖动整块应该平移选区');
+    assert.equal(movedLabel.top, '128px');
+    assert.equal(movedLabel.size, '680 × 360');
+    // 拖右下角把手改大小（820,510 → 880,540）
+    await shotPage.mouse.move(820, 510);
+    await shotPage.mouse.down();
+    await shotPage.mouse.move(880, 540, { steps: 6 });
+    await shotPage.mouse.up();
+    await shotPage.waitForFunction(() => (document.getElementById('size-label')?.textContent ?? '') === '740 × 390', undefined, { timeout: 5_000 });
+    console.log('selection resized', await shotPage.textContent('#size-label'));
+    // 单击框内确认范围，进入标注
+    await shotPage.mouse.click(400, 300);
     await shotPage.waitForSelector('#toolbar:not([hidden])');
     await shotPage.waitForSelector('#actionbar:not([hidden])');
     assert.equal(await shotPage.isHidden('#hint'), true);

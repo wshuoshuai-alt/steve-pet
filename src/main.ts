@@ -209,24 +209,16 @@ let worldShownForMenu = false;
 /** 办公模式头窗边长基准：按 petScale 等比缩放（petScale 0.8 时正好是 44px）。 */
 const OFFICE_HEAD_BASE_PX = 55;
 function officeHeadSize(): number { return Math.round(OFFICE_HEAD_BASE_PX * settings.petScale); }
-/** 头下面那条缩小的血量/饥饿带（渲染层用同样的 12px 高度）。 */
-const OFFICE_HUD_BASE_PX = 12;
-const OFFICE_HUD_GAP_PX = 2;
-/** 血量一排 10 颗 4px 心，至少要有 44px 宽才放得下。 */
-const OFFICE_HUD_MIN_WIDTH = 44;
 /** 进/出办公模式的过渡时长，窗口尺寸和相机用同一条曲线。 */
 const OFFICE_MORPH_MS = 280;
 let officeMorphTimer: ReturnType<typeof setInterval> | undefined;
 /** 本次 applyPetSettings 是否要带过渡（只给进/出办公模式用，其余调用保持瞬时）。 */
 let officeMorphing = false;
 
-/** 办公模式窗口：宽要装得下缩小的血量条，高 = 头 + HUD 带。 */
+/** 办公模式窗口就是一颗头：正方形，不带任何 HUD 带。 */
 function officeWindowSize(): { width: number; height: number } {
   const head = officeHeadSize();
-  return {
-    width: Math.max(head, OFFICE_HUD_MIN_WIDTH),
-    height: head + OFFICE_HUD_BASE_PX + OFFICE_HUD_GAP_PX,
-  };
+  return { width: head, height: head };
 }
 // 全屏且是这些进程才认为在玩游戏；只读进程名，不注入、不读内存。
 const OFFICE_GAME_PROCESSES = new Set([
@@ -859,7 +851,7 @@ function applyPetSettings(morphTarget?: Electron.Rectangle): void {
   const width = officeSize ? officeSize.width : body;
   const height = officeSize ? officeSize.height : body;
   const headX = clamp(bounds.x + bounds.width - width, area.x, area.x + area.width - width);
-  // 头窗底边 = HUD 带底边，退出办公模式时脚正好落回 HUD 原来的位置，不会上下跳。
+  // 右下角锚点：进/出办公模式时头的底边和右边不动，史蒂夫不会整体跳一下。
   const headY = clamp(bounds.y + bounds.height - height, area.y, area.y + area.height - height);
   // Windows 上 resizable=false 会带最小/最大约束；先放开，再设置目标尺寸，最后恢复。
   petWindow.setResizable(true);
