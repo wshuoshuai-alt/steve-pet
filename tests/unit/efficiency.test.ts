@@ -11,6 +11,8 @@ import {
   EFFICIENCY_ACTIONS,
   hitOrbBall,
   isCriticalProcessName,
+  normalizeOrbFunctions,
+  ORB_ACTIONS,
   orbHoverZone,
   orbToastTop,
   resultActionsFor,
@@ -100,11 +102,18 @@ test('v3 defaults: three non-duplicate orbs and no global hotkeys', () => {
   assert.equal(settings.hotkeyCapture, '');
 });
 
-test('orb functions allow 1–8 and reject zero, overflow and duplicates', () => {
-  assert.throws(() => assertOrbFunctions([]), /1–8/);
-  assert.throws(() => assertOrbFunctions([...EFFICIENCY_ACTIONS, 'search']), /1–8/);
+test('orb functions allow 1–6, reject zero, overflow, duplicates and screenshot-only actions', () => {
+  assert.throws(() => assertOrbFunctions([]), /1–6/);
+  assert.throws(() => assertOrbFunctions([...EFFICIENCY_ACTIONS, 'search']), /1–6/);
   assert.throws(() => assertOrbFunctions(['search', 'search']), /重复/);
-  assert.doesNotThrow(() => assertOrbFunctions([...EFFICIENCY_ACTIONS]));
+  assert.throws(() => assertOrbFunctions(['search', 'ocr']), /截图/);
+  assert.throws(() => assertOrbFunctions(['search', 'color']), /截图/);
+  assert.doesNotThrow(() => assertOrbFunctions([...ORB_ACTIONS]));
+});
+
+test('screenshot-only actions are dropped when loading old settings', () => {
+  assert.deepEqual(normalizeOrbFunctions(['search', 'ocr', 'color', 'screenshot']), ['search', 'screenshot']);
+  assert.deepEqual(normalizeOrbFunctions(['ocr', 'color']), [...DEFAULT_ORB_FUNCTIONS]);
 });
 
 test('orb layout is an arc around Steve, not a horizontal row', () => {

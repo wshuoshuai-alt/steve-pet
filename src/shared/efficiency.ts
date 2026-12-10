@@ -21,6 +21,16 @@ export const EFFICIENCY_ACTION_LABELS: Record<EfficiencyAction, string> = {
 
 export const DEFAULT_ORB_FUNCTIONS: readonly EfficiencyAction[] = ['safe-boost', 'search', 'screenshot'];
 
+/**
+ * 取色和识字只对“当前这张截图”有意义，所以只存在于截图窗口里
+ * （工具栏的取色工具、结果栏的 OCR 按钮），不再作为悬浮球/快捷键的独立功能。
+ * 这里保留动作本身是为了兼容旧的设置文件和内部调用，但不再对外暴露。
+ */
+export const SCREENSHOT_ONLY_ACTIONS: readonly EfficiencyAction[] = ['ocr', 'color'];
+/** 可以挂到悬浮球和快捷键上的动作。 */
+export const ORB_ACTIONS: readonly EfficiencyAction[] = EFFICIENCY_ACTIONS
+  .filter((action) => !SCREENSHOT_ONLY_ACTIONS.includes(action));
+
 export type EfficiencyHotkeys = Partial<Record<EfficiencyAction, string>>;
 
 export type EfficiencyPaletteView = 'results' | 'boost' | 'clipboard';
@@ -180,7 +190,7 @@ export interface CapturePayload {
 
 export type CaptureFinish =
   | { mode: 'copy'; dataUrl: string }
-  | { mode: 'ocr'; dataUrl: string }
+  // 识字不再走“截完直接写剪贴板”：截图窗拿到文本后先弹面板给人校对，再决定要不要复制。
   | { mode: 'color'; hex: string; dataUrl?: string };
 
 export interface OcrResult {
@@ -272,13 +282,14 @@ export function isEfficiencyAction(value: unknown): value is EfficiencyAction {
   return typeof value === 'string' && ACTION_SET.has(value);
 }
 
-/** 允许空数组，但数量必须为 1–8，且动作不能重复。 */
+/** 允许空数组以外的 1–6 个，且动作不能重复；取色/识字只在截图窗里，不能当球。 */
 export function assertOrbFunctions(value: unknown): asserts value is EfficiencyAction[] {
   if (!Array.isArray(value)) throw new TypeError('悬浮球功能必须是列表');
-  if (value.length < 1 || value.length > 8) throw new TypeError('悬浮球数量需要 1–8 个');
+  if (value.length < 1 || value.length > ORB_ACTIONS.length) throw new TypeError(`悬浮球数量需要 1–${ORB_ACTIONS.length} 个`);
   const seen = new Set<EfficiencyAction>();
   for (const action of value) {
     if (!isEfficiencyAction(action)) throw new TypeError('悬浮球功能无效');
+    if (SCREENSHOT_ONLY_ACTIONS.includes(action)) throw new TypeError('取色和识字只在截图窗口里使用');
     if (seen.has(action)) throw new TypeError('悬浮球功能不能重复');
     seen.add(action);
   }
@@ -289,11 +300,12 @@ export function normalizeOrbFunctions(value: unknown): EfficiencyAction[] {
   const seen = new Set<EfficiencyAction>();
   const result: EfficiencyAction[] = [];
   for (const item of value) {
-    if (!isEfficiencyAction(item) || seen.has(item)) continue;
+    // 旧设置里可能还留着取色/识字这两个球：它们已经收回到截图窗口内，读档时直接丢掉。
+    if (!isEfficiencyAction(item) || seen.has(item) || SCREENSHOT_ONLY_ACTIONS.includes(item)) continue;
     seen.add(item);
     result.push(item);
   }
-  if (result.length) return result.slice(0, 8);
+  if (result.length) return result.slice(0, ORB_ACTIONS.length);
   return [...DEFAULT_ORB_FUNCTIONS];
 }
 

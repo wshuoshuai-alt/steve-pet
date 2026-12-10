@@ -16,6 +16,16 @@ const feedbackBubble = document.getElementById('feedback-bubble') as HTMLDivElem
 
 /** 办公模式：只留头，宠物互动/台词/气泡/动作全部停掉。 */
 let officeMode = false;
+/** 头下 HUD 只在过渡走完、窗口已经缩到头的那一档才亮，避免缩窗途中闪一条大血条。 */
+let officeHudOn = false;
+/** 0 = 全身，1 = 办公头；由主进程的 pet:office-mode 事件驱动一段过渡。 */
+let officeMorph = 0;
+let officeMorphFrom = 0;
+let officeMorphTo = 0;
+let officeMorphStart = 0;
+let officeMorphFrame: number | null = null;
+const OFFICE_MORPH_MS = 280;
+const OFFICE_HUD_PX = 12;
 
 // 素材仍然按 spec 全量解码并核对（这是桌宠工程的素材门禁），
 // 但画面本身由 3D 模型渲染：原版 64×64 皮肤 + 六个体素盒子 + 关节旋转。
@@ -44,12 +54,13 @@ const hudHunger = document.getElementById('hud-hunger') as HTMLDivElement;
 const hudArmor = document.getElementById('hud-armor') as HTMLDivElement;
 const hudEffects = document.getElementById('hud-effects') as HTMLDivElement;
 function syncHudScale(): void {
-  const scale = innerWidth / 176;
+  /** 办公模式：窗口只有几十像素，HUD 按固定小像素画，不再跟着 innerWidth/176 缩成 1px。 */
+  const scale = officeHudOn ? 1 : innerWidth / 176;
   document.documentElement.style.setProperty('--hud-scale', String(scale));
   document.documentElement.style.setProperty('--hud-space', `${Math.round(20 * scale)}px`);
   const stage = document.getElementById('pet-stage');
   // HUD 只在悬停时显示，但给脚底始终预留同样的高度，避免悬停时整只史蒂夫上下跳。
-  const hudHeight = Math.round(12 * scale);
+  const hudHeight = officeHudOn ? OFFICE_HUD_PX : Math.round(12 * scale);
   if (stage) stage.style.height = `${Math.max(0, Math.round(innerHeight - (hudHeight + 2)))}px`;
 }
 syncHudScale();
@@ -104,7 +115,7 @@ function hudBar(container: HTMLElement, points: number, maxPoints: number, full:
 function renderHud(snapshot: SurvivalSnapshot): void {
   lastSurvival = snapshot;
   if (!hudReady) return;
-  hud.hidden = !hudHovered;
+  hud.hidden = !(hudHovered || officeHudOn);
   hudBar(hudHearts, snapshot.health, snapshot.maxHealth, 'heartFull', 'heartHalf', 'heartEmpty');
   if (snapshot.absorption > 0) {
     for (let index = 0; index < Math.min(10, Math.ceil(snapshot.absorption / 2)); index += 1) {
@@ -128,8 +139,44 @@ function renderHud(snapshot: SurvivalSnapshot): void {
 
 function setHudHover(visible: boolean): void {
   hudHovered = visible;
-  if (hudReady) hud.hidden = !visible;
+  // 办公模式里 HUD 常显（缩小贴在头下面），悬停不再决定它的显隐。
+  if (hudReady) hud.hidden = !(visible || officeHudOn);
   syncHudScale();
+}
+
+/** 进/出办公模式的过渡：相机和窗口尺寸用同一条 280ms 曲线。 */
+function setOfficeMode(on: boolean): void {
+  officeMode = on;
+  if (on) clearFeedback();
+  officeMorphFrom = officeMorph;
+  officeMorphTo = on ? 1 : 0;
+  officeMorphStart = performance.now();
+  if (on) {
+    // 缩窗途中 HUD 先别亮，走完再贴到头下面。
+    officeHudOn = false;
+    hud.classList.remove('office');
+    hud.hidden = !hudHovered;
+  }
+  if (officeMorphFrame == null) officeMorphFrame = requestAnimationFrame(stepOfficeMorph);
+}
+
+function stepOfficeMorph(now: number): void {
+  const k = Math.min(1, (now - officeMorphStart) / OFFICE_MORPH_MS);
+  officeMorph = officeMorphFrom + (officeMorphTo - officeMorphFrom) * k;
+  model?.setHeadMorph(officeMorph);
+  if (k < 1) {
+    officeMorphFrame = requestAnimationFrame(stepOfficeMorph);
+    return;
+  }
+  officeMorphFrame = null;
+  officeMorph = officeMorphTo;
+  model?.setHeadMorph(officeMorph);
+  officeHudOn = officeMode;
+  hud.classList.toggle('office', officeHudOn);
+  if (officeHudOn) hud.hidden = false;
+  else if (!hudHovered) hud.hidden = true;
+  syncHudScale();
+  if (lastSurvival) renderHud(lastSurvival);
 }
 // 主进程按系统光标判定悬停（窗口在球区临时鼠标穿透时 DOM 的 pointerleave 会丢），
 // 有主进程事件时以它为准，DOM 事件不再参与，避免两边打架把 HUD 又点亮。
@@ -726,9 +773,7 @@ async function init(): Promise<void> {
   window.petAPI?.events.onSkinChanged?.((dataUrl: string) => model?.setSkin(dataUrl));
     // 办公模式：切成只渲染一个头，同时停掉气泡与台词。
     window.petAPI?.events.onOfficeMode?.((on: boolean) => {
-      officeMode = on;
-      if (on) clearFeedback();
-      model?.setHeadOnly(on);
+      setOfficeMode(on);
     });
     (window as unknown as { __petModel?: PetModel }).__petModel = model;
     model.setState('idle', performance.now());

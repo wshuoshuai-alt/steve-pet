@@ -65,6 +65,21 @@
 
   <div class="status" id="status" hidden></div>
 
+  <section class="ocr-panel" id="ocr-panel" hidden>
+    <header>
+      <b>识别结果</b>
+      <span id="ocr-count"></span>
+      <button type="button" class="ocr-x" id="ocr-close" title="关闭 Esc">×</button>
+    </header>
+    <textarea id="ocr-text" spellcheck="false" placeholder="没有识别到文字，可以在这里手动补充"></textarea>
+    <footer>
+      <span class="ocr-hint">可直接修改，再复制</span>
+      <button type="button" class="cap-button quiet" id="ocr-select">全选</button>
+      <button type="button" class="cap-button" id="ocr-copy">复制</button>
+      <button type="button" class="cap-button" id="ocr-copy-close">复制并关闭</button>
+    </footer>
+  </section>
+
   <div class="magnifier" id="magnifier" hidden>
     <canvas id="zoom" width="96" height="96"></canvas>
     <div class="mag-info"><i id="mag-color"></i><span id="mag-hex">#000000</span></div>
