@@ -384,12 +384,13 @@ const STATES: Record<string, { cycleMs: number; keys: Key[] }> = {
   notify: {
     cycleMs: 1500,
     keys: [
+      // 举右手提醒：armRz 必须为正才是向外上方抬；负值会把手臂折到胸前、横穿身体。
       { t: 0, pose: {} },
-      { t: 0.16, pose: { bob: 0.5, armRz: -125, armRx: -18, armRElbow: -28, headX: -6, headY: -8 } },
-      { t: 0.3, pose: { bob: 0.7, armRz: -88, armRx: -12, armRElbow: -18, headX: -4, headY: -4 } },
-      { t: 0.45, pose: { bob: 0.6, armRz: -132, armRx: -22, armRElbow: -32, headX: -7, headY: -10 } },
-      { t: 0.62, pose: { bob: 0.5, armRz: -92, armRx: -14, armRElbow: -20, headX: -5, headY: -4 } },
-      { t: 0.84, pose: { bob: 0.1, armRz: -36, armRElbow: -8, headY: -1 } },
+      { t: 0.16, pose: { bob: 0.5, armRz: 118, armRx: -18, armRElbow: -28, headX: -6, headY: -8 } },
+      { t: 0.3, pose: { bob: 0.7, armRz: 96, armRx: -12, armRElbow: -18, headX: -4, headY: -4 } },
+      { t: 0.45, pose: { bob: 0.6, armRz: 124, armRx: -22, armRElbow: -32, headX: -7, headY: -10 } },
+      { t: 0.62, pose: { bob: 0.5, armRz: 100, armRx: -14, armRElbow: -20, headX: -5, headY: -4 } },
+      { t: 0.84, pose: { bob: 0.1, armRz: 40, armRElbow: -8, headY: -1 } },
       { t: 1, pose: {} },
     ],
   },
