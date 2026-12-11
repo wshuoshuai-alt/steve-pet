@@ -17,10 +17,12 @@ import {
   assertOrbFunctions,
   commandFieldValues,
   commandFieldsForTarget,
+  commandOptionValues,
   expandCommandNumbers,
   isValidCommandFieldName,
   parseCommandFieldNames,
   renderCommandText,
+  splitCommandOption,
   type CommandField,
   type CommandFieldKind,
   type EfficiencyAction,
@@ -150,11 +152,11 @@ function template(): string {
       <form class="eff-dialog-form" id="eff-form">
         <div class="mc-section-title" id="eff-dialog-title">新建快捷项</div>
         <label class="mc-field"><span>名称</span><input class="mc-input" id="eff-name" maxlength="40" required autocomplete="off"></label>
-        <label class="mc-field" id="eff-target-field"><span>目标</span><input class="mc-input" id="eff-target" maxlength="4096" required autocomplete="off" spellcheck="false"></label>
+        <label class="mc-field" id="eff-target-field"><span id="eff-target-label">目标</span><input class="mc-input" id="eff-target" maxlength="4096" required autocomplete="off" spellcheck="false"></label>
         <div class="cmd-edit" id="eff-cmd" hidden>
           <div class="cmd-edit-head">
-            <span class="cmd-edit-title">可编辑字段</span>
-            <span class="mc-hint" id="eff-cmd-hint">指令默认都是固定文本；点「插入字段」把光标那一处变成可编辑段，类型在下面每行里选。</span>
+            <span class="cmd-edit-title">复制时可填的段</span>
+            <span class="mc-hint" id="eff-cmd-hint">整条指令就在上面的「指令原文」里直接改；只有复制时要现场填的地方，才在这里插一段。</span>
           </div>
           <div class="cmd-edit-tools">
             <button type="button" class="mc-button mc-button-quiet" id="eff-cmd-numbers">从数字生成字段</button>
@@ -614,6 +616,28 @@ async function runItem(item: EfficiencyItem): Promise<void> {
         }));
         return result ?? { ok: false, message: '复制失败' };
       },
+      // 面板里改了开关的两个词：直接写回这条指令，下次打开还是改过的词。
+      onSaveWords: async (fieldName, onText, offText, onNote, offNote) => {
+        if (!api) return { ok: false, message: '没连上主进程' };
+        const fields = (item.fields ?? []).map((field) => (field.name === fieldName
+          ? { ...field, onText, offText, onNote: onNote || undefined, offNote: offNote || undefined, value: onText }
+          : field));
+        try {
+          state = await api.efficiency.updateItem(item.id, {
+            name: item.name,
+            category: item.category,
+            target: item.target,
+            args: item.args,
+            note: item.note,
+            fields: commandFieldsForTarget(item.target, fields),
+          });
+          renderAll();
+          item.fields = commandFieldsForTarget(item.target, fields);
+          return { ok: true, message: `已记住这两个词：${offText} / ${onText}` };
+        } catch (error) {
+          return { ok: false, message: error instanceof Error ? error.message : String(error) };
+        }
+      },
       onToast: (message, isError) => showStatus(message, isError),
       onClosed: () => { void reload(); },
     });
@@ -703,15 +727,19 @@ function cmdFieldRow(field: CommandField): HTMLElement {
       delete field.options;
       delete field.onText;
       delete field.offText;
+      delete field.onNote;
+      delete field.offNote;
     } else if (next === 'list') {
       delete field.step;
       delete field.min;
       delete field.max;
       delete field.onText;
       delete field.offText;
+      delete field.onNote;
+      delete field.offNote;
       const options = field.options?.length ? field.options : [field.value.trim() || '选项1', '选项2'];
       field.options = options;
-      if (!options.includes(field.value)) field.value = options[0]!;
+      if (!commandOptionValues(options).includes(field.value)) field.value = commandOptionValues(options)[0] ?? '';
     } else if (next === 'toggle') {
       delete field.step;
       delete field.min;
@@ -727,42 +755,38 @@ function cmdFieldRow(field: CommandField): HTMLElement {
       delete field.options;
       delete field.onText;
       delete field.offText;
+      delete field.onNote;
+      delete field.offNote;
     }
     renderCmdFields();
   });
 
+  let refreshValueControl: (() => void) | undefined;
+
   let control: HTMLInputElement | HTMLSelectElement;
-  if (field.kind === 'list') {
+  if (field.kind === 'list' || field.kind === 'toggle') {
     const select = document.createElement('select');
     select.className = 'mc-select cmd-field-value';
-    const options = field.options ?? [];
-    for (const option of options) {
-      const entry = document.createElement('option');
-      entry.value = option;
-      entry.textContent = option;
-      select.append(entry);
-    }
-    if (options.includes(field.value)) select.value = field.value;
-    else if (options[0]) select.value = options[0];
-    field.value = select.value;
-    select.addEventListener('change', () => {
-      field.value = select.value;
-      updateCmdPreview();
-    });
-    control = select;
-  } else if (field.kind === 'toggle') {
-    const select = document.createElement('select');
-    select.className = 'mc-select cmd-field-value';
-    const on = field.onText?.trim() || 'true';
-    const off = field.offText?.trim() || 'false';
-    for (const word of [on, off]) {
-      const entry = document.createElement('option');
-      entry.value = word;
-      entry.textContent = word;
-      select.append(entry);
-    }
-    if (field.value !== on && field.value !== off) field.value = on;
-    select.value = field.value;
+    // 选项和开关词都写成「值 // 备注」：下拉里带出备注，取到的 value 永远只有值。
+    refreshValueControl = () => {
+      const parts = field.kind === 'toggle'
+        ? [
+            { value: field.offText?.trim() || 'false', note: field.offNote?.trim() ?? '' },
+            { value: field.onText?.trim() || 'true', note: field.onNote?.trim() ?? '' },
+          ]
+        : (field.options ?? []).map((option) => splitCommandOption(option));
+      select.textContent = '';
+      for (const part of parts) {
+        const entry = document.createElement('option');
+        entry.value = part.value;
+        entry.textContent = part.note ? `${part.value} · ${part.note}` : part.value;
+        entry.title = part.note || part.value;
+        select.append(entry);
+      }
+      if (!parts.some((part) => part.value === field.value)) field.value = parts[0]?.value ?? '';
+      select.value = field.value;
+    };
+    refreshValueControl();
     select.addEventListener('change', () => {
       field.value = select.value;
       updateCmdPreview();
@@ -823,36 +847,97 @@ function cmdFieldRow(field: CommandField): HTMLElement {
     const options = document.createElement('input');
     options.className = 'mc-input cmd-field-options';
     options.value = (field.options ?? []).join('，');
-    options.placeholder = '用逗号隔开，例如 生存，创造，冒险';
+    options.placeholder = '值 // 备注，逗号隔开：生存 // 不死，创造 // 随意';
     options.spellcheck = false;
     options.autocomplete = 'off';
     options.addEventListener('input', () => {
       const parts = options.value.split(/[,，\n]/).map((entry) => entry.trim()).filter(Boolean);
       const unique: string[] = [];
+      const seen = new Set<string>();
       for (const part of parts) {
-        if (!unique.includes(part) && part.length <= 40) unique.push(part);
+        if (part.length > 80) continue;
+        const value = splitCommandOption(part).value;
+        if (!value || value.length > 40 || seen.has(value)) continue;
+        seen.add(value);
+        unique.push(part);
         if (unique.length >= 24) break;
       }
       field.options = unique.length ? unique : [field.value.trim() || '选项1'];
-      if (!field.options.includes(field.value)) field.value = field.options[0]!;
+      if (!commandOptionValues(field.options).includes(field.value)) {
+        field.value = commandOptionValues(field.options)[0] ?? '';
+      }
+      updateCmdPreview();
     });
-    options.addEventListener('change', () => renderCmdFields());
+    options.addEventListener('change', () => {
+      refreshValueControl?.();
+      updateCmdPreview();
+    });
     detail.append(options);
   } else if (field.kind === 'toggle') {
-    const wordInput = (value: string, onInput: (next: string) => void): HTMLInputElement => {
+    // 两个词各自可改，后面跟一句只给人看的备注。
+    const wordBox = (
+      labelText: string,
+      current: string,
+      fallback: string,
+      apply: (next: string) => void,
+    ): HTMLElement => {
+      const wrap = document.createElement('span');
+      wrap.className = 'cmd-field-pair';
+      wrap.append(text(labelText));
       const box = document.createElement('input');
-      box.className = 'mc-input cmd-field-num';
-      box.value = value;
+      box.className = 'mc-input cmd-field-num cmd-field-word';
+      box.value = current;
+      box.placeholder = fallback;
       box.spellcheck = false;
       box.autocomplete = 'off';
-      box.addEventListener('input', () => onInput(box.value.trim().slice(0, 24)));
-      box.addEventListener('change', () => renderCmdFields());
-      return box;
+      box.addEventListener('input', () => {
+        apply(box.value.trim().slice(0, 24));
+        updateCmdPreview();
+      });
+      box.addEventListener('change', () => {
+        const next = box.value.trim().slice(0, 24) || fallback;
+        box.value = next;
+        apply(next);
+        if (field.value !== (field.onText ?? '') && field.value !== (field.offText ?? '')) {
+          field.value = field.onText ?? 'true';
+        }
+        refreshValueControl?.();
+        updateCmdPreview();
+      });
+      wrap.append(box);
+      return wrap;
     };
-    detail.append(text('开'));
-    detail.append(wordInput(field.onText ?? 'true', (next) => { field.onText = next || 'true'; }));
-    detail.append(text('关'));
-    detail.append(wordInput(field.offText ?? 'false', (next) => { field.offText = next || 'false'; }));
+    const noteBox = (current: string, apply: (next: string | undefined) => void): HTMLElement => {
+      const wrap = document.createElement('span');
+      wrap.className = 'cmd-field-pair cmd-field-pair-wide';
+      wrap.append(text('备注'));
+      const box = document.createElement('input');
+      box.className = 'mc-input cmd-field-num cmd-field-note';
+      box.value = current;
+      box.placeholder = '只给人看，不填进指令';
+      box.spellcheck = false;
+      box.autocomplete = 'off';
+      box.addEventListener('input', () => apply(box.value.trim().slice(0, 40) || undefined));
+      box.addEventListener('change', () => {
+        refreshValueControl?.();
+        updateCmdPreview();
+      });
+      wrap.append(box);
+      return wrap;
+    };
+    const onLine = document.createElement('div');
+    onLine.className = 'cmd-field-line';
+    onLine.append(
+      wordBox('开', field.onText ?? 'true', 'true', (next) => { field.onText = next || 'true'; }),
+      noteBox(field.onNote ?? '', (next) => { field.onNote = next; }),
+    );
+    const offLine = document.createElement('div');
+    offLine.className = 'cmd-field-line';
+    offLine.append(
+      wordBox('关', field.offText ?? 'false', 'false', (next) => { field.offText = next || 'false'; }),
+      noteBox(field.offNote ?? '', (next) => { field.offNote = next; }),
+    );
+    detail.append(onLine, offLine);
   }
 
   block.append(head, detail);
@@ -944,6 +1029,12 @@ function cmdFieldsFromNumbers(): void {
   showStatus(`已生成 ${fields.length} 个数字字段，默认值就是原来的数字`);
 }
 
+function setTargetLabel(category: EfficiencyCategory): void {
+  const label = $('eff-target-label');
+  if (!label) return;
+  label.textContent = category === 'mc-command' ? '指令原文' : '目标';
+}
+
 function openEditor(item?: EfficiencyItem): void {
   const dialog = $<HTMLDialogElement>('eff-dialog');
   if (!dialog) return;
@@ -955,6 +1046,7 @@ function openEditor(item?: EfficiencyItem): void {
   const note = $<HTMLInputElement>('eff-note');
   const hint = $('eff-dialog-hint');
   if (!title || !name || !target || !note || !hint) return;
+  setTargetLabel(dialogCategory);
   if (item) {
     title.textContent = `编辑 · ${item.name}`;
     name.value = item.name;
@@ -962,7 +1054,9 @@ function openEditor(item?: EfficiencyItem): void {
     note.value = item.note ?? '';
     const text = targetHintFor(item.category);
     target.placeholder = text.placeholder;
-    hint.textContent = text.hint;
+    hint.textContent = item.category === 'mc-command'
+      ? '改「指令原文」就是改整条指令，里面任何字都能直接改；下面只是复制时可以现场填的段。'
+      : text.hint;
   } else {
     title.textContent = dialogCategory === 'mc-command' ? '新建 MC 指令' : '新建快捷网页';
     name.value = '';
@@ -988,6 +1082,7 @@ function openAdd(category: 'web' | 'mc-command'): void {
   const note = $<HTMLInputElement>('eff-note');
   const hint = $('eff-dialog-hint');
   if (!title || !name || !target || !note || !hint) return;
+  setTargetLabel(category);
   title.textContent = category === 'mc-command' ? '新建 MC 指令' : '新建快捷网页';
   name.value = '';
   target.value = '';
@@ -995,7 +1090,7 @@ function openAdd(category: 'web' | 'mc-command'): void {
   target.placeholder = category === 'mc-command' ? '例如 /give @s diamond 64' : 'https://example.com';
   hint.textContent =
     category === 'mc-command'
-      ? '以上整条指令默认是固定文本，复制时不用填；需要现场改的，把光标放到目标里的位置再点「插入字段」。'
+      ? '整条指令直接写在「指令原文」里，默认原样复制；只有复制时要现场填的段，才把光标放进去再点「插入字段」。'
       : '只支持 http/https 网页。';
   dialogFields = [];
   renderCmdFields();

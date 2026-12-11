@@ -3,13 +3,16 @@
  * 只负责"把 $(字段) 填好再复制"这一步，复制走 onCopy 回调（主进程写剪贴板并记住这次的值）。
  */
 import {
-  commandFieldIssues, renderCommandText, type CommandField, type EfficiencyItem,
+  commandFieldIssues, renderCommandText, splitCommandOption,
+  type CommandField, type EfficiencyItem,
 } from '../../shared/efficiency';
 import './command-panel.css';
 
 export interface CommandPanelOptions {
   item: EfficiencyItem;
   onCopy: (values: Record<string, string>) => Promise<{ ok: boolean; message: string }>;
+  /** 开关字段在面板里改了两个词：写回这条指令，下次还用改过的词。 */
+  onSaveWords?: (fieldName: string, onText: string, offText: string, onNote: string, offNote: string) => Promise<{ ok: boolean; message: string }>;
   onToast?: (message: string, isError?: boolean) => void;
   onClosed?: () => void;
 }
@@ -179,13 +182,16 @@ export function openCommandPanel(options: CommandPanelOptions): void {
       select.id = `cmdc-input-${field.name}`;
       const options = field.options ?? [];
       for (const option of options) {
+        const part = splitCommandOption(option);
         const entry = document.createElement('option');
-        entry.value = option;
-        entry.textContent = option;
+        entry.value = part.value;
+        entry.textContent = part.note ? `${part.value} · ${part.note}` : part.value;
+        entry.title = part.note || part.value;
         select.append(entry);
       }
-      if (options.includes(field.value)) select.value = field.value;
-      else if (options[0]) select.value = options[0];
+      const optionValues = options.map((option) => splitCommandOption(option).value);
+      if (optionValues.includes(field.value)) select.value = field.value;
+      else if (optionValues[0]) select.value = optionValues[0];
       values[field.name] = select.value;
       select.addEventListener('change', () => {
         values[field.name] = select.value;
@@ -201,33 +207,137 @@ export function openCommandPanel(options: CommandPanelOptions): void {
       row.append(label, wrapper);
       focusables.push(select);
     } else if (field.kind === 'toggle') {
-      const on = field.onText?.trim() || 'true';
-      const off = field.offText?.trim() || 'false';
-      if (values[field.name] !== on && values[field.name] !== off) values[field.name] = on;
       const wrapper = document.createElement('div');
       wrapper.className = 'cmdc-stepper';
       const group = document.createElement('div');
       group.className = 'cmdc-toggle';
       group.id = `cmdc-input-${field.name}`;
-      const buttons = [off, on].map((word) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'cmdc-toggle-option';
-        button.textContent = word;
-        button.addEventListener('click', () => {
-          values[field.name] = word;
-          refresh();
+      let buttons: HTMLButtonElement[] = [];
+      const renderButtons = (): void => {
+        const on = field.onText?.trim() || 'true';
+        const off = field.offText?.trim() || 'false';
+        if (values[field.name] !== on && values[field.name] !== off) values[field.name] = on;
+        group.textContent = '';
+        buttons = [off, on].map((word, index) => {
+          const note = (index === 0 ? field.offNote : field.onNote)?.trim() ?? '';
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'cmdc-toggle-option';
+          button.dataset.word = word;
+          button.title = note ? `${word} · ${note}` : word;
+          const wordNode = document.createElement('span');
+          wordNode.className = 'cmdc-word';
+          wordNode.textContent = word;
+          button.append(wordNode);
+          if (note) {
+            const noteNode = document.createElement('span');
+            noteNode.className = 'cmdc-word-note';
+            noteNode.textContent = note;
+            button.append(noteNode);
+          }
+          button.addEventListener('click', () => {
+            values[field.name] = word;
+            refresh();
+          });
+          return button;
         });
-        return button;
-      });
+        group.append(...buttons);
+      };
+      renderButtons();
       syncers.push(() => {
-        for (const button of buttons) {
-          button.classList.toggle('is-on', button.textContent === (values[field.name] ?? ''));
-        }
+        for (const button of buttons) button.classList.toggle('is-on', button.dataset.word === (values[field.name] ?? ''));
       });
-      group.append(...buttons);
-      wrapper.append(spacerNode(), group, kindTag('开关'));
+
+      const wordsButton = document.createElement('button');
+      wordsButton.type = 'button';
+      wordsButton.className = 'cmdc-step cmdc-words-open';
+      wordsButton.textContent = '✎';
+      wordsButton.title = '改这两个词（会记住）';
+
+      const editor = document.createElement('div');
+      editor.className = 'cmdc-words';
+      editor.hidden = true;
+      const cell = (labelText: string, placeholder: string): { box: HTMLElement; input: HTMLInputElement } => {
+        const box = document.createElement('label');
+        box.className = 'cmdc-words-cell';
+        const span = document.createElement('span');
+        span.className = 'cmdc-words-label';
+        span.textContent = labelText;
+        const input = document.createElement('input');
+        input.className = 'cmdc-input cmdc-words-input';
+        input.placeholder = placeholder;
+        input.spellcheck = false;
+        input.autocomplete = 'off';
+        box.append(span, input);
+        return { box, input };
+      };
+      const onCell = cell('开', '填进指令的词');
+      const onNoteCell = cell('备注', '只给人看，不填进指令');
+      const offCell = cell('关', '填进指令的词');
+      const offNoteCell = cell('备注', '只给人看，不填进指令');
+      const wordsGrid = document.createElement('div');
+      wordsGrid.className = 'cmdc-words-grid';
+      wordsGrid.append(onCell.box, onNoteCell.box, offCell.box, offNoteCell.box);
+      const saveWords = document.createElement('button');
+      saveWords.type = 'button';
+      saveWords.className = 'cmdc-button cmdc-button-mini';
+      saveWords.textContent = '记住这两个词';
+      saveWords.addEventListener('click', () => { void applyWords(); });
+      editor.append(wordsGrid, saveWords);
+
+      async function applyWords(): Promise<void> {
+        const on = onCell.input.value.trim().slice(0, 24);
+        const off = offCell.input.value.trim().slice(0, 24);
+        const onNote = onNoteCell.input.value.trim().slice(0, 40);
+        const offNote = offNoteCell.input.value.trim().slice(0, 40);
+        if (!on || !off) {
+          options.onToast?.('两个词都要填', true);
+          return;
+        }
+        if (on === off) {
+          options.onToast?.('两个词不能一样', true);
+          return;
+        }
+        saveWords.disabled = true;
+        try {
+          const result = options.onSaveWords
+            ? await options.onSaveWords(field.name, on, off, onNote, offNote)
+            : { ok: true, message: '' };
+          if (!result.ok) {
+            options.onToast?.(result.message || '没保存成功', true);
+            return;
+          }
+          field.onText = on;
+          field.offText = off;
+          field.onNote = onNote || undefined;
+          field.offNote = offNote || undefined;
+          values[field.name] = on;
+          renderButtons();
+          editor.hidden = true;
+          refresh();
+          options.onToast?.(`已记住：${off} / ${on}`);
+        } catch (error) {
+          options.onToast?.(error instanceof Error ? error.message : String(error), true);
+        } finally {
+          saveWords.disabled = false;
+        }
+      }
+
+      wordsButton.addEventListener('click', () => {
+        editor.hidden = !editor.hidden;
+        if (editor.hidden) return;
+        onCell.input.value = field.onText?.trim() || 'true';
+        offCell.input.value = field.offText?.trim() || 'false';
+        onNoteCell.input.value = field.onNote ?? '';
+        offNoteCell.input.value = field.offNote ?? '';
+        onCell.input.focus();
+        onCell.input.select();
+      });
+
+      wrapper.append(group, wordsButton);
       row.append(label, wrapper);
+      editor.style.gridColumn = '1 / -1';
+      row.append(editor);
       focusables.push(buttons[0]!);
     } else {
       const input = document.createElement('input');

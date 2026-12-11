@@ -163,6 +163,8 @@ function inlineEditor(result: EfficiencySearchResult): HTMLDivElement {
         target: target.value.trim(),
         args: item.args,
         note: note.value.trim() || undefined,
+        // MC 指令的字段定义要一起带上，否则只改名字会把 $(字段) 的定义清掉。
+        fields: item.fields,
       });
       editingItemId = undefined;
       showToast('已保存修改');
@@ -352,6 +354,27 @@ async function performAction(result: EfficiencySearchResult, action: EfficiencyR
             ok: false, message: error instanceof Error ? error.message : String(error),
           }));
           return response ?? { ok: false, message: '复制失败' };
+        },
+        onSaveWords: async (fieldName, onText, offText, onNote, offNote) => {
+          if (!api) return { ok: false, message: '没连上主进程' };
+          const fields = (item.fields ?? []).map((field) => (field.name === fieldName
+            ? { ...field, onText, offText, onNote: onNote || undefined, offNote: offNote || undefined, value: onText }
+            : field));
+          try {
+            state = await api.updateItem(item.id, {
+              name: item.name,
+              category: item.category,
+              target: item.target,
+              args: item.args,
+              note: item.note,
+              fields,
+            });
+            await refreshResults();
+            item.fields = fields;
+            return { ok: true, message: `已记住这两个词：${offText} / ${onText}` };
+          } catch (error) {
+            return { ok: false, message: error instanceof Error ? error.message : String(error) };
+          }
         },
         onToast: (message, isError) => showToast(message, isError),
         onClosed: () => { void refreshResults(); },

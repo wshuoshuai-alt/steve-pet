@@ -11,12 +11,14 @@ import {
   commandFieldIssue,
   commandFieldIssues,
   commandFieldsForTarget,
+  commandOptionValues,
   computeOrbLayout,
   DEFAULT_ORB_FUNCTIONS,
   EFFICIENCY_ACTIONS,
   expandCommandNumbers,
   hitOrbBall,
   isCriticalProcessName,
+  joinCommandOption,
   normalizeEfficiencyItemInput,
   normalizeOrbFunctions,
   ORB_ACTIONS,
@@ -25,6 +27,7 @@ import {
   parseCommandFieldNames,
   renderCommandText,
   resultActionsFor,
+  splitCommandOption,
   type EfficiencyItem,
 } from '../../src/shared/efficiency';
 
@@ -327,4 +330,47 @@ test('MC 指令下拉与开关字段', () => {
     { name: '数量', kind: 'number', value: '' },
     { name: '开关', kind: 'toggle', value: 'true' },
   ]), [{ name: '数量', problem: '还空着' }]);
+});
+
+test('MC 指令：选项和开关词可以带 // 备注', () => {
+  assert.deepEqual(splitCommandOption('survival // 生存模式'), { value: 'survival', note: '生存模式' });
+  assert.deepEqual(splitCommandOption('creative # 创造'), { value: 'creative', note: '创造' });
+  assert.deepEqual(splitCommandOption('adventure'), { value: 'adventure', note: '' });
+  assert.equal(joinCommandOption('survival', '生存模式'), 'survival // 生存模式');
+  assert.equal(joinCommandOption(' survival ', ''), 'survival');
+
+  const options = ['survival // 生存模式', 'creative // 创造'];
+  assert.deepEqual(commandOptionValues(options), ['survival', 'creative']);
+
+  const base = { name: '模式', category: 'mc-command' as const, target: '/gamemode $(模式) @s' };
+  assert.doesNotThrow(() => assertEfficiencyItemInput({
+    ...base,
+    fields: [{ name: '模式', kind: 'list', value: 'survival', options }],
+  }));
+  // 按值判重：备注不一样也算同一个选项
+  assert.throws(() => assertEfficiencyItemInput({
+    ...base,
+    fields: [{ name: '模式', kind: 'list', value: 'survival', options: ['survival // A', 'survival // B'] }],
+  }), /重复/);
+  assert.throws(() => assertEfficiencyItemInput({
+    ...base,
+    fields: [{ name: '模式', kind: 'toggle', value: 'true', onText: 'true', offText: 'false', onNote: 'x'.repeat(41) }],
+  }), /开关备注/);
+
+  const normalized = normalizeEfficiencyItemInput({
+    ...base,
+    fields: [{ name: '模式', kind: 'list', value: 'creative', options }],
+  });
+  assert.equal(normalized.fields?.[0]?.value, 'creative');
+  assert.deepEqual(normalized.fields?.[0]?.options, options, '备注原样存下来');
+
+  assert.equal(commandFieldIssue({ name: '模式', kind: 'list', value: 'survival', options }), undefined);
+  assert.equal(commandFieldIssue({ name: '模式', kind: 'list', value: '生存模式', options }), '不在下拉选项里');
+
+  const toggle = commandFieldsForTarget('/gamerule keepInventory $(开关)', [
+    { name: '开关', kind: 'toggle', value: 'true', onText: 'keep', offText: 'drop', onNote: '保留', offNote: '掉落' },
+  ]);
+  assert.deepEqual(toggle[0], {
+    name: '开关', kind: 'toggle', value: 'keep', onText: 'keep', offText: 'drop', onNote: '保留', offNote: '掉落',
+  });
 });
