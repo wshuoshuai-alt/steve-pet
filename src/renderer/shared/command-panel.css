@@ -244,3 +244,50 @@ body.bloom-ui .cmdc-mask {
   box-shadow: none;
   cursor: default;
 }
+
+/* 下拉字段：跟输入框同款边框，去掉浏览器默认外观，右侧补一个木色小箭头。 */
+.cmdc-select {
+  appearance: none;
+  padding-right: 22px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, #6e4c31 50%),
+    linear-gradient(135deg, #6e4c31 50%, transparent 50%);
+  background-position: calc(100% - 12px) 50%, calc(100% - 7px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+/* 开关字段：两个词并排，选中的那个上绿色。 */
+.cmdc-toggle {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  border: 2px solid #b99770;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #fff8e8;
+}
+
+.cmdc-toggle-option {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 4px 6px;
+  color: #3d2a21;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmdc-toggle-option + .cmdc-toggle-option {
+  border-left: 2px solid #b99770;
+}
+
+.cmdc-toggle-option.is-on {
+  background: #cfe0b0;
+  font-weight: 700;
+}

@@ -120,7 +120,7 @@ import { defaultDockResults, searchEfficiency } from './main/efficiency/search';
 import { searchSettingsGroups } from './shared/settings-search';
 import { recognizeImage } from './main/efficiency/ocr';
 import { scanMinecraft } from './main/efficiency/minecraft-scan';
-import { assertEfficiencyItemInput, renderCommandText, commandFieldValues, type BoostResult, type CaptureFinish, type CaptureOverlay, type CapturePayload, type CaptureSaveRequest, type CaptureSaveResult, type CaptureWindowRect, type EfficiencyAction, type EfficiencyDockState, type EfficiencyItemInput, type EfficiencyPaletteView, type EfficiencyRunResult, type EfficiencySearchResult, type EfficiencyState, type OrbRenderState, DEFAULT_ORB_FUNCTIONS, ORB_ACTIONS, EFFICIENCY_ACTION_LABELS, computeOrbLayout, hitOrbBall, isEfficiencyAction, normalizeHotkey } from './shared/efficiency';
+import { assertEfficiencyItemInput, renderCommandText, commandFieldValues, commandFieldIssues, type BoostResult, type CaptureFinish, type CaptureOverlay, type CapturePayload, type CaptureSaveRequest, type CaptureSaveResult, type CaptureWindowRect, type EfficiencyAction, type EfficiencyDockState, type EfficiencyItemInput, type EfficiencyPaletteView, type EfficiencyRunResult, type EfficiencySearchResult, type EfficiencyState, type OrbRenderState, DEFAULT_ORB_FUNCTIONS, ORB_ACTIONS, EFFICIENCY_ACTION_LABELS, computeOrbLayout, hitOrbBall, isEfficiencyAction, normalizeHotkey } from './shared/efficiency';
 
 const spec = specData as PetSpec;
 
@@ -3202,9 +3202,12 @@ function runPetInteraction(id: string, action: PetInteractionEvent['action'], it
     foodId = stock[0]!.id;
     // 一次喂到饱：差几点饥饿就吃几份；只差血就补一份；两样都满就不再浪费食物。
     const plan = planFeed(stock, object.pet.hunger, object.pet.health, petMaxHealth(species));
-    if (plan.needed === 0) return { ok: false, message: `🍖 ${name}已经吃得饱饱的` };
+    // 野生的不能按"吃饱了"拦：它一出生饥饿就是满的，拦掉就永远喂不进去、永远驯不服。
+    // 已驯服的照旧省粮，吃饱就不再浪费食物。
+    if (plan.needed === 0 && object.pet.tame) return { ok: false, message: `🍖 ${name}已经吃得饱饱的` };
+    const bites = plan.needed === 0 ? [{ id: foodId!, count: 1 }] : plan.eat;
     // 食物不够一顿就全喂了——喂多少算多少，吃剩下多少它自己饿着。
-    for (const bite of plan.eat) {
+    for (const bite of bites) {
       const fed = worldEngine.feedPet(id, bite.id, bite.count);
       if (!fed?.ate) continue;
       const eaten = inventory.consumeById(bite.id, Math.min(fed.used, bite.count));
@@ -3226,12 +3229,18 @@ function runPetInteraction(id: string, action: PetInteractionEvent['action'], it
   const after = worldEngine.publicObjectById(id);
   const foodWord = species === 'wolf' ? '肉' : '鱼';
   const justTamed = tamedNow || Boolean(after?.pet?.tame && !object.pet.tame);
+  const tameFoodName = species === 'wolf' ? '骨头' : '生鳕鱼/生鲑鱼';
+  const fedTameFood = species === 'wolf'
+    ? foodId === 'bone'
+    : foodId === 'cod' || foodId === 'salmon';
   const feedback = action === 'feed'
     ? (justTamed
       ? `❤️ ${name}被驯服了！`
-      : fedShort
-        ? `🍖 背包里的${foodWord}全喂了（${fedCount} 份），${name}还没吃饱`
-        : `🍖 ${name}一口气吃掉 ${fedCount} 份${foodWord}，吃饱了`)
+      : !after?.pet?.tame && !fedTameFood
+        ? `🍖 它吃了 ${fedCount} 份，但只有${tameFoodName}能驯服它`
+        : fedShort
+          ? `🍖 背包里的${foodWord}全喂了（${fedCount} 份），${name}还没吃饱`
+          : `🍖 ${name}一口气吃掉 ${fedCount} 份${foodWord}，吃饱了`)
     : action === 'pet' ? `🤚 ${name}眯起了眼睛`
       : action === 'carry' ? `🤗 抱起了${name}` : `🐾 放下了${name}`;
   // 把宠物在世界层的真实相对位置一起送过去：前景层据此决定站哪一侧、用哪只手。
@@ -3577,7 +3586,9 @@ function openWorldMenu(payload: WorldMenuPayload): void {
   worldWindow.setAlwaysOnTop(true, 'screen-saver');
   worldWindow.moveTop();
   applyWorldMouse();
-  worldWindow.webContents.send('world:menu', payload);
+  // 办公模式下世界层平时是隐藏的，为了画菜单才临时亮出来：这时只画菜单，
+  // 不让世界里的猫狗方块跟着一起冒出来（bare 由渲染层解释成"只画菜单"）。
+  worldWindow.webContents.send('world:menu', { ...payload, bare: officeModeActive });
 }
 
 function closeWorldMenu(notifyRenderer = true): void {
@@ -4093,6 +4104,8 @@ async function runEfficiencyItem(id: string): Promise<EfficiencyRunResult> {
   try {
     if (item.category === 'mc-command') {
       // 带字段的指令按当前字段值渲染后再复制，不会把 $(字段) 原样塞给游戏。
+      const issues = commandFieldIssues(item.fields);
+      if (issues.length) return { ok: false, message: `「${issues[0]!.name}」${issues[0]!.problem}` };
       const command = renderCommandText(item.target, commandFieldValues(item.fields));
       clipboard.writeText(command);
       lastClipboardText = command;
@@ -4816,6 +4829,12 @@ function registerIpc(): void {
         filled[key.slice(0, 24)] = raw;
       }
     }
+    // 数字超范围、下拉选了表外的值一律拦在门外，别让脏值写进剪贴板。
+    const merged = (item.fields ?? []).map((field) => (
+      filled[field.name] === undefined ? field : { ...field, value: filled[field.name] ?? '' }
+    ));
+    const issues = commandFieldIssues(merged);
+    if (issues.length) return { ok: false, message: `「${issues[0]!.name}」${issues[0]!.problem}` };
     const command = renderCommandText(item.target, { ...commandFieldValues(item.fields), ...filled });
     clipboard.writeText(command);
     lastClipboardText = command;

@@ -464,6 +464,8 @@ export interface WorldMenuPayload {
   x: number;
   y: number;
   items: WorldMenuItem[];
+  /** 只画菜单、不画世界实体（办公模式下世界层是临时亮出来画菜单的，别把猫狗一起带出来）。 */
+  bare?: boolean;
 }
 
 export interface StateActivity {
