@@ -477,8 +477,8 @@ export function assertEfficiencyItemInput(value: unknown): asserts value is Effi
         }
         const seen = new Set<string>();
         for (const option of field.options) {
-          if (typeof option !== 'string' || option.trim().length < 1 || option.length > 80) {
-            throw new TypeError(`字段「${fieldName}」的下拉选项需要 1–80 个字符（含备注）`);
+          if (typeof option !== 'string' || option.trim().length < 1 || option.length > 96) {
+            throw new TypeError(`字段「${fieldName}」的下拉选项需要 1–96 个字符（含备注）`);
           }
           const part = splitCommandOption(option);
           if (!part.value || part.value.length > 40) {

@@ -20,6 +20,7 @@ import {
   commandOptionValues,
   expandCommandNumbers,
   isValidCommandFieldName,
+  joinCommandOption,
   parseCommandFieldNames,
   renderCommandText,
   splitCommandOption,
@@ -836,36 +837,70 @@ function cmdFieldRow(field: CommandField): HTMLElement {
     detail.append(stepBox);
     detail.append(text('超出范围不给复制'));
   } else if (field.kind === 'list') {
-    detail.append(text('选项'));
-    const options = document.createElement('input');
-    options.className = 'mc-input cmd-field-options';
-    options.value = (field.options ?? []).join('，');
-    options.placeholder = '值 // 备注，逗号隔开：生存 // 不死，创造 // 随意';
-    options.spellcheck = false;
-    options.autocomplete = 'off';
-    options.addEventListener('input', () => {
-      const parts = options.value.split(/[,，\n]/).map((entry) => entry.trim()).filter(Boolean);
-      const unique: string[] = [];
-      const seen = new Set<string>();
-      for (const part of parts) {
-        if (part.length > 80) continue;
-        const value = splitCommandOption(part).value;
-        if (!value || value.length > 40 || seen.has(value)) continue;
-        seen.add(value);
-        unique.push(part);
-        if (unique.length >= 24) break;
-      }
-      field.options = unique.length ? unique : [field.value.trim() || '选项1'];
-      if (!commandOptionValues(field.options).includes(field.value)) {
-        field.value = commandOptionValues(field.options)[0] ?? '';
-      }
-      updateCmdPreview();
-    });
-    options.addEventListener('change', () => {
+    // 每个选项一行：值 + 备注 + 删除，和开关的两个词一样各写各的。
+    const rows: Array<{ value: HTMLInputElement; note: HTMLInputElement }> = [];
+    const collect = (): string[] => rows
+      .map((entry) => joinCommandOption(entry.value.value, entry.note.value))
+      .filter((entry) => splitCommandOption(entry).value);
+    const writeBack = (): void => {
+      const next = collect();
+      if (next.length) field.options = next;
       refreshValueControl?.();
       updateCmdPreview();
+    };
+    for (const raw of field.options ?? []) {
+      const part = splitCommandOption(raw);
+      const line = document.createElement('div');
+      line.className = 'cmd-field-line';
+      const optionValue = document.createElement('input');
+      optionValue.className = 'mc-input cmd-field-option-value';
+      optionValue.value = part.value;
+      optionValue.maxLength = 40;
+      optionValue.placeholder = '值';
+      optionValue.spellcheck = false;
+      optionValue.autocomplete = 'off';
+      const optionNote = document.createElement('input');
+      optionNote.className = 'mc-input cmd-field-option-note';
+      optionNote.value = part.note;
+      optionNote.placeholder = '备注（只显示给人看）';
+      optionNote.maxLength = 40;
+      optionNote.spellcheck = false;
+      optionNote.autocomplete = 'off';
+      const row = { value: optionValue, note: optionNote };
+      rows.push(row);
+      optionValue.addEventListener('input', writeBack);
+      optionNote.addEventListener('input', writeBack);
+      const drop = document.createElement('button');
+      drop.type = 'button';
+      drop.className = 'mc-button mc-button-quiet cmd-field-option-remove';
+      drop.textContent = '×';
+      drop.title = '删掉这个选项';
+      drop.addEventListener('click', () => {
+        if (rows.length <= 1) return;
+        rows.splice(rows.indexOf(row), 1);
+        field.options = collect();
+        if (!commandOptionValues(field.options).includes(field.value)) {
+          field.value = commandOptionValues(field.options)[0] ?? field.value;
+        }
+        renderCmdFields();
+      });
+      line.append(optionValue, optionNote, drop);
+      detail.append(line);
+    }
+    const addLine = document.createElement('div');
+    addLine.className = 'cmd-field-line';
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'mc-button mc-button-quiet cmd-field-option-add';
+    add.textContent = '＋ 选项';
+    add.addEventListener('click', () => {
+      const next = `选项${(field.options?.length ?? 0) + 1}`;
+      field.options = [...(field.options ?? []), next];
+      field.value = next;
+      renderCmdFields();
     });
-    detail.append(options);
+    addLine.append(add);
+    detail.append(addLine);
   } else if (field.kind === 'toggle') {
     // 两个词各自可改，后面跟一句只给人看的备注。
     const wordBox = (

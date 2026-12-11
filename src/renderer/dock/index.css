@@ -254,6 +254,23 @@ button { cursor: pointer; }
 .field-note-row { display: flex; }
 .result-inline .field-field-note { flex: 1 1 auto; min-width: 0; }
 .result-inline .field-value { flex: 1 1 auto; min-width: 0; }
+/* 下拉选项逐行：值 96px + 备注吃剩宽 + 小删除键；选项块纵排。 */
+.field-option-list { display: flex; flex-direction: column; gap: 4px; }
+.field-option { align-items: center; }
+.result-inline .field-option-value { flex: 0 0 96px; }
+.result-inline .field-option-note { flex: 1 1 auto; min-width: 0; }
+.result-inline .field-option-remove { flex: 0 0 22px; padding: 0; }
+.result-inline .field-add {
+  align-self: flex-start;
+  height: 20px;
+  padding: 0 8px;
+  background: #2c2016;
+  border: 1px dashed #6b5236;
+  color: #e8c79a;
+  font-size: 10px;
+  cursor: pointer;
+}
+.result-inline .field-add:hover { background: #3a2a1c; color: #ffe2bd; }
 .field-remove {
   flex: 0 0 auto;
   height: 24px;
