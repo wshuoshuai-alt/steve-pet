@@ -72,7 +72,10 @@ export const EFFICIENCY_CATEGORY_LABELS: Record<EfficiencyCategory, string> = {
 /** MC 指令模板里可编辑字段的种类：数字（带范围/步长）、下拉、开关；text 只留给老数据。 */
 export type CommandFieldKind = 'number' | 'list' | 'toggle' | 'text';
 
-/** 指令模板里的一个可编辑字段，正文里写作 $(字段名)。 */
+/**
+ * 指令模板里的一个可编辑字段，正文里写作 $(字段名)。
+ * 下拉选项和开关词都可以带备注，写成 `值 // 备注`；备注只给人看，填进指令的永远只有值。
+ */
 export interface CommandField {
   name: string;
   kind: CommandFieldKind;
@@ -81,11 +84,45 @@ export interface CommandField {
   step?: number;
   min?: number;
   max?: number;
-  /** kind='list'：可选值，value 必须落在其中。 */
+  /** kind='list'：可选值，value 必须落在其中；每项可写成 `值 // 备注`。 */
   options?: string[];
   /** kind='toggle'：填进指令的两个词。 */
   onText?: string;
   offText?: string;
+  /** kind='toggle'：两个词各自的一句备注，只给人看。 */
+  onNote?: string;
+  offNote?: string;
+}
+
+/** 下拉选项/开关词拆开后的一对：值 + 备注。 */
+export interface CommandOptionPart {
+  value: string;
+  note: string;
+}
+
+const COMMAND_NOTE_SEPARATORS = [' // ', '//', ' # ', '#'];
+
+/** 把 `值 // 备注` 拆成两段；没有分隔符时备注为空。 */
+export function splitCommandOption(raw: string): CommandOptionPart {
+  const text = raw.trim();
+  for (const separator of COMMAND_NOTE_SEPARATORS) {
+    const at = text.indexOf(separator);
+    if (at < 0) continue;
+    return { value: text.slice(0, at).trim(), note: text.slice(at + separator.length).trim() };
+  }
+  return { value: text, note: '' };
+}
+
+/** 值与备注合成存盘用的字符串；没有备注就只存值。 */
+export function joinCommandOption(value: string, note?: string): string {
+  const cleanValue = value.trim();
+  const cleanNote = (note ?? '').trim();
+  return cleanNote ? `${cleanValue} // ${cleanNote}` : cleanValue;
+}
+
+/** 下拉选项里的纯值（按选项顺序）。 */
+export function commandOptionValues(options?: string[]): string[] {
+  return (options ?? []).map((option) => splitCommandOption(option).value).filter(Boolean);
 }
 
 export interface EfficiencyItemInput {
@@ -301,10 +338,12 @@ export function commandFieldsForTarget(target: string, fields?: CommandField[]):
       const options = (field?.options ?? []).map((option) => option.trim()).filter(Boolean);
       base.options = options.length ? options : [value.trim()].filter(Boolean);
       // 值不落在选项里就归到第一项：存进去永远能用，不会一保存就报错。
-      if (!base.options.includes(value)) base.value = base.options[0] ?? '';
+      if (!commandOptionValues(base.options).includes(value)) base.value = commandOptionValues(base.options)[0] ?? '';
     } else if (kind === 'toggle') {
       base.onText = field?.onText?.trim() || 'true';
       base.offText = field?.offText?.trim() || 'false';
+      if (field?.onNote?.trim()) base.onNote = field.onNote.trim();
+      if (field?.offNote?.trim()) base.offNote = field.offNote.trim();
       if (base.value !== base.onText && base.value !== base.offText) base.value = base.onText;
     }
     return base;
@@ -324,7 +363,7 @@ export function commandFieldIssue(field: CommandField): string | undefined {
   }
   if (field.kind === 'list') {
     if (value === '') return '还空着';
-    return (field.options ?? []).includes(value) ? undefined : '不在下拉选项里';
+    return commandOptionValues(field.options).includes(value) ? undefined : '不在下拉选项里';
   }
   if (field.kind === 'toggle') {
     const on = field.onText?.trim() || 'true';
@@ -429,11 +468,16 @@ export function assertEfficiencyItemInput(value: unknown): asserts value is Effi
         }
         const seen = new Set<string>();
         for (const option of field.options) {
-          if (typeof option !== 'string' || option.trim().length < 1 || option.length > 40) {
-            throw new TypeError(`字段「${fieldName}」的下拉选项需要 1–40 个字符`);
+          if (typeof option !== 'string' || option.trim().length < 1 || option.length > 80) {
+            throw new TypeError(`字段「${fieldName}」的下拉选项需要 1–80 个字符（含备注）`);
           }
-          if (seen.has(option.trim())) throw new TypeError(`字段「${fieldName}」的下拉选项重复了`);
-          seen.add(option.trim());
+          const part = splitCommandOption(option);
+          if (!part.value || part.value.length > 40) {
+            throw new TypeError(`字段「${fieldName}」的下拉值需要 1–40 个字符`);
+          }
+          if (part.note.length > 40) throw new TypeError(`字段「${fieldName}」的选项备注不能超过 40 个字符`);
+          if (seen.has(part.value)) throw new TypeError(`字段「${fieldName}」的下拉选项重复了`);
+          seen.add(part.value);
         }
       }
       if (field.kind === 'toggle') {
@@ -445,6 +489,13 @@ export function assertEfficiencyItemInput(value: unknown): asserts value is Effi
         }
         if (String(field.onText).trim() === String(field.offText).trim()) {
           throw new TypeError(`字段「${fieldName}」开关的两边用了同一个词`);
+        }
+        for (const key of ['onNote', 'offNote'] as const) {
+          const note = field[key];
+          if (note === undefined) continue;
+          if (typeof note !== 'string' || note.length > 40) {
+            throw new TypeError(`字段「${fieldName}」的开关备注不能超过 40 个字符`);
+          }
         }
       }
     }
