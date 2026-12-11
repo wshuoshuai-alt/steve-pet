@@ -1242,8 +1242,18 @@ contextMenu.addEventListener('contextmenu', (event) => {
 window.petAPI?.events.onWorldMenu((menu) => showMenu(menu));
 window.petAPI?.events.onWorldMenuClose(() => {
   menuOpen = false;
-  bareWorld = false;
+  // bareWorld 交给 onWorldBare 管：办公模式下关菜单后世界层仍藏着，
+  // 这里擅自恢复绘制会把猫狗重新写进窗口缓冲，下次亮出来又闪一下。
   contextMenu.hidden = true;
+  markDirty();
+});
+// 世界层"只留空画布"：主进程收起窗口前先喊一声，把缓冲清成空白再藏。
+window.petAPI?.events.onWorldBare((enabled) => {
+  bareWorld = enabled;
+  if (enabled) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+  }
   markDirty();
 });
 // 鼠标穿透跟史蒂夫同一份设置：开关一变，世界层（含猫狗）立刻跟着响应/静默。

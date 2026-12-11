@@ -5,12 +5,14 @@ import type {
   EfficiencyItem, EfficiencyPaletteView, EfficiencySearchResult, EfficiencyState, HeavyProcess,
 } from '../../shared/efficiency';
 import { resultActionsFor, type EfficiencyResultAction } from '../../shared/efficiency';
-import { openCommandPanel } from '../shared/command-panel';
+import { createInlineCommand, type InlineCommand } from '../shared/command-inline';
 
 type View = EfficiencyPaletteView;
 
 const pet = window.petAPI;
 const api = pet?.efficiency;
+/** 每条带字段的指令在结果行里的行内控件，复制时按 itemId 取当前值。 */
+const inlineCommands = new Map<string, InlineCommand>();
 const $ = <T extends HTMLElement>(id: string): T => {
   const element = document.getElementById(id);
   if (!element) throw new Error(`Missing palette element: ${id}`);
@@ -204,7 +206,16 @@ function resultRow(result: EfficiencySearchResult, index: number): HTMLElement {
   name.append(category);
   const detail = document.createElement('span');
   detail.className = 'result-detail';
-  detail.textContent = result.detail || result.keywords;
+  const item = itemForResult(result);
+  const inline = item && item.category === 'mc-command' && item.fields?.length ? createInlineCommand(item) : undefined;
+  if (item && inline) {
+    detail.classList.add('result-detail-inline');
+    detail.title = item.target;
+    detail.append(inline.element);
+    inlineCommands.set(item.id, inline);
+  } else {
+    detail.textContent = result.detail || result.keywords;
+  }
   main.append(name, detail);
 
   const actions = document.createElement('span');
@@ -236,6 +247,7 @@ function resultRow(result: EfficiencySearchResult, index: number): HTMLElement {
 
 function renderResults(): void {
   resultList.textContent = '';
+  inlineCommands.clear();
   resultsTitle.textContent = search.value.trim() ? `搜索结果 · ${results.length}` : '常用与工具';
   resultCount.textContent = results.length ? `${results.length} 项` : '';
   if (!results.length) {
@@ -345,40 +357,18 @@ async function performAction(result: EfficiencySearchResult, action: EfficiencyR
     return;
   }
   if (action === 'copy') {
-    if (item?.category === 'mc-command' && item.fields?.length) {
-      // 带字段的指令先把值填好再复制；这里和小屋用的是同一个面板。
-      openCommandPanel({
-        item,
-        onCopy: async (values) => {
-          const response = await api?.copyCommand(item.id, values).catch((error: unknown) => ({
-            ok: false, message: error instanceof Error ? error.message : String(error),
-          }));
-          return response ?? { ok: false, message: '复制失败' };
-        },
-        onSaveWords: async (fieldName, onText, offText, onNote, offNote) => {
-          if (!api) return { ok: false, message: '没连上主进程' };
-          const fields = (item.fields ?? []).map((field) => (field.name === fieldName
-            ? { ...field, onText, offText, onNote: onNote || undefined, offNote: offNote || undefined, value: onText }
-            : field));
-          try {
-            state = await api.updateItem(item.id, {
-              name: item.name,
-              category: item.category,
-              target: item.target,
-              args: item.args,
-              note: item.note,
-              fields,
-            });
-            await refreshResults();
-            item.fields = fields;
-            return { ok: true, message: `已记住这两个词：${offText} / ${onText}` };
-          } catch (error) {
-            return { ok: false, message: error instanceof Error ? error.message : String(error) };
-          }
-        },
-        onToast: (message, isError) => showToast(message, isError),
-        onClosed: () => { void refreshResults(); },
-      });
+    // 有字段的指令：值直接在结果行里选好了，这里只校验 + 复制，不再弹面板。
+    const inline = item?.id ? inlineCommands.get(item.id) : undefined;
+    if (item && inline) {
+      const problems = inline.issues();
+      if (problems.length) {
+        showToast(`${problems.length} 个字段还不对：${problems[0]!.name} ${problems[0]!.problem}`, true);
+        return;
+      }
+      const response = await api?.copyCommand(item.id, inline.values()).catch((error: unknown) => ({
+        ok: false, message: error instanceof Error ? error.message : String(error),
+      }));
+      if (response) showToast(response.message, !response.ok);
       return;
     }
     const text = item?.target ?? '';

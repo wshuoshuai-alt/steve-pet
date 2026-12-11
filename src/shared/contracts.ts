@@ -786,6 +786,8 @@ export interface PetAPI {
     onWorldEvent: (listener: (event: WorldEvent) => void) => () => void;
     onWorldMenu: (listener: (menu: WorldMenuPayload) => void) => () => void;
     onWorldMenuClose: (listener: () => void) => () => void;
+    /** 世界层只留空画布（办公模式收起时用），true 之后不再画猫狗方块。 */
+    onWorldBare: (listener: (enabled: boolean) => void) => () => void;
     /** 鼠标穿透开关（和史蒂夫窗口同一份设置）：世界层据此停止响应鼠标。 */
     onClickThrough: (listener: (clickThrough: boolean) => void) => () => void;
     onCompanion: (listener: (snapshot: CompanionSnapshot) => void) => () => void;

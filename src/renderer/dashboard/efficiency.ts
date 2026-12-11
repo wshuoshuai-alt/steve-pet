@@ -32,7 +32,7 @@ import {
   type EfficiencySearchResult,
   type EfficiencyState,
 } from '../../shared/efficiency';
-import { commandPreviewText, openCommandPanel } from '../shared/command-panel';
+import { createInlineCommand, type InlineCommand } from '../shared/command-inline';
 
 const api = window.petAPI;
 let root: HTMLElement | undefined;
@@ -244,16 +244,32 @@ function itemRow(item: EfficiencyItem): HTMLElement {
   nameLine.append(tag);
   const detail = document.createElement('div');
   detail.className = 'eff-item-target';
-  const shown = item.category === 'mc-command' && item.fields?.length ? commandPreviewText(item) : item.target;
-  detail.textContent = item.note ? `${item.note} · ${shown}` : shown;
-  detail.title = item.target;
+  let inline: InlineCommand | undefined;
+  if (item.category === 'mc-command' && item.fields?.length) {
+    // 字段直接铺在指令原文里：想改哪个值当场点，点右边「复制」就走。
+    inline = createInlineCommand(item);
+    detail.classList.add('eff-item-inline');
+    detail.title = item.target;
+    if (item.note) {
+      const note = document.createElement('span');
+      note.className = 'eff-item-note';
+      note.textContent = item.note;
+      detail.append(note);
+    }
+    detail.append(inline.element);
+  } else {
+    const shown = item.target;
+    detail.textContent = item.note ? `${item.note} · ${shown}` : shown;
+    detail.title = item.target;
+  }
   main.append(nameLine, detail);
   const actions = document.createElement('div');
   actions.className = 'eff-item-actions';
   const run = document.createElement('button');
   run.className = 'mc-button mc-button-quiet eff-small';
-  run.textContent = item.category === 'mc-command' ? (item.fields?.length ? '填写并复制' : '复制') : '打开';
-  run.addEventListener('click', () => void runItem(item));
+  run.textContent = item.category === 'mc-command' ? '复制' : '打开';
+  run.title = item.category === 'mc-command' ? '复制上面这条指令（值就是现在行里选的）' : '';
+  run.addEventListener('click', () => void runItem(item, inline));
   const edit = document.createElement('button');
   edit.className = 'mc-button mc-button-quiet eff-small';
   edit.textContent = '编辑';
@@ -605,42 +621,19 @@ async function reload(): Promise<void> {
   }
 }
 
-async function runItem(item: EfficiencyItem): Promise<void> {
-  if (item.category === 'mc-command' && item.fields?.length) {
-    // 带字段的指令先让人改值，再复制；填过的值会被主进程记住。
-    openCommandPanel({
-      item,
-      onCopy: async (values) => {
-        const result = await api?.efficiency.copyCommand(item.id, values).catch((error: unknown) => ({
-          ok: false, message: error instanceof Error ? error.message : String(error),
-        }));
-        return result ?? { ok: false, message: '复制失败' };
-      },
-      // 面板里改了开关的两个词：直接写回这条指令，下次打开还是改过的词。
-      onSaveWords: async (fieldName, onText, offText, onNote, offNote) => {
-        if (!api) return { ok: false, message: '没连上主进程' };
-        const fields = (item.fields ?? []).map((field) => (field.name === fieldName
-          ? { ...field, onText, offText, onNote: onNote || undefined, offNote: offNote || undefined, value: onText }
-          : field));
-        try {
-          state = await api.efficiency.updateItem(item.id, {
-            name: item.name,
-            category: item.category,
-            target: item.target,
-            args: item.args,
-            note: item.note,
-            fields: commandFieldsForTarget(item.target, fields),
-          });
-          renderAll();
-          item.fields = commandFieldsForTarget(item.target, fields);
-          return { ok: true, message: `已记住这两个词：${offText} / ${onText}` };
-        } catch (error) {
-          return { ok: false, message: error instanceof Error ? error.message : String(error) };
-        }
-      },
-      onToast: (message, isError) => showStatus(message, isError),
-      onClosed: () => { void reload(); },
-    });
+async function runItem(item: EfficiencyItem, inline?: InlineCommand): Promise<void> {
+  if (item.category === 'mc-command') {
+    // 值就在列表那一行里选好了，这里只做校验和复制。
+    const values = inline?.values();
+    const problems = inline?.issues() ?? [];
+    if (problems.length) {
+      showStatus(`${problems.length} 个字段还不对：${problems[0]!.name} ${problems[0]!.problem}`, true);
+      return;
+    }
+    const result = await api?.efficiency.copyCommand(item.id, values ?? {}).catch((error: unknown) => ({
+      ok: false, message: error instanceof Error ? error.message : String(error),
+    }));
+    if (result) showStatus(result.message, !result.ok);
     return;
   }
   const result = await api?.efficiency.runItem(item.id).catch((error: unknown) => ({
