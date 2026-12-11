@@ -351,6 +351,15 @@ test('MC 指令：选项和开关词可以带 // 备注', () => {
   assert.deepEqual(splitCommandOption('adventure'), { value: 'adventure', note: '' });
   assert.equal(joinCommandOption('survival', '生存模式'), 'survival // 生存模式');
   assert.equal(joinCommandOption(' survival ', ''), 'survival');
+  // 备注里再出现分隔符时只切第一处，余下原样留在备注里。
+  assert.deepEqual(splitCommandOption('survival // 生存 // 补充'), { value: 'survival', note: '生存 // 补充' });
+  // 40 字值 + 4 字分隔符 + 40 字备注要能存下（上限放到 96）。
+  assert.doesNotThrow(() => assertEfficiencyItemInput({
+    name: '模式',
+    category: 'mc-command',
+    target: '/gamemode $(模式) @s',
+    fields: [{ name: '模式', kind: 'list', value: 's'.repeat(40), options: [joinCommandOption('s'.repeat(40), 'n'.repeat(40))] }],
+  }));
 
   const options = ['survival // 生存模式', 'creative // 创造'];
   assert.deepEqual(commandOptionValues(options), ['survival', 'creative']);

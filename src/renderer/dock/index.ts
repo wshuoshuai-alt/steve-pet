@@ -5,7 +5,7 @@ import type {
   CommandField, EfficiencyItem, EfficiencyPaletteView, EfficiencySearchResult, EfficiencyState, HeavyProcess,
 } from '../../shared/efficiency';
 import {
-  commandFieldIssues, commandFieldsForTarget, joinCommandOption, renderCommandText, resultActionsFor,
+  commandFieldIssues, commandFieldsForTarget, commandOptionValues, joinCommandOption, renderCommandText, resultActionsFor,
   splitCommandOption, type EfficiencyResultAction,
 } from '../../shared/efficiency';
 import { createInlineCommand, type InlineCommand } from '../shared/command-inline';
@@ -215,21 +215,72 @@ function commandFieldEditor(
     const detail = document.createElement('div');
     detail.className = 'field-detail';
     if (field.kind === 'list') {
-      const options = document.createElement('textarea');
-      options.className = 'field-options';
-      options.rows = Math.min(6, Math.max(2, (field.options ?? []).length));
-      options.spellcheck = false;
-      options.value = (field.options ?? []).join('\n');
-      options.placeholder = '一行一个选项，例如\nsurvival // 生存\ncreative // 创造';
-      options.addEventListener('input', () => {
-        field.options = options.value.split('\n').map((line) => line.trim()).filter(Boolean);
-        if (field.options.length && !field.options.some((entry) => splitCommandOption(entry).value === field.value)) {
-          field.value = splitCommandOption(field.options[0]!).value;
+      // 每个选项一行：值 + 备注 + 删除，和开关的两个词一样各写各的。
+      const list = document.createElement('div');
+      list.className = 'field-option-list';
+      const rows: Array<{ value: HTMLInputElement; note: HTMLInputElement }> = [];
+      const collect = (): string[] => rows
+        .map((entry) => joinCommandOption(entry.value.value, entry.note.value))
+        .filter((entry) => splitCommandOption(entry).value);
+      const writeBack = (): void => {
+        const next = collect();
+        if (next.length) field.options = next;
+        const values = commandOptionValues(field.options);
+        if (values.length && !values.includes(field.value)) {
+          field.value = values[0]!;
           value.value = field.value;
         }
         onChange?.();
+      };
+      for (const raw of field.options ?? []) {
+        const part = splitCommandOption(raw);
+        const line = document.createElement('div');
+        line.className = 'field-pair field-option';
+        const optionValue = document.createElement('input');
+        optionValue.className = 'field-value field-option-value';
+        optionValue.value = part.value;
+        optionValue.maxLength = 40;
+        optionValue.placeholder = '值';
+        optionValue.spellcheck = false;
+        const optionNote = document.createElement('input');
+        optionNote.className = 'field-note field-option-note';
+        optionNote.value = part.note;
+        optionNote.maxLength = 40;
+        optionNote.placeholder = '备注（只显示给人看）';
+        optionNote.spellcheck = false;
+        const row = { value: optionValue, note: optionNote };
+        rows.push(row);
+        optionValue.addEventListener('input', writeBack);
+        optionNote.addEventListener('input', writeBack);
+        const drop = document.createElement('button');
+        drop.type = 'button';
+        drop.className = 'field-remove field-option-remove';
+        drop.textContent = '×';
+        drop.title = '删掉这个选项';
+        drop.addEventListener('click', () => {
+          if (rows.length <= 1) return;
+          rows.splice(rows.indexOf(row), 1);
+          field.options = collect();
+          if (!commandOptionValues(field.options).includes(field.value)) {
+            field.value = commandOptionValues(field.options)[0] ?? field.value;
+          }
+          refresh();
+        });
+        line.append(optionValue, optionNote, drop);
+        list.append(line);
+      }
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'field-add';
+      add.textContent = '＋ 选项';
+      add.addEventListener('click', () => {
+        const next = `选项${(field.options?.length ?? 0) + 1}`;
+        field.options = [...(field.options ?? []), next];
+        field.value = next;
+        refresh();
       });
-      detail.append(options);
+      list.append(add);
+      detail.append(list);
     } else if (field.kind === 'toggle') {
       const on = document.createElement('input');
       on.className = 'field-word';
