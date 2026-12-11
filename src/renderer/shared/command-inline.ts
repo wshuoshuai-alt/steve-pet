@@ -39,8 +39,7 @@ export function createInlineCommand(item: EfficiencyItem): InlineCommand {
         const part = splitCommandOption(raw);
         const option = document.createElement('option');
         option.value = part.value;
-        // 行里只显示值：备注留在 title 和编辑弹窗里，否则一条指令会被撑成两行。
-        option.textContent = part.value;
+        option.textContent = part.note ? `${part.value} · ${part.note}` : part.value;
         option.title = part.note || part.value;
         select.append(option);
       }
