@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "6b09294ea8e212341c2403cd71c2754d1b770c66a67a9c83bd2db38673830e2c",
+    "src/main.ts": "cebcd8b774a8324cf01bec853ece3df5e6858ad404a93f9064a722d5108e0ec6",
     "src/preload.ts": "e9381a18dc9302334b8b647c9f744afdaa6123d66ecd8c418cf21a82d7160183",
     "src/main/data-validation.ts": "f0b61fcd7b6ddc26b6f3648080d2d9643b791f6c35c6baa2209da3cd66c7fa51",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -2618,6 +2618,21 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "悬浮球只在小屋/搜索面板真正悬停时收起，其余区域照常显示",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797004414697.json",
+      "rebasedAt": "2026-12-11T15:53:34.699Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -3992,6 +4007,13 @@
       "toSha256": "bf6063dfd4111128fc88d7197e759595d55fdc865e886ac8dcdef5ca63b86f49",
       "reason": "package:win auto-syncs release build into installed desktop app directory",
       "recordedAt": "2026-12-11T14:24:58.914Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "6b09294ea8e212341c2403cd71c2754d1b770c66a67a9c83bd2db38673830e2c",
+      "toSha256": "cebcd8b774a8324cf01bec853ece3df5e6858ad404a93f9064a722d5108e0ec6",
+      "reason": "悬浮球只在小屋/搜索面板真正悬停时收起，其余区域照常显示",
+      "recordedAt": "2026-12-11T15:53:34.699Z"
     }
   ]
 }

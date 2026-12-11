@@ -1766,13 +1766,25 @@ function hideOrbs(reason = 'unknown'): void {
   }
 }
 
+/**
+ * 光标是否落在某个可见窗口里。小屋/搜索面板打开时只在这个窗口上方收球，
+ * 别的区域照常显示球——之前"面板一开全局藏球"会让悬浮球像是坏了。
+ */
+function cursorInWindow(target?: BrowserWindow): boolean {
+  if (!target || target.isDestroyed() || !target.isVisible()) return false;
+  const bounds = target.getBounds();
+  const cursor = screen.getCursorScreenPoint();
+  return cursor.x >= bounds.x && cursor.x < bounds.x + bounds.width
+    && cursor.y >= bounds.y && cursor.y < bounds.y + bounds.height;
+}
+
 /** 光标刚进史蒂夫边界就把球层窗口空着放出来，等真正浮出时首帧已经在合成。 */
 function prewarmOrbsWindow(): void {
   if (!orbsWindow || orbsWindow.isDestroyed()) return;
   if (!settings?.orbEnabled || orbVisible || orbWindowWarm) return;
   if (!petWindow || petWindow.isDestroyed() || !petWindow.isVisible()) return;
   if (captureStarting || captureActive) return;
-  if (dashboardWindow?.isVisible() && !dashboardPrewarm) return;
+  if (cursorInWindow(dashboardWindow) && !dashboardPrewarm) return;
   const pet = petWindow.getBounds();
   const area = screen.getDisplayMatching(pet).workArea;
   const current = orbsWindow.getBounds();
@@ -1805,7 +1817,7 @@ function showOrbs(): void {
   if (!petWindow || petWindow.isDestroyed() || !petWindow.isVisible()) return;
   if (settings.clickThrough) return;
   if (captureActive) return;
-  if (dashboardWindow?.isVisible() && !dashboardPrewarm) return;
+  if (cursorInWindow(dashboardWindow) && !dashboardPrewarm) return;
   const wasVisible = orbVisible;
   if (!wasVisible) {
     if (orbWarmTimer) { clearTimeout(orbWarmTimer); orbWarmTimer = undefined; }
@@ -1858,7 +1870,8 @@ function tickOrbs(): void {
   if (!settings.orbEnabled || settings.clickThrough) { hideOrbs('tick-disabled'); updatePetHover(false); return; }
   if (!petWindow || petWindow.isDestroyed() || !petWindow.isVisible()) { hideOrbs('tick-pet-hidden'); updatePetHover(false); return; }
   if (captureStarting || captureActive) { hideOrbs('tick-capture'); updatePetHover(false); return; }
-  if (dashboardWindow?.isVisible() && !dashboardPrewarm) { hideOrbs('tick-dashboard'); updatePetHover(false); return; }
+  const cursor = screen.getCursorScreenPoint();
+  if (cursorInWindow(dashboardWindow) && !dashboardPrewarm) { hideOrbs('tick-dashboard'); updatePetHover(false); return; }
   if (settings.dockAutoHideFullscreen && bridgeReady && windowBridge.list.some((item) => item.z === 0 && item.fullscreen)) {
     hideOrbs('tick-fullscreen-guard');
     updatePetHover(false);
@@ -1867,7 +1880,6 @@ function tickOrbs(): void {
   const pet = petWindow.getBounds();
   const area = screen.getDisplayMatching(pet).workArea;
   orbBalls = computeOrbLayout(pet, settings.orbFunctions, area, officeModeActive ? 'head' : 'body');
-  const cursor = screen.getCursorScreenPoint();
   const ballAction = hitOrbBall(cursor, orbBalls);
   if (e2eMode) {
     // Playwright 的鼠标事件不移动系统光标，E2E 下保留常显和可点，悬停逻辑由单测覆盖。
@@ -1886,8 +1898,9 @@ function tickOrbs(): void {
     }
     return;
   }
-  if (dockWindow?.isVisible()) {
-    // 面板开着时球层彻底退场，避免每 40ms 抢焦点；面板关闭后光标若还在史蒂夫身上会自动回来。
+  if (cursorInWindow(dockWindow)) {
+    // 鼠标真的压在搜索面板上才收球，避免球压住面板里的结果；
+    // 光标回到史蒂夫身上时照常浮出。
     hideOrbs('tick-dock');
     setOrbHitFocusable(false);
     updatePetHover(false);
