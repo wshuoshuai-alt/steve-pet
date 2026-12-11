@@ -20,7 +20,7 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "feb943cfb0de1c074e79f90bb1eca29793c4c7f12c128e879d34da060ee3e4c5",
+    "package.json": "bf6063dfd4111128fc88d7197e759595d55fdc865e886ac8dcdef5ca63b86f49",
     "package-lock.json": "7b784a4f56c88980b12d8004a45d2a8748dc78305295f457f56e9468952e0403",
     "src/shared/contracts.ts": "9d6f848524d2eee215dd055c4ddb964b705d5f74438a74c84a717a9f121f4241",
     "src/renderer/pet/index.ts": "0efdb45eb3fa2233717591a5b103442c2a225bd5b8f8cef101c0348410dfbf2b",
@@ -2603,6 +2603,21 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "package:win auto-syncs release build into installed desktop app directory",
+      "changedFiles": [
+        "package.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796999098912.json",
+      "rebasedAt": "2026-12-11T14:24:58.914Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -3970,6 +3985,13 @@
       "toSha256": "6b09294ea8e212341c2403cd71c2754d1b770c66a67a9c83bd2db38673830e2c",
       "reason": "office mode morph keeps window center: shrink to head and grow back in place instead of restoring last bounds; dock field-kind select uses dark options",
       "recordedAt": "2026-12-11T13:55:46.095Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "feb943cfb0de1c074e79f90bb1eca29793c4c7f12c128e879d34da060ee3e4c5",
+      "toSha256": "bf6063dfd4111128fc88d7197e759595d55fdc865e886ac8dcdef5ca63b86f49",
+      "reason": "package:win auto-syncs release build into installed desktop app directory",
+      "recordedAt": "2026-12-11T14:24:58.914Z"
     }
   ]
 }

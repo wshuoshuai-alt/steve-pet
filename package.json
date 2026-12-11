@@ -25,7 +25,7 @@
     "preflight": "node tools/preflight.mjs",
     "doctor": "node tools/doctor.mjs",
     "typing:install": "npm install --save-optional uiohook-napi@^1.5.5",
-    "package:win": "node tools/run-build.mjs package-win",
+    "package:win": "node tools/run-build.mjs package-win && powershell -NoProfile -ExecutionPolicy Bypass -File tools/sync-install.ps1",
     "make:win": "node tools/run-build.mjs installer-win",
     "portable:win": "node tools/run-build.mjs portable-win",
     "package:mac": "node tools/run-build.mjs package-mac",
