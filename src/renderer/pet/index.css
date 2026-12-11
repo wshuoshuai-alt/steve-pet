@@ -88,6 +88,8 @@ html, body {
   top: 6%;
   left: 50%;
   transform: translateX(-50%);
+  /* 气泡要压过 canvas、HUD 和粒子：动作抬手时不能被模型或粒子盖住。 */
+  z-index: 6;
   background: white;
   padding: 6px 10px;
   border-radius: 14px;

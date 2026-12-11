@@ -83,6 +83,15 @@ function showStatus(message: string, error = false, alsoHotkeyPanel = false): vo
   statusTimer = setTimeout(() => { els.forEach((el) => { el.hidden = true; }); }, 4200);
 }
 
+/** 弹窗里的提示：错误必须写在弹窗自己身上，页面底部的状态条会被 dialog 盖住。 */
+function dialogHint(text: string, error = false): void {
+  const hint = $('eff-dialog-hint');
+  if (!hint) return;
+  hint.textContent = text;
+  hint.classList.toggle('error', error);
+  if (error) hint.scrollIntoView({ block: 'nearest' });
+}
+
 function template(): string {
   return `
     <div class="eff-page">
@@ -1104,9 +1113,9 @@ function openEditor(item?: EfficiencyItem): void {
     note.value = item.note ?? '';
     const text = targetHintFor(item.category);
     target.placeholder = text.placeholder;
-    hint.textContent = item.category === 'mc-command'
+    dialogHint(item.category === 'mc-command'
       ? '改「指令原文」就是改整条指令，里面任何字都能直接改；下面只是复制时可以现场填的段。'
-      : text.hint;
+      : text.hint);
   } else {
     title.textContent = dialogCategory === 'mc-command' ? '新建 MC 指令' : '新建快捷网页';
     name.value = '';
@@ -1138,10 +1147,9 @@ function openAdd(category: 'web' | 'mc-command'): void {
   target.value = '';
   note.value = '';
   target.placeholder = category === 'mc-command' ? '例如 /give @s diamond 64' : 'https://example.com';
-  hint.textContent =
-    category === 'mc-command'
-      ? '整条指令直接写在「指令原文」里，默认原样复制；只有复制时要现场填的段，才把光标放进去再点「插入字段」。'
-      : '只支持 http/https 网页。';
+  dialogHint(category === 'mc-command'
+    ? '整条指令直接写在「指令原文」里，默认原样复制；只有复制时要现场填的段，才把光标放进去再点「插入字段」。'
+    : '只支持 http/https 网页。');
   dialogFields = [];
   renderCmdFields();
   dialog.showModal();
@@ -1151,7 +1159,11 @@ async function saveDialog(): Promise<void> {
   const name = $<HTMLInputElement>('eff-name')?.value.trim() ?? '';
   const target = $<HTMLInputElement>('eff-target')?.value.trim() ?? '';
   const note = $<HTMLInputElement>('eff-note')?.value.trim() ?? '';
-  if (!name || !target) { showStatus('名称和目标不能为空', true); return; }
+  if (!name || !target) {
+    dialogHint('名称和目标不能为空', true);
+    showStatus('名称和目标不能为空', true);
+    return;
+  }
   const category: EfficiencyCategory = editingId
     ? (state.items.find((item) => item.id === editingId)?.category ?? dialogCategory)
     : dialogCategory;
@@ -1166,7 +1178,9 @@ async function saveDialog(): Promise<void> {
     if (editingId) await api!.efficiency.updateItem(editingId, input);
     else await api!.efficiency.addItem(input);
   } catch (error) {
-    showStatus(error instanceof Error ? error.message : String(error), true);
+    const message = error instanceof Error ? error.message : String(error);
+    dialogHint(message, true);
+    showStatus(message, true);
     return;
   }
   $<HTMLDialogElement>('eff-dialog')?.close();
