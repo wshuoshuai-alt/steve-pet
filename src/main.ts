@@ -197,8 +197,6 @@ let dockFullscreenTimer: ReturnType<typeof setInterval> | undefined;
 let officeModeActive = false;
 let officeOrigin: 'auto' | 'manual' | null = null;
 let officeReason = '';
-let officeSavedBounds: Electron.Rectangle | undefined;
-let officeSavedAlwaysOnTop = true;
 let officeWorldWasVisible = false;
 let officeDetectTimer: ReturnType<typeof setInterval> | undefined;
 /** 用户手动关掉后，前台窗口没换之前不再自动进入。 */
@@ -695,8 +693,6 @@ function officeTrigger(): { on: boolean; reason: string } {
 function enterOfficeMode(origin: 'auto' | 'manual', reason: string): void {
   if (officeModeActive || !settings.officeMode.enabled) return;
   if (!petWindow || petWindow.isDestroyed()) return;
-  officeSavedBounds = petWindow.getBounds();
-  officeSavedAlwaysOnTop = settings.alwaysOnTop;
   officeModeActive = true;
   officeOrigin = origin;
   officeReason = reason;
@@ -733,12 +729,22 @@ function exitOfficeMode(reason: string): void {
   officeOrigin = null;
   officeReason = '';
   survival?.setPaused(false);
-  // 目标位置就是进办公模式前那块矩形；带过渡推回去，脚落回原处。
+  // 以当前头的中心为锚点放大回全身：不再回到进办公模式前的位置，
+  // 头被拖到哪儿，史蒂夫就从哪儿居中长回原大小。
   officeMorphing = true;
-  const restore = officeSavedBounds;
-  applyPetSettings(restore);
+  const headBounds = petWindow && !petWindow.isDestroyed() ? petWindow.getBounds() : undefined;
+  const body = petSize();
+  if (headBounds) {
+    applyPetSettings({
+      x: Math.round(headBounds.x + (headBounds.width - body) / 2),
+      y: Math.round(headBounds.y + (headBounds.height - body) / 2),
+      width: body,
+      height: body,
+    });
+  } else {
+    applyPetSettings();
+  }
   officeMorphing = false;
-  officeSavedBounds = undefined;
   // 坐下状态在办公模式期间只是暂停跟随；恢复全身后再接回同一扇窗口。
   if (sitSession) {
     windowBridge.setRate(SIT_FOLLOW_RATE_MS);
@@ -814,7 +820,7 @@ function morphEase(t: number): number { return t * t * (3 - 2 * t); }
 
 /**
  * 办公模式进/出时窗口尺寸不能一步跳（44px 的突变最显僵硬）：
- * 按 60fps 把 bounds 从当前位置推到目标位置，右下角锚点不动。
+ * 按 60fps 把 bounds 从当前位置推到目标位置，中心锚点不动。
  */
 function morphPetBounds(target: Electron.Rectangle): void {
   if (!petWindow || petWindow.isDestroyed()) return;
@@ -860,9 +866,9 @@ function applyPetSettings(morphTarget?: Electron.Rectangle): void {
   const body = petSize();
   const width = officeSize ? officeSize.width : body;
   const height = officeSize ? officeSize.height : body;
-  const headX = clamp(bounds.x + bounds.width - width, area.x, area.x + area.width - width);
-  // 右下角锚点：进/出办公模式时头的底边和右边不动，史蒂夫不会整体跳一下。
-  const headY = clamp(bounds.y + bounds.height - height, area.y, area.y + area.height - height);
+  // 中心锚点：进办公模式时史蒂夫在原地居中缩成一个头，不会偏到窗口右下角。
+  const headX = clamp(bounds.x + Math.round((bounds.width - width) / 2), area.x, area.x + area.width - width);
+  const headY = clamp(bounds.y + Math.round((bounds.height - height) / 2), area.y, area.y + area.height - height);
   // Windows 上 resizable=false 会带最小/最大约束；先放开，再设置目标尺寸，最后恢复。
   petWindow.setResizable(true);
   petWindow.setMinimumSize(32, 32);
