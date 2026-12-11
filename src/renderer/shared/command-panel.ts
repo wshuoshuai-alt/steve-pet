@@ -169,10 +169,10 @@ export function openCommandPanel(options: CommandPanelOptions): void {
     label.className = 'cmdc-label';
     label.textContent = field.name;
     label.htmlFor = `cmdc-input-${field.name}`;
-    label.title = field.kind === 'number' ? '数字字段，可用 − / + 或直接输入'
+    label.title = (field.kind === 'number' ? '数字字段，可用 − / + 或直接输入'
       : field.kind === 'list' ? '下拉字段，从固定选项里挑一个'
         : field.kind === 'toggle' ? '开关字段，两边各一个词'
-          : '文本字段';
+          : '文本字段') + (field.note ? ` · ${field.note}` : '');
 
     if (field.kind === 'list') {
       const wrapper = document.createElement('div');

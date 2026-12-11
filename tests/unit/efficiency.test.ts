@@ -278,6 +278,19 @@ test('MC 指令字段校验与归一化', () => {
   ] }), /重复/);
   assert.throws(() => assertEfficiencyItemInput({ ...base, fields: [{ name: '数量', kind: 'number', value: '1', step: Number.NaN }] }), /步长/);
 
+  const noted = commandFieldsForTarget('/tp @s $(x) $(y) $(z)', [
+    { name: 'x', kind: 'number', value: '1', note: '横坐标' },
+    { name: 'y', kind: 'list', value: 'a', options: ['a // 甲'], note: '纵坐标' },
+    { name: 'z', kind: 'toggle', value: 'true', onText: 'true', offText: 'false', note: '是否启用' },
+  ]);
+  assert.deepEqual(noted.map((field) => field.note), ['横坐标', '纵坐标', '是否启用'], '三种字段的备注都要保住');
+  assert.doesNotThrow(() => assertEfficiencyItemInput({ ...base, fields: [
+    { name: '数量', kind: 'number', value: '1', step: 1, note: '要挖多少个' },
+  ] }));
+  assert.throws(() => assertEfficiencyItemInput({ ...base, fields: [
+    { name: '数量', kind: 'number', value: '1', step: 1, note: 'x'.repeat(41) },
+  ] }), /备注/);
+
   const normalized = normalizeEfficiencyItemInput({
     ...base,
     fields: [{ name: '数量', kind: 'number', value: ' 8 ' }],
