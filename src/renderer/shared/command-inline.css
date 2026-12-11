@@ -1,7 +1,7 @@
 /* 指令行内编辑：指令原文里的 $(字段) 直接变成控件，配色跟 Bloom 木色一致。 */
 .cmd-inline {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 4px;
   min-width: 0;
@@ -23,8 +23,11 @@
 }
 
 .cmd-inline-select {
-  max-width: 260px;
+  width: auto;
+  min-width: 0;
+  max-width: 104px;
   padding-right: 2px;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
 
