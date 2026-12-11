@@ -1,0 +1,126 @@
+/**
+ * 指令行内编辑：把 $(字段) 直接渲染成可点的控件，列表和效率坞共用。
+ * 复制前的值就在这一行里改，不再弹「填写并复制」面板。
+ */
+import {
+  commandFieldIssues, splitCommandOption,
+  type CommandField, type EfficiencyItem,
+} from '../../shared/efficiency';
+import './command-inline.css';
+
+export interface InlineCommand {
+  element: HTMLElement;
+  /** 当前行里选/填的值。 */
+  values(): Record<string, string>;
+  /** 复制前检查：有问题就返回，别把脏指令复制出去。 */
+  issues(): { name: string; problem: string }[];
+}
+
+const FIELD_TOKEN = /\$\(([^()\s]{1,24})\)/g;
+
+export function createInlineCommand(item: EfficiencyItem): InlineCommand {
+  const fields = item.fields ?? [];
+  const byName = new Map(fields.map((field) => [field.name, field]));
+  const values: Record<string, string> = {};
+  for (const field of fields) values[field.name] = field.value;
+
+  const box = document.createElement('span');
+  box.className = 'cmd-inline';
+
+  const stop = (event: Event): void => { event.stopPropagation(); };
+
+  const controlFor = (field: CommandField): HTMLElement => {
+    const current = values[field.name] ?? '';
+    if (field.kind === 'list') {
+      const select = document.createElement('select');
+      select.className = 'cmd-inline-select';
+      select.title = `下拉：${field.name}`;
+      for (const raw of field.options ?? []) {
+        const part = splitCommandOption(raw);
+        const option = document.createElement('option');
+        option.value = part.value;
+        option.textContent = part.note ? `${part.value} · ${part.note}` : part.value;
+        option.title = part.note || part.value;
+        select.append(option);
+      }
+      const known = (field.options ?? []).map((raw) => splitCommandOption(raw).value);
+      select.value = known.includes(current) ? current : (known[0] ?? '');
+      values[field.name] = select.value;
+      select.addEventListener('change', () => { values[field.name] = select.value; });
+      select.addEventListener('click', stop);
+      select.addEventListener('pointerdown', stop);
+      return select;
+    }
+    if (field.kind === 'toggle') {
+      const on = field.onText?.trim() || 'true';
+      const off = field.offText?.trim() || 'false';
+      const group = document.createElement('span');
+      group.className = 'cmd-inline-toggle';
+      group.title = `开关：${field.name}`;
+      const words: Array<{ word: string; note: string }> = [
+        { word: off, note: field.offNote?.trim() ?? '' },
+        { word: on, note: field.onNote?.trim() ?? '' },
+      ];
+      if (values[field.name] !== on && values[field.name] !== off) values[field.name] = on;
+      const buttons = words.map(({ word, note }) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'cmd-inline-word';
+        button.dataset.word = word;
+        button.textContent = word;
+        button.title = note ? `${word} · ${note}` : word;
+        button.addEventListener('click', () => {
+          values[field.name] = word;
+          for (const other of buttons) other.classList.toggle('is-on', other.dataset.word === word);
+        });
+        button.addEventListener('pointerdown', stop);
+        return button;
+      });
+      for (const button of buttons) {
+        button.classList.toggle('is-on', button.dataset.word === values[field.name]);
+      }
+      group.append(...buttons);
+      return group;
+    }
+    const input = document.createElement('input');
+    input.className = 'cmd-inline-input';
+    input.value = current;
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+    input.title = field.kind === 'number'
+      ? `数字：${field.name}${typeof field.min === 'number' || typeof field.max === 'number'
+        ? `（${typeof field.min === 'number' ? field.min : '不限'} – ${typeof field.max === 'number' ? field.max : '不限'}）`
+        : ''}`
+      : `文本：${field.name}`;
+    if (field.kind === 'number') input.inputMode = 'numeric';
+    if (field.kind === 'number') input.classList.add('cmd-inline-number');
+    input.addEventListener('input', () => { values[field.name] = input.value; });
+    input.addEventListener('click', stop);
+    input.addEventListener('pointerdown', stop);
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); input.blur(); }
+    });
+    return input;
+  };
+
+  let cursor = 0;
+  for (const match of item.target.matchAll(FIELD_TOKEN)) {
+    const index = match.index ?? 0;
+    if (index > cursor) box.append(document.createTextNode(item.target.slice(cursor, index)));
+    cursor = index + match[0].length;
+    const name = match[1] ?? '';
+    const field = byName.get(name);
+    if (!field) {
+      box.append(document.createTextNode(match[0]));
+      continue;
+    }
+    box.append(controlFor(field));
+  }
+  if (cursor < item.target.length) box.append(document.createTextNode(item.target.slice(cursor)));
+
+  return {
+    element: box,
+    values: () => ({ ...values }),
+    issues: () => commandFieldIssues(fields.map((field) => ({ ...field, value: values[field.name] ?? '' }))),
+  };
+}

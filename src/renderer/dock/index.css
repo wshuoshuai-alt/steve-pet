@@ -182,6 +182,8 @@ button { cursor: pointer; }
   border: 1px solid #5c472f;
 }
 .result-detail { font-size: 10px; color: #ae9d84; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 指令行内编辑：结果行里直接摆控件，允许换行。 */
+.result-detail.result-detail-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; overflow: visible; text-overflow: clip; white-space: normal; }
 .result-actions { flex: 0 0 auto; display: flex; gap: 3px; opacity: .55; }
 .result-row:hover .result-actions, .result-row.active .result-actions { opacity: 1; }
 .result-action {

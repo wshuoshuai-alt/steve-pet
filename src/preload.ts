@@ -247,6 +247,7 @@ const api: PetAPI = {
     onWorldEvent: (listener) => subscribe<WorldEvent>('world:event', listener),
     onWorldMenu: (listener) => subscribe<WorldMenuPayload>('world:menu', listener),
     onWorldMenuClose: (listener) => subscribe<void>('world:menu-close', listener),
+    onWorldBare: (listener) => subscribe<boolean>('world:bare', listener),
     onClickThrough: (listener) => subscribe<boolean>('settings:click-through', listener),
     onCompanion: (listener) => subscribe<CompanionSnapshot>('companion:state', listener),
     onCompanionFocusDue: (listener) => subscribe<{ mode: 'focus' | 'break'; minutes: number; completedCount: number; streak: number }>('companion:focus-due', listener),

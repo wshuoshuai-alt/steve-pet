@@ -712,9 +712,10 @@ function enterOfficeMode(origin: 'auto' | 'manual', reason: string): void {
   // 世界层是全屏窗口，哪怕只剩透明背景，只要还在且 worldHovered 为 true 就会截走桌面点击。
   officeWorldWasVisible = true;
   worldHovered = false;
-  if (worldWindow && !worldWindow.isDestroyed()) worldWindow.hide();
-  hideDock();
+  // 先关菜单（它会顺手处理菜单期间的临时显示），再把世界层清空后收起。
   closeWorldMenu();
+  hideWorldAfterBlank();
+  hideDock();
   hideOrbs('office-mode');
   // 窗口尺寸和相机一起走 280ms 的过渡，不再一步跳到 44px。
   officeMorphing = true;
@@ -748,7 +749,12 @@ function exitOfficeMode(reason: string): void {
     // 办公模式里被压住的用户提醒，退出后补一次提示，避免错过。
     setTimeout(() => { if (!officeModeActive) surfaceCards(); }, 400);
   }
-  if (officeWorldWasVisible && worldWindow && !worldWindow.isDestroyed()) worldWindow.showInactive();
+  if (officeWorldWasVisible && worldWindow && !worldWindow.isDestroyed()) {
+    // 收回世界层：先把挂起的"空白后隐藏"作废，恢复画实体，再亮出来。
+    worldHideSerial += 1;
+    worldWindow.webContents.send('world:bare', false);
+    worldWindow.showInactive();
+  }
   officeWorldWasVisible = false;
   worldHovered = false;
   applyWorldMouse();
@@ -3166,6 +3172,27 @@ const PET_FOODS = {
   wolf: ['bone', 'beef', 'cooked_beef', 'porkchop', 'cooked_porkchop', 'mutton', 'cooked_mutton', 'chicken', 'cooked_chicken', 'rotten_flesh'],
   cat: ['cod', 'salmon', 'cooked_salmon'],
 } as const;
+// 野生的只认能驯服的那几样：狼=骨头，猫=生鳕鱼/生鲑鱼。驯服后才吃别的。
+const PET_TAME_FOODS: Record<'wolf' | 'cat', readonly string[]> = {
+  wolf: ['bone'],
+  cat: ['cod', 'salmon'],
+};
+// 喂食回执里报的是真吃掉的那份食物名，别让"喂肉"最后报成"吃了 1 份肉"。
+const FEED_FOOD_NAMES: Record<string, string> = {
+  bone: '骨头',
+  beef: '生牛肉',
+  cooked_beef: '熟牛肉',
+  porkchop: '生猪排',
+  cooked_porkchop: '熟猪排',
+  mutton: '生羊肉',
+  cooked_mutton: '熟羊肉',
+  chicken: '生鸡肉',
+  cooked_chicken: '熟鸡肉',
+  rotten_flesh: '腐肉',
+  cod: '生鳕鱼',
+  salmon: '生鲑鱼',
+  cooked_salmon: '熟鲑鱼',
+};
 const PET_INTERACTION_MS = { feed: 1500, pet: 1600, carry: 1500, putdown: 1300 } as const;
 
 function carriedPet(): WorldObject | undefined {
@@ -3197,11 +3224,31 @@ function runPetInteraction(id: string, action: PetInteractionEvent['action'], it
       .map((food) => ({ id: food, count: inventoryCount(food) }))
       .filter((entry) => entry.count > 0);
     if (stock.length === 0) {
-      return { ok: false, message: `背包里没有${species === 'wolf' ? '骨头或肉' : '鳕鱼/鲑鱼'}` };
+      return {
+        ok: false,
+        message: object.pet.tame
+          ? `背包里没有${species === 'wolf' ? '骨头或肉' : '鳕鱼/鲑鱼'}`
+          : `背包里没有${species === 'wolf' ? '骨头' : '生鳕鱼/生鲑鱼'}，野生的只吃这个`,
+      };
     }
-    foodId = stock[0]!.id;
+    // 野生的喂不驯服的食物等于白喂：直接拒绝，别把肉/鱼浪费掉。
+    const tameWord = species === 'wolf' ? '骨头' : '生鳕鱼/生鲑鱼';
+    // 玩家点名喂的东西它咬不动时，别偷偷换成背包里的骨头——先说清楚它不吃这个。
+    if (!object.pet.tame && itemId && !PET_TAME_FOODS[species].includes(itemId)) {
+      return {
+        ok: false,
+        message: `🍖 ${name}还没驯服，只吃${tameWord}；${FEED_FOOD_NAMES[itemId] ?? (species === 'wolf' ? '肉' : '熟鱼')}它不碰，等驯服后才吃`,
+      };
+    }
+    const usable = object.pet.tame
+      ? stock
+      : stock.filter((entry) => PET_TAME_FOODS[species].includes(entry.id));
+    if (usable.length === 0) {
+      return { ok: false, message: `🍖 ${name}还没驯服，只吃${tameWord}；等驯服后才吃别的` };
+    }
+    foodId = usable[0]!.id;
     // 一次喂到饱：差几点饥饿就吃几份；只差血就补一份；两样都满就不再浪费食物。
-    const plan = planFeed(stock, object.pet.hunger, object.pet.health, petMaxHealth(species));
+    const plan = planFeed(usable, object.pet.hunger, object.pet.health, petMaxHealth(species));
     // 野生的不能按"吃饱了"拦：它一出生饥饿就是满的，拦掉就永远喂不进去、永远驯不服。
     // 已驯服的照旧省粮，吃饱就不再浪费食物。
     if (plan.needed === 0 && object.pet.tame) return { ok: false, message: `🍖 ${name}已经吃得饱饱的` };
@@ -3227,7 +3274,8 @@ function runPetInteraction(id: string, action: PetInteractionEvent['action'], it
   }
 
   const after = worldEngine.publicObjectById(id);
-  const foodWord = species === 'wolf' ? '肉' : '鱼';
+  // 说的话得对上真吃进嘴里的那份：野生狼点「喂牛肉」时可能改吃了背包里的骨头。
+  const foodWord = FEED_FOOD_NAMES[foodId ?? ''] ?? (species === 'wolf' ? '肉' : '鱼');
   const justTamed = tamedNow || Boolean(after?.pet?.tame && !object.pet.tame);
   const tameFoodName = species === 'wolf' ? '骨头' : '生鳕鱼/生鲑鱼';
   const fedTameFood = species === 'wolf'
@@ -3572,11 +3620,46 @@ function toWorldClientPoint(screenX: number, screenY: number): { x: number; y: n
   return { x: Math.round(screenX - worldBounds.x), y: Math.round(screenY - worldBounds.y) };
 }
 
+// 世界层"藏起来"和"露一下画菜单"共用这块状态：每次 show 都会让还没执行的隐藏作废。
+let worldHideSerial = 0;
+
+/**
+ * 收起世界层前先把画布清成空白，等它真画空了再隐藏。
+ * 隐藏窗口不会跑 rAF，缓冲里若留着猫狗，下次临时亮出来时第一帧就是那些方块 —— 用户看到的就是"闪一下"。
+ */
+function hideWorldAfterBlank(): void {
+  const target = worldWindow;
+  if (!target || target.isDestroyed()) return;
+  if (!target.isVisible()) {
+    target.webContents.send('world:bare', true);
+    return;
+  }
+  const serial = ++worldHideSerial;
+  let done = false;
+  const finish = (): void => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    if (serial !== worldHideSerial) return;
+    if (target.isDestroyed()) return;
+    target.hide();
+  };
+  const timer = setTimeout(finish, 160);
+  target.webContents.send('world:bare', true);
+  void target.webContents
+    .executeJavaScript('new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))')
+    .then(finish)
+    .catch(finish);
+}
+
 function openWorldMenu(payload: WorldMenuPayload): void {
   if (!worldWindow || worldWindow.isDestroyed()) return;
   // 办公模式把世界层隐藏了；菜单画在世界层里，不临时显示的话右键看起来完全没反应。
   if (!worldWindow.isVisible()) {
     worldShownForMenu = true;
+    // 亮出来之前再确认一次画布是空的，避免缓冲区里还留着上一帧的猫狗。
+    worldHideSerial += 1;
+    worldWindow.webContents.send('world:bare', true);
     worldWindow.showInactive();
   }
   worldMenuOpen = true;
@@ -3601,12 +3684,16 @@ function closeWorldMenu(notifyRenderer = true): void {
     worldWindow.webContents.send('world:menu-close');
   }
   if (wasOpen && worldWindow && !worldWindow.isDestroyed()) {
+    // 关菜单后世界层要恢复画实体；办公模式下世界层本来就藏着，保持空白。
+    worldWindow.webContents.send('world:bare', officeModeActive);
+  }
+  if (wasOpen && worldWindow && !worldWindow.isDestroyed()) {
     worldWindow.setAlwaysOnTop(false);
     applyPetZOrder();
   }
   if (wasOpen && worldShownForMenu && worldWindow && !worldWindow.isDestroyed()) {
     worldShownForMenu = false;
-    worldWindow.hide();
+    hideWorldAfterBlank();
   }
   applyWorldMouse();
 }

@@ -5,8 +5,8 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "ff683460b4d3956fd614aa19c150774d9e1912fe36c5d23145e5b9d0c8efe4f3",
-    "src/preload.ts": "52b4d1b1b0e7c340576d9b47a80fa76f9730211e4e8096ab8d07062f1817187b",
+    "src/main.ts": "8b6b3c6ec2d25bcfef7b38c7138b5d1a18de448fc55da5ac111a40836def0a36",
+    "src/preload.ts": "e9381a18dc9302334b8b647c9f744afdaa6123d66ecd8c418cf21a82d7160183",
     "src/main/data-validation.ts": "f0b61fcd7b6ddc26b6f3648080d2d9643b791f6c35c6baa2209da3cd66c7fa51",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
@@ -22,7 +22,7 @@
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
     "package.json": "feb943cfb0de1c074e79f90bb1eca29793c4c7f12c128e879d34da060ee3e4c5",
     "package-lock.json": "7b784a4f56c88980b12d8004a45d2a8748dc78305295f457f56e9468952e0403",
-    "src/shared/contracts.ts": "a393b90ea2e47c4822b52320581701a4ead73c16b05c423d90599b9c40612b8c",
+    "src/shared/contracts.ts": "9d6f848524d2eee215dd055c4ddb964b705d5f74438a74c84a717a9f121f4241",
     "src/renderer/pet/index.ts": "0efdb45eb3fa2233717591a5b103442c2a225bd5b8f8cef101c0348410dfbf2b",
     "tests/e2e/app.e2e.ts": "d711123d2285bf1c061a82f81ac36f0ca6b847aa6329fbe14deb8159ae47c036",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
@@ -2554,6 +2554,32 @@
       ],
       "originalHashesBackup": ".doubao-pet-builder.pre-1796949428173.json",
       "rebasedAt": "2026-12-11T00:37:08.173Z"
+    },
+    {
+      "reason": "修复：拖拽松手后 1.2 秒静默窗吞掉用户主动互动（挖矿/搭方块/喂食），改为对 action 类互动状态放行",
+      "changedFiles": [
+        "src/main.ts",
+        "src/preload.ts",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796974255102.json",
+      "rebasedAt": "2026-12-11T07:30:55.102Z"
+    },
+    {
+      "reason": "修复：拖拽松手后 1.2 秒静默窗吞掉用户主动互动（挖矿/搭方块/喂食），改为对 action 类互动状态放行",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796974855639.json",
+      "rebasedAt": "2026-12-11T07:40:55.639Z"
+    },
+    {
+      "reason": "修复：拖拽松手后 1.2 秒静默窗吞掉用户主动互动（挖矿/搭方块/喂食），改为对 action 类互动状态放行",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1796975050042.json",
+      "rebasedAt": "2026-12-11T07:44:10.042Z"
     }
   ],
   "customizations": [
@@ -3872,6 +3898,41 @@
       "toSha256": "a393b90ea2e47c4822b52320581701a4ead73c16b05c423d90599b9c40612b8c",
       "reason": "修复：拖拽松手后 1.2 秒静默窗吞掉用户主动互动（挖矿/搭方块/喂食），改为对 action 类互动状态放行",
       "recordedAt": "2026-12-11T00:37:08.173Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "ff683460b4d3956fd614aa19c150774d9e1912fe36c5d23145e5b9d0c8efe4f3",
+      "toSha256": "16e6decaeb1f4b9db02068c1006423badf8e2472dc8b974370acb10ec1da808d",
+      "reason": "修复：拖拽松手后 1.2 秒静默窗吞掉用户主动互动（挖矿/搭方块/喂食），改为对 action 类互动状态放行",
+      "recordedAt": "2026-12-11T07:30:55.102Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "52b4d1b1b0e7c340576d9b47a80fa76f9730211e4e8096ab8d07062f1817187b",
+      "toSha256": "e9381a18dc9302334b8b647c9f744afdaa6123d66ecd8c418cf21a82d7160183",
+      "reason": "修复：拖拽松手后 1.2 秒静默窗吞掉用户主动互动（挖矿/搭方块/喂食），改为对 action 类互动状态放行",
+      "recordedAt": "2026-12-11T07:30:55.102Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "a393b90ea2e47c4822b52320581701a4ead73c16b05c423d90599b9c40612b8c",
+      "toSha256": "9d6f848524d2eee215dd055c4ddb964b705d5f74438a74c84a717a9f121f4241",
+      "reason": "修复：拖拽松手后 1.2 秒静默窗吞掉用户主动互动（挖矿/搭方块/喂食），改为对 action 类互动状态放行",
+      "recordedAt": "2026-12-11T07:30:55.102Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "16e6decaeb1f4b9db02068c1006423badf8e2472dc8b974370acb10ec1da808d",
+      "toSha256": "869ceda342f75fcbd54ddd829fcc9003a67f025ee03aa0f03c131a2b21e8b4fe",
+      "reason": "修复：拖拽松手后 1.2 秒静默窗吞掉用户主动互动（挖矿/搭方块/喂食），改为对 action 类互动状态放行",
+      "recordedAt": "2026-12-11T07:40:55.639Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "869ceda342f75fcbd54ddd829fcc9003a67f025ee03aa0f03c131a2b21e8b4fe",
+      "toSha256": "8b6b3c6ec2d25bcfef7b38c7138b5d1a18de448fc55da5ac111a40836def0a36",
+      "reason": "修复：拖拽松手后 1.2 秒静默窗吞掉用户主动互动（挖矿/搭方块/喂食），改为对 action 类互动状态放行",
+      "recordedAt": "2026-12-11T07:44:10.042Z"
     }
   ]
 }

@@ -1,0 +1,77 @@
+/* 指令行内编辑：指令原文里的 $(字段) 直接变成控件，配色跟 Bloom 木色一致。 */
+.cmd-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font: inherit;
+}
+
+.cmd-inline-select,
+.cmd-inline-input,
+.cmd-inline-word {
+  height: 20px;
+  padding: 0 4px;
+  color: #3d2a21;
+  font: inherit;
+  font-size: 11px;
+  line-height: 18px;
+  background: #fff8e8;
+  border: 1px solid #b99770;
+  border-radius: 2px;
+}
+
+.cmd-inline-select {
+  max-width: 260px;
+  padding-right: 2px;
+  cursor: pointer;
+}
+
+.cmd-inline-input {
+  width: 56px;
+  min-width: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cmd-inline-input:focus,
+.cmd-inline-select:focus {
+  outline: none;
+  border-color: #738659;
+  box-shadow: 0 0 0 2px rgba(115, 134, 89, .22);
+}
+
+.cmd-inline-input.cmd-inline-number {
+  width: 52px;
+}
+
+/* 开关：两个词并排，选中的那个上绿色。 */
+.cmd-inline-toggle {
+  display: inline-flex;
+  border: 1px solid #b99770;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #fff8e8;
+}
+
+.cmd-inline-word {
+  height: 18px;
+  line-height: 16px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cmd-inline-word + .cmd-inline-word {
+  border-left: 1px solid #d6bd97;
+}
+
+.cmd-inline-word.is-on {
+  color: #2f3a24;
+  font-weight: 700;
+  background: #cfe0b0;
+}

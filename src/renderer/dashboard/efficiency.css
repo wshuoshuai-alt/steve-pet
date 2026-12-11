@@ -53,6 +53,9 @@
 .eff-item-name { display: flex; align-items: center; gap: 6px; min-width: 0; color: #f1e2c8; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eff-item-tag { flex: 0 0 auto; padding: 1px 4px; border: 1px solid #5a452e; background: #32271b; color: #b49f80; font-size: 9px; font-weight: 400; }
 .eff-item-target { min-width: 0; color: #9b896f; font-family: Consolas, "Microsoft YaHei UI", monospace; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 指令行内编辑：控件要能完整露出来，允许换行。 */
+.eff-item-target.eff-item-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; white-space: normal; overflow: visible; text-overflow: clip; }
+.eff-item-inline .eff-item-note { color: #8f7d66; }
 .eff-clip-text { color: #d4c3a6; font-size: 11px; line-height: 1.55; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; user-select: text; }
 .eff-item-actions { flex: 0 0 auto; display: flex; gap: 3px; }
 .eff-small { height: 25px !important; min-height: 25px !important; padding: 0 7px !important; font-size: 10px !important; }
