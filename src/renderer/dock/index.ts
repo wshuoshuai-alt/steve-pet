@@ -2,9 +2,12 @@ import './index.css';
 import '../theme/bloom.css';
 import './bloom.css';
 import type {
-  EfficiencyItem, EfficiencyPaletteView, EfficiencySearchResult, EfficiencyState, HeavyProcess,
+  CommandField, EfficiencyItem, EfficiencyPaletteView, EfficiencySearchResult, EfficiencyState, HeavyProcess,
 } from '../../shared/efficiency';
-import { resultActionsFor, type EfficiencyResultAction } from '../../shared/efficiency';
+import {
+  commandFieldIssues, commandFieldsForTarget, joinCommandOption, renderCommandText, resultActionsFor,
+  splitCommandOption, type EfficiencyResultAction,
+} from '../../shared/efficiency';
 import { createInlineCommand, type InlineCommand } from '../shared/command-inline';
 
 type View = EfficiencyPaletteView;
@@ -109,6 +112,200 @@ function itemForResult(result: EfficiencySearchResult): EfficiencyItem | undefin
   return result.itemId ? state.items.find((item) => item.id === result.itemId) : undefined;
 }
 
+const FIELD_KIND_LABELS: Array<{ kind: CommandField['kind']; label: string }> = [
+  { kind: 'list', label: '下拉' },
+  { kind: 'toggle', label: '开关' },
+  { kind: 'number', label: '数字' },
+  { kind: 'text', label: '文本' },
+];
+
+/** 编辑整条指令时的字段区：类型、默认值、下拉选项（值 // 备注）、开关两个词和备注、数字范围都能改。 */
+function commandFieldEditor(
+  item: EfficiencyItem,
+  targetInput: HTMLInputElement,
+  fields: CommandField[],
+  onChange?: () => void,
+): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'field-editor';
+  const head = document.createElement('div');
+  head.className = 'field-editor-head';
+  head.innerHTML = '可编辑字段 <span>下拉选项和开关词写成 <code>值 // 备注</code>，备注只显示给人看</span>';
+  const list = document.createElement('div');
+  list.className = 'field-editor-list';
+  box.append(head, list);
+
+  const refresh = (): void => {
+    list.innerHTML = '';
+    if (!fields.length) {
+      const empty = document.createElement('p');
+      empty.className = 'field-editor-empty';
+      empty.textContent = '这条指令没有可编辑字段；需要现场填参数就先在卡片里插入字段。';
+      list.append(empty);
+    } else {
+      fields.forEach((field, index) => list.append(fieldRow(field, index)));
+    }
+    onChange?.();
+  };
+
+  const fieldRow = (field: CommandField, index: number): HTMLElement => {
+    const row = document.createElement('div');
+    row.className = 'field-item';
+    const top = document.createElement('div');
+    top.className = 'field-top';
+    const tag = document.createElement('code');
+    tag.className = 'field-name';
+    tag.textContent = `$(${field.name})`;
+    tag.title = '字段名，来自指令原文里的占位';
+
+    const kind = document.createElement('select');
+    kind.className = 'field-kind';
+    for (const entry of FIELD_KIND_LABELS) {
+      const option = document.createElement('option');
+      option.value = entry.kind;
+      option.textContent = entry.label;
+      kind.append(option);
+    }
+    kind.value = field.kind;
+
+    const value = document.createElement('input');
+    value.className = 'field-value';
+    value.value = field.value;
+    value.placeholder = '默认值';
+    value.spellcheck = false;
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'field-remove';
+    remove.textContent = '删';
+    remove.title = '删掉这个字段，指令原文里还原成它的值';
+    remove.addEventListener('click', () => {
+      fields.splice(index, 1);
+      targetInput.value = targetInput.value.split(`$(${field.name})`).join(field.value);
+      refresh();
+    });
+
+    kind.addEventListener('change', () => {
+      field.kind = kind.value as CommandField['kind'];
+      if (field.kind === 'list') {
+        const options = (field.options ?? []).length ? field.options! : [`${field.value} // `];
+        field.options = options;
+        field.value = splitCommandOption(options[0]!).value;
+      } else if (field.kind === 'toggle') {
+        field.onText = field.onText || field.value || 'true';
+        field.offText = field.offText || (field.value && field.value !== field.onText ? field.value : 'false');
+        field.value = field.onText;
+      } else if (field.kind === 'number') {
+        field.step = field.step ?? 1;
+      }
+      refresh();
+    });
+    value.addEventListener('input', () => {
+      field.value = value.value;
+      if (field.kind === 'toggle') {
+        // 默认值必须落在开关的两个词里，跟着"开"走。
+        field.onText = value.value;
+      }
+      onChange?.();
+    });
+
+    top.append(tag, kind, value, remove);
+    row.append(top);
+
+    const detail = document.createElement('div');
+    detail.className = 'field-detail';
+    if (field.kind === 'list') {
+      const options = document.createElement('textarea');
+      options.className = 'field-options';
+      options.rows = Math.min(6, Math.max(2, (field.options ?? []).length));
+      options.spellcheck = false;
+      options.value = (field.options ?? []).join('\n');
+      options.placeholder = '一行一个选项，例如\nsurvival // 生存\ncreative // 创造';
+      options.addEventListener('input', () => {
+        field.options = options.value.split('\n').map((line) => line.trim()).filter(Boolean);
+        if (field.options.length && !field.options.some((entry) => splitCommandOption(entry).value === field.value)) {
+          field.value = splitCommandOption(field.options[0]!).value;
+          value.value = field.value;
+        }
+        onChange?.();
+      });
+      detail.append(options);
+    } else if (field.kind === 'toggle') {
+      const on = document.createElement('input');
+      on.className = 'field-word';
+      on.value = field.onText ?? 'true';
+      on.placeholder = '开';
+      const onNote = document.createElement('input');
+      onNote.className = 'field-note';
+      onNote.value = field.onNote ?? '';
+      onNote.placeholder = '开 / 备注';
+      const off = document.createElement('input');
+      off.className = 'field-word';
+      off.value = field.offText ?? 'false';
+      off.placeholder = '关';
+      const offNote = document.createElement('input');
+      offNote.className = 'field-note';
+      offNote.value = field.offNote ?? '';
+      offNote.placeholder = '关 / 备注';
+      on.addEventListener('input', () => {
+        field.onText = on.value;
+        if (field.value === field.offText) { onChange?.(); return; }
+        field.value = on.value;
+        value.value = on.value;
+        onChange?.();
+      });
+      onNote.addEventListener('input', () => { field.onNote = onNote.value; onChange?.(); });
+      off.addEventListener('input', () => {
+        field.offText = off.value;
+        if (field.value !== field.onText && field.value !== field.offText) {
+          field.value = off.value;
+          value.value = off.value;
+        }
+        onChange?.();
+      });
+      offNote.addEventListener('input', () => { field.offNote = offNote.value; onChange?.(); });
+      const pairOn = document.createElement('div');
+      pairOn.className = 'field-pair';
+      pairOn.append(on, onNote);
+      const pairOff = document.createElement('div');
+      pairOff.className = 'field-pair';
+      pairOff.append(off, offNote);
+      detail.append(pairOn, pairOff);
+    } else if (field.kind === 'number') {
+      const min = document.createElement('input');
+      min.className = 'field-num';
+      min.type = 'number';
+      min.placeholder = '最小';
+      min.value = field.min === undefined ? '' : String(field.min);
+      const max = document.createElement('input');
+      max.className = 'field-num';
+      max.type = 'number';
+      max.placeholder = '最大';
+      max.value = field.max === undefined ? '' : String(field.max);
+      const step = document.createElement('input');
+      step.className = 'field-num';
+      step.type = 'number';
+      step.placeholder = '步长';
+      step.value = field.step === undefined ? '' : String(field.step);
+      const read = (input: HTMLInputElement): number | undefined => {
+        const parsed = Number(input.value);
+        return input.value.trim() === '' || !Number.isFinite(parsed) ? undefined : parsed;
+      };
+      min.addEventListener('input', () => { field.min = read(min); onChange?.(); });
+      max.addEventListener('input', () => { field.max = read(max); onChange?.(); });
+      step.addEventListener('input', () => { field.step = read(step); onChange?.(); });
+      detail.append(min, max, step);
+    } else {
+      detail.remove();
+    }
+    if (detail.childElementCount || field.kind === 'list') row.append(detail);
+    return row;
+  };
+
+  refresh();
+  return box;
+}
+
 function inlineEditor(result: EfficiencySearchResult): HTMLDivElement {
   const item = itemForResult(result);
   const box = document.createElement('div');
@@ -134,7 +331,7 @@ function inlineEditor(result: EfficiencySearchResult): HTMLDivElement {
   const nameLabel = document.createElement('label');
   nameLabel.append('名称', name);
   const targetLabel = document.createElement('label');
-  targetLabel.append('目标', target);
+  targetLabel.append(item.category === 'mc-command' ? '指令原文' : '目标', target);
   const noteLabel = document.createElement('label');
   noteLabel.append('备注', note);
   const actions = document.createElement('div');
@@ -148,7 +345,28 @@ function inlineEditor(result: EfficiencySearchResult): HTMLDivElement {
   save.className = 'mc-action';
   save.textContent = '保存';
   actions.append(cancel, save);
-  box.append(nameLabel, targetLabel, noteLabel, actions);
+  box.append(nameLabel, targetLabel, noteLabel);
+
+  // MC 指令：编辑整条，包括每个 $(字段) 的类型、默认值、下拉选项和开关词。
+  const dialogFields = item.category === 'mc-command'
+    ? commandFieldsForTarget(item.target, (item.fields ?? []).map((field) => ({ ...field })))
+    : [];
+  let preview: HTMLParagraphElement | undefined;
+  if (item.category === 'mc-command') {
+    preview = document.createElement('p');
+    preview.className = 'inline-preview';
+    const syncPreview = (): void => {
+      if (!preview) return;
+      const current = commandFieldsForTarget(target.value, dialogFields);
+      const values: Record<string, string> = {};
+      for (const field of current) values[field.name] = field.value;
+      preview.textContent = renderCommandText(target.value, values);
+    };
+    box.append(commandFieldEditor(item, target, dialogFields, syncPreview), preview);
+    target.addEventListener('input', syncPreview);
+    syncPreview();
+  }
+  box.append(actions);
 
   const stop = (next: boolean): void => {
     editingItemId = next ? item.id : undefined;
@@ -158,15 +376,26 @@ function inlineEditor(result: EfficiencySearchResult): HTMLDivElement {
   const commit = async (): Promise<void> => {
     if (!api) return;
     if (!name.value.trim() || !target.value.trim()) { showToast('名称和目标都不能为空', true); return; }
+    const nextTarget = target.value.trim();
+    const nextFields = item.category === 'mc-command'
+      ? commandFieldsForTarget(nextTarget, dialogFields)
+      : undefined;
+    if (nextFields) {
+      const problems = commandFieldIssues(nextFields);
+      if (problems.length) {
+        showToast(`${problems[0]!.name} ${problems[0]!.problem}`, true);
+        return;
+      }
+    }
     try {
       state = await api.updateItem(item.id, {
         name: name.value.trim(),
         category: item.category,
-        target: target.value.trim(),
+        target: nextTarget,
         args: item.args,
         note: note.value.trim() || undefined,
-        // MC 指令的字段定义要一起带上，否则只改名字会把 $(字段) 的定义清掉。
-        fields: item.fields,
+        // 字段定义按编辑后的来，缺了它只改名字会把 $(字段) 一起丢掉。
+        fields: nextFields,
       });
       editingItemId = undefined;
       showToast('已保存修改');

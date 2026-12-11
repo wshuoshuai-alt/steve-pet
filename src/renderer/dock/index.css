@@ -224,6 +224,61 @@ button { cursor: pointer; }
 .result-inline input:focus { border-color: #c4a46c; box-shadow: inset 0 0 0 1px #6f5438; }
 .inline-actions { display: flex; justify-content: flex-end; gap: 6px; }
 
+/* 编辑整条指令：字段类型、默认值、选项和开关词都在这里改。 */
+.field-editor { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; border-top: 1px solid #4a3826; }
+.field-editor-head { font-size: 10px; color: #ceb894; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.field-editor-head span { color: #8f7c63; font-size: 9px; }
+.field-editor-head code { color: #e5cd9f; font-size: 9px; }
+.field-editor-list { display: flex; flex-direction: column; gap: 6px; }
+.field-editor-empty { margin: 0; font-size: 10px; color: #8f7c63; line-height: 1.7; }
+.field-item { padding: 6px; background: #241a12; border: 1px solid #4a3826; display: flex; flex-direction: column; gap: 5px; }
+.field-top { display: flex; align-items: center; gap: 5px; }
+.field-name { font-size: 10px; color: #e5cd9f; white-space: nowrap; }
+.result-inline .field-kind,
+.result-inline .field-value,
+.result-inline .field-options,
+.result-inline .field-word,
+.result-inline .field-note,
+.result-inline .field-num {
+  height: 24px;
+  padding: 0 6px;
+  background: #1a140f;
+  border: 1px solid #5a4430;
+  color: #f1dfc0;
+  font-size: 11px;
+  outline: 0;
+}
+.result-inline .field-kind { flex: 0 0 62px; }
+.result-inline .field-value { flex: 1 1 auto; min-width: 0; }
+.field-remove {
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 8px;
+  background: #3a2418;
+  border: 1px solid #7a4a34;
+  color: #e0a98d;
+  font-size: 10px;
+  cursor: pointer;
+}
+.field-remove:hover { background: #4b2d1d; color: #ffd2b8; }
+.field-detail { display: flex; flex-direction: column; gap: 4px; }
+.result-inline .field-options { height: auto; min-height: 44px; padding: 5px 6px; line-height: 1.5; resize: vertical; font-family: inherit; }
+.field-pair { display: flex; gap: 5px; }
+.result-inline .field-word { flex: 0 0 60px; }
+.result-inline .field-note { flex: 1 1 auto; min-width: 0; }
+.result-inline .field-num { flex: 0 0 68px; }
+.inline-preview {
+  margin: 0;
+  padding: 5px 7px;
+  background: #17110c;
+  border: 1px dashed #5a4430;
+  color: #cdb894;
+  font-size: 11px;
+  line-height: 1.5;
+  word-break: break-all;
+}
+.inline-preview::before { content: '复制出来是：'; color: #7f6d55; margin-right: 4px; }
+
 .result-empty { padding: 30px 16px; color: #a8977d; text-align: center; line-height: 1.9; font-size: 12px; }
 .result-empty b { color: #e8d2ab; font-weight: 600; }
 

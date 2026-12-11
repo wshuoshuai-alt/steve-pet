@@ -749,11 +749,15 @@ function exitOfficeMode(reason: string): void {
     // 办公模式里被压住的用户提醒，退出后补一次提示，避免错过。
     setTimeout(() => { if (!officeModeActive) surfaceCards(); }, 400);
   }
+  // 办公模式里开过右键菜单的话，菜单还开在世界层上：不关掉，史蒂夫会一直被压在菜单下面、
+  // 菜单期间的"解钉"也不会复位（用户这时只会说找不到史蒂夫）。
+  closeWorldMenu();
   if (officeWorldWasVisible && worldWindow && !worldWindow.isDestroyed()) {
     // 收回世界层：先把挂起的"空白后隐藏"作废，恢复画实体，再亮出来。
     worldHideSerial += 1;
     worldWindow.webContents.send('world:bare', false);
     worldWindow.showInactive();
+    applyPetZOrder();
   }
   officeWorldWasVisible = false;
   worldHovered = false;
@@ -865,9 +869,11 @@ function applyPetSettings(morphTarget?: Electron.Rectangle): void {
   petWindow.setMaximumSize(4000, 4000);
   const target = officeSize
     ? { x: headX, y: headY, width, height }
-    : morphTarget ?? {
-      x: bounds.x + Math.round((bounds.width - width) / 2),
-      y: bounds.y + Math.round(bounds.height - height),
+    : {
+      // 恢复全身时也夹回工作区：显示器拔插或分辨率变化后，旧坐标可能整块落在屏幕外，
+      // 史蒂夫就此"消失"，用户只能说他不见了。
+      x: clamp(morphTarget?.x ?? bounds.x + Math.round((bounds.width - width) / 2), area.x, area.x + area.width - width),
+      y: clamp(morphTarget?.y ?? bounds.y + Math.round(bounds.height - height), area.y, area.y + area.height - height),
       width,
       height,
     };
