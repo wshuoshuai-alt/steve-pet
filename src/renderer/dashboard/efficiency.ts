@@ -699,7 +699,7 @@ function cmdFieldRow(field: CommandField): HTMLElement {
   const name = document.createElement('code');
   name.className = 'cmd-field-name';
   name.textContent = `$(${field.name})`;
-  name.title = '正文里写的就是这一段；删字段会把它还原成固定文本';
+  name.title = field.note ? `字段名：${field.name} · ${field.note}` : '正文里写的就是这一段；删字段会把它还原成固定文本';
 
   const kind = document.createElement('select');
   kind.className = 'mc-select cmd-field-kind';
@@ -932,6 +932,28 @@ function cmdFieldRow(field: CommandField): HTMLElement {
     );
     detail.append(onLine, offLine);
   }
+
+  // 字段备注：数字、下拉、开关、文本都能写，只给人看，不进指令。
+  const fieldNoteLine = document.createElement('div');
+  fieldNoteLine.className = 'cmd-field-line';
+  fieldNoteLine.append(text('字段备注'));
+  const fieldNoteBox = document.createElement('input');
+  fieldNoteBox.className = 'mc-input cmd-field-note cmd-field-note-wide';
+  fieldNoteBox.value = field.note ?? '';
+  fieldNoteBox.maxLength = 40;
+  fieldNoteBox.placeholder = '只给人看，不填进指令';
+  fieldNoteBox.spellcheck = false;
+  fieldNoteBox.autocomplete = 'off';
+  fieldNoteBox.addEventListener('input', () => {
+    field.note = fieldNoteBox.value.trim().slice(0, 40) || undefined;
+    name.title = field.note ? `字段名：${field.name} · ${field.note}` : '正文里写的就是这一段；删字段会把它还原成固定文本';
+  });
+  fieldNoteBox.addEventListener('change', () => {
+    refreshValueControl?.();
+    updateCmdPreview();
+  });
+  fieldNoteLine.append(fieldNoteBox);
+  detail.append(fieldNoteLine);
 
   block.append(head, detail);
   return block;

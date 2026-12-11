@@ -34,7 +34,7 @@ export function createInlineCommand(item: EfficiencyItem): InlineCommand {
     if (field.kind === 'list') {
       const select = document.createElement('select');
       select.className = 'cmd-inline-select';
-      select.title = `下拉：${field.name}`;
+      select.title = `下拉：${field.name}${field.note ? ` · ${field.note}` : ''}`;
       for (const raw of field.options ?? []) {
         const part = splitCommandOption(raw);
         const option = document.createElement('option');
@@ -56,7 +56,7 @@ export function createInlineCommand(item: EfficiencyItem): InlineCommand {
       const off = field.offText?.trim() || 'false';
       const group = document.createElement('span');
       group.className = 'cmd-inline-toggle';
-      group.title = `开关：${field.name}`;
+      group.title = `开关：${field.name}${field.note ? ` · ${field.note}` : ''}`;
       const words: Array<{ word: string; note: string }> = [
         { word: off, note: field.offNote?.trim() ?? '' },
         { word: on, note: field.onNote?.trim() ?? '' },
@@ -90,8 +90,8 @@ export function createInlineCommand(item: EfficiencyItem): InlineCommand {
     input.title = field.kind === 'number'
       ? `数字：${field.name}${typeof field.min === 'number' || typeof field.max === 'number'
         ? `（${typeof field.min === 'number' ? field.min : '不限'} – ${typeof field.max === 'number' ? field.max : '不限'}）`
-        : ''}`
-      : `文本：${field.name}`;
+        : ''}${field.note ? ` · ${field.note}` : ''}`
+      : `文本：${field.name}${field.note ? ` · ${field.note}` : ''}`;
     if (field.kind === 'number') input.inputMode = 'numeric';
     if (field.kind === 'number') input.classList.add('cmd-inline-number');
     input.addEventListener('input', () => { values[field.name] = input.value; });

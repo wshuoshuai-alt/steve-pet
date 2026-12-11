@@ -251,6 +251,8 @@ button { cursor: pointer; }
 .result-inline .field-kind { flex: 0 0 62px; color-scheme: dark; }
 /* 原生下拉弹层不继承深色皮肤：显式声明深色配色，并给 option 深底浅字，免得白字落在浅色弹层上看不清。 */
 .result-inline .field-kind option { background: #1a140f; color: #f1dfc0; }
+.field-note-row { display: flex; }
+.result-inline .field-field-note { flex: 1 1 auto; min-width: 0; }
 .result-inline .field-value { flex: 1 1 auto; min-width: 0; }
 .field-remove {
   flex: 0 0 auto;

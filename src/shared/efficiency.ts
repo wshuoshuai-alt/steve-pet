@@ -75,12 +75,15 @@ export type CommandFieldKind = 'number' | 'list' | 'toggle' | 'text';
 /**
  * 指令模板里的一个可编辑字段，正文里写作 $(字段名)。
  * 下拉选项和开关词都可以带备注，写成 `值 // 备注`；备注只给人看，填进指令的永远只有值。
+ * 每种字段本身也可以写一句 note（字段备注），同样只给人看。
  */
 export interface CommandField {
   name: string;
   kind: CommandFieldKind;
   /** 默认值，同时也是这次要复制的值。 */
   value: string;
+  /** 字段备注：说明这个字段是干什么的，只给人看，不填进指令。 */
+  note?: string;
   step?: number;
   min?: number;
   max?: number;
@@ -330,6 +333,7 @@ export function commandFieldsForTarget(target: string, fields?: CommandField[]):
       ? field.kind
       : (COMMAND_NUMBER_LITERAL.test(value.trim()) ? 'number' : 'text');
     const base: CommandField = { name, kind, value };
+    if (field?.note?.trim()) base.note = field.note.trim();
     if (kind === 'number') {
       base.step = field?.step ?? 1;
       if (typeof field?.min === 'number') base.min = field.min;
@@ -454,6 +458,11 @@ export function assertEfficiencyItemInput(value: unknown): asserts value is Effi
         throw new TypeError('字段类型只能是数字、下拉、开关或文本');
       }
       if (typeof field.value !== 'string' || field.value.length > 200) throw new TypeError('字段默认值不能超过 200 个字符');
+      if (field.note !== undefined) {
+        if (typeof field.note !== 'string' || field.note.length > 40) {
+          throw new TypeError(`字段「${fieldName}」的备注不能超过 40 个字符`);
+        }
+      }
       for (const key of ['step', 'min', 'max'] as const) {
         const number = field[key];
         if (number === undefined) continue;

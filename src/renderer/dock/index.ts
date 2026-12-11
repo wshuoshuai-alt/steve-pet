@@ -156,7 +156,7 @@ function commandFieldEditor(
     const tag = document.createElement('code');
     tag.className = 'field-name';
     tag.textContent = `$(${field.name})`;
-    tag.title = '字段名，来自指令原文里的占位';
+    tag.title = field.note ? `字段名：${field.name} · ${field.note}` : '字段名，来自指令原文里的占位';
 
     const kind = document.createElement('select');
     kind.className = 'field-kind';
@@ -294,11 +294,30 @@ function commandFieldEditor(
       min.addEventListener('input', () => { field.min = read(min); onChange?.(); });
       max.addEventListener('input', () => { field.max = read(max); onChange?.(); });
       step.addEventListener('input', () => { field.step = read(step); onChange?.(); });
-      detail.append(min, max, step);
+      // 三个数字框放进一行，否则在纵向容器里会被拉成整宽大块。
+      const numPair = document.createElement('div');
+      numPair.className = 'field-pair';
+      numPair.append(min, max, step);
+      detail.append(numPair);
     } else {
       detail.remove();
     }
     if (detail.childElementCount || field.kind === 'list') row.append(detail);
+    // 三种字段都能写一句字段备注：说明这个字段是干什么的，只显示给人看。
+    const noteRow = document.createElement('div');
+    noteRow.className = 'field-note-row';
+    const noteInput = document.createElement('input');
+    noteInput.className = 'field-note field-field-note';
+    noteInput.value = field.note ?? '';
+    noteInput.maxLength = 40;
+    noteInput.placeholder = '字段备注（只给人看，不填进指令）';
+    noteInput.spellcheck = false;
+    noteInput.addEventListener('input', () => {
+      field.note = noteInput.value.trim() || undefined;
+      onChange?.();
+    });
+    noteRow.append(noteInput);
+    row.append(noteRow);
     return row;
   };
 
