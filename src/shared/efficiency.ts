@@ -69,8 +69,8 @@ export const EFFICIENCY_CATEGORY_LABELS: Record<EfficiencyCategory, string> = {
   'mc-dir': 'MC 目录',
 };
 
-/** MC 指令模板里可编辑字段的种类：数字带 − / + 与步长，文本直接输入。 */
-export type CommandFieldKind = 'number' | 'text';
+/** MC 指令模板里可编辑字段的种类：数字（带范围/步长）、下拉、开关；text 只留给老数据。 */
+export type CommandFieldKind = 'number' | 'list' | 'toggle' | 'text';
 
 /** 指令模板里的一个可编辑字段，正文里写作 $(字段名)。 */
 export interface CommandField {
@@ -81,6 +81,11 @@ export interface CommandField {
   step?: number;
   min?: number;
   max?: number;
+  /** kind='list'：可选值，value 必须落在其中。 */
+  options?: string[];
+  /** kind='toggle'：填进指令的两个词。 */
+  onText?: string;
+  offText?: string;
 }
 
 export interface EfficiencyItemInput {
@@ -287,12 +292,56 @@ export function commandFieldsForTarget(target: string, fields?: CommandField[]):
     const kind: CommandFieldKind = field
       ? field.kind
       : (COMMAND_NUMBER_LITERAL.test(value.trim()) ? 'number' : 'text');
-    if (kind === 'text') return { name, kind, value };
-    const numeric: CommandField = { name, kind, value, step: field?.step ?? 1 };
-    if (typeof field?.min === 'number') numeric.min = field.min;
-    if (typeof field?.max === 'number') numeric.max = field.max;
-    return numeric;
+    const base: CommandField = { name, kind, value };
+    if (kind === 'number') {
+      base.step = field?.step ?? 1;
+      if (typeof field?.min === 'number') base.min = field.min;
+      if (typeof field?.max === 'number') base.max = field.max;
+    } else if (kind === 'list') {
+      const options = (field?.options ?? []).map((option) => option.trim()).filter(Boolean);
+      base.options = options.length ? options : [value.trim()].filter(Boolean);
+      // 值不落在选项里就归到第一项：存进去永远能用，不会一保存就报错。
+      if (!base.options.includes(value)) base.value = base.options[0] ?? '';
+    } else if (kind === 'toggle') {
+      base.onText = field?.onText?.trim() || 'true';
+      base.offText = field?.offText?.trim() || 'false';
+      if (base.value !== base.onText && base.value !== base.offText) base.value = base.onText;
+    }
+    return base;
   });
+}
+
+/** 单个字段能不能直接用：返回问题描述，没问题返回 undefined。 */
+export function commandFieldIssue(field: CommandField): string | undefined {
+  const value = field.value.trim();
+  if (field.kind === 'number') {
+    if (value === '') return '还空着';
+    if (!COMMAND_NUMBER_LITERAL.test(value)) return '不是数字';
+    const numeric = Number(value);
+    if (typeof field.min === 'number' && numeric < field.min) return `不能小于 ${field.min}`;
+    if (typeof field.max === 'number' && numeric > field.max) return `不能大于 ${field.max}`;
+    return undefined;
+  }
+  if (field.kind === 'list') {
+    if (value === '') return '还空着';
+    return (field.options ?? []).includes(value) ? undefined : '不在下拉选项里';
+  }
+  if (field.kind === 'toggle') {
+    const on = field.onText?.trim() || 'true';
+    const off = field.offText?.trim() || 'false';
+    return value === on || value === off ? undefined : '开关值不对';
+  }
+  return value === '' ? '还空着' : undefined;
+}
+
+/** 复制前的整体检查：把所有不合格的字段列出来。 */
+export function commandFieldIssues(fields?: CommandField[]): { name: string; problem: string }[] {
+  const issues: { name: string; problem: string }[] = [];
+  for (const field of fields ?? []) {
+    const problem = commandFieldIssue(field);
+    if (problem) issues.push({ name: field.name, problem });
+  }
+  return issues;
 }
 
 /** 把指令里的独立数字批量换成字段，原数字留作默认值；已在 $(占位) 里的内容不动。 */
@@ -362,12 +411,41 @@ export function assertEfficiencyItemInput(value: unknown): asserts value is Effi
       }
       if (names.has(fieldName)) throw new TypeError(`字段名「${fieldName}」重复了`);
       names.add(fieldName);
-      if (field.kind !== 'number' && field.kind !== 'text') throw new TypeError('字段类型只能是数字或文本');
+      if (field.kind !== 'number' && field.kind !== 'text' && field.kind !== 'list' && field.kind !== 'toggle') {
+        throw new TypeError('字段类型只能是数字、下拉、开关或文本');
+      }
       if (typeof field.value !== 'string' || field.value.length > 200) throw new TypeError('字段默认值不能超过 200 个字符');
       for (const key of ['step', 'min', 'max'] as const) {
         const number = field[key];
         if (number === undefined) continue;
         if (typeof number !== 'number' || !Number.isFinite(number)) throw new TypeError('字段步长或范围必须是数字');
+      }
+      if (typeof field.min === 'number' && typeof field.max === 'number' && field.min > field.max) {
+        throw new TypeError(`字段「${fieldName}」的最小值大于最大值`);
+      }
+      if (field.kind === 'list') {
+        if (!Array.isArray(field.options) || field.options.length < 1 || field.options.length > 24) {
+          throw new TypeError(`字段「${fieldName}」的下拉选项需要 1–24 个`);
+        }
+        const seen = new Set<string>();
+        for (const option of field.options) {
+          if (typeof option !== 'string' || option.trim().length < 1 || option.length > 40) {
+            throw new TypeError(`字段「${fieldName}」的下拉选项需要 1–40 个字符`);
+          }
+          if (seen.has(option.trim())) throw new TypeError(`字段「${fieldName}」的下拉选项重复了`);
+          seen.add(option.trim());
+        }
+      }
+      if (field.kind === 'toggle') {
+        for (const key of ['onText', 'offText'] as const) {
+          const text = field[key];
+          if (typeof text !== 'string' || text.trim().length < 1 || text.length > 24) {
+            throw new TypeError(`字段「${fieldName}」的开关词需要 1–24 个字符`);
+          }
+        }
+        if (String(field.onText).trim() === String(field.offText).trim()) {
+          throw new TypeError(`字段「${fieldName}」开关的两边用了同一个词`);
+        }
       }
     }
   }

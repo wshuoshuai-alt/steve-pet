@@ -154,10 +154,15 @@ function template(): string {
         <div class="cmd-edit" id="eff-cmd" hidden>
           <div class="cmd-edit-head">
             <span class="cmd-edit-title">可编辑字段</span>
-            <span class="mc-hint" id="eff-cmd-hint">写成 $(数量) 就是可编辑段；选中数字点「插入字段」能直接变字段。</span>
+            <span class="mc-hint" id="eff-cmd-hint">指令默认都是固定文本；点「插入字段」把光标那一处变成可编辑段，类型在下面每行里选。</span>
           </div>
           <div class="cmd-edit-tools">
             <button type="button" class="mc-button mc-button-quiet" id="eff-cmd-numbers">从数字生成字段</button>
+            <select class="mc-select cmd-edit-kind" id="eff-cmd-kind" title="插入的字段先用这个类型，插完也能改">
+              <option value="number">数字</option>
+              <option value="list">下拉</option>
+              <option value="toggle">开关</option>
+            </select>
             <button type="button" class="mc-button mc-button-quiet" id="eff-cmd-insert">插入字段</button>
           </div>
           <div class="cmd-edit-list" id="eff-cmd-list"></div>
@@ -668,53 +673,113 @@ function removeCmdField(field: CommandField): void {
 }
 
 function cmdFieldRow(field: CommandField): HTMLElement {
-  const row = document.createElement('div');
-  row.className = 'cmd-field';
+  const block = document.createElement('div');
+  block.className = 'cmd-field';
+
+  const head = document.createElement('div');
+  head.className = 'cmd-field-head';
+
   const name = document.createElement('code');
   name.className = 'cmd-field-name';
   name.textContent = `$(${field.name})`;
-  name.title = field.name;
+  name.title = '正文里写的就是这一段；删字段会把它还原成固定文本';
 
   const kind = document.createElement('select');
   kind.className = 'mc-select cmd-field-kind';
-  for (const [value, label] of [['number', '数字'], ['text', '文本']] as Array<[CommandFieldKind, string]>) {
+  const kinds: Array<[CommandFieldKind, string]> = [['number', '数字'], ['list', '下拉'], ['toggle', '开关']];
+  if (field.kind === 'text') kinds.unshift(['text', '文本']);
+  for (const [optionValue, optionLabel] of kinds) {
     const option = document.createElement('option');
-    option.value = value;
-    option.textContent = label;
+    option.value = optionValue;
+    option.textContent = optionLabel;
     kind.append(option);
   }
   kind.value = field.kind;
   kind.addEventListener('change', () => {
-    field.kind = kind.value === 'number' ? 'number' : 'text';
-    if (field.kind === 'number') field.step = field.step ?? 1;
+    const next = kind.value as CommandFieldKind;
+    field.kind = next;
+    if (next === 'number') {
+      field.step = field.step ?? 1;
+      delete field.options;
+      delete field.onText;
+      delete field.offText;
+    } else if (next === 'list') {
+      delete field.step;
+      delete field.min;
+      delete field.max;
+      delete field.onText;
+      delete field.offText;
+      const options = field.options?.length ? field.options : [field.value.trim() || '选项1', '选项2'];
+      field.options = options;
+      if (!options.includes(field.value)) field.value = options[0]!;
+    } else if (next === 'toggle') {
+      delete field.step;
+      delete field.min;
+      delete field.max;
+      delete field.options;
+      field.onText = field.onText?.trim() || 'true';
+      field.offText = field.offText?.trim() || 'false';
+      if (field.value !== field.onText && field.value !== field.offText) field.value = field.onText;
+    } else {
+      delete field.step;
+      delete field.min;
+      delete field.max;
+      delete field.options;
+      delete field.onText;
+      delete field.offText;
+    }
     renderCmdFields();
   });
 
-  const value = document.createElement('input');
-  value.className = 'mc-input cmd-field-value';
-  value.value = field.value;
-  value.placeholder = field.kind === 'number' ? '默认数字' : '默认文本';
-  value.spellcheck = false;
-  value.autocomplete = 'off';
-  value.addEventListener('input', () => {
-    field.value = value.value;
-    updateCmdPreview();
-  });
-
-  row.append(name, kind, value);
-
-  if (field.kind === 'number') {
-    const step = document.createElement('input');
-    step.className = 'mc-input cmd-field-step';
-    step.value = String(field.step ?? 1);
-    step.placeholder = '步长';
-    step.inputMode = 'decimal';
-    step.title = '每次 − / + 变化多少（默认 1）';
-    step.addEventListener('input', () => {
-      const parsed = Number(step.value.trim());
-      field.step = Number.isFinite(parsed) && parsed !== 0 ? Math.abs(parsed) : 1;
+  let control: HTMLInputElement | HTMLSelectElement;
+  if (field.kind === 'list') {
+    const select = document.createElement('select');
+    select.className = 'mc-select cmd-field-value';
+    const options = field.options ?? [];
+    for (const option of options) {
+      const entry = document.createElement('option');
+      entry.value = option;
+      entry.textContent = option;
+      select.append(entry);
+    }
+    if (options.includes(field.value)) select.value = field.value;
+    else if (options[0]) select.value = options[0];
+    field.value = select.value;
+    select.addEventListener('change', () => {
+      field.value = select.value;
+      updateCmdPreview();
     });
-    row.append(step);
+    control = select;
+  } else if (field.kind === 'toggle') {
+    const select = document.createElement('select');
+    select.className = 'mc-select cmd-field-value';
+    const on = field.onText?.trim() || 'true';
+    const off = field.offText?.trim() || 'false';
+    for (const word of [on, off]) {
+      const entry = document.createElement('option');
+      entry.value = word;
+      entry.textContent = word;
+      select.append(entry);
+    }
+    if (field.value !== on && field.value !== off) field.value = on;
+    select.value = field.value;
+    select.addEventListener('change', () => {
+      field.value = select.value;
+      updateCmdPreview();
+    });
+    control = select;
+  } else {
+    const input = document.createElement('input');
+    input.className = 'mc-input cmd-field-value';
+    input.value = field.value;
+    input.placeholder = field.kind === 'number' ? '默认数字' : '默认文本';
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+    input.addEventListener('input', () => {
+      field.value = input.value;
+      updateCmdPreview();
+    });
+    control = input;
   }
 
   const remove = document.createElement('button');
@@ -723,8 +788,82 @@ function cmdFieldRow(field: CommandField): HTMLElement {
   remove.textContent = '×';
   remove.title = '删掉这个字段，指令里还原成固定文本';
   remove.addEventListener('click', () => removeCmdField(field));
-  row.append(remove);
-  return row;
+
+  head.append(name, kind, control, remove);
+
+  const detail = document.createElement('div');
+  detail.className = 'cmd-field-detail';
+  if (field.kind === 'number') {
+    const numInput = (value: number | undefined, placeholder: string, onInput: (next: number | undefined) => void): HTMLInputElement => {
+      const box = document.createElement('input');
+      box.className = 'mc-input cmd-field-num';
+      box.value = typeof value === 'number' && Number.isFinite(value) ? String(value) : '';
+      box.placeholder = placeholder;
+      box.spellcheck = false;
+      box.inputMode = 'decimal';
+      box.addEventListener('input', () => {
+        const text = box.value.trim();
+        onInput(text ? (Number.isFinite(Number(text)) ? Number(text) : undefined) : undefined);
+        updateCmdPreview();
+      });
+      return box;
+    };
+    detail.append(text('最小'));
+    detail.append(numInput(field.min, '不限', (next) => { if (next === undefined) delete field.min; else field.min = next; }));
+    detail.append(text('最大'));
+    detail.append(numInput(field.max, '不限', (next) => { if (next === undefined) delete field.max; else field.max = next; }));
+    detail.append(text('步长'));
+    const stepBox = numInput(field.step ?? 1, '1', (next) => {
+      field.step = next === undefined || next === 0 ? 1 : Math.abs(next);
+    });
+    detail.append(stepBox);
+    detail.append(text('超出范围不给复制'));
+  } else if (field.kind === 'list') {
+    detail.append(text('选项'));
+    const options = document.createElement('input');
+    options.className = 'mc-input cmd-field-options';
+    options.value = (field.options ?? []).join('，');
+    options.placeholder = '用逗号隔开，例如 生存，创造，冒险';
+    options.spellcheck = false;
+    options.autocomplete = 'off';
+    options.addEventListener('input', () => {
+      const parts = options.value.split(/[,，\n]/).map((entry) => entry.trim()).filter(Boolean);
+      const unique: string[] = [];
+      for (const part of parts) {
+        if (!unique.includes(part) && part.length <= 40) unique.push(part);
+        if (unique.length >= 24) break;
+      }
+      field.options = unique.length ? unique : [field.value.trim() || '选项1'];
+      if (!field.options.includes(field.value)) field.value = field.options[0]!;
+    });
+    options.addEventListener('change', () => renderCmdFields());
+    detail.append(options);
+  } else if (field.kind === 'toggle') {
+    const wordInput = (value: string, onInput: (next: string) => void): HTMLInputElement => {
+      const box = document.createElement('input');
+      box.className = 'mc-input cmd-field-num';
+      box.value = value;
+      box.spellcheck = false;
+      box.autocomplete = 'off';
+      box.addEventListener('input', () => onInput(box.value.trim().slice(0, 24)));
+      box.addEventListener('change', () => renderCmdFields());
+      return box;
+    };
+    detail.append(text('开'));
+    detail.append(wordInput(field.onText ?? 'true', (next) => { field.onText = next || 'true'; }));
+    detail.append(text('关'));
+    detail.append(wordInput(field.offText ?? 'false', (next) => { field.offText = next || 'false'; }));
+  }
+
+  block.append(head, detail);
+  return block;
+}
+
+function text(value: string): HTMLSpanElement {
+  const span = document.createElement('span');
+  span.className = 'cmd-field-tip';
+  span.textContent = value;
+  return span;
 }
 
 function renderCmdFields(): void {
@@ -757,27 +896,38 @@ function insertCmdField(): void {
   const selected = input.value.slice(start, end).trim();
   const existing = parseCommandFieldNames(input.value);
   const selectedIsNumber = /^-?\d+(?:\.\d+)?$/.test(selected);
+  // 先选类型再插：插进去就是那个类型，插完还能在行里改。
+  const picked = $<HTMLSelectElement>('eff-cmd-kind')?.value;
+  const kind: CommandFieldKind = picked === 'list' ? 'list' : picked === 'toggle' ? 'toggle' : 'number';
   let name: string;
   if (selected && !selectedIsNumber && isValidCommandFieldName(selected) && !existing.includes(selected)) {
     name = selected;
   } else {
-    // 纯数字当字段名不好认，统一叫「数量」「数量2」。
-    let index = existing.filter((entry) => entry.startsWith('数量')).length + 1;
-    name = index === 1 ? '数量' : `数量${index}`;
-    while (existing.includes(name)) { index += 1; name = index === 1 ? '数量' : `数量${index}`; }
+    const prefix = kind === 'number' ? '数量' : kind === 'list' ? '选项' : '开关';
+    let index = existing.filter((entry) => entry.startsWith(prefix)).length + 1;
+    name = index === 1 ? prefix : `${prefix}${index}`;
+    while (existing.includes(name)) { index += 1; name = index === 1 ? prefix : `${prefix}${index}`; }
   }
-  const kind: CommandFieldKind = selectedIsNumber ? 'number' : 'text';
   const insertion = `$(${name})`;
   input.value = `${input.value.slice(0, start)}${insertion}${input.value.slice(end)}`;
   const caret = start + insertion.length;
   input.focus();
   input.setSelectionRange(caret, caret);
+  const fresh: CommandField = kind === 'number'
+    ? { name, kind, value: selectedIsNumber ? selected : '', step: 1 }
+    : kind === 'list'
+      ? { name, kind, value: '选项1', options: ['选项1', '选项2'] }
+      : { name, kind, value: 'true', onText: 'true', offText: 'false' };
   dialogFields = commandFieldsForTarget(input.value, [
     ...dialogFields.filter((field) => field.name !== name),
-    { name, kind, value: selected, ...(kind === 'number' ? { step: 1 } : {}) },
+    fresh,
   ]);
   renderCmdFields();
-  showStatus(selected ? `已把「${selected}」变成可编辑字段` : `已插入字段 $(${name})`);
+  if (kind === 'number') {
+    showStatus(selected ? `已把「${selected}」变成可编辑字段` : `已插入数字字段 $(${name})`);
+  } else {
+    showStatus(`已插入${kind === 'list' ? '下拉' : '开关'}字段 $(${name})，选项在下面那一行改`);
+  }
 }
 
 function cmdFieldsFromNumbers(): void {
@@ -843,7 +993,10 @@ function openAdd(category: 'web' | 'mc-command'): void {
   target.value = '';
   note.value = '';
   target.placeholder = category === 'mc-command' ? '例如 /give @s diamond 64' : 'https://example.com';
-  hint.textContent = category === 'mc-command' ? '用 $(数量) 这种写法把数字段留成可编辑字段，复制前可以随时改。' : '只支持 http/https 网页。';
+  hint.textContent =
+    category === 'mc-command'
+      ? '以上整条指令默认是固定文本，复制时不用填；需要现场改的，把光标放到目标里的位置再点「插入字段」。'
+      : '只支持 http/https 网页。';
   dialogFields = [];
   renderCmdFields();
   dialog.showModal();

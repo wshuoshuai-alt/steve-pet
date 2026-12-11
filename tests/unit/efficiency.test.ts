@@ -8,6 +8,8 @@ import {
   assertEfficiencyItemInput,
   assertOrbFunctions,
   commandFieldValues,
+  commandFieldIssue,
+  commandFieldIssues,
   commandFieldsForTarget,
   computeOrbLayout,
   DEFAULT_ORB_FUNCTIONS,
@@ -282,4 +284,47 @@ test('MC 指令字段校验与归一化', () => {
   assert.equal(normalizeEfficiencyItemInput({
     name: '网页', category: 'web', target: 'https://example.com', fields: [{ name: 'x', kind: 'text', value: '1' }],
   }).fields, undefined, '非 MC 指令不存字段');
+});
+
+test('MC 指令下拉与开关字段', () => {
+  const base = { name: '模式', category: 'mc-command' as const, target: '/gamemode $(模式) @s' };
+
+  assert.doesNotThrow(() => assertEfficiencyItemInput({
+    ...base,
+    fields: [{ name: '模式', kind: 'list', value: 'survival', options: ['survival', 'creative'] }],
+  }));
+  assert.throws(() => assertEfficiencyItemInput({
+    ...base, fields: [{ name: '模式', kind: 'list', value: 'survival' }],
+  }), /下拉选项/);
+  assert.throws(() => assertEfficiencyItemInput({
+    ...base, fields: [{ name: '模式', kind: 'list', value: 'survival', options: ['survival', 'survival'] }],
+  }), /重复/);
+  assert.doesNotThrow(() => assertEfficiencyItemInput({
+    ...base, fields: [{ name: '模式', kind: 'toggle', value: 'true', onText: 'true', offText: 'false' }],
+  }));
+  assert.throws(() => assertEfficiencyItemInput({
+    ...base, fields: [{ name: '模式', kind: 'toggle', value: 'true', onText: 'same', offText: 'same' }],
+  }), /同一个词/);
+
+  const normalized = normalizeEfficiencyItemInput({
+    ...base,
+    fields: [{ name: '模式', kind: 'list', value: 'unknown', options: ['survival', 'creative'] }],
+  });
+  assert.equal(normalized.fields?.[0]?.value, 'survival', '值不在选项里就归到第一项');
+
+  const toggle = commandFieldsForTarget('/gamerule keepInventory $(开关)', [
+    { name: '开关', kind: 'toggle', value: '' },
+  ]);
+  assert.deepEqual(toggle[0], {
+    name: '开关', kind: 'toggle', value: 'true', onText: 'true', offText: 'false',
+  });
+
+  assert.equal(commandFieldIssue({ name: '数量', kind: 'number', value: '99', min: 1, max: 64 }), '不能大于 64');
+  assert.equal(commandFieldIssue({ name: '数量', kind: 'number', value: '7', min: 1, max: 64 }), undefined);
+  assert.equal(commandFieldIssue({ name: '模式', kind: 'list', value: 'x', options: ['a'] }), '不在下拉选项里');
+  assert.equal(commandFieldIssue({ name: '开关', kind: 'toggle', value: 'on', onText: 'true', offText: 'false' }), '开关值不对');
+  assert.deepEqual(commandFieldIssues([
+    { name: '数量', kind: 'number', value: '' },
+    { name: '开关', kind: 'toggle', value: 'true' },
+  ]), [{ name: '数量', problem: '还空着' }]);
 });

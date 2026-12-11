@@ -139,20 +139,15 @@ html, body {
     0 8px 22px rgba(0, 0, 0, 0.55);
 }
 
-.mc-menu-item.has-sub:hover > .mc-menu-sub,
+/* 只在 JS 量好位置之后才显示：靠 :hover 直接 display 会先按默认位置闪一下再跳。 */
 .mc-menu-item.open > .mc-menu-sub {
   display: block;
 }
 
-/* 菜单一律不滚动：子菜单由 fitSubmenu 在窗口内换边/上移，保持原版菜单的干净观感。 */
+/* 菜单一律不滚动：子菜单由 placeSubmenu 在窗口内换边/上移，保持原版菜单的干净观感。 */
 .mc-menu-sub {
   max-height: none;
   overflow: visible;
-}
-
-#mc-context-menu.reverse .mc-menu-sub {
-  left: auto;
-  right: calc(100% - 2px);
 }
 
 /* 猫狼悬停面板：生命/饥饿 + 互动按钮，挂在动物头顶。 */

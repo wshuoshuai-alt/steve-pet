@@ -76,10 +76,10 @@ export interface PetBrain {
 export const PET_AI = {
   /** 连续迈步间隔。狼比猫快一点，符合直觉。 */
   stepMs: PET_STEP_MS as Record<PetSpecies, number>,
-  /** 连续段步数上限。 */
-  burst: { wolf: [2, 4], cat: [1, 3] } as Record<PetSpecies, [number, number]>,
+  /** 连续段步数上限。猫走得更短，动几下就歇。 */
+  burst: { wolf: [1, 2], cat: [1, 2] } as Record<PetSpecies, [number, number]>,
   /** 停顿区间。短停顿让画面"活"，长停顿让它不闹。 */
-  pauseMs: [1800, 5200] as [number, number],
+  pauseMs: [3200, 9000] as [number, number],
   /** 跟随距离：超过 enter 开始靠近，进入 leave 才停；滞回防止左右横跳。 */
   followEnter: 3,
   followLeave: 1,
@@ -177,7 +177,7 @@ export function tameAffinity(brain: PetBrain, now: number): void {
 function pickPause(species: PetSpecies, rng: Rng): number {
   const [lo, hi] = PET_AI.pauseMs;
   const base = lo + rng() * (hi - lo);
-  return species === 'cat' ? base * 1.25 : base;
+  return species === 'cat' ? base * 1.5 : base;
 }
 
 function pickBurst(species: PetSpecies, rng: Rng): number {

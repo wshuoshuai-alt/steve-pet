@@ -24,6 +24,8 @@ let dpr = 1;
 let width = 0;
 let height = 0;
 let menuOpen = false;
+/** 菜单期间只画菜单、不画世界实体（办公模式临时亮出世界层时的防穿帮）。 */
+let bareWorld = false;
 type DragState = {
   id: string;
   pointerId: number;
@@ -693,6 +695,11 @@ function drawFrame(now: number, deltaMs: number): void {
   const dt = Math.min(0.05, deltaMs / 1000);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
+  // 只画菜单：办公模式把世界层临时亮出来时，画布保持空白，别把猫狗和方块带出来。
+  if (bareWorld) {
+    recordFrameCost(startedAt);
+    return;
+  }
   if (!snapshot) {
     recordFrameCost(startedAt);
     return;
@@ -1048,29 +1055,28 @@ document.body.appendChild(contextMenu);
 function closeMenu(notify = true): void {
   if (!menuOpen) return;
   menuOpen = false;
+  bareWorld = false;
   contextMenu.hidden = true;
   markDirty();
   if (notify) void window.petAPI?.world.menuClose();
 }
 
-/** 把子菜单限制在当前世界窗口内；否则菜单会伸出窗口，鼠标一离开就点不到。 */
-function fitSubmenu(element: HTMLElement, submenu: HTMLElement): void {
-  const elementRect = element.getBoundingClientRect();
-  const submenuRect = submenu.getBoundingClientRect();
-  const margin = 6;
-  let left = elementRect.right - 2;
-  let top = elementRect.top - 3;
-  if (left + submenuRect.width > width - margin) left = elementRect.left - submenuRect.width + 2;
-  if (left < margin) left = margin;
-  if (top + submenuRect.height > height - margin) top = elementRect.top - submenuRect.height + 3;
-  if (top < margin) top = margin;
-  submenu.style.left = `${Math.round(left - elementRect.left)}px`;
-  submenu.style.top = `${Math.round(top - elementRect.top)}px`;
-  submenu.style.right = 'auto';
-}
-
-function closeSubmenuTree(element: HTMLElement): void {
-  for (const child of element.querySelectorAll<HTMLElement>('.mc-menu-item.open')) child.classList.remove('open', 'pinned');
+/** 收起一个子菜单面板，连同它下面已经展开的层级。 */
+function closeSubmenu(element: HTMLElement): void {
+  for (const open of element.querySelectorAll<HTMLElement>('.mc-menu-item.open')) {
+    open.classList.remove('open', 'pinned');
+    const panel = open.querySelector<HTMLElement>(':scope > .mc-menu-sub');
+    if (panel) {
+      panel.style.display = '';
+      panel.style.visibility = '';
+    }
+  }
+  element.classList.remove('open', 'pinned');
+  const submenu = element.querySelector<HTMLElement>(':scope > .mc-menu-sub');
+  if (submenu) {
+    submenu.style.display = '';
+    submenu.style.visibility = '';
+  }
 }
 
 function closeSiblingSubmenus(element: HTMLElement): void {
@@ -1078,44 +1084,41 @@ function closeSiblingSubmenus(element: HTMLElement): void {
   if (!parent) return;
   for (const sibling of [...parent.children]) {
     if (sibling === element || !(sibling instanceof HTMLElement) || !sibling.classList.contains('has-sub')) continue;
-    sibling.classList.remove('open', 'pinned');
-    closeSubmenuTree(sibling);
+    closeSubmenu(sibling);
   }
+}
+
+/**
+ * 一次性摆好子菜单：先隐藏排版量尺寸、算好往右还是往左，再落位显示。
+ * 旧写法是在 rAF 里才测量修正，肉眼会看到子菜单先按默认位置闪一下再跳过去。
+ */
+function placeSubmenu(element: HTMLElement, submenu: HTMLElement): void {
+  submenu.style.display = 'block';
+  submenu.style.visibility = 'hidden';
+  submenu.style.left = '0px';
+  submenu.style.top = '0px';
+  submenu.style.right = 'auto';
+  const submenuRect = submenu.getBoundingClientRect();
+  const elementRect = element.getBoundingClientRect();
+  const margin = 6;
+  // 默认挂在右侧；右边放不下翻到左侧；两边都放不下（窗口太窄）就贴右边界。
+  let left = elementRect.right - 2;
+  if (left + submenuRect.width > width - margin) left = elementRect.left - submenuRect.width + 2;
+  if (left < margin) left = Math.max(margin, width - margin - submenuRect.width);
+  let top = elementRect.top - 3;
+  if (top + submenuRect.height > height - margin) top = height - margin - submenuRect.height;
+  if (top < margin) top = margin;
+  submenu.style.left = `${Math.round(left - elementRect.left)}px`;
+  submenu.style.top = `${Math.round(top - elementRect.top)}px`;
+  submenu.style.visibility = '';
 }
 
 function openSubmenu(element: HTMLElement, pinned: boolean): void {
   closeSiblingSubmenus(element);
   element.classList.add('open');
   if (pinned) element.classList.add('pinned');
-  const submenu = element.querySelector<HTMLElement>('.mc-menu-sub');
-  if (submenu) requestAnimationFrame(() => fitSubmenu(element, submenu));
-}
-
-function drillSubmenu(element: HTMLElement, submenu: HTMLElement, items: WorldMenuItem[]): void {
-  // 二级菜单不再向右再弹一层（窄窗口下第三层菜单只能盖住父菜单）。
-  // 直接在同一块子菜单面板里换成这一组的叶子项，并保留“返回”，既不会重叠，
-  // 也不会把菜单撑出窗口。
-  const previous = [...submenu.children];
-  const back = document.createElement('div');
-  back.className = 'mc-menu-item mc-menu-back';
-  const backLabel = document.createElement('span');
-  backLabel.className = 'mc-menu-label';
-  backLabel.textContent = '← 返回';
-  back.appendChild(backLabel);
-  back.addEventListener('click', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    submenu.replaceChildren(...previous);
-    element.classList.remove('drilled');
-  });
-  const children = items.map((child) => menuElement(child, 2, submenu));
-  submenu.replaceChildren(back, ...children);
-  element.classList.add('drilled');
-  const rect = submenu.getBoundingClientRect();
-  if (rect.bottom > height - 6) {
-    const top = Number.parseFloat(submenu.style.top) || 0;
-    submenu.style.top = `${Math.round(top - (rect.bottom - (height - 6)))}px`;
-  }
+  const submenu = element.querySelector<HTMLElement>(':scope > .mc-menu-sub');
+  if (submenu) placeSubmenu(element, submenu);
 }
 
 function menuElement(item: WorldMenuItem, depth = 0, parentSubmenu?: HTMLElement): HTMLElement {
@@ -1138,36 +1141,30 @@ function menuElement(item: WorldMenuItem, depth = 0, parentSubmenu?: HTMLElement
     arrow.className = 'mc-menu-arrow';
     arrow.textContent = '▸';
     element.appendChild(arrow);
-    if (depth === 0) {
-      const submenu = document.createElement('div');
-      submenu.className = 'mc-menu-sub';
-      for (const child of item.children) submenu.appendChild(menuElement(child, depth + 1, submenu));
-      element.appendChild(submenu);
-      if (item.enabled !== false) {
-        // 一级菜单保留悬停展开；鼠标离开整个菜单也不收起。
-        let hoverTimer: ReturnType<typeof setTimeout> | undefined;
-        element.addEventListener('mouseenter', () => {
-          closeSiblingSubmenus(element);
-          if (hoverTimer) clearTimeout(hoverTimer);
-          hoverTimer = setTimeout(() => openSubmenu(element, false), 140);
-        });
-        element.addEventListener('click', (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          if (element.classList.contains('pinned')) {
-            element.classList.remove('open', 'pinned');
-            closeSubmenuTree(element);
-          } else {
-            openSubmenu(element, true);
-          }
-        });
-      }
-    } else if (item.enabled !== false) {
-      // 二级分组不再弹第三层；点击后在当前子菜单里展开该组动作。
+    // 每一层都能继续往右展开（一级分组和二级分组都是），不再把二级塞回同一块面板。
+    const submenu = document.createElement('div');
+    submenu.className = 'mc-menu-sub';
+    for (const child of item.children) submenu.appendChild(menuElement(child, depth + 1, submenu));
+    element.appendChild(submenu);
+    if (item.enabled !== false) {
+      // 悬停展开；点击钉住或收起。一级给 140ms 防手滑，深层缩短一点，点进去更快。
+      let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+      element.addEventListener('mouseenter', () => {
+        closeSiblingSubmenus(element);
+        if (hoverTimer) clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(() => openSubmenu(element, false), depth === 0 ? 140 : 90);
+      });
+      element.addEventListener('mouseleave', () => {
+        if (hoverTimer) clearTimeout(hoverTimer);
+      });
       element.addEventListener('click', (event) => {
         event.preventDefault();
         event.stopPropagation();
-        if (parentSubmenu) drillSubmenu(element, parentSubmenu, item.children ?? []);
+        if (element.classList.contains('pinned')) {
+          closeSubmenu(element);
+        } else {
+          openSubmenu(element, true);
+        }
       });
     }
   }
@@ -1201,6 +1198,7 @@ function menuElement(item: WorldMenuItem, depth = 0, parentSubmenu?: HTMLElement
 }
 
 function showMenu(payload: WorldMenuPayload): void {
+  bareWorld = Boolean(payload.bare);
   contextMenu.replaceChildren();
   const title = document.createElement('div');
   title.className = 'mc-menu-title';
@@ -1244,7 +1242,9 @@ contextMenu.addEventListener('contextmenu', (event) => {
 window.petAPI?.events.onWorldMenu((menu) => showMenu(menu));
 window.petAPI?.events.onWorldMenuClose(() => {
   menuOpen = false;
+  bareWorld = false;
   contextMenu.hidden = true;
+  markDirty();
 });
 // 鼠标穿透跟史蒂夫同一份设置：开关一变，世界层（含猫狗）立刻跟着响应/静默。
 window.petAPI?.events.onClickThrough((value) => setClickThrough(value));
