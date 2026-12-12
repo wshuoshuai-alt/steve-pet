@@ -60,7 +60,7 @@ let mode: 'screenshot' | 'color' = 'screenshot';
 let selection: Rect | undefined;
 let dragging = false;
 let dragStart = { x: 0, y: 0 };
-/** 框选完成但还没进入标注：这一段允许拖动整块、拖边角改大小。 */
+/** 只有点「调整框选」才回到这一段：拖动整块、拖边角改大小。 */
 let adjusting = false;
 type AdjustHandle = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw' | 'move';
 let adjustDrag: { handle: AdjustHandle; origin: Rect; startX: number; startY: number } | undefined;
@@ -715,7 +715,7 @@ function enterEdit(rect: Rect, keepAnnotations = false): void {
   draw();
 }
 
-/** 框选完成、还没进标注：这一阶段可以拖动整块、拖八个边角改大小。 */
+/** 框选后不再停中间态，直接进编辑；「调整框选」按钮把范围调回可拖状态。 */
 function beginAdjust(rect: Rect): void {
   selection = {
     x: Math.round(rect.x), y: Math.round(rect.y),
@@ -1170,11 +1170,11 @@ function installPointer(): void {
       pressWindow = undefined;
       pressPoint = undefined;
       if (moved < 4 && target) {
-        // 单击选窗：先落到可调阶段，想改就直接拖边框，确认再进标注。
+        // 单击选窗：直接进编辑；要改范围点工具栏「调整框选」。
         selection = undefined;
         hoverWindow = undefined;
         winTag.hidden = true;
-        beginAdjust(localWindowRect(target));
+        enterEdit(localWindowRect(target));
         return;
       }
       const rect = normalizeRect(dragStart, { x: event.clientX, y: event.clientY });
@@ -1186,7 +1186,7 @@ function installPointer(): void {
         draw();
         return;
       }
-      beginAdjust(rect);
+      enterEdit(rect);
       return;
     }
     if (editing && draft) endDraft();
