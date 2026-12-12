@@ -16,9 +16,16 @@ export interface InlineCommand {
   issues(): { name: string; problem: string }[];
 }
 
+export interface InlineCommandOptions {
+  /** 卡片太窄时只把前 N 个字段渲染成控件，其余按当前值显示成静态小标签，点「编辑」才能改。 */
+  maxControls?: number;
+  /** 指定哪些字段必须保留成控件（优先级高于 maxControls），例如「数值」不能让用户去弹窗里填。 */
+  controlNames?: string[];
+}
+
 const FIELD_TOKEN = /\$\(([^()\s]{1,24})\)/g;
 
-export function createInlineCommand(item: EfficiencyItem): InlineCommand {
+export function createInlineCommand(item: EfficiencyItem, options: InlineCommandOptions = {}): InlineCommand {
   const fields = item.fields ?? [];
   const byName = new Map(fields.map((field) => [field.name, field]));
   const values: Record<string, string> = {};
@@ -104,6 +111,7 @@ export function createInlineCommand(item: EfficiencyItem): InlineCommand {
   };
 
   let cursor = 0;
+  let controls = 0;
   for (const match of item.target.matchAll(FIELD_TOKEN)) {
     const index = match.index ?? 0;
     if (index > cursor) box.append(document.createTextNode(item.target.slice(cursor, index)));
@@ -114,7 +122,17 @@ export function createInlineCommand(item: EfficiencyItem): InlineCommand {
       box.append(document.createTextNode(match[0]));
       continue;
     }
+    const mustControl = options.controlNames?.includes(field.name) ?? false;
+    if (!mustControl && options.maxControls !== undefined && controls >= options.maxControls) {
+      const staticValue = document.createElement('span');
+      staticValue.className = 'cmd-inline-static';
+      staticValue.textContent = values[field.name] ?? '';
+      staticValue.title = `字段：${field.name}${field.note ? ` · ${field.note}` : ''}（点「编辑」可改）`;
+      box.append(staticValue);
+      continue;
+    }
     box.append(controlFor(field));
+    controls += 1;
   }
   if (cursor < item.target.length) box.append(document.createTextNode(item.target.slice(cursor)));
 

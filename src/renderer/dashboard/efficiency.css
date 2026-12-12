@@ -56,7 +56,17 @@
 .eff-item-tag { flex: 0 0 auto; padding: 1px 4px; border: 1px solid #5a452e; background: #32271b; color: #b49f80; font-size: 9px; font-weight: 400; }
 .eff-item-target { min-width: 0; color: #9b896f; font-family: Consolas, "Microsoft YaHei UI", monospace; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 指令行内编辑：一行排完，值太长就省略；备注进 title，不再用「值 · 备注」把卡片撑成两行。 */
-.eff-item-target.eff-item-inline { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.eff-item-target.eff-item-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 4px;
+  font-size: 11px;
+  white-space: normal;
+  overflow: hidden;
+  text-overflow: clip;
+}
+.eff-item-inline .eff-item-note { flex: 1 1 100%; }
 .eff-item-inline .eff-item-note { color: #8f7d66; }
 .eff-clip-text { color: #d4c3a6; font-size: 11px; line-height: 1.55; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; user-select: text; }
 .eff-item-actions { flex: 0 0 auto; display: flex; gap: 3px; }
@@ -171,44 +181,3 @@
 .eff-dialog-form .cmd-field-step { width: 58px; flex: none; }
 .eff-dialog-form .cmd-field-remove { min-width: 26px; width: 26px; padding: 0; }
 
-/* 批量导入：粘贴 JSON / 逐行「名称 | 指令」。 */
-.eff-import-dialog { width: min(820px, calc(100vw - 32px)); }
-.eff-import-hint { margin: 0 0 8px; line-height: 1.7; }
-.eff-import-text {
-  width: 100%; min-height: 200px; max-height: 44vh; resize: vertical;
-  font-family: Consolas, "Microsoft YaHei", "微软雅黑", monospace; font-size: 12px; line-height: 1.95;
-  white-space: pre; overflow: auto; tab-size: 8;
-}
-.eff-import-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
-.eff-import-tools .mc-hint { flex: 1 1 240px; margin: 0; line-height: 1.5; }
-.eff-import-file { display: inline-flex; align-items: center; justify-content: center; }
-.eff-import-report {
-  max-height: 168px; overflow: auto; margin: 6px 0 0; padding: 7px 9px;
-  background: #241b12; border: 1px solid #55412e; box-shadow: inset 0 0 0 1px #3a2c1f;
-  font-size: 10px; line-height: 1.75; color: #cbb99b;
-}
-.eff-import-summary { color: #cfe3b8; font-weight: 700; }
-.eff-import-summary.error { color: #f1b9a6; }
-.eff-import-failure { color: #e3b9a9; }
-
-body.serenity-ui .eff-import-report {
-  background: #f1e2c4; border-color: #c2a276;
-  box-shadow: inset 0 0 0 1px #fffaf0; color: #4a3a28;
-}
-body.serenity-ui .eff-import-summary { color: #2f5a3a; }
-body.serenity-ui .eff-import-summary.error { color: #9a3b2a; }
-body.serenity-ui .eff-import-failure { color: #8a3a2a; }
-
-
-
-
-.eff-import-preview {
-  max-height: 200px; overflow: auto; padding: 8px 10px;
-  border: 1px dashed rgba(126, 94, 60, .42); border-radius: 7px;
-  font-size: 11px; line-height: 1.9; color: #6a563d;
-}
-.eff-import-preview-title { color: #3f3122; font-weight: 700; }
-body.serenity-ui .eff-import-preview {
-  color: #5d4b36; background: #f9efdc; border-color: #c2a276;
-}
-body.serenity-ui .eff-import-preview-title { color: #33261a; }
