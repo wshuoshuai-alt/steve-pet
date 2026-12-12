@@ -165,11 +165,11 @@ export class SurvivalEngine {
     }
     this.pruneEffects(now);
 
-    // 桌面版轻量代谢：满饥饿约 5–6 分钟掉 1 点；活动额外消耗见 addExhaustion。
+    // 桌面版轻量代谢：满饥饿约 15 分钟掉 1 点（约 5 小时见底）；活动额外消耗见 addExhaustion。
     if (!this.lastMetabolicAt) this.lastMetabolicAt = now;
     const metabolicMs = Math.min(2000, now - this.lastMetabolicAt);
     this.lastMetabolicAt = now;
-    this.addExhaustionRaw(0.012 * metabolicMs / 1000);
+    this.addExhaustionRaw(0.0045 * metabolicMs / 1000);
     this.applyHungerEffect(metabolicMs);
 
     if (this.environment.inLava) {

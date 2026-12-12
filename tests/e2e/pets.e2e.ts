@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { launchPackaged, quitGracefully, waitForWindows, type PackagedApplication } from './helpers';
+import { PET_AI } from '../../src/main/pet-ai';
 
 const shots = path.resolve('qa/pet-shots');
 let app: PackagedApplication | undefined;
@@ -124,15 +125,15 @@ async function main(): Promise<void> {
   await windows.pet.screenshot({ path: path.join(shots, '03-放下-史蒂夫.png') });
   await new Promise((resolve) => setTimeout(resolve, 1400));
 
-  // 喂食必须等它真的掉一点饥饿：宠物出生满饥饿（90 秒才掉 1 点），
+  // 喂食必须等它真的掉一点饥饿：宠物出生满饥饿（PET_AI.hungerTickMs 才掉 1 点），
   // 否则"已经吃得饱饱的"会看起来像喂食功能坏了。
   const readHunger = (id: string) => windows.world.evaluate(async (petId) => {
     const snapshot = await window.petAPI!.world.get();
     return snapshot.objects.find((item) => item.id === petId)?.pet?.hunger ?? 0;
   }, id);
   let hunger = await readHunger(interact.wolfId);
-  for (let attempt = 0; attempt < 3 && hunger >= 20; attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 95_000));
+  for (let attempt = 0; attempt < 2 && hunger >= 20; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, PET_AI.hungerTickMs + 5_000));
     hunger = await readHunger(interact.wolfId);
   }
   console.log('PET_HUNGER_BEFORE_FEED', hunger);

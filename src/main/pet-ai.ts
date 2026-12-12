@@ -87,8 +87,8 @@ export const PET_AI = {
   diagFactor: PET_DIAG_FACTOR,
   /** 饥饿低于此值主动靠近史蒂夫并冒食物图标。 */
   hungryAt: 6,
-  /** 饥饿每 90 秒降 1 点，20 点满。 */
-  hungerTickMs: 90000,
+  /** 饥饿每 4 分钟降 1 点，20 点满（满到见底约 80 分钟）。 */
+  hungerTickMs: 240000,
   /** 空腹每 30 秒扣 1 点血。 */
   damageTickMs: 30000,
 } as const;
