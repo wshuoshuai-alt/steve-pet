@@ -8,6 +8,7 @@ import orbColor from '../../assets/efficiency/orbs/color.png';
 import orbClipboard from '../../assets/efficiency/orbs/clipboard.png';
 import orbDashboard from '../../assets/efficiency/orbs/dashboard.png';
 import './efficiency.css';
+import { openEfficiencyImportDialog } from './efficiency-import';
 import {
   EFFICIENCY_ACTION_LABELS,
   EFFICIENCY_CATEGORIES,
@@ -123,6 +124,7 @@ function template(): string {
           <button class="mc-button mc-button-quiet" data-eff-open="web">＋ 快捷网页</button>
           <button class="mc-button mc-button-quiet" data-eff-pick="html">＋ 本地 HTML</button>
           <button class="mc-button mc-button-quiet" data-eff-open="mc-command">＋ MC 指令</button>
+          <button class="mc-button mc-button-quiet" id="eff-import-btn">⇪ Excel 导入</button>
         </div>
         <div class="eff-filter" id="eff-filter"></div>
         <div class="eff-list" id="eff-items-list"></div>
@@ -1329,6 +1331,15 @@ function bind(): void {
     const open = (event.target as HTMLElement).closest<HTMLElement>('[data-eff-open]')?.dataset.effOpen;
     if (open === 'web' || open === 'mc-command') { openAdd(open); return; }
   });
+  $('eff-import-btn')?.addEventListener('click', () => {
+    openEfficiencyImportDialog({
+      defaultCategory: 'mc-command',
+      onDone: async () => {
+        await reload();
+        showStatus('导入完成，列表已刷新');
+      },
+    });
+  });
   $('eff-open-dock')?.addEventListener('click', () => {
     void (async () => {
       try {
@@ -1431,3 +1442,4 @@ export async function refreshEfficiencyPage(): Promise<void> {
   if (!mounted) await mountEfficiencyPage();
   else await reload();
 }
+
