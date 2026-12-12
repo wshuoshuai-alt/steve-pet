@@ -257,13 +257,7 @@ function itemRow(item: EfficiencyItem): HTMLElement {
   let inline: InlineCommand | undefined;
   if (item.category === 'mc-command' && item.fields?.length) {
     // 字段直接铺在指令原文里：想改哪个值当场点，点右边「复制」就走。
-    const fieldNames = (item.fields ?? []).map((field) => field.name);
-    inline = createInlineCommand(item, fieldNames.length > 3
-      ? {
-        maxControls: 2,
-        controlNames: [fieldNames[0], fieldNames[1], fieldNames[fieldNames.length - 1]].filter(Boolean) as string[],
-      }
-      : {});
+    inline = createInlineCommand(item, { alwaysInteractive: true });
     detail.classList.add('eff-item-inline');
     detail.title = item.target;
     if (item.note) {
