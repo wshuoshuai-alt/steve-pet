@@ -8,7 +8,6 @@ import orbColor from '../../assets/efficiency/orbs/color.png';
 import orbClipboard from '../../assets/efficiency/orbs/clipboard.png';
 import orbDashboard from '../../assets/efficiency/orbs/dashboard.png';
 import './efficiency.css';
-import { openEfficiencyImportDialog } from './efficiency-import';
 import {
   EFFICIENCY_ACTION_LABELS,
   EFFICIENCY_CATEGORIES,
@@ -124,7 +123,6 @@ function template(): string {
           <button class="mc-button mc-button-quiet" data-eff-open="web">＋ 快捷网页</button>
           <button class="mc-button mc-button-quiet" data-eff-pick="html">＋ 本地 HTML</button>
           <button class="mc-button mc-button-quiet" data-eff-open="mc-command">＋ MC 指令</button>
-          <button class="mc-button mc-button-quiet" id="eff-import-btn">⇪ Excel 导入</button>
         </div>
         <div class="eff-filter" id="eff-filter"></div>
         <div class="eff-list" id="eff-items-list"></div>
@@ -259,7 +257,13 @@ function itemRow(item: EfficiencyItem): HTMLElement {
   let inline: InlineCommand | undefined;
   if (item.category === 'mc-command' && item.fields?.length) {
     // 字段直接铺在指令原文里：想改哪个值当场点，点右边「复制」就走。
-    inline = createInlineCommand(item);
+    const fieldNames = (item.fields ?? []).map((field) => field.name);
+    inline = createInlineCommand(item, fieldNames.length > 3
+      ? {
+        maxControls: 2,
+        controlNames: [fieldNames[0], fieldNames[1], fieldNames[fieldNames.length - 1]].filter(Boolean) as string[],
+      }
+      : {});
     detail.classList.add('eff-item-inline');
     detail.title = item.target;
     if (item.note) {
@@ -1330,15 +1334,6 @@ function bind(): void {
     if (pickKind) { void pick(pickKind as 'app' | 'file' | 'folder' | 'html'); return; }
     const open = (event.target as HTMLElement).closest<HTMLElement>('[data-eff-open]')?.dataset.effOpen;
     if (open === 'web' || open === 'mc-command') { openAdd(open); return; }
-  });
-  $('eff-import-btn')?.addEventListener('click', () => {
-    openEfficiencyImportDialog({
-      defaultCategory: 'mc-command',
-      onDone: async () => {
-        await reload();
-        showStatus('导入完成，列表已刷新');
-      },
-    });
   });
   $('eff-open-dock')?.addEventListener('click', () => {
     void (async () => {

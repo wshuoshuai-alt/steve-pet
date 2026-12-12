@@ -80,3 +80,17 @@
   font-weight: 700;
   background: #cfe0b0;
 }
+
+/* 字段太多时，卡片上超出前几个的字段只显示当前值，点「编辑」再改。 */
+.cmd-inline-static {
+  height: 20px;
+  line-height: 18px;
+  padding: 0 4px;
+  color: #6b5741;
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  background: #f3e6cd;
+  border: 1px dashed #c1a57e;
+  border-radius: 2px;
+}

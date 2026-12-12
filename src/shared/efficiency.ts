@@ -472,8 +472,8 @@ export function assertEfficiencyItemInput(value: unknown): asserts value is Effi
         throw new TypeError(`字段「${fieldName}」的最小值大于最大值`);
       }
       if (field.kind === 'list') {
-        if (!Array.isArray(field.options) || field.options.length < 1 || field.options.length > 24) {
-          throw new TypeError(`字段「${fieldName}」的下拉选项需要 1–24 个`);
+        if (!Array.isArray(field.options) || field.options.length < 1 || field.options.length > 64) {
+          throw new TypeError(`字段「${fieldName}」的下拉选项需要 1–64 个`);
         }
         const seen = new Set<string>();
         for (const option of field.options) {
@@ -481,8 +481,8 @@ export function assertEfficiencyItemInput(value: unknown): asserts value is Effi
             throw new TypeError(`字段「${fieldName}」的下拉选项需要 1–96 个字符（含备注）`);
           }
           const part = splitCommandOption(option);
-          if (!part.value || part.value.length > 40) {
-            throw new TypeError(`字段「${fieldName}」的下拉值需要 1–40 个字符`);
+          if (!part.value || part.value.length > 64) {
+            throw new TypeError(`字段「${fieldName}」的下拉值需要 1–64 个字符`);
           }
           if (part.note.length > 40) throw new TypeError(`字段「${fieldName}」的选项备注不能超过 40 个字符`);
           if (seen.has(part.value)) throw new TypeError(`字段「${fieldName}」的下拉值「${part.value}」重复了`);

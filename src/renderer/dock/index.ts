@@ -506,7 +506,9 @@ function resultRow(result: EfficiencySearchResult, index: number): HTMLElement {
   const detail = document.createElement('span');
   detail.className = 'result-detail';
   const item = itemForResult(result);
-  const inline = item && item.category === 'mc-command' && item.fields?.length ? createInlineCommand(item) : undefined;
+  const inline = item && item.category === 'mc-command' && item.fields?.length
+    ? createInlineCommand(item, { maxControls: 2 })
+    : undefined;
   if (item && inline) {
     detail.classList.add('result-detail-inline');
     detail.title = item.target;
