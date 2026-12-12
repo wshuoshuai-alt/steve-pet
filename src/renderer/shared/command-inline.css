@@ -1,7 +1,7 @@
 /* 指令行内编辑：指令原文里的 $(字段) 直接变成控件，配色跟 Bloom 木色一致。 */
 .cmd-inline {
   display: inline-flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   min-width: 0;
@@ -26,10 +26,16 @@
   flex: 0 1 auto;
   width: auto;
   min-width: 0;
-  max-width: 132px;
+  max-width: 118px;
   padding-right: 2px;
   text-overflow: ellipsis;
   cursor: pointer;
+}
+
+/* base / set / get 这种短值下拉，固定窄宽，保证一行放得下。 */
+.cmd-inline-select-compact {
+  flex: 0 0 auto;
+  width: 62px;
 }
 
 .cmd-inline-input {

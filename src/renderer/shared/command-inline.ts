@@ -21,6 +21,8 @@ export interface InlineCommandOptions {
   maxControls?: number;
   /** 指定哪些字段必须保留成控件（优先级高于 maxControls），例如「数值」不能让用户去弹窗里填。 */
   controlNames?: string[];
+  /** 所有字段都必须可操作时置 true：像 base/GET 这种短值下拉再窄也保留，不做静态化。 */
+  alwaysInteractive?: boolean;
 }
 
 const FIELD_TOKEN = /\$\(([^()\s]{1,24})\)/g;
@@ -41,6 +43,10 @@ export function createInlineCommand(item: EfficiencyItem, options: InlineCommand
     if (field.kind === 'list') {
       const select = document.createElement('select');
       select.className = 'cmd-inline-select';
+      const optionValues = (field.options ?? []).map((raw) => splitCommandOption(raw).value);
+      if (optionValues.length <= 2 && optionValues.every((value) => value.length <= 6)) {
+        select.classList.add('cmd-inline-select-compact');
+      }
       select.title = `下拉：${field.name}${field.note ? ` · ${field.note}` : ''}`;
       for (const raw of field.options ?? []) {
         const part = splitCommandOption(raw);
@@ -99,6 +105,7 @@ export function createInlineCommand(item: EfficiencyItem, options: InlineCommand
         ? `（${typeof field.min === 'number' ? field.min : '不限'} – ${typeof field.max === 'number' ? field.max : '不限'}）`
         : ''}${field.note ? ` · ${field.note}` : ''}`
       : `文本：${field.name}${field.note ? ` · ${field.note}` : ''}`;
+    if (!current) input.placeholder = field.name;
     if (field.kind === 'number') input.inputMode = 'numeric';
     if (field.kind === 'number') input.classList.add('cmd-inline-number');
     input.addEventListener('input', () => { values[field.name] = input.value; });
@@ -122,7 +129,7 @@ export function createInlineCommand(item: EfficiencyItem, options: InlineCommand
       box.append(document.createTextNode(match[0]));
       continue;
     }
-    const mustControl = options.controlNames?.includes(field.name) ?? false;
+    const mustControl = options.alwaysInteractive || (options.controlNames?.includes(field.name) ?? false);
     if (!mustControl && options.maxControls !== undefined && controls >= options.maxControls) {
       const staticValue = document.createElement('span');
       staticValue.className = 'cmd-inline-static';
