@@ -1094,6 +1094,13 @@ function installPointer(): void {
         document.body.style.cursor = HANDLE_CURSORS[handle];
         return;
       }
+      // Alt + 框内拖动：整块搬移选区，不画标注。
+      if (event.altKey && pointInSelection(event.clientX, event.clientY)) {
+        adjustDrag = { handle: 'move', origin: { ...selection }, startX: event.clientX, startY: event.clientY };
+        adjustMoved = false;
+        document.body.style.cursor = 'move';
+        return;
+      }
       if (!pointInSelection(event.clientX, event.clientY)) {
         reselect();
         pressWindow = hoverWindow;
@@ -1171,6 +1178,10 @@ function installPointer(): void {
     }
     if (editing && draft) { updateDraft(event.clientX, event.clientY, event.shiftKey); return; }
     if (editing && selection) {
+      if (event.altKey && pointInSelection(event.clientX, event.clientY)) {
+        document.body.style.cursor = 'move';
+        return;
+      }
       const handle = handleAt(event.clientX, event.clientY);
       document.body.style.cursor = handle && handle !== 'move' ? HANDLE_CURSORS[handle] : 'crosshair';
     }
