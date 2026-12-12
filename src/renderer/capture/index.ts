@@ -749,7 +749,7 @@ function beginAdjust(rect: Rect): void {
 }
 
 const DEFAULT_HINT = '移动高亮窗口 · 单击选窗 · 拖动框选 · Esc 取消';
-const HANDLE_HIT = 10;
+const HANDLE_HIT = 14;
 const MIN_SELECTION = 8;
 const HANDLE_CURSORS: Record<AdjustHandle, string> = {
   n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize',
@@ -1085,13 +1085,23 @@ function installPointer(): void {
       void finishColor();
       return;
     }
-    // 编辑中也能直接拖边角/边框改范围：按住边缘就是调框，拖框内才是画标注。
+    // 编辑中也能直接拖边角/边框改范围；从框外按下就重新框选，不用先点「重选」。
     if (editing && selection) {
       const handle = handleAt(event.clientX, event.clientY);
       if (handle && handle !== 'move') {
         adjustDrag = { handle, origin: { ...selection }, startX: event.clientX, startY: event.clientY };
         adjustMoved = false;
         document.body.style.cursor = HANDLE_CURSORS[handle];
+        return;
+      }
+      if (!pointInSelection(event.clientX, event.clientY)) {
+        reselect();
+        pressWindow = hoverWindow;
+        pressPoint = { x: event.clientX, y: event.clientY };
+        dragging = true;
+        dragStart = { x: event.clientX, y: event.clientY };
+        sizeLabel.hidden = true;
+        draw();
         return;
       }
     }
