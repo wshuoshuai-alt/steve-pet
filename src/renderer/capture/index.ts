@@ -465,6 +465,11 @@ function drawScreenshot(): void {
     return;
   }
   drawDimOutside(selection);
+  if (adjustDrag) {
+    // 拖边角调整范围时直接用整屏底图预览，抬手的瞬间再按新范围重裁。
+    drawSelectionBorder(selection, true);
+    return;
+  }
   if (editing && baseCanvas) {
     for (const ann of annotations) {
       drawAnnotation(ctx, ann, 1, 1, selection.x, selection.y, baseCanvas, baseCanvas.width / selection.w, baseCanvas.height / selection.h);
@@ -1080,6 +1085,16 @@ function installPointer(): void {
       void finishColor();
       return;
     }
+    // 编辑中也能直接拖边角/边框改范围：按住边缘就是调框，拖框内才是画标注。
+    if (editing && selection) {
+      const handle = handleAt(event.clientX, event.clientY);
+      if (handle && handle !== 'move') {
+        adjustDrag = { handle, origin: { ...selection }, startX: event.clientX, startY: event.clientY };
+        adjustMoved = false;
+        document.body.style.cursor = HANDLE_CURSORS[handle];
+        return;
+      }
+    }
     // 框选可调阶段：优先接边角/框内拖动，落到框外才开始新的框选。
     if (!editing && adjusting && selection) {
       const handle = handleAt(event.clientX, event.clientY);
@@ -1135,8 +1150,7 @@ function installPointer(): void {
         sizeLabel.hidden = false;
       }
       return;
-    }
-    if (!editing) {
+    }    if (!editing) {
       if (adjusting) {
         const handle = handleAt(event.clientX, event.clientY);
         document.body.style.cursor = handle ? HANDLE_CURSORS[handle] : 'crosshair';
@@ -1145,7 +1159,11 @@ function installPointer(): void {
       updateHover(event.clientX, event.clientY);
       return;
     }
-    if (editing && draft) updateDraft(event.clientX, event.clientY, event.shiftKey);
+    if (editing && draft) { updateDraft(event.clientX, event.clientY, event.shiftKey); return; }
+    if (editing && selection) {
+      const handle = handleAt(event.clientX, event.clientY);
+      document.body.style.cursor = handle && handle !== 'move' ? HANDLE_CURSORS[handle] : 'crosshair';
+    }
   });
   window.addEventListener('pointerup', (event) => {
     if (mode !== 'screenshot') return;
@@ -1160,6 +1178,11 @@ function installPointer(): void {
       }
       if (selection) scaleAnnotationsFor(origin, selection);
       updateSizeLabel();
+      if (editing && selection) {
+        // 编辑中改完范围：按新范围重裁底图，工具栏留着，继续标注。
+        enterEdit({ ...selection }, true);
+        return;
+      }
       draw();
       return;
     }
@@ -1261,12 +1284,6 @@ function bindToolbar(): void {
   document.getElementById('undo-btn')?.addEventListener('click', undo);
   document.getElementById('redo-btn')?.addEventListener('click', redo);
   document.getElementById('reselect')?.addEventListener('click', reselect);
-  document.getElementById('adjust-btn')?.addEventListener('click', () => {
-    if (!selection) return;
-    const rect = { ...selection };
-    // 回可调阶段：保留已画标注，改完范围再按比例跟着缩放。
-    beginAdjust(rect);
-  });
   document.getElementById('copy-btn')?.addEventListener('click', () => void copyComposite());
   document.getElementById('ocr-btn')?.addEventListener('click', () => void ocrSelection());
   document.getElementById('ocr-close')?.addEventListener('click', hideOcrPanel);
