@@ -1,7 +1,7 @@
 {
   "name": "com-doubao-pet-steve",
   "productName": "StevePet",
-  "version": "1.0.0",
+  "version": "1.5.0",
   "description": "Secure cross-platform Electron desktop pet",
   "main": ".webpack/main",
   "private": true,
