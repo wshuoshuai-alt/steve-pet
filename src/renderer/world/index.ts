@@ -755,7 +755,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function hitTest(clientX: number, clientY: number): WorldObject | null {
-  if (!snapshot) return null;
+  if (bareWorld || !snapshot) return null;
   const masked = maskAt(clientX, clientY);
   ensureSorted();
   for (const object of sortedDepth) {
@@ -791,7 +791,7 @@ function petSpriteBox(object: WorldObject): { left: number; top: number; width: 
 /** 面板和宠物之间还有几像素空隙——必须并成一个大矩形，否则指针从头顶移向按钮时穿过空隙，
  *  hoverId 一断，主进程立刻把世界窗口改成鼠标穿透，面板就消失、按钮永远点不到。 */
 function petHitTest(clientX: number, clientY: number): WorldObject | null {
-  if (!snapshot) return null;
+  if (bareWorld || !snapshot) return null;
   const panel = petHud.box();
   if (panel && hoverId) {
     const hovered = snapshot.objects.find((item) => item.id === hoverId);
@@ -1055,7 +1055,7 @@ document.body.appendChild(contextMenu);
 function closeMenu(notify = true): void {
   if (!menuOpen) return;
   menuOpen = false;
-  bareWorld = false;
+  // bareWorld 交给 onWorldBare 管：办公模式下关菜单后仍是空白画布，这里擅自恢复绘制会闪出猫狗。
   contextMenu.hidden = true;
   markDirty();
   if (notify) void window.petAPI?.world.menuClose();
@@ -1247,12 +1247,19 @@ window.petAPI?.events.onWorldMenuClose(() => {
   contextMenu.hidden = true;
   markDirty();
 });
-// 世界层"只留空画布"：主进程收起窗口前先喊一声，把缓冲清成空白再藏。
+// 世界层"只留空画布"：办公模式下不整窗隐藏（避免菜单出现时整窗播出现动画），
+// 画布清成空白、悬停面板收掉、悬停上报清零，让主进程把世界层保持鼠标穿透。
 window.petAPI?.events.onWorldBare((enabled) => {
   bareWorld = enabled;
   if (enabled) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
+    petHud.hide();
+  }
+  if (enabled && hoverId) {
+    hoverId = null;
+    lastHoverSent = 0;
+    void window.petAPI?.world.hover(null);
   }
   markDirty();
 });

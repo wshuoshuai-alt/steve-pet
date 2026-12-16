@@ -32,10 +32,10 @@
   cursor: pointer;
 }
 
-/* base / set / get 这种短值下拉，固定窄宽，保证一行放得下。 */
+/* base / set / get 这种短值下拉，固定窄宽，保证一行放得下，又不把 base 截成 bas…。 */
 .cmd-inline-select-compact {
   flex: 0 0 auto;
-  width: 62px;
+  width: 78px;
 }
 
 .cmd-inline-input {
