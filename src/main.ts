@@ -685,31 +685,30 @@ function broadcastOfficeState(): void {
   }
 }
 
-/** 办公模式下宠物是否该置顶：全屏游戏一律不置顶，窗口化/手动办公按办公模式自己的开关。 */
-function petTopmostWanted(): boolean {
-  if (!officeModeActive) return settings.alwaysOnTop;
-  if (windowBridge.ready && windowBridge.foreground?.fullscreen) return false;
-  return settings.officeMode.windowedTopmost;
-}
-
-/** 当前模式下用户选的层级偏好（不受全屏游戏"一律不置顶"的临时压制约影响，菜单文案和切换都用它）。 */
-function petLayerPrefersTop(): boolean {
-  return officeModeActive ? settings.officeMode.windowedTopmost : settings.alwaysOnTop;
-}
-
 /**
- * 切换史蒂夫层级：只改当前模式自己的开关——办公模式改「窗口化/手动办公时置顶」，
- * 默认模式改「置顶显示」。互不污染，退出办公模式后回到默认模式原来的层级。
+ * 显示层级：办公模式和默认模式共用同一个开关 settings.alwaysOnTop，
+ * 不会切模式就变。唯一例外是办公模式碰到全屏游戏时临时不置顶，避免挡住游戏。
  */
+function petTopmostWanted(): boolean {
+  if (officeModeActive && windowBridge.ready && windowBridge.foreground?.fullscreen) return false;
+  return settings.alwaysOnTop;
+}
+
+/** 当前层级偏好（菜单文案和切换都用它；不受全屏游戏临时压制影响）。 */
+function petLayerPrefersTop(): boolean {
+  return settings.alwaysOnTop;
+}
+
+/** 切换史蒂夫层级：动的是全局「置顶显示」，办公模式的旧开关同步镜像，两处设置永远一致。 */
 function togglePetLayer(): void {
-  const wantTop = !petLayerPrefersTop();
-  if (officeModeActive) {
-    // 办公模式里不播"从窗口上沿掉下来"的动画（那只头只有 44px），直接解除坐窗状态。
-    if (!wantTop && sitSession) cancelSit();
-    void saveSettings({ ...settings, officeMode: { ...settings.officeMode, windowedTopmost: wantTop } });
-  } else {
-    void saveSettings({ ...settings, alwaysOnTop: wantTop });
-  }
+  const wantTop = !settings.alwaysOnTop;
+  // 办公模式里不播"从窗口上沿掉下来"的动画（那只头只有 44px），直接解除坐窗状态。
+  if (officeModeActive && !wantTop && sitSession) cancelSit();
+  void saveSettings({
+    ...settings,
+    alwaysOnTop: wantTop,
+    officeMode: { ...settings.officeMode, windowedTopmost: wantTop },
+  });
   sendActivity({
     kind: 'feedback',
     stateId: 'idle',
@@ -4901,7 +4900,17 @@ function registerIpc(): void {
   rpcHandle('settings:update', async (event, patch: unknown) => {
     assertSender(event, ['dashboard']);
     assertSettingsPatch(patch);
-    return saveSettings(parseSettings({ ...settings, ...patch }));
+    const merged = parseSettings({ ...settings, ...patch });
+    // 显示层级统一：不管改的是「置顶显示」还是旧的「窗口化/手动办公时置顶」，两边一起对齐。
+    const record = (typeof patch === 'object' && patch !== null ? patch : {}) as { alwaysOnTop?: boolean; officeMode?: { windowedTopmost?: boolean } };
+    const layerPatch = typeof record.alwaysOnTop === 'boolean'
+      ? record.alwaysOnTop
+      : typeof record.officeMode?.windowedTopmost === 'boolean' ? record.officeMode.windowedTopmost : undefined;
+    if (layerPatch !== undefined) {
+      merged.alwaysOnTop = layerPatch;
+      merged.officeMode.windowedTopmost = layerPatch;
+    }
+    return saveSettings(merged);
   });
   rpcHandle('office:state', (event) => { assertSender(event, ['pet', 'dashboard', 'world', 'reminder', 'orbs', 'dock']); return currentOfficeState(); });
   rpcHandle('audio:state', async (event) => {
@@ -5971,6 +5980,8 @@ async function initialize(): Promise<void> {
   await verifySourceAssetGate();
   logger = new JsonLogger(userFile('logs/app.jsonl'));
   settings = await readValidatedJson(userFile('settings.json'), defaultSettings, parseSettings);
+  // 显示层级已统一：以「置顶显示」为准，旧版办公模式独立开关对齐过去，切模式不再变层级。
+  settings.officeMode.windowedTopmost = settings.alwaysOnTop;
   reminders = await readValidatedJson(userFile('reminders.json'), [] as Reminder[], parseReminders);
   reminderPrefs = await readValidatedJson(userFile('reminder-prefs.json'), DEFAULT_REMINDER_PREFS, parseReminderPrefs);
   const storedCards = await readValidatedJson(userFile('cards.json'), [] as ReminderCard[], (value) => {
