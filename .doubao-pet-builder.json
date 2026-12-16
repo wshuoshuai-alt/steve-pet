@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "cebcd8b774a8324cf01bec853ece3df5e6858ad404a93f9064a722d5108e0ec6",
+    "src/main.ts": "3fae973f8852ae842b15e368f4f16aee5a437b12bf19b8cd8c129270b3bc9311",
     "src/preload.ts": "e9381a18dc9302334b8b647c9f744afdaa6123d66ecd8c418cf21a82d7160183",
     "src/main/data-validation.ts": "f0b61fcd7b6ddc26b6f3648080d2d9643b791f6c35c6baa2209da3cd66c7fa51",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -2649,6 +2649,36 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "办公模式右键/托盘菜单新增隐藏与只留桌面切换，办公层级与全局置顶联动；办公模式世界层不再整窗隐藏避免菜单出现动画",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797410127640.json",
+      "rebasedAt": "2026-12-16T08:35:27.643Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "办公模式层级切换：桌面层时解除坐窗状态，办公模式内不触发掉落动画",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797410452644.json",
+      "rebasedAt": "2026-12-16T08:40:52.646Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -4044,6 +4074,20 @@
       "toSha256": "c7fba8e5f3e63e2d3902b0f235494e2fc8678509d27cbd462f0a6d0613ec41f3",
       "reason": "版本升级到 1.5.0（package.json version 字段）",
       "recordedAt": "2026-12-12T07:18:54.817Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "cebcd8b774a8324cf01bec853ece3df5e6858ad404a93f9064a722d5108e0ec6",
+      "toSha256": "c8b00ad8a2ced2c6cde3caef4e3e48679ab43adc73a0871f966fab5056b11a7f",
+      "reason": "办公模式右键/托盘菜单新增隐藏与只留桌面切换，办公层级与全局置顶联动；办公模式世界层不再整窗隐藏避免菜单出现动画",
+      "recordedAt": "2026-12-16T08:35:27.643Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "c8b00ad8a2ced2c6cde3caef4e3e48679ab43adc73a0871f966fab5056b11a7f",
+      "toSha256": "3fae973f8852ae842b15e368f4f16aee5a437b12bf19b8cd8c129270b3bc9311",
+      "reason": "办公模式层级切换：桌面层时解除坐窗状态，办公模式内不触发掉落动画",
+      "recordedAt": "2026-12-16T08:40:52.646Z"
     }
   ]
 }

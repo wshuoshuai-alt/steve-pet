@@ -640,7 +640,8 @@ function setPetOrbMouseBypass(on: boolean): void {
 
 function applyWorldMouse(): void {
   if (!worldWindow || worldWindow.isDestroyed()) return;
-  const interactive = worldMenuOpen || (!settings.clickThrough && worldHovered);
+  // 办公模式下世界层常驻空白画布（不整窗隐藏），除菜单打开期间外一律不接鼠标，避免截走桌面点击。
+  const interactive = worldMenuOpen || (!officeModeActive && !settings.clickThrough && worldHovered);
   worldWindow.setIgnoreMouseEvents(!interactive, { forward: true });
 }
 
@@ -668,11 +669,33 @@ function broadcastOfficeState(): void {
   }
 }
 
-/** 办公模式下宠物是否该置顶：全屏游戏一律不置顶，窗口化/手动按设置。 */
+/** 办公模式下宠物是否该置顶：全屏游戏一律不置顶，窗口化/手动要两个置顶开关都开着。 */
 function petTopmostWanted(): boolean {
   if (!officeModeActive) return settings.alwaysOnTop;
   if (windowBridge.ready && windowBridge.foreground?.fullscreen) return false;
-  return settings.officeMode.windowedTopmost;
+  return settings.officeMode.windowedTopmost && settings.alwaysOnTop;
+}
+
+/** 切换史蒂夫层级：办公模式同时改「窗口化/手动办公时置顶」和全局「置顶显示」，避免两个开关互相压住。 */
+function togglePetLayer(): void {
+  const wantTop = !petTopmostWanted();
+  if (officeModeActive) {
+    // 办公模式里不播"从窗口上沿掉下来"的动画（那只头只有 44px），直接解除坐窗状态。
+    if (!wantTop && sitSession) cancelSit();
+    void saveSettings({
+      ...settings,
+      alwaysOnTop: wantTop,
+      officeMode: { ...settings.officeMode, windowedTopmost: wantTop },
+    });
+  } else {
+    void saveSettings({ ...settings, alwaysOnTop: wantTop });
+  }
+  sendActivity({
+    kind: 'feedback',
+    stateId: 'idle',
+    durationMs: 900,
+    feedback: wantTop ? '📌 置顶显示了，浮在所有窗口之上' : '🖥 收进桌面层了，不再挡窗口',
+  });
 }
 
 /** 当前最上层全屏窗口能不能算游戏；只读进程名，保守判断。 */
@@ -704,13 +727,17 @@ function enterOfficeMode(origin: 'auto' | 'manual', reason: string): void {
     setSitFollowActive(false);
   }
   survival?.setPaused(true);
-  // 不依赖 isVisible() 的瞬时值：办公模式一律把整个世界层收起。
-  // 世界层是全屏窗口，哪怕只剩透明背景，只要还在且 worldHovered 为 true 就会截走桌面点击。
+  // 不再把世界层整窗 hide：右键菜单画在这层里，藏了再 showInactive 会被 Windows 当成新窗口播出现动画。
+  // 改成留在原地清空画布 + 强制鼠标穿透（applyWorldMouse 在办公模式下恒定穿透），菜单直接出现在已显示的窗口里。
   officeWorldWasVisible = true;
   worldHovered = false;
-  // 先关菜单（它会顺手处理菜单期间的临时显示），再把世界层清空后收起。
+  // 先关菜单（它会顺手处理菜单期间的临时显示），再把世界层清空保持显示。
   closeWorldMenu();
-  hideWorldAfterBlank();
+  worldHideSerial += 1;
+  if (worldWindow && !worldWindow.isDestroyed()) {
+    if (!worldWindow.isVisible() && petWindow.isVisible()) worldWindow.showInactive();
+    worldWindow.webContents.send('world:bare', true);
+  }
   hideDock();
   hideOrbs('office-mode');
   // 窗口尺寸和相机一起走 280ms 的过渡，不再一步跳到 44px。
@@ -759,10 +786,10 @@ function exitOfficeMode(reason: string): void {
   // 菜单期间的"解钉"也不会复位（用户这时只会说找不到史蒂夫）。
   closeWorldMenu();
   if (officeWorldWasVisible && worldWindow && !worldWindow.isDestroyed()) {
-    // 收回世界层：先把挂起的"空白后隐藏"作废，恢复画实体，再亮出来。
+    // 收回世界层：先把挂起的"空白后隐藏"作废，恢复画实体；史蒂夫本身被隐藏时别把世界层单独亮出来。
     worldHideSerial += 1;
     worldWindow.webContents.send('world:bare', false);
-    worldWindow.showInactive();
+    if (!petWindow || petWindow.isDestroyed() || petWindow.isVisible()) worldWindow.showInactive();
     applyPetZOrder();
   }
   officeWorldWasVisible = false;
@@ -900,7 +927,7 @@ function applyPetSettings(morphTarget?: Electron.Rectangle): void {
   petWindow.moveTop();
   // moveTop() 会把窗口抬到最上面；切到"只在桌面"时必须在它之后再把窗口压回底层。
   applyPetZOrder();
-  if (!settings.alwaysOnTop && sitSession) void dropFromWindow('layer-change');
+  if (!settings.alwaysOnTop && sitSession && !officeModeActive) void dropFromWindow('layer-change');
 }
 
 /** 史蒂夫窗口的原生句柄（十六进制），窗口桥用它调 z 序。 */
@@ -3028,9 +3055,12 @@ function showReminderComposer(): void {
 function showPet(): void {
   if (!petWindow || petWindow.isDestroyed()) return;
   if (officeModeActive) {
-    // 办公模式只恢复那颗头；世界层全屏透明，不能跟着弹出来。
+    // 办公模式只恢复那颗头；世界层保持常驻空白（bare）且鼠标穿透，只补一次显示供右键菜单用。
     petWindow.show();
+    worldWindow?.showInactive();
+    applyWorldMouse();
     petWindow.moveTop();
+    applyPetZOrder();
     orbBalls = [];
     orbLastSignature = '';
     return;
@@ -3039,6 +3069,7 @@ function showPet(): void {
   worldWindow?.showInactive();
   applyWorldMouse();
   petWindow.moveTop();
+  applyPetZOrder();
   orbBalls = [];
   orbLastSignature = '';
 }
@@ -3355,6 +3386,8 @@ function buildPetMenuItems(): WorldMenuItem[] {
     menuAction(items, 'office:clipboard', '📋 剪贴板', () => void runEfficiencyAction('clipboard'));
     menuAction(items, 'office:dashboard', `🏠 ${currentName()}的小屋`, () => showDashboard());
     menuAction(items, 'office:reminder', '⏰ 添加提醒', () => showReminderComposer());
+    menuAction(items, 'office:layer', petTopmostWanted() ? '🖥 只留桌面' : '📌 置顶显示', togglePetLayer);
+    menuAction(items, 'office:hide', '🙈 隐藏史蒂夫', () => hidePet());
     menuAction(items, 'office:exit', '🎮 退出办公模式', () => { toggleOfficeMode(false); });
     return items;
   }
@@ -3793,6 +3826,8 @@ function buildTrayMenuItems(): WorldMenuItem[] {
     menuAction(items, 'office:search', '⚡ 搜索面板', () => showDock(true, 'results'));
     menuAction(items, 'office:dashboard', `🏠 ${currentName()}的小屋`, () => showDashboard());
     menuAction(items, 'office:reminder', '⏰ 添加提醒', () => showReminderComposer());
+    menuAction(items, 'office:layer', petTopmostWanted() ? '🖥 只留桌面' : '📌 置顶显示', togglePetLayer);
+    menuAction(items, 'office:hide', '🙈 隐藏史蒂夫', hidePet);
     menuAction(items, 'office:exit', '🎮 退出办公模式', () => { toggleOfficeMode(false); });
     menuAction(items, 'office:quit', '🚪 退出', () => requestQuit(), { danger: true });
     return items;
