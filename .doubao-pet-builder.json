@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "3fae973f8852ae842b15e368f4f16aee5a437b12bf19b8cd8c129270b3bc9311",
+    "src/main.ts": "12f3e765b424f908d6aac2dea22f4d73cf3e100f951e3b2b71ebff045a33482c",
     "src/preload.ts": "e9381a18dc9302334b8b647c9f744afdaa6123d66ecd8c418cf21a82d7160183",
     "src/main/data-validation.ts": "f0b61fcd7b6ddc26b6f3648080d2d9643b791f6c35c6baa2209da3cd66c7fa51",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -2679,6 +2679,21 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "办公模式切只留桌面：非置顶时不 moveTop，窗口桥收到 Z 命令立即醒处理，消除切换瞬间的头/悬浮球残留",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797411395765.json",
+      "rebasedAt": "2026-12-16T08:56:35.768Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -4088,6 +4103,13 @@
       "toSha256": "3fae973f8852ae842b15e368f4f16aee5a437b12bf19b8cd8c129270b3bc9311",
       "reason": "办公模式层级切换：桌面层时解除坐窗状态，办公模式内不触发掉落动画",
       "recordedAt": "2026-12-16T08:40:52.646Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "3fae973f8852ae842b15e368f4f16aee5a437b12bf19b8cd8c129270b3bc9311",
+      "toSha256": "12f3e765b424f908d6aac2dea22f4d73cf3e100f951e3b2b71ebff045a33482c",
+      "reason": "办公模式切只留桌面：非置顶时不 moveTop，窗口桥收到 Z 命令立即醒处理，消除切换瞬间的头/悬浮球残留",
+      "recordedAt": "2026-12-16T08:56:35.768Z"
     }
   ]
 }
