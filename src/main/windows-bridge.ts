@@ -310,7 +310,8 @@ while ($true) {
   $json = [PetWinProbe]::Snapshot($parentPid)
   [Console]::Out.WriteLine($json)
   [Console]::Out.Flush()
-  Start-Sleep -Milliseconds $sleepMs
+  # 等下一行命令时提前醒来：Z 压层级要立刻生效，不能让 "只留桌面" 干等一个轮询周期。
+  [void]$pending.Wait($sleepMs)
 }
 `;
 

@@ -915,7 +915,8 @@ function applyPetSettings(morphTarget?: Electron.Rectangle): void {
     petWindow.setBounds(target, false);
     petWindow.setResizable(false);
   }
-  petWindow.setAlwaysOnTop(petTopmostWanted(), 'floating');
+  const wantTop = petTopmostWanted();
+  petWindow.setAlwaysOnTop(wantTop, 'floating');
   petOrbMouseBypass = false;
   applyPetMouseState();
   applyCaptureHide();
@@ -924,8 +925,9 @@ function applyPetSettings(morphTarget?: Electron.Rectangle): void {
   orbLastSignature = '';
   applyWorldMouse();
   broadcastClickThrough();
-  petWindow.moveTop();
-  // moveTop() 会把窗口抬到最上面；切到"只在桌面"时必须在它之后再把窗口压回底层。
+  // 只有置顶时才抬到最上面；切"只留桌面"不能先 moveTop()，
+  // 否则在窗口桥把窗口压回底层前的一小段时间里，他会浮在所有窗口之上还能被悬停出悬浮球。
+  if (wantTop) petWindow.moveTop();
   applyPetZOrder();
   if (!settings.alwaysOnTop && sitSession && !officeModeActive) void dropFromWindow('layer-change');
 }
@@ -3059,7 +3061,7 @@ function showPet(): void {
     petWindow.show();
     worldWindow?.showInactive();
     applyWorldMouse();
-    petWindow.moveTop();
+    if (petTopmostWanted()) petWindow.moveTop();
     applyPetZOrder();
     orbBalls = [];
     orbLastSignature = '';
@@ -3068,7 +3070,7 @@ function showPet(): void {
   petWindow.show();
   worldWindow?.showInactive();
   applyWorldMouse();
-  petWindow.moveTop();
+  if (petTopmostWanted()) petWindow.moveTop();
   applyPetZOrder();
   orbBalls = [];
   orbLastSignature = '';
