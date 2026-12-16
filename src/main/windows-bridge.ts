@@ -25,6 +25,8 @@ export interface ForeignWindow {
   maximized: boolean;
   /** 枚举顺序，0 是最上层。 */
   z: number;
+  /** WS_EX_TOPMOST：这个窗口自己也置顶（能盖住同为置顶的史蒂夫/悬浮球）。 */
+  topmost?: boolean;
   /** 前台进程可执行文件名（小写，如 javaw.exe）；只读，不碰内存。 */
   process: string;
   /** 物理像素矩形：截图吸附按显示器缩放统一换算，跨 DPI 屏不会偏。 */
@@ -186,6 +188,7 @@ public class PetWinProbe {
         .Append(",\"fs\":").Append(fs ? "1" : "0")
         .Append(",\"mx\":").Append(mx ? "1" : "0")
         .Append(",\"z\":").Append(z)
+        .Append(",\"tm\":").Append((ex & 0x8L) != 0 ? 1 : 0)
         .Append(",\"p\":\"").Append(z < 8 ? ProcessName(pid) : "").Append("\"}");
       z += 1;
       return true;
@@ -454,7 +457,7 @@ export class WindowsBridge extends EventEmitter {
     for (const line of chunk.split(/\r?\n/)) {
       const text = line.trim();
       if (!text.startsWith('{')) continue;
-      let parsed: { t?: string; windows?: Array<{ h: string; x: number; y: number; w: number; hh: number; px?: number; py?: number; pw?: number; ph?: number; fs: number; mx: number; z: number; p?: string }>; fg?: { h: string; x: number; y: number; w: number; hh: number; fs: number; mx: number; p?: string } | null };
+      let parsed: { t?: string; windows?: Array<{ h: string; x: number; y: number; w: number; hh: number; px?: number; py?: number; pw?: number; ph?: number; fs: number; mx: number; z: number; tm?: number; p?: string }>; fg?: { h: string; x: number; y: number; w: number; hh: number; fs: number; mx: number; p?: string } | null };
       try { parsed = JSON.parse(text); } catch { continue; }
       if (parsed.t !== 'snap' || !Array.isArray(parsed.windows)) continue;
       this.lastDataAt = Date.now();
@@ -485,6 +488,7 @@ export class WindowsBridge extends EventEmitter {
           fullscreen: win.fs === 1,
           maximized: win.mx === 1,
           z: win.z,
+          topmost: win.tm === 1,
           process: typeof win.p === 'string' ? win.p : '',
           ...(Number.isFinite(win.px) && Number.isFinite(win.py) && Number.isFinite(win.pw) && Number.isFinite(win.ph)
             ? { px: Math.round(win.px as number), py: Math.round(win.py as number), pw: Math.round(win.pw as number), ph: Math.round(win.ph as number) }

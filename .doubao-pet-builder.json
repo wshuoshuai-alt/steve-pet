@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "12f3e765b424f908d6aac2dea22f4d73cf3e100f951e3b2b71ebff045a33482c",
+    "src/main.ts": "96cd8b207dc221521f4b3dad39da1aeda82e0cf26179c5b08fd01b3e2dd69dd8",
     "src/preload.ts": "e9381a18dc9302334b8b647c9f744afdaa6123d66ecd8c418cf21a82d7160183",
     "src/main/data-validation.ts": "f0b61fcd7b6ddc26b6f3648080d2d9643b791f6c35c6baa2209da3cd66c7fa51",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -2694,6 +2694,21 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "层级切换按模式解耦（办公/默认互不影响），默认模式右键与托盘补齐层级开关；贴身命中增加窗口遮挡校验，只留桌面时被窗口盖住不再冒出悬浮球",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797412487320.json",
+      "rebasedAt": "2026-12-16T09:14:47.322Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -4110,6 +4125,13 @@
       "toSha256": "12f3e765b424f908d6aac2dea22f4d73cf3e100f951e3b2b71ebff045a33482c",
       "reason": "办公模式切只留桌面：非置顶时不 moveTop，窗口桥收到 Z 命令立即醒处理，消除切换瞬间的头/悬浮球残留",
       "recordedAt": "2026-12-16T08:56:35.768Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "12f3e765b424f908d6aac2dea22f4d73cf3e100f951e3b2b71ebff045a33482c",
+      "toSha256": "96cd8b207dc221521f4b3dad39da1aeda82e0cf26179c5b08fd01b3e2dd69dd8",
+      "reason": "层级切换按模式解耦（办公/默认互不影响），默认模式右键与托盘补齐层级开关；贴身命中增加窗口遮挡校验，只留桌面时被窗口盖住不再冒出悬浮球",
+      "recordedAt": "2026-12-16T09:14:47.322Z"
     }
   ]
 }

@@ -614,8 +614,23 @@ function applyPetMouseState(): void {
 }
 
 /**
+ * 光标这一点是不是被别的窗口盖住了（史蒂夫不置顶时）：
+ * 渲染层的贴身命中靠 setIgnoreMouseEvents(true, { forward: true }) 转发的鼠标移动，
+ * 窗口压在别的窗口下面时转发照样会来，所以这里按窗口桥快照确认光标下面那层有没有窗口。
+ */
+function cursorBlockedFromPet(cursor: { x: number; y: number }): boolean {
+  if (!windowBridge.ready) return false;
+  const petOnTop = petTopmostWanted();
+  return windowBridge.list.some((win) => {
+    if (cursor.x < win.x || cursor.x >= win.x + win.w || cursor.y < win.y || cursor.y >= win.y + win.h) return false;
+    // 史蒂夫置顶时只有同样置顶的窗口能盖住他；在桌面层时所有普通窗口都在他上面。
+    return win.topmost === true || !petOnTop;
+  });
+}
+
+/**
  * 光标是否真的在史蒂夫身上：渲染层按像素上报（pet:body-hover），
- * 这里再按系统光标位置复核一次，光标离开窗口就立刻失配。
+ * 这里再按系统光标位置复核一次，光标离开窗口、或被别的窗口盖住就立刻失配。
  */
 function petHitActive(): boolean {
   if (e2eMode) return true;
@@ -623,8 +638,9 @@ function petHitActive(): boolean {
   if (!petWindow || petWindow.isDestroyed()) return false;
   const bounds = petWindow.getBounds();
   const cursor = screen.getCursorScreenPoint();
-  return cursor.x >= bounds.x && cursor.x < bounds.x + bounds.width
-    && cursor.y >= bounds.y && cursor.y < bounds.y + bounds.height;
+  if (cursor.x < bounds.x || cursor.x >= bounds.x + bounds.width
+    || cursor.y < bounds.y || cursor.y >= bounds.y + bounds.height) return false;
+  return !cursorBlockedFromPet(cursor);
 }
 
 /**
@@ -669,24 +685,28 @@ function broadcastOfficeState(): void {
   }
 }
 
-/** 办公模式下宠物是否该置顶：全屏游戏一律不置顶，窗口化/手动要两个置顶开关都开着。 */
+/** 办公模式下宠物是否该置顶：全屏游戏一律不置顶，窗口化/手动办公按办公模式自己的开关。 */
 function petTopmostWanted(): boolean {
   if (!officeModeActive) return settings.alwaysOnTop;
   if (windowBridge.ready && windowBridge.foreground?.fullscreen) return false;
-  return settings.officeMode.windowedTopmost && settings.alwaysOnTop;
+  return settings.officeMode.windowedTopmost;
 }
 
-/** 切换史蒂夫层级：办公模式同时改「窗口化/手动办公时置顶」和全局「置顶显示」，避免两个开关互相压住。 */
+/** 当前模式下用户选的层级偏好（不受全屏游戏"一律不置顶"的临时压制约影响，菜单文案和切换都用它）。 */
+function petLayerPrefersTop(): boolean {
+  return officeModeActive ? settings.officeMode.windowedTopmost : settings.alwaysOnTop;
+}
+
+/**
+ * 切换史蒂夫层级：只改当前模式自己的开关——办公模式改「窗口化/手动办公时置顶」，
+ * 默认模式改「置顶显示」。互不污染，退出办公模式后回到默认模式原来的层级。
+ */
 function togglePetLayer(): void {
-  const wantTop = !petTopmostWanted();
+  const wantTop = !petLayerPrefersTop();
   if (officeModeActive) {
     // 办公模式里不播"从窗口上沿掉下来"的动画（那只头只有 44px），直接解除坐窗状态。
     if (!wantTop && sitSession) cancelSit();
-    void saveSettings({
-      ...settings,
-      alwaysOnTop: wantTop,
-      officeMode: { ...settings.officeMode, windowedTopmost: wantTop },
-    });
+    void saveSettings({ ...settings, officeMode: { ...settings.officeMode, windowedTopmost: wantTop } });
   } else {
     void saveSettings({ ...settings, alwaysOnTop: wantTop });
   }
@@ -3388,7 +3408,7 @@ function buildPetMenuItems(): WorldMenuItem[] {
     menuAction(items, 'office:clipboard', '📋 剪贴板', () => void runEfficiencyAction('clipboard'));
     menuAction(items, 'office:dashboard', `🏠 ${currentName()}的小屋`, () => showDashboard());
     menuAction(items, 'office:reminder', '⏰ 添加提醒', () => showReminderComposer());
-    menuAction(items, 'office:layer', petTopmostWanted() ? '🖥 只留桌面' : '📌 置顶显示', togglePetLayer);
+    menuAction(items, 'office:layer', petLayerPrefersTop() ? '🖥 只留桌面' : '📌 置顶显示', togglePetLayer);
     menuAction(items, 'office:hide', '🙈 隐藏史蒂夫', () => hidePet());
     menuAction(items, 'office:exit', '🎮 退出办公模式', () => { toggleOfficeMode(false); });
     return items;
@@ -3465,6 +3485,7 @@ function buildPetMenuItems(): WorldMenuItem[] {
   menuAction(items, 'pet:click-through', settings.clickThrough ? '🖱️ 关闭鼠标穿透' : '🖱️ 开启鼠标穿透', () => {
     void saveSettings({ ...settings, clickThrough: !settings.clickThrough });
   });
+  menuAction(items, 'pet:layer', petLayerPrefersTop() ? '🖥 只留桌面' : '📌 置顶显示', togglePetLayer);
   menuAction(items, 'pet:hide', '🙈 隐藏史蒂夫', () => hidePet());
   items.push({ id: 'pet:separator', label: '', enabled: false });
   menuAction(items, 'pet:quit', '🚪 退出', () => requestQuit(), { danger: true });
@@ -3828,7 +3849,7 @@ function buildTrayMenuItems(): WorldMenuItem[] {
     menuAction(items, 'office:search', '⚡ 搜索面板', () => showDock(true, 'results'));
     menuAction(items, 'office:dashboard', `🏠 ${currentName()}的小屋`, () => showDashboard());
     menuAction(items, 'office:reminder', '⏰ 添加提醒', () => showReminderComposer());
-    menuAction(items, 'office:layer', petTopmostWanted() ? '🖥 只留桌面' : '📌 置顶显示', togglePetLayer);
+    menuAction(items, 'office:layer', petLayerPrefersTop() ? '🖥 只留桌面' : '📌 置顶显示', togglePetLayer);
     menuAction(items, 'office:hide', '🙈 隐藏史蒂夫', hidePet);
     menuAction(items, 'office:exit', '🎮 退出办公模式', () => { toggleOfficeMode(false); });
     menuAction(items, 'office:quit', '🚪 退出', () => requestQuit(), { danger: true });
@@ -3842,6 +3863,7 @@ function buildTrayMenuItems(): WorldMenuItem[] {
   menuAction(items, 'tray:through', settings.clickThrough ? '🖱️ 关闭鼠标穿透' : '🖱️ 开启鼠标穿透', () => {
     void saveSettings({ ...settings, clickThrough: !settings.clickThrough });
   });
+  menuAction(items, 'tray:layer', petLayerPrefersTop() ? '🖥 只留桌面' : '📌 置顶显示', togglePetLayer);
   menuAction(items, 'tray:hide', '🙈 隐藏史蒂夫', hidePet);
   menuAction(items, 'tray:quit', '🚪 退出', () => requestQuit(), { danger: true });
   return items;
