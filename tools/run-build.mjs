@@ -187,7 +187,26 @@ try {
   };
   await run(forgeNode, [forgeCli, 'package', `--platform=${selected.platform}`, `--arch=${selected.arch}`], 'package', environment);
   if (selected.make) {
-    await run(forgeNode, [forgeCli, 'make', '--skip-package', `--platform=${selected.platform}`, `--arch=${selected.arch}`], 'make', environment);
+    if (selected.platform === 'win32' && selected.makerMode === 'installer') {
+      const packageEntry = (await readdir(outDir, { withFileTypes: true })).find((entry) => entry.isDirectory() && entry.name.endsWith(`-${selected.platform}-${selected.arch}`));
+      if (!packageEntry) throw new Error(`No packaged app ending in -${selected.platform}-${selected.arch} found under ${outDir}.`);
+      const builderCli = path.join(root, 'node_modules', 'electron-builder', 'out', 'cli', 'cli.js');
+      await run(process.execPath, [
+        builderCli,
+        '--win', 'nsis',
+        '--x64',
+        '--prepackaged', path.join(outDir, packageEntry.name),
+        '--config', path.join(root, 'electron-builder.json'),
+        `--config.directories.output=${path.join(outDir, 'make')}`,
+        '--publish=never',
+      ], 'make', {
+        ...environment,
+        CSC_IDENTITY_AUTO_DISCOVERY: 'false',
+        ELECTRON_BUILDER_BINARIES_MIRROR: process.env.ELECTRON_BUILDER_BINARIES_MIRROR || 'https://npmmirror.com/mirrors/electron-builder-binaries/',
+      });
+    } else {
+      await run(forgeNode, [forgeCli, 'make', '--skip-package', `--platform=${selected.platform}`, `--arch=${selected.arch}`], 'make', environment);
+    }
   }
   await run(process.execPath, [path.join(root, 'tools', 'collect-release.mjs'), `--mode=${selected.collectMode}`, `--platform=${selected.platform}`, `--arch=${selected.arch}`, `--out=${outDir}`], 'collect-release');
   await copyFile(logFile, path.join(root, 'release', 'build.log'));

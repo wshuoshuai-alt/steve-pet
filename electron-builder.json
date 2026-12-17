@@ -1,0 +1,37 @@
+{
+  "appId": "com.doubao.pet.steve",
+  "productName": "StevePet",
+  "artifactName": "${productName}-${version}-${arch}-Setup.exe",
+  "directories": {
+    "output": "out/make",
+    "buildResources": "build"
+  },
+  "npmRebuild": false,
+  "nodeGypRebuild": false,
+  "win": {
+    "icon": "assets/icons/steve-head.ico",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ]
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowElevation": true,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": false,
+    "createStartMenuShortcut": false,
+    "runAfterFinish": true,
+    "deleteAppDataOnUninstall": false,
+    "shortcutName": "StevePet",
+    "uninstallDisplayName": "StevePet ${version}",
+    "installerIcon": "assets/icons/steve-head.ico",
+    "uninstallerIcon": "assets/icons/steve-head.ico",
+    "include": "build/installer.nsh"
+  }
+}

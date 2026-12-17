@@ -12,7 +12,7 @@
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
     "tools/process-assets.mjs": "ba1f9c8c8abd0c4a230ebdaf99b1a3736e504b0e60df77da60c8a2a5f2fffbdc",
     "tools/qa-assets.mjs": "d8aeaa1810da1499db89e39c00a29336587d27c2ad828d97f7bf34f4c14be980",
-    "tools/run-build.mjs": "8f9f44e36834c4d2b1477ca73dc81a60991d8eb3ce45dfbbfb5bfcaa1ffebebe",
+    "tools/run-build.mjs": "1879891d72218bf1c55594a8a945fad4632e6f6faf9bff244164889845c520fe",
     "tools/run-dev.mjs": "17850e7ad9c0abe0866d8164c2e2d1d301418ea697c3282fd45ce9afbcea81f7",
     "tools/dev-smoke-client.mjs": "a2640ab83d5f28e46fd6a43db187f37fc333f32513068affb03b5aa93d91e437",
     "tools/validate-dev-contract.mjs": "65a35e1bc95525080d790e7c3b37273ecbe3db1c20b6bda345ca1764651ee347",
@@ -20,8 +20,8 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "34d48ad43863f70cca088e4fa49eafb1ded2eb23d5bde9fd712d60bcbbdb62d0",
-    "package-lock.json": "3c2c14d157b599d4221d90f8503099258ea001e8de374c4a7b11a088d65bb2ad",
+    "package.json": "06eb4373e59a0d40f653730d7ed36756449a32fa6f3e96443ff62b9146a5169e",
+    "package-lock.json": "19225012546c3b97876e6525b08a7d999a0d40a58fbf69f0420be252746345e4",
     "src/shared/contracts.ts": "9d6f848524d2eee215dd055c4ddb964b705d5f74438a74c84a717a9f121f4241",
     "src/renderer/pet/index.ts": "0efdb45eb3fa2233717591a5b103442c2a225bd5b8f8cef101c0348410dfbf2b",
     "tests/e2e/app.e2e.ts": "d711123d2285bf1c061a82f81ac36f0ca6b847aa6329fbe14deb8159ae47c036",
@@ -2771,6 +2771,37 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "安装器由 Squirrel 切换为 electron-builder NSIS：新增 electron-builder 开发依赖",
+      "changedFiles": [
+        "package.json",
+        "package-lock.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797496507788.json",
+      "rebasedAt": "2026-12-17T08:35:07.791Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "Windows 安装器改用 electron-builder NSIS 辅助向导（可选安装目录与快捷方式）",
+      "changedFiles": [
+        "tools/run-build.mjs"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797496771695.json",
+      "rebasedAt": "2026-12-17T08:39:31.698Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -4236,6 +4267,27 @@
       "toSha256": "3c2c14d157b599d4221d90f8503099258ea001e8de374c4a7b11a088d65bb2ad",
       "reason": "版本号升级至 2.0.0（package.json 与 package-lock.json）",
       "recordedAt": "2026-12-17T08:12:23.766Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "34d48ad43863f70cca088e4fa49eafb1ded2eb23d5bde9fd712d60bcbbdb62d0",
+      "toSha256": "06eb4373e59a0d40f653730d7ed36756449a32fa6f3e96443ff62b9146a5169e",
+      "reason": "安装器由 Squirrel 切换为 electron-builder NSIS：新增 electron-builder 开发依赖",
+      "recordedAt": "2026-12-17T08:35:07.791Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "3c2c14d157b599d4221d90f8503099258ea001e8de374c4a7b11a088d65bb2ad",
+      "toSha256": "19225012546c3b97876e6525b08a7d999a0d40a58fbf69f0420be252746345e4",
+      "reason": "安装器由 Squirrel 切换为 electron-builder NSIS：新增 electron-builder 开发依赖",
+      "recordedAt": "2026-12-17T08:35:07.791Z"
+    },
+    {
+      "file": "tools/run-build.mjs",
+      "fromSha256": "8f9f44e36834c4d2b1477ca73dc81a60991d8eb3ce45dfbbfb5bfcaa1ffebebe",
+      "toSha256": "1879891d72218bf1c55594a8a945fad4632e6f6faf9bff244164889845c520fe",
+      "reason": "Windows 安装器改用 electron-builder NSIS 辅助向导（可选安装目录与快捷方式）",
+      "recordedAt": "2026-12-17T08:39:31.698Z"
     }
   ]
 }
