@@ -5,9 +5,9 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "89ee34dd81f7266e1a16f194e97902fb6b96b8fa3a2c721b85e523b97fc59e54",
+    "src/main.ts": "d91dee3c0f16c906333519a093ea30b2fc74115245badcd7c21b1e4d75916a26",
     "src/preload.ts": "e9381a18dc9302334b8b647c9f744afdaa6123d66ecd8c418cf21a82d7160183",
-    "src/main/data-validation.ts": "f0b61fcd7b6ddc26b6f3648080d2d9643b791f6c35c6baa2209da3cd66c7fa51",
+    "src/main/data-validation.ts": "a934bc8f165168efb7514e914d9833fd09a38a2b6a0a0a3293f7587539eb4453",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
     "tools/process-assets.mjs": "ba1f9c8c8abd0c4a230ebdaf99b1a3736e504b0e60df77da60c8a2a5f2fffbdc",
@@ -2724,6 +2724,37 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "取消截图隐身（系统截图/录屏始终能拍到史蒂夫）；内置截图补抓悬浮球/小屋叠加层",
+      "changedFiles": [
+        "src/main.ts",
+        "src/main/data-validation.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797493076410.json",
+      "rebasedAt": "2026-12-17T07:37:56.413Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "截图叠加层在 e2e 下也按可见处理以便验证（仅测试环境）；内置截图补抓悬浮球/小屋",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797493319510.json",
+      "rebasedAt": "2026-12-17T07:41:59.513Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -4154,6 +4185,27 @@
       "toSha256": "89ee34dd81f7266e1a16f194e97902fb6b96b8fa3a2c721b85e523b97fc59e54",
       "reason": "显示层级统一：办公模式与默认模式共用 alwaysOnTop（officeMode.windowedTopmost 仅作镜像同步），全屏游戏仍临时不置顶；小屋办公设置去掉重复开关",
       "recordedAt": "2026-12-16T09:25:53.165Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "89ee34dd81f7266e1a16f194e97902fb6b96b8fa3a2c721b85e523b97fc59e54",
+      "toSha256": "c5674511e0c1c64102a15d6e744dec2fbe71ceb274ffc25a3a69fc5ee9dcf407",
+      "reason": "取消截图隐身（系统截图/录屏始终能拍到史蒂夫）；内置截图补抓悬浮球/小屋叠加层",
+      "recordedAt": "2026-12-17T07:37:56.413Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "f0b61fcd7b6ddc26b6f3648080d2d9643b791f6c35c6baa2209da3cd66c7fa51",
+      "toSha256": "a934bc8f165168efb7514e914d9833fd09a38a2b6a0a0a3293f7587539eb4453",
+      "reason": "取消截图隐身（系统截图/录屏始终能拍到史蒂夫）；内置截图补抓悬浮球/小屋叠加层",
+      "recordedAt": "2026-12-17T07:37:56.413Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "c5674511e0c1c64102a15d6e744dec2fbe71ceb274ffc25a3a69fc5ee9dcf407",
+      "toSha256": "d91dee3c0f16c906333519a093ea30b2fc74115245badcd7c21b1e4d75916a26",
+      "reason": "截图叠加层在 e2e 下也按可见处理以便验证（仅测试环境）；内置截图补抓悬浮球/小屋",
+      "recordedAt": "2026-12-17T07:41:59.513Z"
     }
   ]
 }

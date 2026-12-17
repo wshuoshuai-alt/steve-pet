@@ -2240,7 +2240,7 @@ api?.events.onCompanionFocusDue((data) => {
 const closeBtn = $('close-btn') as HTMLButtonElement;
 const toggleAlwaysOnTop = $('toggle-always-on-top') as HTMLButtonElement;
 const toggleClickThrough = $('toggle-click-through') as HTMLButtonElement;
-const toggleCaptureHide = $('toggle-capture-hide') as HTMLButtonElement;
+const toggleCaptureHide = document.getElementById('toggle-capture-hide') as HTMLButtonElement | null;
 const toggleAutoLaunch = $('toggle-auto-launch') as HTMLButtonElement;
 const togglePlacementGrid = $('toggle-placement-grid') as HTMLButtonElement;
 const sizeSelector = $('size-selector');
@@ -2313,7 +2313,7 @@ function applySettings(settings: Settings): void {
   applyActiveSkin(settings);
   syncToggle(toggleAlwaysOnTop, settings.alwaysOnTop);
   syncToggle(toggleClickThrough, settings.clickThrough);
-  syncToggle(toggleCaptureHide, settings.captureHide !== false);
+  if (toggleCaptureHide) syncToggle(toggleCaptureHide, settings.captureHide !== false);
   applySearchSettings(settings);
   applyCompanionSettings(settings);
   syncToggle(togglePlacementGrid, settings.showPlacementGrid);
@@ -2380,7 +2380,7 @@ toggleClickThrough.addEventListener('click', async () => {
   }
 });
 
-toggleCaptureHide.addEventListener('click', async () => {
+toggleCaptureHide?.addEventListener('click', async () => {
   if (!currentSettings || !api) return;
   try {
     const settings = await api.settings.update({ captureHide: !(currentSettings.captureHide !== false) });

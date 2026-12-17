@@ -244,44 +244,45 @@ function drawCampfire(
 ): void {
   const cell = snapshot.cell;
   const local = rect(object, snapshot);
-  const logs = images('block/campfire_log_lit') ?? images('block/campfire_log');
+  const icon = images('item/campfire');
   const fire = images('block/campfire_fire');
   const x = local.x;
   const y = local.y;
   const now = Date.now();
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  // 营火是半格高的木柴堆，火焰单独叠在上面，不能整格压扁成一块木头。
-  const baseH = Math.round(cell * 0.5);
+  // 营火是贴地的木柴堆，不是整格方框：地面阴影 + 交叉木柴 + 居中火焰，比例都保持原图不拉伸。
   ctx.globalAlpha = 0.22;
   ctx.fillStyle = '#000';
   ctx.beginPath();
-  ctx.ellipse(x + cell * 0.5, y + cell * 0.94, cell * 0.42, cell * 0.055, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + cell * 0.5, y + cell * 0.95, cell * 0.4, cell * 0.055, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
-  if (logs) ctx.drawImage(logs, 0, 0, imageWidth(logs), Math.min(16, imageHeight(logs)), x + cell * 0.05, y + cell * 0.5, cell * 0.9, baseH);
+  if (icon) {
+    // 原版营火物品图标下半截就是交叉木柴，避免把 16×64 的动画日志条直接压扁。
+    ctx.drawImage(icon, 0, 10, 16, 6, x + cell * 0.08, y + cell * 0.58, cell * 0.84, cell * 0.36);
+  } else {
+    const logs = images('block/campfire_log_lit') ?? images('block/campfire_log');
+    if (logs) ctx.drawImage(logs, 0, 0, imageWidth(logs), Math.min(16, imageHeight(logs)), x + cell * 0.1, y + cell * 0.62, cell * 0.8, cell * 0.3);
+  }
   if (fire) {
     const frames = 8;
     const frameH = imageHeight(fire) / frames;
-    const frame = Math.floor(now / 130) % frames;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.9;
-    ctx.drawImage(fire, 0, frame * frameH, imageWidth(fire), frameH, x + cell * 0.12, y + cell * 0.12, cell * 0.76, cell * 0.55);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
+    const frame = Math.floor(now / 110) % frames;
+    const size = cell * 0.66;
+    ctx.drawImage(fire, 0, frame * frameH, imageWidth(fire), frameH, x + (cell - size) / 2, y + cell * 0.74 - size, size, size);
   }
-  // 木柴两端和余烬，补足原版营火的层次。
-  ctx.fillStyle = '#3a2112';
-  ctx.fillRect(x + cell * 0.08, y + cell * 0.82, cell * 0.84, Math.max(3, Math.round(cell * 0.07)));
-  ctx.fillStyle = 'rgba(255, 142, 44, 0.85)';
+  // 几点上飘火星，和物品图标里的暖色呼应。
+  ctx.fillStyle = 'rgba(255, 170, 70, 0.9)';
   for (let index = 0; index < 3; index += 1) {
-    const px = x + cell * (0.36 + index * 0.14) + Math.sin(now / 300 + index) * cell * 0.02;
-    ctx.fillRect(Math.round(px), Math.round(y + cell * (0.7 + (index % 2) * 0.08)), Math.max(2, Math.round(cell * 0.035)), Math.max(2, Math.round(cell * 0.035)));
+    const px = x + cell * (0.4 + index * 0.1) + Math.sin(now / 260 + index * 1.7) * cell * 0.02;
+    const py = y + cell * (0.3 - index * 0.07) - ((now / 6 + index * 15) % 12);
+    ctx.fillRect(Math.round(px), Math.round(py), Math.max(2, Math.round(cell * 0.035)), Math.max(2, Math.round(cell * 0.035)));
   }
   if (hover) {
     ctx.strokeStyle = 'rgba(255,255,255,0.96)';
     ctx.lineWidth = 2;
-    ctx.strokeRect(local.x + 2, local.y + cell * 0.3, cell - 4, cell * 0.68);
+    ctx.strokeRect(local.x + 2, local.y + cell * 0.26, cell - 4, cell * 0.72);
   }
   ctx.restore();
 }
