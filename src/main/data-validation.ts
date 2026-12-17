@@ -44,8 +44,9 @@ export function parseSettings(value: unknown): Settings {
   for (const key of ['edgeSnap', 'alwaysOnTop', 'typingReaction', 'clickThrough'] as const) {
     if (typeof obj[key] !== 'boolean') throw new TypeError(`Invalid settings field: ${key}`);
   }
-  const captureHide = obj.captureHide === undefined ? true : obj.captureHide;
-  if (typeof captureHide !== 'boolean') throw new TypeError('Invalid settings field: captureHide');
+  if (obj.captureHide !== undefined && typeof obj.captureHide !== 'boolean') throw new TypeError('Invalid settings field: captureHide');
+  // 截图隐身已取消：旧配置里即使留着 true，也强制按“可被截图”处理，保证 QQ/微信/系统截图能拍到史蒂夫。
+  const captureHide = false;
   // 精准放置开关已删除：旧配置里即使留着 true，也强制按普通放置处理。
   const precisionPlacement = false;
   const showPlacementGrid = obj.showPlacementGrid === undefined ? true : obj.showPlacementGrid;

@@ -23,7 +23,7 @@ test('local date keys use calendar fields instead of UTC serialization', () => {
 
 test('settings accept only complete, finite, whitelisted values', () => {
   const valid = {
-    edgeSnap: true, alwaysOnTop: true, typingReaction: false, clickThrough: false, captureHide: true,
+    edgeSnap: true, alwaysOnTop: true, typingReaction: false, clickThrough: false, captureHide: false,
     petScale: 0.8,
     precisionPlacement: false, showPlacementGrid: true,
     pinyinFull: true, pinyinInitials: false, dockEnabled: true, dockAutoHideFullscreen: true,
@@ -37,6 +37,8 @@ test('settings accept only complete, finite, whitelisted values', () => {
     companionLayout: defaultCompanionLayout(),
   };
   assert.deepEqual(parseSettings(valid), valid);
+  // 截图隐身已取消：旧配置里的 captureHide: true 也必须归一成 false，保证系统截图能拍到史蒂夫。
+  assert.equal(parseSettings({ ...valid, captureHide: true }).captureHide, false);
   assert.deepEqual(
     parseSettings({ ...valid, audio: { deviceAliases: { 'endpoint-a': '  主扬声器  ', 'endpoint-b': '   ' } } }).audio,
     { deviceAliases: { 'endpoint-a': '主扬声器' } },

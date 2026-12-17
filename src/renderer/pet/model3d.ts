@@ -1547,7 +1547,7 @@ export class PetModel {
       });
       return;
     }
-    if (kind === 'block') {
+    if (kind === 'block' && id !== 'campfire') {
       this.doorGroup.visible = false;
       this.cardGroup.visible = false;
       this.blockGroup.visible = true;
@@ -1603,7 +1603,7 @@ export class PetModel {
       this.shieldBackOffhand.visible = false;
       return;
     }
-    if (kind === 'block') {
+    if (kind === 'block' && id !== 'campfire') {
       this.offhandMesh.visible = false;
       this.offhandBlockGroup.visible = true;
       this.shieldGroupOffhand.visible = false;

@@ -383,7 +383,7 @@ const defaultSettings: Settings = {
   alwaysOnTop: true,
   typingReaction: spec.features.typingReaction,
   clickThrough: false,
-  captureHide: true,
+  captureHide: false,
   petScale: spec.experience.petSizing.defaultScale,
   precisionPlacement: false,
   showPlacementGrid: true,
@@ -661,13 +661,10 @@ function applyWorldMouse(): void {
   worldWindow.setIgnoreMouseEvents(!interactive, { forward: true });
 }
 
-/**
- * 截图隐身只给史蒂夫窗口本体：Windows 的 WDA_EXCLUDEFROMCAPTURE 让窗口对截图/录屏隐身，
- * 屏幕上照常显示。设置项默认开，关掉后系统截图会拍到史蒂夫（应用内截图不受影响）。
- */
+/** Windows 的 WDA_EXCLUDEFROMCAPTURE 会让史蒂夫在所有系统截图里消失，已取消截图隐身，始终可被拍到。 */
 function applyCaptureHide(): void {
   if (e2eMode || !petWindow || petWindow.isDestroyed()) return;
-  petWindow.setContentProtection(settings.captureHide !== false);
+  petWindow.setContentProtection(false);
 }
 
 /** 把"鼠标穿透"状态推给世界层：猫狗和史蒂夫吃同一份设置，生成/切换后都要同步。 */function broadcastClickThrough(): void {
@@ -1917,7 +1914,9 @@ function tickOrbs(): void {
   }
   if (!settings.orbEnabled || settings.clickThrough) { hideOrbs('tick-disabled'); updatePetHover(false); return; }
   if (!petWindow || petWindow.isDestroyed() || !petWindow.isVisible()) { hideOrbs('tick-pet-hidden'); updatePetHover(false); return; }
-  if (captureStarting || captureActive) { hideOrbs('tick-capture'); updatePetHover(false); return; }
+  // 截图准备阶段先保留球层画面（startCaptureWindow 要先抓球层再隐藏），不要让定时器提前把球清掉。
+  if (captureStarting) { updatePetHover(false); return; }
+  if (captureActive) { hideOrbs('tick-capture'); updatePetHover(false); return; }
   const cursor = screen.getCursorScreenPoint();
   if (cursorInWindow(dashboardWindow) && !dashboardPrewarm) { hideOrbs('tick-dashboard'); updatePetHover(false); return; }
   if (settings.dockAutoHideFullscreen && bridgeReady && windowBridge.list.some((item) => item.z === 0 && item.fullscreen)) {
@@ -4580,18 +4579,9 @@ function closeCaptureWindow(): void {
   scheduleCaptureIdleRecycle();
 }
 
-/**
- * 应用内“截图”要拍到史蒂夫和方块世界，所以拍摄瞬间临时解除这两层的内容保护，
- * 拍完立刻恢复，避免它们被系统截图拍进去的规则被自己人破例。
- */
-function setCaptureContentVisible(visible: boolean): void {
-  if (e2eMode) return;
-  for (const window of [petWindow, worldWindow]) {
-    if (!window || window.isDestroyed()) continue;
-    // 拍完恢复时回到"设置项决定的隐身状态"，而不是无条件重新隐身。
-    const hide = !visible && (window === worldWindow ? false : settings.captureHide !== false);
-    window.setContentProtection(hide);
-  }
+/** 应用内“截图”要拍到史蒂夫和方块世界，已不再启用内容保护，无需临时切换。 */
+function setCaptureContentVisible(_visible: boolean): void {
+  // 兼容占位：WDA_EXCLUDEFROMCAPTURE 已彻底移除，系统截图和内置截图都能直接拍到史蒂夫。
 }
 
 /**
@@ -4676,10 +4666,16 @@ async function startCaptureWindow(mode: 'screenshot' | 'color'): Promise<{ ok: b
   const wasDockVisible = Boolean(dockWindow?.isVisible());
   const wasOrbsVisible = orbVisible;
   captureOrbsWereVisible = wasOrbsVisible;
+  // 点“截图”球时悬浮球还挂在史蒂夫头顶，先把球层抓下来当叠加层，再隐藏它。
+  // 这样内置截图同样能拍到悬浮球，而不是一刀切把它从画面里抹掉。
+  let orbsOverlay: CaptureOverlay | undefined;
+  if (mode === 'screenshot' && wasOrbsVisible && orbsWindow && !orbsWindow.isDestroyed() && orbsWindow.isVisible()) {
+    orbsOverlay = await captureOverlay(orbsWindow);
+  }
   hideDock();
   hideOrbs('start-capture');
   // 点截图球时主进程可能正忙在截屏 IPC 里，tick 来不及把 HUD 收掉；
-  // 这里先明确收一次，等一帧让球层淡出，保证截图里只有史蒂夫本体。
+  // 这里先明确收一次，等一帧让球层淡出，避免它同时出现在底图里。
   updatePetHover(false);
   await new Promise((resolve) => setTimeout(resolve, 32));
   captureActive = true;
@@ -4696,30 +4692,44 @@ async function startCaptureWindow(mode: 'screenshot' | 'color'): Promise<{ ok: b
     const overlays: CaptureOverlay[] = [];
     const petOpacity = petWindow && !petWindow.isDestroyed() ? petWindow.getOpacity() : 1;
     const worldOpacity = worldWindow && !worldWindow.isDestroyed() ? worldWindow.getOpacity() : 1;
+    const dashboardOpacity = dashboardWindow && !dashboardWindow.isDestroyed() ? dashboardWindow.getOpacity() : 1;
+    const orbsOpacity = orbsWindow && !orbsWindow.isDestroyed() ? orbsWindow.getOpacity() : 1;
     // 只有本来就在桌面上看得见的世界层才合进截图：办公模式里它是隐身的，
     // 拿它的内容等于把用户根本没看到的地皮贴进截图。
-    const worldShown = Boolean(
-      worldWindow && !worldWindow.isDestroyed() && worldWindow.isVisible() && worldWindow.getOpacity() > 0.05,
+    const layerOnScreen = (window: BrowserWindow | undefined): boolean => Boolean(
+      window && !window.isDestroyed() && window.isVisible() && (e2eMode || window.getOpacity() > 0.05),
     );
-    const petShown = Boolean(
-      petWindow && !petWindow.isDestroyed() && petWindow.isVisible() && petWindow.getOpacity() > 0.05,
+    // 只有本来就在桌面上看得见的世界层才合进截图：办公模式里它是隐身的，
+    // 拿它的内容等于把用户根本没看到的地皮贴进截图。
+    const worldShown = layerOnScreen(worldWindow);
+    const petShown = layerOnScreen(petWindow);
+    const dashboardShown = Boolean(
+      mode === 'screenshot' && layerOnScreen(dashboardWindow) && !dashboardPrewarm,
     );
     let worldCaptured = false;
     let petCaptured = false;
+    let dashboardCaptured = false;
+    const orbsCaptured = Boolean(orbsOverlay);
     if (mode === 'screenshot') {
-      // 两层同时抓：以前串行加上各自的 40ms sleep，白白多花一百多毫秒。
-      const [worldOverlay, petOverlay] = await Promise.all([
+      // 多层同时抓：以前串行加上各自的 40ms sleep，白白多花一百多毫秒。
+      const [worldOverlay, petOverlay, dashboardOverlay] = await Promise.all([
         worldShown ? captureOverlay(worldWindow) : Promise.resolve(undefined),
         petShown ? captureOverlay(petWindow) : Promise.resolve(undefined),
+        dashboardShown ? captureOverlay(dashboardWindow) : Promise.resolve(undefined),
       ]);
+      // 叠放顺序按屏幕 z 序：世界层（含右键菜单）在最下，其次小屋，再是悬浮球，最上面是史蒂夫。
       if (worldOverlay) { overlays.push(worldOverlay); worldCaptured = true; }
+      if (dashboardOverlay) { overlays.push(dashboardOverlay); dashboardCaptured = true; }
+      if (orbsOverlay) overlays.push(orbsOverlay);
       if (petOverlay) { overlays.push(petOverlay); petCaptured = true; }
     }
     // 抓到了单独层才把该窗口临时透明，否则底图里会少掉它；没抓到的保留在屏幕上走旧路兜底。
     if (petCaptured && petWindow && !petWindow.isDestroyed()) petWindow.setOpacity(0);
     if (worldCaptured && worldWindow && !worldWindow.isDestroyed()) worldWindow.setOpacity(0);
+    if (dashboardCaptured && dashboardWindow && !dashboardWindow.isDestroyed()) dashboardWindow.setOpacity(0);
+    if (orbsCaptured && orbsWindow && !orbsWindow.isDestroyed()) orbsWindow.setOpacity(0);
     setCaptureContentVisible(true);
-    // 等两帧让透明度和内容保护真正生效，再抓底图；以前这里固定睡 180ms。
+    // 等两帧让透明度真正生效，再抓底图；以前这里固定睡 180ms。
     await new Promise((resolve) => setTimeout(resolve, 32));
     let shot: Awaited<ReturnType<typeof captureDisplay>>;
     try {
@@ -4727,6 +4737,8 @@ async function startCaptureWindow(mode: 'screenshot' | 'color'): Promise<{ ok: b
     } finally {
       if (petWindow && !petWindow.isDestroyed()) petWindow.setOpacity(petOpacity);
       if (worldWindow && !worldWindow.isDestroyed()) worldWindow.setOpacity(worldOpacity);
+      if (dashboardWindow && !dashboardWindow.isDestroyed()) dashboardWindow.setOpacity(dashboardOpacity);
+      if (orbsWindow && !orbsWindow.isDestroyed()) orbsWindow.setOpacity(orbsOpacity);
       setCaptureContentVisible(false);
     }
     const windows = await windowsTask.catch(() => [] as CaptureWindowRect[]);
