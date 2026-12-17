@@ -1035,6 +1035,12 @@ npm run make:win      # 安装包：release/StevePet-2.0.0-x64-Setup.exe
 
 产物在 `release/`，该目录不进入 Git 仓库，避免把数百 MB 的运行时塞进版本库。
 
+**项目发布规则（必须遵守）**：
+
+- 每次修改项目（代码、配置、脚本、文档等）并完成验证后，必须提交并推送到 GitHub 仓库 `https://github.com/wshuoshuai-alt/steve-pet` 的 `main` 分支。
+- Windows 安装包必须使用 NSIS 辅助安装向导生成（`npm run make:win`，配置见 `electron-builder.json` 与 `build/installer.nsh`），保留安装范围、安装目录、桌面/开始菜单快捷方式选择页；禁止改回 Squirrel 一键安装。
+- 涉及版本行为变化时同步更新 `CHANGELOG.md`、`README.md`、`FEATURES.md`，并随同一次提交推送。
+
 ---
 
 ## 附：功能速查
