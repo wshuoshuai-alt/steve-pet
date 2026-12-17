@@ -43,6 +43,12 @@ npm run test:soak:release --duration-ms=3600000   # 1 小时
 
 清理产物：`npm run clean`（或 `npm run clean:all` 连 QA 截图）。
 
+## 发布与协作规则（必须遵守）
+
+- **推送 GitHub**：每次修改项目（代码、配置、脚本、文档等）并完成验证后，必须提交到 Git 并推送到 GitHub 仓库 `https://github.com/wshuoshuai-alt/steve-pet` 的 `main` 分支，不能只停留在本地。
+- **安装包使用 NSIS 安装向导**：Windows 安装包必须使用 `npm run make:win`（electron-builder NSIS 辅助安装向导，配置在 `electron-builder.json` 与 `build/installer.nsh`）生成，保留安装范围、安装目录、桌面/开始菜单快捷方式选择等向导页；禁止改回 Squirrel 一键安装器。
+- **版本与日志同步**：修改涉及版本行为时同步更新 `CHANGELOG.md`、`README.md`、`FEATURES.md` 并随同一次提交推送。
+
 ## 目录
 
 ```
