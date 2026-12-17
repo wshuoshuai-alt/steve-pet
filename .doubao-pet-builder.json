@@ -20,8 +20,8 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "a61d017997813d0974796a93eeee31267302b4eb7cb03f7dbfc60934b6a8ba99",
-    "package-lock.json": "c7fba8e5f3e63e2d3902b0f235494e2fc8678509d27cbd462f0a6d0613ec41f3",
+    "package.json": "34d48ad43863f70cca088e4fa49eafb1ded2eb23d5bde9fd712d60bcbbdb62d0",
+    "package-lock.json": "3c2c14d157b599d4221d90f8503099258ea001e8de374c4a7b11a088d65bb2ad",
     "src/shared/contracts.ts": "9d6f848524d2eee215dd055c4ddb964b705d5f74438a74c84a717a9f121f4241",
     "src/renderer/pet/index.ts": "0efdb45eb3fa2233717591a5b103442c2a225bd5b8f8cef101c0348410dfbf2b",
     "tests/e2e/app.e2e.ts": "d711123d2285bf1c061a82f81ac36f0ca6b847aa6329fbe14deb8159ae47c036",
@@ -2755,6 +2755,22 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "版本号升级至 2.0.0（package.json 与 package-lock.json）",
+      "changedFiles": [
+        "package.json",
+        "package-lock.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797495143763.json",
+      "rebasedAt": "2026-12-17T08:12:23.766Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -4206,6 +4222,20 @@
       "toSha256": "d91dee3c0f16c906333519a093ea30b2fc74115245badcd7c21b1e4d75916a26",
       "reason": "截图叠加层在 e2e 下也按可见处理以便验证（仅测试环境）；内置截图补抓悬浮球/小屋",
       "recordedAt": "2026-12-17T07:41:59.513Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "a61d017997813d0974796a93eeee31267302b4eb7cb03f7dbfc60934b6a8ba99",
+      "toSha256": "34d48ad43863f70cca088e4fa49eafb1ded2eb23d5bde9fd712d60bcbbdb62d0",
+      "reason": "版本号升级至 2.0.0（package.json 与 package-lock.json）",
+      "recordedAt": "2026-12-17T08:12:23.766Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "c7fba8e5f3e63e2d3902b0f235494e2fc8678509d27cbd462f0a6d0613ec41f3",
+      "toSha256": "3c2c14d157b599d4221d90f8503099258ea001e8de374c4a7b11a088d65bb2ad",
+      "reason": "版本号升级至 2.0.0（package.json 与 package-lock.json）",
+      "recordedAt": "2026-12-17T08:12:23.766Z"
     }
   ]
 }
