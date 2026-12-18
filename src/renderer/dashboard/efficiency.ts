@@ -15,16 +15,17 @@ import {
   ORB_ACTIONS,
   assertEfficiencyHotkeys,
   assertOrbFunctions,
-  commandFieldValues,
+  commandConditionChoices,
   commandFieldsForTarget,
   commandOptionValues,
   expandCommandNumbers,
   isValidCommandFieldName,
   joinCommandOption,
   parseCommandFieldNames,
-  renderCommandText,
+  renderCommandWithFields,
   splitCommandOption,
   type CommandField,
+  type CommandFieldCondition,
   type CommandFieldKind,
   type EfficiencyAction,
   type EfficiencyCategory,
@@ -174,6 +175,7 @@ function template(): string {
               <option value="number">数字</option>
               <option value="list">下拉</option>
               <option value="toggle">开关</option>
+              <option value="text">文本</option>
             </select>
             <button type="button" class="mc-button mc-button-quiet" id="eff-cmd-insert">插入字段</button>
           </div>
@@ -686,7 +688,7 @@ function updateCmdPreview(): void {
   const preview = $('eff-cmd-preview');
   const input = currentTargetInput();
   if (!preview || !input) return;
-  preview.textContent = renderCommandText(input.value, commandFieldValues(dialogFields));
+  preview.textContent = renderCommandWithFields(input.value, dialogFields);
 }
 
 function removeCmdField(field: CommandField): void {
@@ -697,6 +699,21 @@ function removeCmdField(field: CommandField): void {
   dialogFields = commandFieldsForTarget(input.value, dialogFields.filter((entry) => entry.name !== field.name));
   renderCmdFields();
   showStatus(`已把 $(${field.name}) 还原成固定文本`);
+}
+
+function commandKindLabel(kind: CommandFieldKind): string {
+  return kind === 'number' ? '数字' : kind === 'list' ? '下拉' : kind === 'toggle' ? '开关' : '文本';
+}
+
+function defaultCommandConditionValue(field: CommandField): string {
+  if (field.kind === 'list') return commandOptionValues(field.options)[0] ?? '';
+  if (field.kind === 'toggle') {
+    const on = field.onText?.trim() || 'true';
+    const off = field.offText?.trim() || 'false';
+    return field.value === off ? off : on;
+  }
+  if (field.kind === 'number') return field.value.trim() || '0';
+  return field.value.trim();
 }
 
 function cmdFieldRow(field: CommandField): HTMLElement {
@@ -713,8 +730,7 @@ function cmdFieldRow(field: CommandField): HTMLElement {
 
   const kind = document.createElement('select');
   kind.className = 'mc-select cmd-field-kind';
-  const kinds: Array<[CommandFieldKind, string]> = [['number', '数字'], ['list', '下拉'], ['toggle', '开关']];
-  if (field.kind === 'text') kinds.unshift(['text', '文本']);
+  const kinds: Array<[CommandFieldKind, string]> = [['number', '数字'], ['text', '文本'], ['list', '下拉'], ['toggle', '开关']];
   for (const [optionValue, optionLabel] of kinds) {
     const option = document.createElement('option');
     option.value = optionValue;
@@ -999,6 +1015,135 @@ function cmdFieldRow(field: CommandField): HTMLElement {
   fieldNoteLine.append(fieldNoteBox);
   detail.append(fieldNoteLine);
 
+  // 显示条件：满足后才显示并参与复制；多条条件可选全部满足或任一满足。
+  const otherFields = dialogFields.filter((entry) => entry.name !== field.name);
+  const condBox = document.createElement('div');
+  condBox.className = 'cmd-field-conditions';
+  const rules = Array.isArray(field.conditions) ? field.conditions : [];
+  const condHead = document.createElement('div');
+  condHead.className = 'cmd-field-line cmd-field-condition-head';
+  condHead.append(text('显示条件'));
+  if (!rules.length) {
+    condHead.append(text(otherFields.length ? '始终显示' : '没有其他字段，无法设置条件'));
+  }
+  const addCondition = document.createElement('button');
+  addCondition.type = 'button';
+  addCondition.className = 'mc-button mc-button-quiet cmd-field-cond-add';
+  addCondition.textContent = '＋ 条件';
+  addCondition.title = otherFields.length ? '添加一条显示条件' : '至少还需要另一个字段才能设置条件';
+  addCondition.disabled = !otherFields.length || rules.length >= 8;
+  addCondition.addEventListener('click', () => {
+    const source = otherFields.find((entry) => entry.kind !== 'text') ?? otherFields[0];
+    if (!source) return;
+    field.conditions = [...(field.conditions ?? []), { field: source.name, value: defaultCommandConditionValue(source) }];
+    if (!field.conditionMode) field.conditionMode = 'all';
+    renderCmdFields();
+  });
+  condHead.append(addCondition);
+  condBox.append(condHead);
+
+  if (rules.length > 1) {
+    const modeLine = document.createElement('div');
+    modeLine.className = 'cmd-field-line cmd-field-cond-row';
+    modeLine.append(text('该字段在'));
+    const modeSelect = document.createElement('select');
+    modeSelect.className = 'mc-select cmd-field-select cmd-field-cond-mode';
+    for (const [value, label] of [['all', '全部条件满足时显示'], ['any', '任一条件满足时显示']] as const) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      modeSelect.append(option);
+    }
+    modeSelect.value = field.conditionMode === 'any' ? 'any' : 'all';
+    modeSelect.addEventListener('change', () => {
+      field.conditionMode = modeSelect.value === 'any' ? 'any' : 'all';
+      updateCmdPreview();
+    });
+    modeLine.append(modeSelect);
+    condBox.append(modeLine);
+  }
+
+  rules.forEach((rule: CommandFieldCondition, index: number) => {
+    const row = document.createElement('div');
+    row.className = 'cmd-field-line cmd-field-cond-row';
+    row.append(text('当'));
+    const sourceSelect = document.createElement('select');
+    sourceSelect.className = 'mc-select cmd-field-select cmd-field-cond-source';
+    for (const entry of otherFields) {
+      const option = document.createElement('option');
+      option.value = entry.name;
+      option.textContent = `${entry.name} · ${commandKindLabel(entry.kind)}`;
+      option.title = entry.note ? `${entry.name} · ${entry.note}` : entry.name;
+      sourceSelect.append(option);
+    }
+    if (!otherFields.some((entry) => entry.name === rule.field) && otherFields[0]) {
+      rule.field = otherFields[0].name;
+      rule.value = defaultCommandConditionValue(otherFields[0]);
+    }
+    sourceSelect.value = rule.field;
+    sourceSelect.addEventListener('change', () => {
+      rule.field = sourceSelect.value;
+      const nextSource = dialogFields.find((entry) => entry.name === rule.field);
+      rule.value = nextSource ? defaultCommandConditionValue(nextSource) : '';
+      renderCmdFields();
+    });
+    row.append(sourceSelect, text('等于'));
+
+    const source = dialogFields.find((entry) => entry.name === rule.field);
+    if (source && (source.kind === 'list' || source.kind === 'toggle')) {
+      const choices = commandConditionChoices(source);
+      const choiceValues = choices.map((choice) => choice.value);
+      if (!choiceValues.includes(rule.value)) rule.value = choices[0]?.value ?? '';
+      const valueSelect = document.createElement('select');
+      valueSelect.className = 'mc-select cmd-field-select cmd-field-cond-value';
+      for (const choice of choices) {
+        const option = document.createElement('option');
+        option.value = choice.value;
+        option.textContent = choice.note ? `${choice.value} · ${choice.note}` : choice.value;
+        option.title = choice.note || choice.value;
+        valueSelect.append(option);
+      }
+      valueSelect.value = rule.value;
+      valueSelect.addEventListener('change', () => {
+        rule.value = valueSelect.value;
+        updateCmdPreview();
+      });
+      row.append(valueSelect);
+    } else {
+      const valueInput = document.createElement('input');
+      valueInput.className = 'mc-input cmd-field-cond-value';
+      valueInput.value = rule.value;
+      valueInput.placeholder = source?.kind === 'number' ? '等于这个数字' : '等于这段文字';
+      valueInput.spellcheck = false;
+      valueInput.autocomplete = 'off';
+      valueInput.addEventListener('input', () => {
+        rule.value = valueInput.value;
+        updateCmdPreview();
+      });
+      row.append(valueInput);
+    }
+
+    const drop = document.createElement('button');
+    drop.type = 'button';
+    drop.className = 'mc-button mc-button-quiet cmd-field-cond-remove';
+    drop.textContent = '×';
+    drop.title = '删掉这条显示条件';
+    drop.addEventListener('click', () => {
+      const next = (field.conditions ?? []).filter((_, position) => position !== index);
+      if (next.length) {
+        field.conditions = next;
+        if (next.length < 2) delete field.conditionMode;
+      } else {
+        delete field.conditions;
+        delete field.conditionMode;
+      }
+      renderCmdFields();
+    });
+    row.append(drop);
+    condBox.append(row);
+  });
+  detail.append(condBox);
+
   block.append(head, detail);
   return block;
 }
@@ -1042,12 +1187,12 @@ function insertCmdField(): void {
   const selectedIsNumber = /^-?\d+(?:\.\d+)?$/.test(selected);
   // 先选类型再插：插进去就是那个类型，插完还能在行里改。
   const picked = $<HTMLSelectElement>('eff-cmd-kind')?.value;
-  const kind: CommandFieldKind = picked === 'list' ? 'list' : picked === 'toggle' ? 'toggle' : 'number';
+  const kind: CommandFieldKind = picked === 'list' ? 'list' : picked === 'toggle' ? 'toggle' : picked === 'text' ? 'text' : 'number';
   let name: string;
   if (selected && !selectedIsNumber && isValidCommandFieldName(selected) && !existing.includes(selected)) {
     name = selected;
   } else {
-    const prefix = kind === 'number' ? '数量' : kind === 'list' ? '选项' : '开关';
+    const prefix = kind === 'number' ? '数量' : kind === 'list' ? '选项' : kind === 'toggle' ? '开关' : '文本';
     let index = existing.filter((entry) => entry.startsWith(prefix)).length + 1;
     name = index === 1 ? prefix : `${prefix}${index}`;
     while (existing.includes(name)) { index += 1; name = index === 1 ? prefix : `${prefix}${index}`; }
@@ -1061,7 +1206,9 @@ function insertCmdField(): void {
     ? { name, kind, value: selectedIsNumber ? selected : '', step: 1 }
     : kind === 'list'
       ? { name, kind, value: '选项1', options: ['选项1', '选项2'] }
-      : { name, kind, value: 'true', onText: 'true', offText: 'false' };
+      : kind === 'toggle'
+        ? { name, kind, value: 'true', onText: 'true', offText: 'false' }
+        : { name, kind: 'text', value: '' };
   dialogFields = commandFieldsForTarget(input.value, [
     ...dialogFields.filter((field) => field.name !== name),
     fresh,
@@ -1069,6 +1216,8 @@ function insertCmdField(): void {
   renderCmdFields();
   if (kind === 'number') {
     showStatus(selected ? `已把「${selected}」变成可编辑字段` : `已插入数字字段 $(${name})`);
+  } else if (kind === 'text') {
+    showStatus(`已插入文本字段 $(${name})，默认空白，复制时会记住上次填的内容`);
   } else {
     showStatus(`已插入${kind === 'list' ? '下拉' : '开关'}字段 $(${name})，选项在下面那一行改`);
   }

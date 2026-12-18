@@ -161,6 +161,23 @@
 .cmd-field-pair-wide { flex: 1 1 auto; }
 .cmd-field-detail .cmd-field-word { width: 64px; }
 .cmd-field-pair-wide .cmd-field-note { flex: 1 1 auto; width: auto; min-width: 0; }
+/* 显示条件：标题行右侧添加按钮，每条条件一行「当 字段 等于 值 ×」。 */
+.cmd-field-conditions {
+  display: flex; flex-direction: column; gap: 4px; flex: 0 0 100%; min-width: 0;
+  padding-top: 4px; border-top: 1px dashed #3f3122;
+}
+.cmd-field-condition-head .cmd-field-cond-add { margin-left: auto; }
+.cmd-field-cond-add,
+.cmd-field-cond-remove {
+  height: 22px; min-height: 22px; padding: 0 7px; font-size: 10px;
+}
+.cmd-field-detail .cmd-field-select {
+  height: 22px; min-height: 22px; padding: 0 4px; font-size: 10px;
+  min-width: 0; max-width: 130px;
+}
+.cmd-field-detail .cmd-field-cond-mode { flex: 1 1 auto; max-width: none; width: auto; }
+.cmd-field-detail .cmd-field-cond-source { max-width: 116px; }
+.cmd-field-detail .cmd-field-cond-value { flex: 1 1 80px; width: auto; min-width: 0; max-width: 150px; }
 .cmd-edit-kind { height: 24px; min-height: 24px; padding: 0 4px; font-size: 10px; }
 .cmd-field-name {
   min-width: 0; padding: 2px 5px; color: #f2d9a0; font-family: Consolas, monospace; font-size: 10px;

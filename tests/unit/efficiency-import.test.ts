@@ -117,3 +117,36 @@ test('template CSV parses back into importable items', () => {
   const rules = items.find((item) => item.name === '游戏规则');
   assert.equal(rules?.fields?.[1]?.kind, 'toggle');
 });
+
+test('imports text fields and multi-condition display rules from JSON', () => {
+  const raw = parseEfficiencyImportPayload(JSON.stringify([{
+    name: '条件指令',
+    target: '/give @s diamond $(数量) $(备注)',
+    fields: [
+      { name: '数量', kind: 'number', value: '64', step: 1 },
+      { name: '备注', kind: 'text', value: '', conditions: [{ field: '数量', value: '64' }] },
+    ],
+  }]));
+  const input = coerceEfficiencyImportItem(raw[0]);
+  assert.equal(input.fields?.[1]?.kind, 'text');
+  assert.equal(input.fields?.[1]?.value, '');
+  assert.deepEqual(input.fields?.[1]?.conditions, [{ field: '数量', value: '64' }]);
+});
+
+test('parses display condition columns from Excel style tables', () => {
+  const csv = [
+    '名称,指令原文,字段名,类型,默认值,下拉选项,显示条件,条件组合',
+    '条件指令,/give @s $(模式) $(数量) $(附魔),模式,下拉,生存,生存|创造,,',
+    '条件指令,/give @s $(模式) $(数量) $(附魔),数量,数字,64,,,,',
+    '条件指令,/give @s $(模式) $(数量) $(附魔),附魔,文本,,,"模式=创造|数量=64",任一',
+  ].join('\n');
+  const raw = parseEfficiencyImportPayload(csv);
+  const input = coerceEfficiencyImportItem(raw[0]);
+  assert.equal(input.fields?.[2]?.kind, 'text');
+  assert.deepEqual(input.fields?.[2]?.conditions, [{ field: '模式', value: '创造' }, { field: '数量', value: '64' }]);
+  assert.equal(input.fields?.[2]?.conditionMode, 'any');
+  assert.throws(() => parseEfficiencyImportPayload([
+    '名称,指令原文,字段名,类型,默认值,显示条件',
+    '条件指令,/give @s $(模式),模式,文本,,模式创造',
+  ].join('\n')), /显示条件/);
+});

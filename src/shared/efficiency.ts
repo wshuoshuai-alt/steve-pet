@@ -69,8 +69,16 @@ export const EFFICIENCY_CATEGORY_LABELS: Record<EfficiencyCategory, string> = {
   'mc-dir': 'MC 目录',
 };
 
-/** MC 指令模板里可编辑字段的种类：数字（带范围/步长）、下拉、开关；text 只留给老数据。 */
+/** MC 指令模板里可编辑字段的种类：数字（带范围/步长）、下拉、开关、文本。 */
 export type CommandFieldKind = 'number' | 'list' | 'toggle' | 'text';
+
+/** 一个显示条件：当 field 字段的值等于 value 时成立。 */
+export interface CommandFieldCondition {
+  field: string;
+  value: string;
+}
+
+export type CommandConditionMode = 'all' | 'any';
 
 /**
  * 指令模板里的一个可编辑字段，正文里写作 $(字段名)。
@@ -95,6 +103,10 @@ export interface CommandField {
   /** kind='toggle'：两个词各自的一句备注，只给人看。 */
   onNote?: string;
   offNote?: string;
+  /** 显示条件：满足后才显示并参与复制；不填表示始终显示。 */
+  conditions?: CommandFieldCondition[];
+  /** 多条条件之间的关系：all=全部满足，any=任一满足；默认 all。 */
+  conditionMode?: CommandConditionMode;
 }
 
 /** 下拉选项/开关词拆开后的一对：值 + 备注。 */
@@ -306,13 +318,40 @@ export function parseCommandFieldNames(target: string): string[] {
   return names;
 }
 
-/** 把 $(字段) 换成给定值；没给值的字段保留占位原样。 */
-export function renderCommandText(target: string, values?: Record<string, string>): string {
-  if (!values) return target;
-  return target.replace(COMMAND_FIELD_TOKEN, (whole: string, name: string) => {
-    const value = values[name];
-    return value === undefined ? whole : value;
-  });
+export interface RenderCommandOptions {
+  /** 条件不满足而未显示的字段：复制结果里不拼入这些占位。 */
+  hiddenFields?: Iterable<string>;
+}
+
+/** 把 $(字段) 换成给定值；没给值的字段保留占位原样；hiddenFields 里的占位直接删掉并清理多余空格。 */
+export function renderCommandText(target: string, values?: Record<string, string>, options?: RenderCommandOptions): string {
+  const hidden = new Set(options?.hiddenFields ?? []);
+  if (!values && !hidden.size) return target;
+  let out = '';
+  let cursor = 0;
+  for (const match of target.matchAll(COMMAND_FIELD_TOKEN)) {
+    const index = match.index ?? 0;
+    const name = match[1] ?? '';
+    const whole = match[0];
+    out += target.slice(cursor, index);
+    const end = index + whole.length;
+    if (hidden.has(name)) {
+      const next = target[end];
+      if (out.endsWith(' ') && (next === ' ' || next === undefined)) {
+        out = out.slice(0, -1);
+      } else if (out === '' && next === ' ') {
+        cursor = end + 1;
+        continue;
+      }
+      cursor = end;
+      continue;
+    }
+    if (values && values[name] !== undefined) out += values[name];
+    else out += whole;
+    cursor = end;
+  }
+  out += target.slice(cursor);
+  return out;
 }
 
 export function commandFieldValues(fields?: CommandField[]): Record<string, string> {
@@ -321,10 +360,103 @@ export function commandFieldValues(fields?: CommandField[]): Record<string, stri
   return values;
 }
 
+/** 控制字段的候选值（下拉选项或开关两个词），带备注供编辑界面展示。 */
+export function commandConditionChoices(field: CommandField): CommandOptionPart[] {
+  if (field.kind === 'list') {
+    return (field.options ?? []).map((option) => splitCommandOption(option)).filter((part) => part.value);
+  }
+  if (field.kind === 'toggle') {
+    const off = field.offText?.trim() || 'false';
+    const on = field.onText?.trim() || 'true';
+    return [
+      { value: off, note: field.offNote?.trim() ?? '' },
+      { value: on, note: field.onNote?.trim() ?? '' },
+    ];
+  }
+  return [];
+}
+
+/** 判断一条显示条件是否成立：数字按数值比较，其余按文本比较。 */
+export function commandConditionMatches(rule: CommandFieldCondition, source: CommandField, actualValue: string): boolean {
+  const expected = rule.value.trim();
+  const actual = actualValue.trim();
+  if (source.kind === 'number') {
+    if (COMMAND_NUMBER_LITERAL.test(expected) && COMMAND_NUMBER_LITERAL.test(actual)) {
+      return Number(actual) === Number(expected);
+    }
+    return actual === expected;
+  }
+  return actual === expected;
+}
+
+/**
+ * 算出每个字段当前是否显示。
+ * 控制字段自身不显示时，依赖它的条件一律视为不成立；循环依赖按不显示兜底（保存时会被校验拦住）。
+ */
+export function commandFieldVisibility(fields: CommandField[], values?: Record<string, string>): Record<string, boolean> {
+  const byName = new Map(fields.map((field) => [field.name, field]));
+  const valueOf = (name: string): string => {
+    if (values && values[name] !== undefined) return values[name] ?? '';
+    return byName.get(name)?.value ?? '';
+  };
+  const memo = new Map<string, boolean>();
+  const visiting = new Set<string>();
+  const resolve = (name: string): boolean => {
+    const cached = memo.get(name);
+    if (cached !== undefined) return cached;
+    const field = byName.get(name);
+    if (!field) return false;
+    // 循环引用时先按隐藏处理，避免无限递归；真正的坏数据保存时会被校验拦下。
+    if (visiting.has(name)) return false;
+    visiting.add(name);
+    let visible = true;
+    const rules = Array.isArray(field.conditions)
+      ? field.conditions.filter((rule) => rule && typeof rule.field === 'string' && rule.field !== name && typeof rule.value === 'string')
+      : [];
+    if (rules.length) {
+      const evaluate = (rule: CommandFieldCondition): boolean => {
+        const source = byName.get(rule.field);
+        if (!source) return false;
+        if (!resolve(rule.field)) return false;
+        return commandConditionMatches(rule, source, valueOf(rule.field));
+      };
+      visible = field.conditionMode === 'any' ? rules.some(evaluate) : rules.every(evaluate);
+    }
+    visiting.delete(name);
+    memo.set(name, visible);
+    return visible;
+  };
+  const result: Record<string, boolean> = {};
+  for (const field of fields) result[field.name] = resolve(field.name);
+  return result;
+}
+
+/** 当前可见（满足显示条件）的字段。 */
+export function visibleCommandFields(fields: CommandField[], values?: Record<string, string>): CommandField[] {
+  const visibility = commandFieldVisibility(fields, values);
+  return fields.filter((field) => visibility[field.name]);
+}
+
+/** 按当前字段值渲染整条指令：条件不满足的字段不参与复制，占位从结果里去掉。 */
+export function renderCommandWithFields(target: string, fields?: CommandField[], values?: Record<string, string>): string {
+  const effective = (fields ?? []).map((field) => (
+    values && values[field.name] !== undefined ? { ...field, value: values[field.name] ?? '' } : field
+  ));
+  const visibility = commandFieldVisibility(effective);
+  const visibleValues: Record<string, string> = {};
+  const hiddenFields: string[] = [];
+  for (const field of effective) {
+    if (visibility[field.name]) visibleValues[field.name] = field.value;
+    else hiddenFields.push(field.name);
+  }
+  return renderCommandText(target, visibleValues, { hiddenFields });
+}
+
 /** 按指令里的占位顺序整理字段；缺定义的补一条，指令里已经不存在的字段丢掉。 */
 export function commandFieldsForTarget(target: string, fields?: CommandField[]): CommandField[] {
   const names = parseCommandFieldNames(target);
   if (!names.length) return [];
+  const nameSet = new Set(names);
   const byName = new Map((fields ?? []).map((field) => [field.name, field]));
   return names.map((name) => {
     const field = byName.get(name);
@@ -349,6 +481,15 @@ export function commandFieldsForTarget(target: string, fields?: CommandField[]):
       if (field?.onNote?.trim()) base.onNote = field.onNote.trim();
       if (field?.offNote?.trim()) base.offNote = field.offNote.trim();
       if (base.value !== base.onText && base.value !== base.offText) base.value = base.onText;
+    }
+    const conditions = Array.isArray(field?.conditions)
+      ? field.conditions
+        .filter((rule) => rule && typeof rule.field === 'string' && rule.field !== name && nameSet.has(rule.field) && typeof rule.value === 'string')
+        .map((rule) => ({ field: rule.field, value: rule.value.trim() }))
+      : [];
+    if (conditions.length) {
+      base.conditions = conditions;
+      if (conditions.length > 1) base.conditionMode = field?.conditionMode === 'any' ? 'any' : 'all';
     }
     return base;
   });
@@ -377,10 +518,15 @@ export function commandFieldIssue(field: CommandField): string | undefined {
   return value === '' ? '还空着' : undefined;
 }
 
-/** 复制前的整体检查：把所有不合格的字段列出来。 */
-export function commandFieldIssues(fields?: CommandField[]): { name: string; problem: string }[] {
+/** 复制前的整体检查：只检查当前满足显示条件的字段，隐藏字段不拦复制。 */
+export function commandFieldIssues(fields?: CommandField[], values?: Record<string, string>): { name: string; problem: string }[] {
+  const effective = (fields ?? []).map((field) => (
+    values && values[field.name] !== undefined ? { ...field, value: values[field.name] ?? '' } : field
+  ));
+  const visibility = commandFieldVisibility(effective);
   const issues: { name: string; problem: string }[] = [];
-  for (const field of fields ?? []) {
+  for (const field of effective) {
+    if (!visibility[field.name]) continue;
     const problem = commandFieldIssue(field);
     if (problem) issues.push({ name: field.name, problem });
   }
@@ -445,6 +591,7 @@ export function assertEfficiencyItemInput(value: unknown): asserts value is Effi
   if (obj.fields !== undefined) {
     if (!Array.isArray(obj.fields) || obj.fields.length > 24) throw new TypeError('可编辑字段最多 24 个');
     const names = new Set<string>();
+    const rawFields: Record<string, unknown>[] = [];
     for (const raw of obj.fields) {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new TypeError('可编辑字段格式无效');
       const field = raw as Record<string, unknown>;
@@ -454,6 +601,7 @@ export function assertEfficiencyItemInput(value: unknown): asserts value is Effi
       }
       if (names.has(fieldName)) throw new TypeError(`字段名「${fieldName}」重复了`);
       names.add(fieldName);
+      rawFields.push(field);
       if (field.kind !== 'number' && field.kind !== 'text' && field.kind !== 'list' && field.kind !== 'toggle') {
         throw new TypeError('字段类型只能是数字、下拉、开关或文本');
       }
@@ -508,6 +656,63 @@ export function assertEfficiencyItemInput(value: unknown): asserts value is Effi
         }
       }
     }
+
+    const fieldByName = new Map(rawFields.map((field) => [String(field.name), field]));
+    const edges = new Map<string, string[]>();
+    for (const field of rawFields) {
+      const fieldName = String(field.name);
+      if (field.conditionMode !== undefined && field.conditionMode !== 'all' && field.conditionMode !== 'any') {
+        throw new TypeError(`字段「${fieldName}」的条件组合方式无效`);
+      }
+      if (field.conditions === undefined) continue;
+      if (!Array.isArray(field.conditions) || field.conditions.length > 8) {
+        throw new TypeError(`字段「${fieldName}」的显示条件最多 8 条`);
+      }
+      const sources: string[] = [];
+      for (const rule of field.conditions) {
+        if (!rule || typeof rule !== 'object' || Array.isArray(rule)) {
+          throw new TypeError(`字段「${fieldName}」的显示条件格式无效`);
+        }
+        const condition = rule as Record<string, unknown>;
+        if (typeof condition.field !== 'string' || !fieldByName.has(condition.field)) {
+          throw new TypeError(`字段「${fieldName}」的显示条件引用了不存在的字段`);
+        }
+        if (condition.field === fieldName) throw new TypeError(`字段「${fieldName}」的显示条件不能引用自己`);
+        if (typeof condition.value !== 'string' || condition.value.trim().length < 1 || condition.value.length > 200) {
+          throw new TypeError(`字段「${fieldName}」的显示条件值需要 1–200 个字符`);
+        }
+        const expected = condition.value.trim();
+        const source = fieldByName.get(condition.field)!;
+        if (source.kind === 'number' && !COMMAND_NUMBER_LITERAL.test(expected)) {
+          throw new TypeError(`字段「${fieldName}」的显示条件值不是数字`);
+        }
+        if (source.kind === 'list' && !commandOptionValues(source.options as string[]).includes(expected)) {
+          throw new TypeError(`字段「${fieldName}」的显示条件值「${expected}」不在「${condition.field}」的选项里`);
+        }
+        if (source.kind === 'toggle') {
+          const on = String(source.onText).trim();
+          const off = String(source.offText).trim();
+          if (expected !== on && expected !== off) {
+            throw new TypeError(`字段「${fieldName}」的显示条件值「${expected}」不是「${condition.field}」的开关词`);
+          }
+        }
+        sources.push(condition.field);
+      }
+      if (sources.length) edges.set(fieldName, sources);
+    }
+
+    // 显示条件不能形成环：A 依赖 B、B 又依赖 A 时永远算不出稳定结果。
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const visit = (fieldName: string): void => {
+      if (visited.has(fieldName)) return;
+      if (visiting.has(fieldName)) throw new TypeError(`字段「${fieldName}」的显示条件存在循环依赖`);
+      visiting.add(fieldName);
+      for (const next of edges.get(fieldName) ?? []) visit(next);
+      visiting.delete(fieldName);
+      visited.add(fieldName);
+    };
+    for (const fieldName of names) visit(fieldName);
   }
   if (obj.category === 'web') {
     let url: URL;

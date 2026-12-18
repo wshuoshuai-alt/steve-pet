@@ -7,7 +7,10 @@ import {
   assertEfficiencyHotkeys,
   assertEfficiencyItemInput,
   assertOrbFunctions,
+  commandConditionChoices,
+  commandConditionMatches,
   commandFieldValues,
+  commandFieldVisibility,
   commandFieldIssue,
   commandFieldIssues,
   commandFieldsForTarget,
@@ -26,8 +29,11 @@ import {
   orbToastTop,
   parseCommandFieldNames,
   renderCommandText,
+  renderCommandWithFields,
   resultActionsFor,
   splitCommandOption,
+  visibleCommandFields,
+  type CommandField,
   type EfficiencyItem,
 } from '../../src/shared/efficiency';
 
@@ -395,4 +401,131 @@ test('MC 指令：选项和开关词可以带 // 备注', () => {
   assert.deepEqual(toggle[0], {
     name: '开关', kind: 'toggle', value: 'keep', onText: 'keep', offText: 'drop', onNote: '保留', offNote: '掉落',
   });
+});
+
+test('MC 指令文本字段：默认空白，但复制前必须填写；复制后可按上次值回填', () => {
+  const fields: CommandField[] = [
+    { name: '内容', kind: 'text', value: '' },
+  ];
+  assert.doesNotThrow(() => assertEfficiencyItemInput({
+    name: '说话', category: 'mc-command', target: '/say $(内容)', fields,
+  }));
+  assert.deepEqual(commandFieldIssues(fields), [{ name: '内容', problem: '还空着' }]);
+  assert.deepEqual(commandFieldIssues(fields, { 内容: '你好' }), []);
+  assert.equal(renderCommandWithFields('/say $(内容)', fields, { 内容: '你好' }), '/say 你好');
+});
+
+test('MC 指令显示条件：条件不满足时不显示、不校验、不参与复制', () => {
+  const fields: CommandField[] = [
+    { name: '模式', kind: 'list', value: '生存', options: ['生存 // 普通', '创造 // 飞行'] },
+    { name: '数量', kind: 'number', value: '64', step: 1 },
+    {
+      name: '附加文本', kind: 'text', value: '',
+      conditions: [{ field: '模式', value: '创造' }, { field: '数量', value: '64' }],
+      conditionMode: 'all',
+    },
+  ];
+  assert.deepEqual(commandFieldVisibility(fields, { 模式: '创造', 数量: '64' }), { 模式: true, 数量: true, 附加文本: true });
+  assert.deepEqual(commandFieldVisibility(fields, { 模式: '创造', 数量: '32' }), { 模式: true, 数量: true, 附加文本: false });
+  assert.deepEqual(commandFieldVisibility(fields, { 模式: '生存', 数量: '64' }), { 模式: true, 数量: true, 附加文本: false });
+  assert.deepEqual(visibleCommandFields(fields, { 模式: '生存', 数量: '64' }).map((field) => field.name), ['模式', '数量']);
+
+  // 隐藏的文本字段空着也不能拦复制
+  assert.deepEqual(commandFieldIssues(fields, { 模式: '生存', 数量: '64', 附加文本: '' }), []);
+  assert.deepEqual(commandFieldIssues(fields, { 模式: '创造', 数量: '64', 附加文本: '' }), [
+    { name: '附加文本', problem: '还空着' },
+  ]);
+  assert.equal(
+    renderCommandWithFields('/give @s diamond $(数量) $(附加文本)', fields, { 模式: '生存', 数量: '64', 附加文本: 'x' }),
+    '/give @s diamond 64',
+  );
+  assert.equal(
+    renderCommandWithFields('/give @s diamond $(数量) $(附加文本)', fields, { 模式: '创造', 数量: '64', 附加文本: 'x' }),
+    '/give @s diamond 64 x',
+  );
+
+  // any 模式：任一条件满足就显示
+  const anyFields: CommandField[] = fields.map((field) => (
+    field.name === '附加文本' ? { ...field, conditionMode: 'any' as const } : field
+  ));
+  assert.deepEqual(commandFieldVisibility(anyFields, { 模式: '创造', 数量: '32' }).附加文本, true);
+  assert.deepEqual(commandFieldVisibility(anyFields, { 模式: '生存', 数量: '64' }).附加文本, true);
+  assert.deepEqual(commandFieldVisibility(anyFields, { 模式: '生存', 数量: '32' }).附加文本, false);
+});
+
+test('MC 指令显示条件：嵌套依赖与循环兜底', () => {
+  const fields: CommandField[] = [
+    { name: '开关', kind: 'toggle', value: '开', onText: '开', offText: '关' },
+    { name: '二', kind: 'text', value: '内容', conditions: [{ field: '开关', value: '开' }] },
+    { name: '三', kind: 'text', value: '内容', conditions: [{ field: '二', value: '内容' }] },
+  ];
+  assert.equal(commandFieldVisibility(fields, { 开关: '开', 二: '内容', 三: '内容' }).三, true);
+  assert.equal(commandFieldVisibility(fields, { 开关: '关', 二: '内容', 三: '内容' }).二, false);
+  assert.equal(commandFieldVisibility(fields, { 开关: '关', 二: '内容', 三: '内容' }).三, false);
+
+  const cyclic: CommandField[] = [
+    { name: 'A', kind: 'text', value: 'x', conditions: [{ field: 'B', value: 'x' }] },
+    { name: 'B', kind: 'text', value: 'x', conditions: [{ field: 'A', value: 'x' }] },
+  ];
+  assert.deepEqual(commandFieldVisibility(cyclic, { A: 'x', B: 'x' }), { A: false, B: false });
+});
+
+test('MC 指令显示条件校验与数字比较', () => {
+  const base = {
+    name: '条件测试',
+    category: 'mc-command' as const,
+    target: '/say $(模式) $(数量) $(文本)',
+  };
+  const valid = [
+    { name: '模式', kind: 'list' as const, value: '创造', options: ['生存', '创造'] },
+    { name: '数量', kind: 'number' as const, value: '1', step: 1 },
+    { name: '文本', kind: 'text' as const, value: '', conditions: [{ field: '模式', value: '创造' }, { field: '数量', value: '1.0' }], conditionMode: 'any' as const },
+  ];
+  assert.doesNotThrow(() => assertEfficiencyItemInput({ ...base, fields: valid }));
+  assert.equal(commandConditionMatches({ field: '数量', value: '1' }, valid[1]!, '1.0'), true);
+  assert.equal(commandConditionMatches({ field: '数量', value: '1' }, valid[1]!, '2'), false);
+  assert.deepEqual(commandConditionChoices(valid[0]!), [
+    { value: '生存', note: '' },
+    { value: '创造', note: '' },
+  ]);
+
+  assert.throws(() => assertEfficiencyItemInput({
+    ...base,
+    fields: [
+      { name: '模式', kind: 'list', value: '创造', options: ['生存', '创造'] },
+      { name: '文本', kind: 'text', value: '', conditions: [{ field: '模式', value: '飞行' }] },
+    ],
+  }), /选项/);
+  assert.throws(() => assertEfficiencyItemInput({
+    ...base,
+    fields: [
+      { name: '文本', kind: 'text', value: '', conditions: [{ field: '文本', value: 'x' }] },
+    ],
+  }), /自己|不存在/);
+  assert.throws(() => assertEfficiencyItemInput({
+    ...base,
+    fields: [
+      { name: 'A', kind: 'text', value: 'x', conditions: [{ field: 'B', value: 'x' }] },
+      { name: 'B', kind: 'text', value: 'x', conditions: [{ field: 'A', value: 'x' }] },
+    ],
+  }), /循环/);
+  assert.throws(() => assertEfficiencyItemInput({
+    ...base,
+    fields: [
+      { name: '模式', kind: 'list', value: '创造', options: ['生存', '创造'] },
+      { name: '文本', kind: 'text', value: '', conditionMode: 'xor', conditions: [{ field: '模式', value: '创造' }] },
+    ],
+  }), /条件组合/);
+
+  const merged = commandFieldsForTarget('/say $(模式) $(文本)', [
+    ...valid,
+    { name: '被删', kind: 'text', value: 'x', conditions: [{ field: '已不存在', value: 'x' }] },
+  ]);
+  assert.equal(merged.length, 2);
+  assert.deepEqual(merged[1]?.conditions, [{ field: '模式', value: '创造' }]);
+  assert.equal(merged[1]?.conditionMode, undefined, '单条条件不需要保存组合方式');
+
+  const render = renderCommandText('/give @s $(a) $(b) 1', { a: '1' }, { hiddenFields: ['b'] });
+  assert.equal(render, '/give @s 1 1');
+  assert.equal(renderCommandText('$(b) /say hi', {}, { hiddenFields: ['b'] }), '/say hi');
 });

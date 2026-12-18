@@ -120,7 +120,7 @@ import { defaultDockResults, searchEfficiency } from './main/efficiency/search';
 import { searchSettingsGroups } from './shared/settings-search';
 import { recognizeImage } from './main/efficiency/ocr';
 import { scanMinecraft } from './main/efficiency/minecraft-scan';
-import { assertEfficiencyItemInput, renderCommandText, commandFieldValues, commandFieldIssues, type BoostResult, type CaptureFinish, type CaptureOverlay, type CapturePayload, type CaptureSaveRequest, type CaptureSaveResult, type CaptureWindowRect, type EfficiencyAction, type EfficiencyDockState, type EfficiencyItemInput, type EfficiencyPaletteView, type EfficiencyRunResult, type EfficiencySearchResult, type EfficiencyState, type OrbRenderState, DEFAULT_ORB_FUNCTIONS, ORB_ACTIONS, EFFICIENCY_ACTION_LABELS, computeOrbLayout, hitOrbBall, isEfficiencyAction, normalizeHotkey } from './shared/efficiency';
+import { assertEfficiencyItemInput, commandFieldIssues, commandFieldVisibility, renderCommandWithFields, type BoostResult, type CaptureFinish, type CaptureOverlay, type CapturePayload, type CaptureSaveRequest, type CaptureSaveResult, type CaptureWindowRect, type EfficiencyAction, type EfficiencyDockState, type EfficiencyItemInput, type EfficiencyPaletteView, type EfficiencyRunResult, type EfficiencySearchResult, type EfficiencyState, type OrbRenderState, DEFAULT_ORB_FUNCTIONS, ORB_ACTIONS, EFFICIENCY_ACTION_LABELS, computeOrbLayout, hitOrbBall, isEfficiencyAction, normalizeHotkey } from './shared/efficiency';
 
 const spec = specData as PetSpec;
 
@@ -4275,7 +4275,7 @@ async function runEfficiencyItem(id: string): Promise<EfficiencyRunResult> {
       // 带字段的指令按当前字段值渲染后再复制，不会把 $(字段) 原样塞给游戏。
       const issues = commandFieldIssues(item.fields);
       if (issues.length) return { ok: false, message: `「${issues[0]!.name}」${issues[0]!.problem}` };
-      const command = renderCommandText(item.target, commandFieldValues(item.fields));
+      const command = renderCommandWithFields(item.target, item.fields);
       clipboard.writeText(command);
       lastClipboardText = command;
     } else if (item.category === 'web') {
@@ -5021,17 +5021,23 @@ function registerIpc(): void {
         filled[key.slice(0, 24)] = raw;
       }
     }
-    // 数字超范围、下拉选了表外的值一律拦在门外，别让脏值写进剪贴板。
+    // 数字超范围、下拉选了表外的值一律拦在门外，别让脏值写进剪贴板；隐藏字段不参与校验。
     const merged = (item.fields ?? []).map((field) => (
       filled[field.name] === undefined ? field : { ...field, value: filled[field.name] ?? '' }
     ));
     const issues = commandFieldIssues(merged);
     if (issues.length) return { ok: false, message: `「${issues[0]!.name}」${issues[0]!.problem}` };
-    const command = renderCommandText(item.target, { ...commandFieldValues(item.fields), ...filled });
+    const command = renderCommandWithFields(item.target, merged);
     clipboard.writeText(command);
     lastClipboardText = command;
     await efficiency.touchItem(item.id);
-    await efficiency.rememberFieldValues(item.id, filled);
+    // 只记住这次真正显示并参与复制的字段值；被条件隐藏的字段保留上次记住的值。
+    const visibility = commandFieldVisibility(merged);
+    const remembered: Record<string, string> = {};
+    for (const [name, value] of Object.entries(filled)) {
+      if (visibility[name]) remembered[name] = value;
+    }
+    await efficiency.rememberFieldValues(item.id, remembered);
     broadcastEfficiency();
     return { ok: true, message: `已复制指令：${item.name}` };
   });
