@@ -15,8 +15,8 @@ export interface CapturedDisplay {
 }
 
 /**
- * 常驻 PowerShell 抓屏进程。首次启动确实要几百毫秒，但把 Add-Type / 进程启动的成本
- * 挪到 app 启动阶段预热后，后面每次截图只剩 GDI CopyFromScreen + BMP 落盘。
+ * 常驻 PowerShell 抓屏进程：首次截图时才启动，避免在后台空闲时白占一个进程和约 68MB 内存。
+ * 首次启动要几百毫秒，后面每次截图只剩 GDI CopyFromScreen + BMP 落盘。
  *
  * 这里刻意不用 PNG：2560×1529 的 PNG 压缩要 200–300ms，BMP 只是一次行拷贝。
  */
@@ -163,12 +163,6 @@ async function ensureHelper(): Promise<CaptureHelper> {
     if (helper === current) resetHelper('截图服务不可用');
     throw error;
   }
-}
-
-/** 预热截图服务：应在窗口初始化后调用，避免和首屏抢 PowerShell 启动时间。 */
-export async function warmCaptureHelper(): Promise<void> {
-  if (process.platform !== 'win32') return;
-  try { await ensureHelper(); } catch { /* 首次截图会再试并回退 Electron */ }
 }
 
 /** app 退出时释放常驻进程。 */

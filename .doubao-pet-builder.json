@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "6a1b402c7ef045ef372b107721da9cdfbc645ea62b1a62fd11b0098c3fa479af",
+    "src/main.ts": "bba694806499d484a32be8c2217db28bc2b77fe079bf11859f1f0573efa0c2d0",
     "src/preload.ts": "e9381a18dc9302334b8b647c9f744afdaa6123d66ecd8c418cf21a82d7160183",
     "src/main/data-validation.ts": "a934bc8f165168efb7514e914d9833fd09a38a2b6a0a0a3293f7587539eb4453",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -23,7 +23,7 @@
     "package.json": "27ceeeaf16b0f8a5ab2a63253e9d0ea7693ace4f53c1f9f3dbf19f56d7231c4c",
     "package-lock.json": "19225012546c3b97876e6525b08a7d999a0d40a58fbf69f0420be252746345e4",
     "src/shared/contracts.ts": "9d6f848524d2eee215dd055c4ddb964b705d5f74438a74c84a717a9f121f4241",
-    "src/renderer/pet/index.ts": "0efdb45eb3fa2233717591a5b103442c2a225bd5b8f8cef101c0348410dfbf2b",
+    "src/renderer/pet/index.ts": "5054f32f9b83849e64306bed310decba37b21935cf1580b14ab17456426c087b",
     "tests/e2e/app.e2e.ts": "d711123d2285bf1c061a82f81ac36f0ca6b847aa6329fbe14deb8159ae47c036",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
     "tools/vision-cutout.swift": "47cd7606dde925be36d2f053265c95070a4d75d0b63b516825a15bf0045a6cdf",
@@ -2833,6 +2833,51 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "性能优化：修复窗口探针空转、渲染节流与轮询合并",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797572105570.json",
+      "rebasedAt": "2026-12-18T05:35:05.574Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "性能优化：宠物渲染空闲节流与命中即时响应",
+      "changedFiles": [
+        "src/renderer/pet/index.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797572134998.json",
+      "rebasedAt": "2026-12-18T05:35:35.001Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "性能优化：整理悬浮球轮询代码格式",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797572301582.json",
+      "rebasedAt": "2026-12-18T05:38:21.585Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -4333,6 +4378,27 @@
       "toSha256": "27ceeeaf16b0f8a5ab2a63253e9d0ea7693ace4f53c1f9f3dbf19f56d7231c4c",
       "reason": "MC 指令支持文本字段与多条件显示并补充导入测试脚本",
       "recordedAt": "2026-12-18T03:30:52.336Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "6a1b402c7ef045ef372b107721da9cdfbc645ea62b1a62fd11b0098c3fa479af",
+      "toSha256": "59885b7636ffa90c12abe2e979fb641d76d36d8ebfc1169db218bd2daa8edbf0",
+      "reason": "性能优化：修复窗口探针空转、渲染节流与轮询合并",
+      "recordedAt": "2026-12-18T05:35:05.574Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "0efdb45eb3fa2233717591a5b103442c2a225bd5b8f8cef101c0348410dfbf2b",
+      "toSha256": "5054f32f9b83849e64306bed310decba37b21935cf1580b14ab17456426c087b",
+      "reason": "性能优化：宠物渲染空闲节流与命中即时响应",
+      "recordedAt": "2026-12-18T05:35:35.001Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "59885b7636ffa90c12abe2e979fb641d76d36d8ebfc1169db218bd2daa8edbf0",
+      "toSha256": "bba694806499d484a32be8c2217db28bc2b77fe079bf11859f1f0573efa0c2d0",
+      "reason": "性能优化：整理悬浮球轮询代码格式",
+      "recordedAt": "2026-12-18T05:38:21.585Z"
     }
   ]
 }

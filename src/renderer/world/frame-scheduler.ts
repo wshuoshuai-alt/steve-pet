@@ -4,16 +4,18 @@
 // 迈步、粒子只在事件时出现、悬停/菜单/遮罩是事件型。原版方块游戏本身就是 20 tps，
 // 所以常态 50ms 一帧在视觉上等价，没必要按显示器 60Hz 把整屏重画三遍。
 //
-// 三档节拍：
-//   smooth 16ms —— 拖拽、粒子、点燃的 TNT 这类需要顺滑反馈的时刻
-//   active 50ms —— 有流体/宠物在动（原版 20 tps 的手感）
-//   idle   250ms —— 画面上没有任何动态内容，只靠脏标记兜底重绘
+// 四档节拍：
+//   smooth  16ms —— 拖拽、粒子、点燃的 TNT 这类需要顺滑反馈的时刻
+//   active  50ms —— 流体/悬停面板等需要及时反馈的时刻
+//   ambient 100ms —— 只有宠物待机呼吸等低频动画（姿态 24 相位/3.6s，约 150ms 换一帧）
+//   idle    250ms —— 画面上没有任何动态内容，只靠脏标记兜底重绘
 
-export type FrameCadence = 'smooth' | 'active' | 'idle';
+export type FrameCadence = 'smooth' | 'active' | 'ambient' | 'idle';
 
 const DEFAULT_INTERVALS: Record<FrameCadence, number> = {
   smooth: 16,
   active: 50,
+  ambient: 100,
   idle: 250,
 };
 
