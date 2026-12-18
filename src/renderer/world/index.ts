@@ -620,7 +620,10 @@ function targetCadence(): FrameCadence {
   const walking = part.dynamic.some((object) =>
     object.kind === 'pet' && object.pet?.moveStartedAt && Date.now() - object.pet.moveStartedAt < 800);
   if (walking) return 'smooth';
-  if (part.fluids.length > 0 || part.hasPet || hoverId !== null) return 'active';
+  // 流体逐帧换动画、悬停 HUD 要及时跟随指针，保持 50ms。
+  if (part.fluids.length > 0 || hoverId !== null) return 'active';
+  // 宠物待机呼吸/摇尾的帧相位约 150ms 才变一次，100ms 采样足够，不再按 20fps 重绘整屏。
+  if (part.hasPet) return 'ambient';
   return 'idle';
 }
 
@@ -741,6 +744,7 @@ function drawFrame(now: number, deltaMs: number): void {
 const scheduler = new FrameScheduler(drawFrame, targetCadence, {
   smooth: 16,
   active: activeIntervalMs,
+  ambient: 100,
   idle: 250,
 });
 
@@ -748,11 +752,17 @@ function markDirty(): void {
   scheduler.markDirty();
 }
 
-// 窗口被隐藏（办公模式收起世界层）时整层停渲染，回到可见再恢复。
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) scheduler.stop();
-  else { scheduler.start(); markDirty(); }
-});
+/** 隐藏窗口或办公模式“只留空画布”时停掉 rAF，画面本身已经清过一次，不再空刷整屏。 */
+function syncWorldRunning(): void {
+  if (document.hidden || bareWorld) {
+    scheduler.stop();
+    return;
+  }
+  scheduler.start();
+  markDirty();
+}
+
+document.addEventListener('visibilitychange', syncWorldRunning);
 
 function hitTest(clientX: number, clientY: number): WorldObject | null {
   if (bareWorld || !snapshot) return null;
@@ -1261,6 +1271,8 @@ window.petAPI?.events.onWorldBare((enabled) => {
     lastHoverSent = 0;
     void window.petAPI?.world.hover(null);
   }
+  if (enabled) scheduler.stop();
+  else syncWorldRunning();
   markDirty();
 });
 // 鼠标穿透跟史蒂夫同一份设置：开关一变，世界层（含猫狗）立刻跟着响应/静默。
@@ -1317,7 +1329,7 @@ async function init(): Promise<void> {
     requestAnimationFrame(loop);
     return;
   }
-  scheduler.start();
+  syncWorldRunning();
 }
 
 void init();

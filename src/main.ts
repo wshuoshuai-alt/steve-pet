@@ -60,7 +60,7 @@ import {
 import { JsonLogger } from './main/logger';
 import { installRpcDispatcher, rpcHandle } from './main/ipc/rpc';
 import { BroadcastPipeline } from './main/ipc/broadcast';
-import { captureDisplay, captureWindowLayer, stopCaptureHelper, warmCaptureHelper } from './main/efficiency/screen-capture';
+import { captureDisplay, captureWindowLayer, stopCaptureHelper } from './main/efficiency/screen-capture';
 import { atomicWriteJson, uniqueDestination } from './main/persistence';
 import { TypingListener } from './main/typing-listener';
 import { localDateKey, parsePersistedStats, parseReminders, parseSettings, type PersistedStats } from './main/data-validation';
@@ -161,7 +161,8 @@ let orbPendingState: OrbRenderState | undefined;
 let orbPendingToast: string | undefined;
 let orbToastRestoreTimer: ReturnType<typeof setTimeout> | undefined;
 let orbHovered: EfficiencyAction | undefined;
-let orbPollTimer: ReturnType<typeof setInterval> | undefined;
+let orbPollTimer: ReturnType<typeof setTimeout> | undefined;
+let orbPolling = false;
 let orbLastSignature = '';
 let orbLastStatsAt = 0;
 let orbStats: { cpuLoad: number; memPercent: number } = { cpuLoad: 0, memPercent: 0 };
@@ -603,11 +604,14 @@ function secureWindow(options: Electron.BrowserWindowConstructorOptions, role: R
 
 function petSize(): number { return Math.round(spec.experience.petSizing.baseWindowPx * settings.petScale); }
 
-function applyPetMouseState(): void {
+function applyPetMouseState(cursor?: { x: number; y: number }, petBounds?: Electron.Rectangle): void {
   if (!petWindow || petWindow.isDestroyed()) return;
   // 贴身命中：只有光标真的压在史蒂夫身体像素上才接住鼠标，
   // 窗口的其余透明区域把点击穿给下面的桌面/窗口。
-  const ignore = settings.clickThrough || (!dragSession && (petOrbMouseBypass || !petHitActive()));
+  const bounds = petBounds ?? petWindow.getBounds();
+  const point = cursor ?? screen.getCursorScreenPoint();
+  const active = e2eMode || petHitActiveAt(point, bounds);
+  const ignore = settings.clickThrough || (!dragSession && (petOrbMouseBypass || !active));
   if (petMouseIgnored === ignore) return;
   petMouseIgnored = ignore;
   petWindow.setIgnoreMouseEvents(ignore, { forward: true });
@@ -632,15 +636,19 @@ function cursorBlockedFromPet(cursor: { x: number; y: number }): boolean {
  * 光标是否真的在史蒂夫身上：渲染层按像素上报（pet:body-hover），
  * 这里再按系统光标位置复核一次，光标离开窗口、或被别的窗口盖住就立刻失配。
  */
-function petHitActive(): boolean {
+function petHitActiveAt(cursor: { x: number; y: number }, bounds: Electron.Rectangle): boolean {
   if (e2eMode) return true;
   if (!petBodyHoverReport) return false;
   if (!petWindow || petWindow.isDestroyed()) return false;
-  const bounds = petWindow.getBounds();
-  const cursor = screen.getCursorScreenPoint();
   if (cursor.x < bounds.x || cursor.x >= bounds.x + bounds.width
     || cursor.y < bounds.y || cursor.y >= bounds.y + bounds.height) return false;
   return !cursorBlockedFromPet(cursor);
+}
+
+function petHitActive(): boolean {
+  if (e2eMode) return true;
+  if (!petWindow || petWindow.isDestroyed()) return false;
+  return petHitActiveAt(screen.getCursorScreenPoint(), petWindow.getBounds());
 }
 
 /**
@@ -1529,13 +1537,38 @@ function applyDockSettings(): void {
   maybeAutoHideDock();
 }
 
+const ORB_POLL_NEAR_MS = 40;
+const ORB_POLL_FAR_MS = 100;
+const ORB_POLL_NEAR_MARGIN = 24;
 function startOrbPolling(): void {
-  if (orbPollTimer) return;
-  // 40ms 轮询，避免鼠标刚落到球上时的第一次点击被 setIgnoreMouseEvents 吞掉。
-  orbPollTimer = setInterval(() => {
-    applyPetMouseState();
-    tickOrbs();
-  }, 40);
+  if (orbPolling) return;
+  orbPolling = true;
+  const schedule = (delay: number): void => {
+    if (!orbPolling) return;
+    orbPollTimer = setTimeout(tick, delay);
+  };
+  const tick = (): void => {
+    orbPollTimer = undefined;
+    if (!orbPolling) return;
+    let cursor = { x: 0, y: 0 };
+    let petBounds: Electron.Rectangle | undefined;
+    if (petWindow && !petWindow.isDestroyed()) {
+      // 每轮只读一次光标与窗口位置，避免 40ms 轮询里重复调系统 API。
+      petBounds = petWindow.getBounds();
+      cursor = screen.getCursorScreenPoint();
+      applyPetMouseState(cursor, petBounds);
+    }
+    tickOrbs(petBounds ? { cursor, petBounds } : undefined);
+    const near = Boolean(petBounds && settings && (
+      orbVisible || dragSession || dropAnimating || petOrbMouseBypass
+      || (cursor.x >= petBounds.x - ORB_POLL_NEAR_MARGIN
+        && cursor.x <= petBounds.x + petBounds.width + ORB_POLL_NEAR_MARGIN
+        && cursor.y >= petBounds.y - ORB_POLL_NEAR_MARGIN
+        && cursor.y <= petBounds.y + petBounds.height + ORB_POLL_NEAR_MARGIN)
+    ));
+    schedule(near || !petBounds ? ORB_POLL_NEAR_MS : ORB_POLL_FAR_MS);
+  };
+  orbPollTimer = setTimeout(tick, 0);
 }
 
 function createOrbsWindow(): void {
@@ -1815,12 +1848,16 @@ function hideOrbs(reason = 'unknown'): void {
  * 光标是否落在某个可见窗口里。小屋/搜索面板打开时只在这个窗口上方收球，
  * 别的区域照常显示球——之前"面板一开全局藏球"会让悬浮球像是坏了。
  */
-function cursorInWindow(target?: BrowserWindow): boolean {
+function cursorInWindowAt(cursor: { x: number; y: number }, target?: BrowserWindow): boolean {
   if (!target || target.isDestroyed() || !target.isVisible()) return false;
   const bounds = target.getBounds();
-  const cursor = screen.getCursorScreenPoint();
   return cursor.x >= bounds.x && cursor.x < bounds.x + bounds.width
     && cursor.y >= bounds.y && cursor.y < bounds.y + bounds.height;
+}
+
+function cursorInWindow(target?: BrowserWindow): boolean {
+  if (!target || target.isDestroyed() || !target.isVisible()) return false;
+  return cursorInWindowAt(screen.getCursorScreenPoint(), target);
 }
 
 /** 光标刚进史蒂夫边界就把球层窗口空着放出来，等真正浮出时首帧已经在合成。 */
@@ -1894,7 +1931,7 @@ function showOrbs(): void {
   syncOrbHitWindow();
 }
 
-function tickOrbs(): void {
+function tickOrbs(prefetched?: { cursor: { x: number; y: number }; petBounds: Electron.Rectangle }): void {
   if (!settings || !orbsWindow || orbsWindow.isDestroyed()) return;
   if (settings.orbEnabled && Date.now() - orbLastStatsAt > 3000) {
     orbLastStatsAt = Date.now();
@@ -1917,14 +1954,14 @@ function tickOrbs(): void {
   // 截图准备阶段先保留球层画面（startCaptureWindow 要先抓球层再隐藏），不要让定时器提前把球清掉。
   if (captureStarting) { updatePetHover(false); return; }
   if (captureActive) { hideOrbs('tick-capture'); updatePetHover(false); return; }
-  const cursor = screen.getCursorScreenPoint();
-  if (cursorInWindow(dashboardWindow) && !dashboardPrewarm) { hideOrbs('tick-dashboard'); updatePetHover(false); return; }
+  const pet = prefetched?.petBounds ?? petWindow.getBounds();
+  const cursor = prefetched?.cursor ?? screen.getCursorScreenPoint();
+  if (cursorInWindowAt(cursor, dashboardWindow) && !dashboardPrewarm) { hideOrbs('tick-dashboard'); updatePetHover(false); return; }
   if (settings.dockAutoHideFullscreen && bridgeReady && windowBridge.list.some((item) => item.z === 0 && item.fullscreen)) {
     hideOrbs('tick-fullscreen-guard');
     updatePetHover(false);
     return;
   }
-  const pet = petWindow.getBounds();
   const area = screen.getDisplayMatching(pet).workArea;
   orbBalls = computeOrbLayout(pet, settings.orbFunctions, area, officeModeActive ? 'head' : 'body');
   const ballAction = hitOrbBall(cursor, orbBalls);
@@ -1945,7 +1982,7 @@ function tickOrbs(): void {
     }
     return;
   }
-  if (cursorInWindow(dockWindow)) {
+  if (cursorInWindowAt(cursor, dockWindow)) {
     // 鼠标真的压在搜索面板上才收球，避免球压住面板里的结果；
     // 光标回到史蒂夫身上时照常浮出。
     hideOrbs('tick-dock');
@@ -1957,19 +1994,19 @@ function tickOrbs(): void {
   // 只有球已经显示且光标停在球上才继续留住；移开 360ms 后收起。
   // 360ms 是给从史蒂夫移动到头顶球的缓冲，否则球会在半路消失、第一下点击落空。
   const onBall = orbVisible && Boolean(ballAction);
-  const hover = petHitActive() || onBall;
+  const bodyHover = petHitActiveAt(cursor, pet);
+  const hover = bodyHover || onBall;
   // 光标在史蒂夫窗口范围内（还没压到身体上也算）就先预热球层窗口：
   // 等真的命中身体时，全屏透明窗的首次合成已经做完了。
   if (!hover && !orbVisible) {
-    const bounds = petWindow!.getBounds();
     const margin = 12;
-    if (cursor.x >= bounds.x - margin && cursor.x < bounds.x + bounds.width + margin
-      && cursor.y >= bounds.y - margin && cursor.y < bounds.y + bounds.height + margin) {
+    if (cursor.x >= pet.x - margin && cursor.x < pet.x + pet.width + margin
+      && cursor.y >= pet.y - margin && cursor.y < pet.y + pet.height + margin) {
       prewarmOrbsWindow();
     }
   }
   // HUD 只跟“史蒂夫本体”走：光标停在头顶的球上不算，否则从球点截图会把血条一起拍进去。
-  updatePetHover(onBall ? false : petHitActive());
+  updatePetHover(onBall ? false : bodyHover);
   setOrbHitFocusable(onBall);
   if (!onBall) setPetOrbMouseBypass(false);
   if (hover) {
@@ -2136,7 +2173,8 @@ function requestQuit(): void {
   if (clipboardTimer) { clearInterval(clipboardTimer); clipboardTimer = undefined; }
   if (dockFullscreenTimer) { clearInterval(dockFullscreenTimer); dockFullscreenTimer = undefined; }
   if (officeDetectTimer) { clearInterval(officeDetectTimer); officeDetectTimer = undefined; }
-  if (orbPollTimer) { clearInterval(orbPollTimer); orbPollTimer = undefined; }
+  if (orbPolling) { orbPolling = false; }
+  if (orbPollTimer) { clearTimeout(orbPollTimer); orbPollTimer = undefined; }
   if (dockSaveTimer) { clearTimeout(dockSaveTimer); dockSaveTimer = undefined; }
   if (app.isReady()) globalShortcut.unregisterAll();
   for (const timer of reminderTimers.values()) clearTimeout(timer);
@@ -6163,7 +6201,6 @@ if (hasSingleInstanceLock) {
       }
     });
     return initialize().then(() => {
-      void warmCaptureHelper();
       // 截图窗口提前建好并加载页面：点击截图时只剩 resize + 推送，不再等建窗和页面。
       // 空闲 5 分钟自动回收，真正要用时重建，常驻内存不白占。
       void ensureCaptureWindow()

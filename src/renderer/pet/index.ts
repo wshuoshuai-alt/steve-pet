@@ -372,6 +372,9 @@ function syncViewport(): void {
   model.resize(width, height, ratio);
 }
 
+let lastModelRenderAt = 0;
+const IDLE_RENDER_INTERVAL_MS = 30;
+
 function animate(timestamp: number): void {
   const snapshot = stateMachine.tick(timestamp);
   if (snapshot.stateId !== lastStateLabel) {
@@ -379,7 +382,15 @@ function animate(timestamp: number): void {
     container.dataset.state = snapshot.stateId;
   }
   syncViewport();
-  model?.update(timestamp);
+  // 待机/办公头状态只保留 30fps，拖动、动作、交互、命中检测和变形过渡仍按 60fps。
+  const busy = dragVisualActive || visualHold !== null || workVisualActive
+    || snapshot.stateId !== 'idle' || visualTimer !== undefined
+    || officeMorphFrame !== null || Boolean(model?.hasPendingHitTest());
+  const interval = busy ? 16 : IDLE_RENDER_INTERVAL_MS;
+  if (!lastModelRenderAt || timestamp - lastModelRenderAt >= interval || model?.hasPendingHitTest()) {
+    lastModelRenderAt = timestamp;
+    model?.update(timestamp);
+  }
   animationFrame = requestAnimationFrame(animate);
 }
 

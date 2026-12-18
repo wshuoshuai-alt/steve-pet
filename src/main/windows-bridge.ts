@@ -197,7 +197,7 @@ public class PetWinProbe {
     return sb.ToString();
   }
 
-  /** 前台窗口单独给一份：桌宠自己永远置顶，枚举里的 z=0 往往是它，不能代表用户在看什么。 */
+  /** Foreground window is reported separately: the pet is always topmost, so z=0 in the enum is often the pet. */
   public static string ForegroundJson(uint excludePid) {
     IntPtr h = GetForegroundWindow();
     if (h == IntPtr.Zero || h == GetShellWindow() || !IsWindowVisible(h) || IsIconic(h)) return "null";
@@ -282,7 +282,7 @@ while ($true) {
     } elseif ($parts[0] -eq 'X') {
       break
     } elseif ($parts[0] -eq 'S') {
-      # 立即出一次快照：截图要按当前窗口位置做吸附，不能等下一个 250ms 轮询。
+      # Emit an immediate snapshot: screenshot snapping needs current window positions.
       [Console]::Out.WriteLine([PetWinProbe]::Snapshot($parentPid))
       [Console]::Out.Flush()
     } elseif ($parts[0] -eq 'R' -and $parts.Length -ge 2) {
@@ -313,7 +313,7 @@ while ($true) {
   $json = [PetWinProbe]::Snapshot($parentPid)
   [Console]::Out.WriteLine($json)
   [Console]::Out.Flush()
-  # 等下一行命令时提前醒来：Z 压层级要立刻生效，不能让 "只留桌面" 干等一个轮询周期。
+  # Wait for the next command or timeout: Z-order commands must apply immediately.
   [void]$pending.Wait($sleepMs)
 }
 `;
@@ -329,6 +329,10 @@ export class WindowsBridge extends EventEmitter {
   private watchdog: ReturnType<typeof setInterval> | undefined;
   private started = false;
   private rateMs = 250;
+  private readBuffer = '';
+  private queuedSnapshot = '';
+  private ingestTimer: ReturnType<typeof setTimeout> | undefined;
+  private lastIngestAt = 0;
 
   get ready(): boolean { return this.available; }
 
@@ -350,7 +354,10 @@ export class WindowsBridge extends EventEmitter {
       const dir = mkdtempSync(path.join(base, 'steve-pet-win-'));
       this.scriptDir = dir;
       this.scriptPath = path.join(dir, 'window-probe.ps1');
-      writeFileSync(this.scriptPath, PROBE_SCRIPT, 'utf8');
+      // PowerShell 5.1 reads UTF-8 scripts without a BOM using the local code page;
+      // non-ASCII comments can swallow the following newline and comment out Wait().
+      // The probe script is kept pure ASCII and written with a BOM as a second guard.
+      writeFileSync(this.scriptPath, `\uFEFF${PROBE_SCRIPT}`, 'utf8');
     } catch (error) {
       this.fail(error);
       return;
@@ -365,7 +372,7 @@ export class WindowsBridge extends EventEmitter {
     }
     this.rateMs = 250;
     this.child.stdout.setEncoding('utf8');
-    this.child.stdout.on('data', (chunk: string) => this.ingest(chunk));
+    this.child.stdout.on('data', (chunk: string) => this.receive(chunk));
     this.child.stderr.setEncoding('utf8');
     this.child.stderr.on('data', (chunk: string) => {
       const text = String(chunk).trim();
@@ -392,6 +399,9 @@ export class WindowsBridge extends EventEmitter {
   stop(): void {
     if (this.watchdog) clearInterval(this.watchdog);
     this.watchdog = undefined;
+    if (this.ingestTimer) { clearTimeout(this.ingestTimer); this.ingestTimer = undefined; }
+    this.readBuffer = '';
+    this.queuedSnapshot = '';
     const child = this.child;
     this.child = undefined;
     const cleanupDir = (): void => {
@@ -453,52 +463,80 @@ export class WindowsBridge extends EventEmitter {
     this.emit('unavailable', error instanceof Error ? error : new Error(String(error)));
   }
 
-  private ingest(chunk: string): void {
-    for (const line of chunk.split(/\r?\n/)) {
-      const text = line.trim();
-      if (!text.startsWith('{')) continue;
-      let parsed: { t?: string; windows?: Array<{ h: string; x: number; y: number; w: number; hh: number; px?: number; py?: number; pw?: number; ph?: number; fs: number; mx: number; z: number; tm?: number; p?: string }>; fg?: { h: string; x: number; y: number; w: number; hh: number; fs: number; mx: number; p?: string } | null };
-      try { parsed = JSON.parse(text); } catch { continue; }
-      if (parsed.t !== 'snap' || !Array.isArray(parsed.windows)) continue;
-      this.lastDataAt = Date.now();
-      this.available = true;
-      const fg = parsed.fg && Number.isFinite(parsed.fg.x) && Number.isFinite(parsed.fg.y) && parsed.fg.w > 0 && parsed.fg.hh > 0
-        ? {
-            hwnd: parsed.fg.h,
-            x: Math.round(parsed.fg.x),
-            y: Math.round(parsed.fg.y),
-            w: Math.round(parsed.fg.w),
-            h: Math.round(parsed.fg.hh),
-            fullscreen: parsed.fg.fs === 1,
-            maximized: parsed.fg.mx === 1,
-            z: 0,
-            process: typeof parsed.fg.p === 'string' ? parsed.fg.p : '',
-          }
-        : null;
-      if (fg) this.foreground = fg;
-      else this.foreground = null;
-      const next: ForeignWindow[] = parsed.windows
-        .filter((win) => Number.isFinite(win.x) && Number.isFinite(win.y) && win.w > 0 && win.hh > 0)
-        .map((win) => ({
-          hwnd: win.h,
-          x: Math.round(win.x),
-          y: Math.round(win.y),
-          w: Math.round(win.w),
-          h: Math.round(win.hh),
-          fullscreen: win.fs === 1,
-          maximized: win.mx === 1,
-          z: win.z,
-          topmost: win.tm === 1,
-          process: typeof win.p === 'string' ? win.p : '',
-          ...(Number.isFinite(win.px) && Number.isFinite(win.py) && Number.isFinite(win.pw) && Number.isFinite(win.ph)
-            ? { px: Math.round(win.px as number), py: Math.round(win.py as number), pw: Math.round(win.pw as number), ph: Math.round(win.ph as number) }
-            : {}),
-        }));
-      const signature = JSON.stringify(next);
-      if (signature === this.lastSignature) continue;
-      this.lastSignature = signature;
-      this.windows = next;
-      this.emit('windows', next);
+  /** Accumulate stdout into complete lines; if a misbehaving probe floods, only keep the latest snapshot. */
+  private receive(chunk: string): void {
+    this.readBuffer += chunk;
+    const lines = this.readBuffer.split(/\r?\n/);
+    this.readBuffer = lines.pop() ?? '';
+    let latest = '';
+    for (const raw of lines) {
+      const text = raw.trim();
+      if (text.startsWith('{')) latest = text;
     }
+    if (!latest) return;
+    this.queuedSnapshot = latest;
+    const wait = Math.max(0, 25 - (Date.now() - this.lastIngestAt));
+    if (wait === 0) {
+      this.flushSnapshot();
+      return;
+    }
+    if (!this.ingestTimer) {
+      this.ingestTimer = setTimeout(() => {
+        this.ingestTimer = undefined;
+        this.flushSnapshot();
+      }, wait);
+    }
+  }
+
+  private flushSnapshot(): void {
+    const text = this.queuedSnapshot;
+    this.queuedSnapshot = '';
+    if (!text) return;
+    this.lastIngestAt = Date.now();
+    this.ingestLine(text);
+  }
+
+  private ingestLine(text: string): void {
+    let parsed: { t?: string; windows?: Array<{ h: string; x: number; y: number; w: number; hh: number; px?: number; py?: number; pw?: number; ph?: number; fs: number; mx: number; z: number; tm?: number; p?: string }>; fg?: { h: string; x: number; y: number; w: number; hh: number; fs: number; mx: number; p?: string } | null };
+    try { parsed = JSON.parse(text); } catch { return; }
+    if (parsed.t !== 'snap' || !Array.isArray(parsed.windows)) return;
+    this.lastDataAt = Date.now();
+    this.available = true;
+    const fg = parsed.fg && Number.isFinite(parsed.fg.x) && Number.isFinite(parsed.fg.y) && parsed.fg.w > 0 && parsed.fg.hh > 0
+      ? {
+          hwnd: parsed.fg.h,
+          x: Math.round(parsed.fg.x),
+          y: Math.round(parsed.fg.y),
+          w: Math.round(parsed.fg.w),
+          h: Math.round(parsed.fg.hh),
+          fullscreen: parsed.fg.fs === 1,
+          maximized: parsed.fg.mx === 1,
+          z: 0,
+          process: typeof parsed.fg.p === 'string' ? parsed.fg.p : '',
+        }
+      : null;
+    this.foreground = fg;
+    const next: ForeignWindow[] = parsed.windows
+      .filter((win) => Number.isFinite(win.x) && Number.isFinite(win.y) && win.w > 0 && win.hh > 0)
+      .map((win) => ({
+        hwnd: win.h,
+        x: Math.round(win.x),
+        y: Math.round(win.y),
+        w: Math.round(win.w),
+        h: Math.round(win.hh),
+        fullscreen: win.fs === 1,
+        maximized: win.mx === 1,
+        z: win.z,
+        topmost: win.tm === 1,
+        process: typeof win.p === 'string' ? win.p : '',
+        ...(Number.isFinite(win.px) && Number.isFinite(win.py) && Number.isFinite(win.pw) && Number.isFinite(win.ph)
+          ? { px: Math.round(win.px as number), py: Math.round(win.py as number), pw: Math.round(win.pw as number), ph: Math.round(win.ph as number) }
+          : {}),
+      }));
+    const signature = JSON.stringify(next);
+    if (signature === this.lastSignature) return;
+    this.lastSignature = signature;
+    this.windows = next;
+    this.emit('windows', next);
   }
 }

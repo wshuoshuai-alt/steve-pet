@@ -14,6 +14,9 @@ import {
 type Rect = { x: number; y: number; w: number; h: number };
 
 const SKIN_SIZE = 64;
+// 每帧算手部锚点用的复用向量，避免 60fps 下持续创建临时 Vector3 制造 GC。
+const HAND_LOCAL = new THREE.Vector3(0, -6, 0);
+const HAND_POINT = new THREE.Vector3();
 
 const HEAD: Record<string, Rect> = {
   top: { x: 8, y: 0, w: 8, h: 8 }, bottom: { x: 16, y: 0, w: 8, h: 8 },
@@ -876,6 +879,7 @@ export class PetModel {
   private renderedPose: Pose = { ...ZERO };
   private transitionFrom: Pose | null = null;
   private transitionStartedAt = 0;
+  private renderedWorkState: boolean | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({
@@ -1202,6 +1206,10 @@ export class PetModel {
       this.hitQuery?.resolve(false);
       this.hitQuery = { x: cssX, y: cssY, resolve };
     });
+  }
+
+  hasPendingHitTest(): boolean {
+    return this.hitQuery !== null;
   }
 
   private resolveHitQuery(): void {
@@ -1689,7 +1697,8 @@ export class PetModel {
       if (t >= 1) this.transitionFrom = null;
     }
     if (this.debugPoseOverride) pose = { ...this.debugPoseOverride };
-    this.renderedPose = { ...pose };
+    // 复用同一个对象，避免每帧展开生成新 Pose。
+    Object.assign(this.renderedPose, pose);
 
     const override = this.stateId === 'sit' ? null : pose.itemOverride;
     const shownItem = EMOTE_HIDES_ITEMS.has(this.stateId) ? null : (override === undefined ? (this.actionItemId ?? this.heldItemId) : override);
@@ -1746,22 +1755,28 @@ export class PetModel {
     // 手持物跟随手腕的世界位置，但不跟着前臂一起翻转，避免卡片侧对镜头。
     this.bodyGroup.updateMatrixWorld(true);
     this.applyInteraction(now);
-    const handLocal = new THREE.Vector3(0, -6, 0);
-    this.itemAnchor.position.copy(
-      this.bodyGroup.worldToLocal(this.elbowRightPivot.localToWorld(handLocal.clone())),
-    );
-    this.offhandAnchor.position.copy(
-      this.bodyGroup.worldToLocal(this.elbowLeftPivot.localToWorld(handLocal.clone())),
-    );
+    HAND_POINT.copy(HAND_LOCAL);
+    this.elbowRightPivot.localToWorld(HAND_POINT);
+    this.bodyGroup.worldToLocal(HAND_POINT);
+    this.itemAnchor.position.copy(HAND_POINT);
+    HAND_POINT.copy(HAND_LOCAL);
+    this.elbowLeftPivot.localToWorld(HAND_POINT);
+    this.bodyGroup.worldToLocal(HAND_POINT);
+    this.offhandAnchor.position.copy(HAND_POINT);
 
     this.blockGroup.scale.setScalar(workState ? 0.8 : 1);
     this.blockGroup.position.z = workState ? 1.0 : 0;
-    // 工作道具在前景里始终压在身体和手臂之上：手臂摆动幅度大时，
-    // 木板/线团/斧头不会被胸腹或前臂的深度缓冲吃掉。
-    for (const material of this.blockMaterials) material.depthTest = !workState;
-    this.cardMaterial.depthTest = !workState;
-    this.cardMesh.renderOrder = workState ? 31 : 20;
-    this.blockGroup.traverse((object) => { object.renderOrder = workState ? 31 : 0; });
+    // 工作道具的前景层级只在进入/退出工作动作时变化，不必每帧遍历材质和整棵子树。
+    if (workState !== this.renderedWorkState) {
+      this.renderedWorkState = workState;
+      // 工作道具在前景里始终压在身体和手臂之上：手臂摆动幅度大时，
+      // 木板/线团/斧头不会被胸腹或前臂的深度缓冲吃掉。
+      for (const material of this.blockMaterials) material.depthTest = !workState;
+      this.cardMaterial.depthTest = !workState;
+      this.cardMesh.renderOrder = workState ? 31 : 20;
+      this.blockGroup.traverse((object) => { object.renderOrder = workState ? 31 : 0; });
+      for (const face of this.doorFaces) (face.material as THREE.MeshBasicMaterial).depthTest = !workState;
+    }
 
     if (this.cardGroup.visible) {
       // 工具按原版 16×16 物品的底部手柄作为握点：手柄落在右手，镐头自然朝左上。
@@ -1788,7 +1803,6 @@ export class PetModel {
       this.doorGroup.position.set(-0.3, -1.1, 2.15);
       this.doorGroup.rotation.set(0.04, -0.32, 0.12);
       this.doorGroup.scale.setScalar(workState ? 0.66 : 0.76);
-      for (const face of this.doorFaces) (face.material as THREE.MeshBasicMaterial).depthTest = !workState;
     }
     // 喂食：食物要贴在手心里。默认卡片会往镜头方向浮 2.25 个单位，
     // 交互时手伸到宠物嘴边，那点偏移会让肉悬在史蒂夫肚子前面，所以单独收紧。
