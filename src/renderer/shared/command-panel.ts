@@ -3,7 +3,7 @@
  * 只负责"把 $(字段) 填好再复制"这一步，复制走 onCopy 回调（主进程写剪贴板并记住这次的值）。
  */
 import {
-  commandFieldIssues, renderCommandText, splitCommandOption,
+  commandFieldIssues, commandFieldVisibility, renderCommandWithFields, splitCommandOption,
   type CommandField, type EfficiencyItem,
 } from '../../shared/efficiency';
 import './command-panel.css';
@@ -79,6 +79,7 @@ function previewInto(target: HTMLElement, command: string, values: Record<string
   label.textContent = '复制出去的就是这一条';
   target.append(label);
   const line = document.createElement('div');
+  const visibility = commandFieldVisibility(fields, values);
   const pattern = /\$\(([^()\s]{1,24})\)/g;
   let cursor = 0;
   for (const match of command.matchAll(pattern)) {
@@ -86,6 +87,7 @@ function previewInto(target: HTMLElement, command: string, values: Record<string
     line.append(command.slice(cursor, index));
     cursor = index + match[0].length;
     const name = match[1] ?? '';
+    if (visibility[name] === false) continue;
     const filled = (values[name] ?? '').trim();
     if (filled) {
       line.append(filled);
@@ -144,14 +146,21 @@ export function openCommandPanel(options: CommandPanelOptions): void {
   // 首次聚焦落在第一个可操作控件上；开关的同步函数也在这里登记，改完值统一刷新按钮态。
   const focusables: HTMLElement[] = [];
   const syncers: Array<() => void> = [];
+  const fieldRows = new Map<string, HTMLElement>();
 
   let busy = false;
 
   const refresh = (): void => {
     previewInto(preview, options.item.target, values, fields);
     for (const sync of syncers) sync();
-    // 数字超范围、下拉/开关值不合法、空着——一律拦住，不许复制出去脏指令。
-    const problems = commandFieldIssues(fields.map((field) => ({ ...field, value: values[field.name] ?? '' })));
+    const visibility = commandFieldVisibility(fields, values);
+    for (const [name, row] of fieldRows) {
+      const visible = visibility[name] !== false;
+      row.hidden = !visible;
+      row.style.display = visible ? '' : 'none';
+    }
+    // 数字超范围、下拉/开关值不合法、空着——一律拦住；被条件隐藏的字段不检查。
+    const problems = commandFieldIssues(fields, values);
     copy.disabled = busy || problems.length > 0;
     if (problems.length) {
       hint.textContent = `${problems.length} 个字段还不对：${problems[0]!.name} ${problems[0]!.problem}`;
@@ -418,6 +427,7 @@ export function openCommandPanel(options: CommandPanelOptions): void {
       focusables.push(input);
     }
     body.append(row);
+    fieldRows.set(field.name, row);
   }
 
   body.append(preview);
@@ -488,7 +498,5 @@ export function openCommandPanel(options: CommandPanelOptions): void {
 
 /** 渲染默认值后的指令文本，列表里展示时用。 */
 export function commandPreviewText(item: EfficiencyItem): string {
-  const values: Record<string, string> = {};
-  for (const field of item.fields ?? []) values[field.name] = field.value;
-  return renderCommandText(item.target, values);
+  return renderCommandWithFields(item.target, item.fields);
 }

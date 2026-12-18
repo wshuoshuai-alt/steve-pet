@@ -67,6 +67,22 @@ function coerceField(raw: unknown): CommandField {
     if (onNote) field.onNote = onNote;
     if (offNote) field.offNote = offNote;
   }
+  if (Array.isArray(source.conditions)) {
+    const conditions = source.conditions
+      .map((rawRule) => {
+        if (!rawRule || typeof rawRule !== 'object' || Array.isArray(rawRule)) return undefined;
+        const rule = rawRule as Record<string, unknown>;
+        const controller = asTrimmedString(rule.field);
+        if (!controller) return undefined;
+        const value = rule.value === undefined || rule.value === null ? '' : String(rule.value).trim();
+        return { field: controller, value };
+      })
+      .filter((rule): rule is { field: string; value: string } => Boolean(rule));
+    if (conditions.length) field.conditions = conditions;
+  }
+  if (source.conditionMode === 'all' || source.conditionMode === 'any') {
+    field.conditionMode = source.conditionMode;
+  }
   return field;
 }
 
@@ -233,6 +249,28 @@ function normalizeFieldKind(text: string): string | undefined {
   return value;
 }
 
+function normalizeConditionMode(text: string): 'all' | 'any' | undefined {
+  const value = text.trim().toLowerCase();
+  if (!value) return undefined;
+  if (['any', '任一', '任一满足', '或', 'or'].includes(value)) return 'any';
+  if (['all', '全部', '全部满足', '且', 'and'].includes(value)) return 'all';
+  return undefined;
+}
+
+/** Excel 里的显示条件：多条用 | 分隔，每条写 `字段=值`。 */
+function parseConditionsCell(text: string): Array<{ field: string; value: string }> {
+  const raw = text.trim();
+  if (!raw) return [];
+  return raw.split('|').map((part) => part.trim()).filter(Boolean).map((part) => {
+    const at = part.indexOf('=');
+    if (at <= 0) throw new Error(`显示条件「${part}」格式不对，应写成 字段=值，多条用 | 分隔`);
+    const field = part.slice(0, at).trim();
+    const value = part.slice(at + 1).trim();
+    if (!field || !value) throw new Error(`显示条件「${part}」缺少字段名或值`);
+    return { field, value };
+  });
+}
+
 /**
  * Excel 表格导入。一行一个字段；同一条指令的后续行把「名称 / 指令原文」留空即可。
  * 表头也认英文 name / target / kind / value / options；下拉选项用 | 分隔，单项写成 `值 // 备注`。
@@ -262,6 +300,8 @@ export function parseEfficiencyImportTable(
     off: pickColumn(headers, ['关值', '关闭值', 'offText']),
     onNote: pickColumn(headers, ['开备注', '开启备注', 'onNote']),
     offNote: pickColumn(headers, ['关备注', '关闭备注', 'offNote']),
+    conditions: pickColumn(headers, ['显示条件', '条件', 'conditions']),
+    conditionMode: pickColumn(headers, ['条件组合', '条件关系', 'conditionMode']),
   };
   if (cols.name < 0 || cols.target < 0) throw new Error('表头缺少「名称」或「指令原文」列');
 
@@ -309,6 +349,10 @@ export function parseEfficiencyImportTable(
     const offNote = cellAt(row, cols.offNote);
     if (onNote) fieldRaw.onNote = onNote;
     if (offNote) fieldRaw.offNote = offNote;
+    const conditions = parseConditionsCell(cellAt(row, cols.conditions));
+    if (conditions.length) fieldRaw.conditions = conditions;
+    const conditionMode = normalizeConditionMode(cellAt(row, cols.conditionMode));
+    if (conditionMode) fieldRaw.conditionMode = conditionMode;
     group.fields.push(coerceField(fieldRaw));
   }
 
@@ -327,12 +371,12 @@ function csvCell(value: string): string {
 /** 可直接用 Excel 打开的 CSV 模板（保存为 .csv，UTF-8）。 */
 export function efficiencyImportTemplateCsv(): string {
   const rows: string[][] = [
-    ['名称', '指令原文', '条目备注', '字段名', '类型', '默认值', '字段备注', '下拉选项', '最小值', '最大值', '步长', '开值', '关值', '开备注', '关备注'],
-    ['嗜血本能', '/attribute $(目标) ageofmythology:blood_power base set $(数值)', '仅愚者整合包；提高最大生命值', '目标', '下拉', '@s', '施法对象', '@s // 自己|@a // 所有玩家|@p // 最近玩家|@r // 随机玩家', '', '', '', '', '', '', ''],
-    ['嗜血本能', '/attribute $(目标) ageofmythology:blood_power base set $(数值)', '仅愚者整合包；提高最大生命值', '数值', '数字', '', '嗜血本能点数', '', '0', '1000', '1', '', '', '', ''],
-    ['修改nbt', '/ftblibrary nbtedit item', '手持物品时打开 NBT 编辑器', '', '', '', '', '', '', '', '', '', '', '', ''],
-    ['游戏规则', '/gamerule $(选项) $(开关)', '', '选项', '下拉', 'keepInventory', '规则名', 'keepInventory // 死亡掉落|doDaylightCycle // 昼夜更替', '', '', '', '', '', '', ''],
-    ['游戏规则', '/gamerule $(选项) $(开关)', '', '开关', '开关', 'true', '', '', '', '', '', 'true', 'false', '开', '关'],
+    ['名称', '指令原文', '条目备注', '字段名', '类型', '默认值', '字段备注', '下拉选项', '最小值', '最大值', '步长', '开值', '关值', '开备注', '关备注', '显示条件', '条件组合'],
+    ['嗜血本能', '/attribute $(目标) ageofmythology:blood_power base set $(数值)', '仅愚者整合包；提高最大生命值', '目标', '下拉', '@s', '施法对象', '@s // 自己|@a // 所有玩家|@p // 最近玩家|@r // 随机玩家', '', '', '', '', '', '', '', '', ''],
+    ['嗜血本能', '/attribute $(目标) ageofmythology:blood_power base set $(数值)', '仅愚者整合包；提高最大生命值', '数值', '数字', '', '嗜血本能点数', '', '0', '1000', '1', '', '', '', '', '', ''],
+    ['修改nbt', '/ftblibrary nbtedit item', '手持物品时打开 NBT 编辑器', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+    ['游戏规则', '/gamerule $(选项) $(开关)', '', '选项', '下拉', 'keepInventory', '规则名', 'keepInventory // 死亡掉落|doDaylightCycle // 昼夜更替', '', '', '', '', '', '', '', '', ''],
+    ['游戏规则', '/gamerule $(选项) $(开关)', '', '开关', '开关', 'true', '', '', '', '', '', 'true', 'false', '开', '关', '', ''],
   ];
   return rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
 }

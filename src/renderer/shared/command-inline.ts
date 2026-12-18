@@ -3,7 +3,7 @@
  * 复制前的值就在这一行里改，不再弹「填写并复制」面板。
  */
 import {
-  commandFieldIssues, splitCommandOption,
+  commandFieldIssues, commandFieldVisibility, splitCommandOption,
   type CommandField, type EfficiencyItem,
 } from '../../shared/efficiency';
 import './command-inline.css';
@@ -37,6 +37,7 @@ export function createInlineCommand(item: EfficiencyItem, options: InlineCommand
   box.className = 'cmd-inline';
 
   const stop = (event: Event): void => { event.stopPropagation(); };
+  let refreshVisibility = (): void => {};
 
   const controlFor = (field: CommandField): HTMLElement => {
     const current = values[field.name] ?? '';
@@ -59,7 +60,10 @@ export function createInlineCommand(item: EfficiencyItem, options: InlineCommand
       const known = (field.options ?? []).map((raw) => splitCommandOption(raw).value);
       select.value = known.includes(current) ? current : (known[0] ?? '');
       values[field.name] = select.value;
-      select.addEventListener('change', () => { values[field.name] = select.value; });
+      select.addEventListener('change', () => {
+        values[field.name] = select.value;
+        refreshVisibility();
+      });
       select.addEventListener('click', stop);
       select.addEventListener('pointerdown', stop);
       return select;
@@ -85,6 +89,7 @@ export function createInlineCommand(item: EfficiencyItem, options: InlineCommand
         button.addEventListener('click', () => {
           values[field.name] = word;
           for (const other of buttons) other.classList.toggle('is-on', other.dataset.word === word);
+          refreshVisibility();
         });
         button.addEventListener('pointerdown', stop);
         return button;
@@ -106,15 +111,30 @@ export function createInlineCommand(item: EfficiencyItem, options: InlineCommand
         : ''}${field.note ? ` · ${field.note}` : ''}`
       : `文本：${field.name}${field.note ? ` · ${field.note}` : ''}`;
     if (!current) input.placeholder = field.name;
-    if (field.kind === 'number') input.inputMode = 'numeric';
-    if (field.kind === 'number') input.classList.add('cmd-inline-number');
-    input.addEventListener('input', () => { values[field.name] = input.value; });
+    if (field.kind === 'number') {
+      input.inputMode = 'numeric';
+      input.classList.add('cmd-inline-number');
+    } else {
+      input.classList.add('cmd-inline-text');
+    }
+    input.addEventListener('input', () => {
+      values[field.name] = input.value;
+      refreshVisibility();
+    });
     input.addEventListener('click', stop);
     input.addEventListener('pointerdown', stop);
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') { event.preventDefault(); input.blur(); }
     });
     return input;
+  };
+
+  const fieldElements = new Map<string, HTMLElement[]>();
+  const staticElements: Array<{ name: string; element: HTMLElement }> = [];
+  const registerFieldElement = (name: string, element: HTMLElement): void => {
+    const list = fieldElements.get(name) ?? [];
+    list.push(element);
+    fieldElements.set(name, list);
   };
 
   let cursor = 0;
@@ -135,13 +155,31 @@ export function createInlineCommand(item: EfficiencyItem, options: InlineCommand
       staticValue.className = 'cmd-inline-static';
       staticValue.textContent = values[field.name] ?? '';
       staticValue.title = `字段：${field.name}${field.note ? ` · ${field.note}` : ''}（点「编辑」可改）`;
+      registerFieldElement(field.name, staticValue);
+      staticElements.push({ name: field.name, element: staticValue });
       box.append(staticValue);
       continue;
     }
-    box.append(controlFor(field));
+    const control = controlFor(field);
+    registerFieldElement(field.name, control);
+    box.append(control);
     controls += 1;
   }
   if (cursor < item.target.length) box.append(document.createTextNode(item.target.slice(cursor)));
+
+  refreshVisibility = (): void => {
+    const visibility = commandFieldVisibility(fields, values);
+    for (const [name, elements] of fieldElements) {
+      const visible = visibility[name] !== false;
+      for (const element of elements) {
+        element.classList.toggle('cmd-inline-hidden', !visible);
+        if (visible) element.removeAttribute('aria-hidden');
+        else element.setAttribute('aria-hidden', 'true');
+      }
+    }
+    for (const entry of staticElements) entry.element.textContent = values[entry.name] ?? '';
+  };
+  refreshVisibility();
 
   return {
     element: box,

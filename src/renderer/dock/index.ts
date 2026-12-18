@@ -2,10 +2,10 @@ import './index.css';
 import '../theme/bloom.css';
 import './bloom.css';
 import type {
-  CommandField, EfficiencyItem, EfficiencyPaletteView, EfficiencySearchResult, EfficiencyState, HeavyProcess,
+  CommandField, CommandFieldCondition, CommandFieldKind, EfficiencyItem, EfficiencyPaletteView, EfficiencySearchResult, EfficiencyState, HeavyProcess,
 } from '../../shared/efficiency';
 import {
-  commandFieldIssues, commandFieldsForTarget, commandOptionValues, joinCommandOption, renderCommandText, resultActionsFor,
+  commandConditionChoices, commandFieldsForTarget, commandOptionValues, joinCommandOption, renderCommandWithFields, resultActionsFor,
   splitCommandOption, type EfficiencyResultAction,
 } from '../../shared/efficiency';
 import { createInlineCommand, type InlineCommand } from '../shared/command-inline';
@@ -119,6 +119,21 @@ const FIELD_KIND_LABELS: Array<{ kind: CommandField['kind']; label: string }> = 
   { kind: 'text', label: '文本' },
 ];
 
+function fieldKindLabel(kind: CommandFieldKind): string {
+  return FIELD_KIND_LABELS.find((entry) => entry.kind === kind)?.label ?? '文本';
+}
+
+function defaultConditionFieldValue(field: CommandField): string {
+  if (field.kind === 'list') return commandOptionValues(field.options)[0] ?? '';
+  if (field.kind === 'toggle') {
+    const on = field.onText?.trim() || 'true';
+    const off = field.offText?.trim() || 'false';
+    return field.value === off ? off : on;
+  }
+  if (field.kind === 'number') return field.value.trim() || '0';
+  return field.value.trim();
+}
+
 /** 编辑整条指令时的字段区：类型、默认值、下拉选项（值 // 备注）、开关两个词和备注、数字范围都能改。 */
 function commandFieldEditor(
   item: EfficiencyItem,
@@ -188,15 +203,40 @@ function commandFieldEditor(
     kind.addEventListener('change', () => {
       field.kind = kind.value as CommandField['kind'];
       if (field.kind === 'list') {
+        delete field.step;
+        delete field.min;
+        delete field.max;
+        delete field.onText;
+        delete field.offText;
+        delete field.onNote;
+        delete field.offNote;
         const options = (field.options ?? []).length ? field.options! : [`${field.value} // `];
         field.options = options;
         field.value = splitCommandOption(options[0]!).value;
       } else if (field.kind === 'toggle') {
+        delete field.step;
+        delete field.min;
+        delete field.max;
+        delete field.options;
         field.onText = field.onText || field.value || 'true';
         field.offText = field.offText || (field.value && field.value !== field.onText ? field.value : 'false');
-        field.value = field.onText;
+        if (field.value !== field.onText && field.value !== field.offText) field.value = field.onText;
       } else if (field.kind === 'number') {
+        delete field.options;
+        delete field.onText;
+        delete field.offText;
+        delete field.onNote;
+        delete field.offNote;
         field.step = field.step ?? 1;
+      } else {
+        delete field.step;
+        delete field.min;
+        delete field.max;
+        delete field.options;
+        delete field.onText;
+        delete field.offText;
+        delete field.onNote;
+        delete field.offNote;
       }
       refresh();
     });
@@ -354,7 +394,144 @@ function commandFieldEditor(
       detail.remove();
     }
     if (detail.childElementCount || field.kind === 'list') row.append(detail);
-    // 三种字段都能写一句字段备注：说明这个字段是干什么的，只显示给人看。
+
+    // 显示条件：满足后才显示并参与复制；多条条件可选全部满足或任一满足。
+    const otherFields = fields.filter((entry) => entry.name !== field.name);
+    const rules = Array.isArray(field.conditions) ? field.conditions : [];
+    const condBox = document.createElement('div');
+    condBox.className = 'field-conditions';
+    const condHead = document.createElement('div');
+    condHead.className = 'field-condition-head';
+    const condLabel = document.createElement('span');
+    condLabel.className = 'field-cond-label';
+    condLabel.textContent = rules.length ? `显示条件（${rules.length}）` : '显示条件：始终显示';
+    condHead.append(condLabel);
+    const addCondition = document.createElement('button');
+    addCondition.type = 'button';
+    addCondition.className = 'field-add field-cond-add';
+    addCondition.textContent = '＋ 条件';
+    addCondition.disabled = !otherFields.length || rules.length >= 8;
+    addCondition.title = otherFields.length ? '添加一条显示条件' : '至少还需要另一个字段才能设置条件';
+    addCondition.addEventListener('click', () => {
+      const source = otherFields.find((entry) => entry.kind !== 'text') ?? otherFields[0];
+      if (!source) return;
+      field.conditions = [...(field.conditions ?? []), { field: source.name, value: defaultConditionFieldValue(source) }];
+      if (!field.conditionMode) field.conditionMode = 'all';
+      refresh();
+    });
+    condHead.append(addCondition);
+    condBox.append(condHead);
+
+    if (rules.length > 1) {
+      const modeRow = document.createElement('div');
+      modeRow.className = 'field-pair field-cond-row';
+      const modeLabel = document.createElement('span');
+      modeLabel.className = 'field-cond-label';
+      modeLabel.textContent = '组合';
+      const modeSelect = document.createElement('select');
+      modeSelect.className = 'field-select field-cond-mode';
+      for (const [value, label] of [['all', '全部满足'], ['any', '任一满足']] as const) {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = label;
+        modeSelect.append(option);
+      }
+      modeSelect.value = field.conditionMode === 'any' ? 'any' : 'all';
+      modeSelect.addEventListener('change', () => {
+        field.conditionMode = modeSelect.value === 'any' ? 'any' : 'all';
+        onChange?.();
+      });
+      modeRow.append(modeLabel, modeSelect);
+      condBox.append(modeRow);
+    }
+
+    rules.forEach((rule: CommandFieldCondition, index: number) => {
+      const condRow = document.createElement('div');
+      condRow.className = 'field-pair field-cond-row';
+      const whenLabel = document.createElement('span');
+      whenLabel.className = 'field-cond-label';
+      whenLabel.textContent = '当';
+      const sourceSelect = document.createElement('select');
+      sourceSelect.className = 'field-select field-cond-source';
+      for (const entry of otherFields) {
+        const option = document.createElement('option');
+        option.value = entry.name;
+        option.textContent = `${entry.name} · ${fieldKindLabel(entry.kind)}`;
+        option.title = entry.note ? `${entry.name} · ${entry.note}` : entry.name;
+        sourceSelect.append(option);
+      }
+      if (!otherFields.some((entry) => entry.name === rule.field) && otherFields[0]) {
+        rule.field = otherFields[0].name;
+        rule.value = defaultConditionFieldValue(otherFields[0]);
+      }
+      sourceSelect.value = rule.field;
+      sourceSelect.addEventListener('change', () => {
+        rule.field = sourceSelect.value;
+        const nextSource = fields.find((entry) => entry.name === rule.field);
+        rule.value = nextSource ? defaultConditionFieldValue(nextSource) : '';
+        refresh();
+      });
+      const eqLabel = document.createElement('span');
+      eqLabel.className = 'field-cond-label';
+      eqLabel.textContent = '=';
+      condRow.append(whenLabel, sourceSelect, eqLabel);
+
+      const source = fields.find((entry) => entry.name === rule.field);
+      if (source && (source.kind === 'list' || source.kind === 'toggle')) {
+        const choices = commandConditionChoices(source);
+        const choiceValues = choices.map((choice) => choice.value);
+        if (!choiceValues.includes(rule.value)) rule.value = choices[0]?.value ?? '';
+        const valueSelect = document.createElement('select');
+        valueSelect.className = 'field-select field-cond-value';
+        for (const choice of choices) {
+          const option = document.createElement('option');
+          option.value = choice.value;
+          option.textContent = choice.note ? `${choice.value} · ${choice.note}` : choice.value;
+          option.title = choice.note || choice.value;
+          valueSelect.append(option);
+        }
+        valueSelect.value = rule.value;
+        valueSelect.addEventListener('change', () => {
+          rule.value = valueSelect.value;
+          onChange?.();
+        });
+        condRow.append(valueSelect);
+      } else {
+        const valueInput = document.createElement('input');
+        valueInput.className = 'field-note field-cond-value';
+        valueInput.value = rule.value;
+        valueInput.placeholder = source?.kind === 'number' ? '等于这个数字' : '等于这段文字';
+        valueInput.spellcheck = false;
+        valueInput.autocomplete = 'off';
+        valueInput.addEventListener('input', () => {
+          rule.value = valueInput.value;
+          onChange?.();
+        });
+        condRow.append(valueInput);
+      }
+
+      const dropCondition = document.createElement('button');
+      dropCondition.type = 'button';
+      dropCondition.className = 'field-remove field-cond-remove';
+      dropCondition.textContent = '×';
+      dropCondition.title = '删掉这条显示条件';
+      dropCondition.addEventListener('click', () => {
+        const next = (field.conditions ?? []).filter((_, position) => position !== index);
+        if (next.length) {
+          field.conditions = next;
+          if (next.length < 2) delete field.conditionMode;
+        } else {
+          delete field.conditions;
+          delete field.conditionMode;
+        }
+        refresh();
+      });
+      condRow.append(dropCondition);
+      condBox.append(condRow);
+    });
+    row.append(condBox);
+
+    // 四种字段都能写一句字段备注：说明这个字段是干什么的，只显示给人看。
     const noteRow = document.createElement('div');
     noteRow.className = 'field-note-row';
     const noteInput = document.createElement('input');
@@ -428,9 +605,7 @@ function inlineEditor(result: EfficiencySearchResult): HTMLDivElement {
     const syncPreview = (): void => {
       if (!preview) return;
       const current = commandFieldsForTarget(target.value, dialogFields);
-      const values: Record<string, string> = {};
-      for (const field of current) values[field.name] = field.value;
-      preview.textContent = renderCommandText(target.value, values);
+      preview.textContent = renderCommandWithFields(target.value, current);
     };
     box.append(commandFieldEditor(item, target, dialogFields, syncPreview), preview);
     target.addEventListener('input', syncPreview);
@@ -450,13 +625,6 @@ function inlineEditor(result: EfficiencySearchResult): HTMLDivElement {
     const nextFields = item.category === 'mc-command'
       ? commandFieldsForTarget(nextTarget, dialogFields)
       : undefined;
-    if (nextFields) {
-      const problems = commandFieldIssues(nextFields);
-      if (problems.length) {
-        showToast(`${problems[0]!.name} ${problems[0]!.problem}`, true);
-        return;
-      }
-    }
     try {
       state = await api.updateItem(item.id, {
         name: name.value.trim(),

@@ -57,6 +57,16 @@
   width: 52px;
 }
 
+.cmd-inline-input.cmd-inline-text {
+  width: 96px;
+  text-align: left;
+}
+
+/* 条件不满足的字段控件和占位一起藏起来，不参与显示和复制。 */
+.cmd-inline-hidden {
+  display: none !important;
+}
+
 /* 开关：两个词并排，选中的那个上绿色。 */
 .cmd-inline-toggle {
   display: inline-flex;

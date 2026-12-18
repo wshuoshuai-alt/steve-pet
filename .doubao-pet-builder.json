@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "d91dee3c0f16c906333519a093ea30b2fc74115245badcd7c21b1e4d75916a26",
+    "src/main.ts": "6a1b402c7ef045ef372b107721da9cdfbc645ea62b1a62fd11b0098c3fa479af",
     "src/preload.ts": "e9381a18dc9302334b8b647c9f744afdaa6123d66ecd8c418cf21a82d7160183",
     "src/main/data-validation.ts": "a934bc8f165168efb7514e914d9833fd09a38a2b6a0a0a3293f7587539eb4453",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -20,7 +20,7 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "06eb4373e59a0d40f653730d7ed36756449a32fa6f3e96443ff62b9146a5169e",
+    "package.json": "27ceeeaf16b0f8a5ab2a63253e9d0ea7693ace4f53c1f9f3dbf19f56d7231c4c",
     "package-lock.json": "19225012546c3b97876e6525b08a7d999a0d40a58fbf69f0420be252746345e4",
     "src/shared/contracts.ts": "9d6f848524d2eee215dd055c4ddb964b705d5f74438a74c84a717a9f121f4241",
     "src/renderer/pet/index.ts": "0efdb45eb3fa2233717591a5b103442c2a225bd5b8f8cef101c0348410dfbf2b",
@@ -2802,6 +2802,37 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "MC 指令支持文本字段与多条件显示",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797564357257.json",
+      "rebasedAt": "2026-12-18T03:25:57.261Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
+    },
+    {
+      "reason": "MC 指令支持文本字段与多条件显示并补充导入测试脚本",
+      "changedFiles": [
+        "src/main.ts",
+        "package.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797564652333.json",
+      "rebasedAt": "2026-12-18T03:30:52.336Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -4288,6 +4319,20 @@
       "toSha256": "1879891d72218bf1c55594a8a945fad4632e6f6faf9bff244164889845c520fe",
       "reason": "Windows 安装器改用 electron-builder NSIS 辅助向导（可选安装目录与快捷方式）",
       "recordedAt": "2026-12-17T08:39:31.698Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "d91dee3c0f16c906333519a093ea30b2fc74115245badcd7c21b1e4d75916a26",
+      "toSha256": "6a1b402c7ef045ef372b107721da9cdfbc645ea62b1a62fd11b0098c3fa479af",
+      "reason": "MC 指令支持文本字段与多条件显示",
+      "recordedAt": "2026-12-18T03:25:57.261Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "06eb4373e59a0d40f653730d7ed36756449a32fa6f3e96443ff62b9146a5169e",
+      "toSha256": "27ceeeaf16b0f8a5ab2a63253e9d0ea7693ace4f53c1f9f3dbf19f56d7231c4c",
+      "reason": "MC 指令支持文本字段与多条件显示并补充导入测试脚本",
+      "recordedAt": "2026-12-18T03:30:52.336Z"
     }
   ]
 }
