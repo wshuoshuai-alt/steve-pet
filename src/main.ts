@@ -57,7 +57,7 @@ import { trayClickAction } from './main/tray-click';
 import {
   canAttemptWindowSit, describeSitMiss, fallTargetY, followBounds, pickSitTarget, sitTopY, shouldDropSit, type SitSession,
 } from './main/window-sit';
-import { detectOfficeTrigger, foregroundBlocksTopmost, pickOfficeTriggerWindow } from './main/office-detect';
+import { detectOfficeTrigger, pickOfficeTriggerWindow, pickTopmostBlockWindow } from './main/office-detect';
 import { JsonLogger } from './main/logger';
 import { installRpcDispatcher, rpcHandle } from './main/ipc/rpc';
 import { BroadcastPipeline } from './main/ipc/broadcast';
@@ -670,11 +670,11 @@ function broadcastOfficeState(): void {
 
 /**
  * 显示层级：办公模式和默认模式共用同一个开关 settings.alwaysOnTop，
- * 不会切模式就变。唯一例外是办公模式碰到全屏游戏时临时不置顶，避免挡住游戏。
+ * 不会切模式就变。唯一例外是办公模式碰到全屏窗口或全屏/最大化游戏时临时不置顶，避免挡住游戏。
  */
 function petTopmostWanted(): boolean {
   if (officeModeActive && windowBridge.ready
-    && (foregroundBlocksTopmost(windowBridge.foreground) || officeTrigger().on)) return false;
+    && pickTopmostBlockWindow(windowBridge.foreground, windowBridge.list)) return false;
   return settings.alwaysOnTop;
 }
 
@@ -701,7 +701,7 @@ function togglePetLayer(): void {
   });
 }
 
-/** 当前最上层全屏窗口能不能算游戏；只读进程名，保守判断。 */
+/** 当前前台窗口；办公模式触发还会结合可见窗口列表做兜底。 */
 function topForeignWindow() {
   return windowBridge.foreground;
 }

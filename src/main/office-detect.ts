@@ -2,7 +2,7 @@ import type { ForeignWindow } from './windows-bridge';
 
 export type OfficeDetectMode = 'whitelist' | 'anyFullscreen';
 
-// 全屏或最大化且是这些进程才认为在玩游戏；只读进程名，不注入、不读内存。
+// 这些进程的可见窗口都认为在玩游戏（不要求全屏或最大化）；只读进程名，不注入、不读内存。
 export const OFFICE_GAME_PROCESSES = new Set([
   'javaw.exe', 'java.exe', 'minecraft.windows.exe', 'minecraftlauncher.exe',
   'valorant.exe', 'valorant-win64-shipping.exe', 'league of legends.exe', 'leagueclientux.exe',
@@ -33,9 +33,8 @@ export interface OfficeTrigger {
 }
 
 /**
- * 全屏游戏自动办公判定。
- * 只认游戏进程时，最大化的游戏窗口也算：Minecraft 经 PCL2 等启动器启动后常自动最大化，
- * 只覆盖工作区（不盖任务栏）时 fullscreen 为 false，但 maximized 为 true。
+ * 游戏自动办公判定。
+ * 只认游戏进程时，只要已知游戏的窗口可见就算（窗口化、最大化、全屏均触发）。
  */
 export function detectOfficeTrigger(top: ForeignWindow | null | undefined, mode: OfficeDetectMode): OfficeTrigger {
   if (!top) return { on: false, reason: '' };
@@ -44,16 +43,14 @@ export function detectOfficeTrigger(top: ForeignWindow | null | undefined, mode:
     const hit = top.fullscreen && Boolean(process) && !OFFICE_EXCEPTION_PROCESSES.has(process);
     return { on: hit, reason: hit ? `全屏 · ${process}` : '' };
   }
-  const hit = (top.fullscreen || top.maximized) && OFFICE_GAME_PROCESSES.has(process);
-  return {
-    on: hit,
-    reason: hit ? `${top.fullscreen ? '全屏' : '最大化'} · ${process}` : '',
-  };
+  const hit = OFFICE_GAME_PROCESSES.has(process);
+  const form = top.fullscreen ? '全屏' : top.maximized ? '最大化' : '窗口化';
+  return { on: hit, reason: hit ? `${form} · ${process}` : '' };
 }
 
 /**
  * 选出用于办公模式判定的窗口：优先前台窗口；「只认游戏」时如果前台被桌宠/悬浮球等
- * 短暂抢走，但可见窗口列表里仍有全屏/最大化的已知游戏，也按游戏处理。
+ * 短暂抢走，但可见窗口列表里仍有已知游戏窗口，也按游戏处理。
  */
 export function pickOfficeTriggerWindow(
   foreground: ForeignWindow | null | undefined,
@@ -70,4 +67,16 @@ export function foregroundBlocksTopmost(top: ForeignWindow | null | undefined): 
   if (!top) return false;
   if (top.fullscreen) return true;
   return top.maximized && OFFICE_GAME_PROCESSES.has(top.process);
+}
+
+/**
+ * 选出会让史蒂夫临时不置顶的窗口：前台全屏窗口，或窗口列表里仍存在全屏/最大化的
+ * 已知游戏（前台被桌宠/启动器抢走时兜底）。窗口化的游戏不压制置顶显示。
+ */
+export function pickTopmostBlockWindow(
+  foreground: ForeignWindow | null | undefined,
+  windows: readonly ForeignWindow[],
+): ForeignWindow | null {
+  if (foreground && foregroundBlocksTopmost(foreground)) return foreground;
+  return windows.find((win) => (win.fullscreen || win.maximized) && OFFICE_GAME_PROCESSES.has(win.process)) ?? null;
 }

@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "647a5a432b14177b2cd7291c5ad708d57936615d2403ecb749828d00a8198443",
+    "src/main.ts": "754a5829a8e5bcec90f8497dde861c6ee711168473eee24e1225587c5c17bcf2",
     "src/preload.ts": "e9381a18dc9302334b8b647c9f744afdaa6123d66ecd8c418cf21a82d7160183",
     "src/main/data-validation.ts": "a934bc8f165168efb7514e914d9833fd09a38a2b6a0a0a3293f7587539eb4453",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -22,7 +22,7 @@
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
     "package.json": "b66b474e7f5fc152ea422b797167b606cf83f4719fdb53645843d115adf9d5d7",
     "package-lock.json": "19225012546c3b97876e6525b08a7d999a0d40a58fbf69f0420be252746345e4",
-    "src/shared/contracts.ts": "9d6f848524d2eee215dd055c4ddb964b705d5f74438a74c84a717a9f121f4241",
+    "src/shared/contracts.ts": "7a6e1cef7d74d7c06036bc36869459710d163ce29eb0b36c9b259b4902eb8c07",
     "src/renderer/pet/index.ts": "5054f32f9b83849e64306bed310decba37b21935cf1580b14ab17456426c087b",
     "tests/e2e/app.e2e.ts": "d711123d2285bf1c061a82f81ac36f0ca6b847aa6329fbe14deb8159ae47c036",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
@@ -2909,6 +2909,22 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "游戏模式：窗口化游戏也触发检测",
+      "changedFiles": [
+        "src/main.ts",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797679176328.json",
+      "rebasedAt": "2026-12-19T11:19:36.333Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -4451,6 +4467,20 @@
       "toSha256": "647a5a432b14177b2cd7291c5ad708d57936615d2403ecb749828d00a8198443",
       "reason": "游戏模式：窗口列表兜底识别游戏窗口",
       "recordedAt": "2026-12-19T10:57:43.817Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "647a5a432b14177b2cd7291c5ad708d57936615d2403ecb749828d00a8198443",
+      "toSha256": "754a5829a8e5bcec90f8497dde861c6ee711168473eee24e1225587c5c17bcf2",
+      "reason": "游戏模式：窗口化游戏也触发检测",
+      "recordedAt": "2026-12-19T11:19:36.333Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "9d6f848524d2eee215dd055c4ddb964b705d5f74438a74c84a717a9f121f4241",
+      "toSha256": "7a6e1cef7d74d7c06036bc36869459710d163ce29eb0b36c9b259b4902eb8c07",
+      "reason": "游戏模式：窗口化游戏也触发检测",
+      "recordedAt": "2026-12-19T11:19:36.333Z"
     }
   ]
 }

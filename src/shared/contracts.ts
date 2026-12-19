@@ -269,9 +269,9 @@ export interface AudioSettings {
 export interface OfficeModeSettings {
   /** 总开关；关掉后自动检测和手动入口一起失效。 */
   enabled: boolean;
-  /** 是否允许按前台全屏窗口自动进入。 */
+  /** 是否允许按游戏/全屏窗口自动进入。 */
   autoDetect: boolean;
-  /** 全屏窗口怎么归类：只认游戏名单 / 任何全屏（排除浏览器播放器等）。 */
+  /** 自动检测范围：只认游戏名单（窗口化、最大化、全屏都可以）/ 任何全屏（排除浏览器播放器等）。 */
   detectMode: 'whitelist' | 'anyFullscreen';
   /** 窗口化游戏或手动办公时，头是否保持置顶。 */
   windowedTopmost: boolean;

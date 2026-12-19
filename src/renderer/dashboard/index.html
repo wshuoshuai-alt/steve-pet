@@ -561,10 +561,10 @@
                 </div>
                 <button class="mc-button mc-toggle active" id="office-toggle-enabled">开</button>
               </div>
-              <div class="mc-row" data-setting-item data-keywords="自动 检测 全屏 游戏">
+              <div class="mc-row" data-setting-item data-keywords="自动 检测 窗口 游戏 全屏">
                 <div class="mc-row-text">
-                  <div class="mc-row-label">检测到全屏游戏自动进入</div>
-                  <div class="mc-row-desc">检测到全屏或最大化的游戏窗口时自动进入；关掉后只能手动进入，自动进入的实例会随游戏结束自动退出</div>
+                  <div class="mc-row-label">检测到游戏自动进入</div>
+                  <div class="mc-row-desc">检测到游戏窗口运行时自动进入（不要求全屏或最大化）；关掉后只能手动进入，自动进入的实例会随游戏结束自动退出</div>
                 </div>
                 <button class="mc-button mc-toggle active" id="office-toggle-auto">开</button>
               </div>
@@ -577,8 +577,8 @@
               </div>
               <div class="mc-row" data-setting-item data-keywords="判定 进程 游戏 名单 全屏">
                 <div class="mc-row-text">
-                  <div class="mc-row-label">全屏窗口怎么算</div>
-                  <div class="mc-row-desc">只认游戏进程最稳；选“任何全屏”会排除浏览器/播放器/会议软件，但仍有误判可能</div>
+                  <div class="mc-row-label">自动检测范围</div>
+                  <div class="mc-row-desc">只认游戏：按游戏进程名单判断，窗口化、最大化、全屏都算；任何全屏：额外接受其他全屏窗口，但排除浏览器/播放器/会议软件，仍有误判可能</div>
                 </div>
                 <div class="mc-size-row" id="office-detect-mode">
                   <button class="mc-button size-btn active" data-mode="whitelist">只认游戏</button>
