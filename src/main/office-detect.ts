@@ -1,0 +1,59 @@
+import type { ForeignWindow } from './windows-bridge';
+
+export type OfficeDetectMode = 'whitelist' | 'anyFullscreen';
+
+// 全屏或最大化且是这些进程才认为在玩游戏；只读进程名，不注入、不读内存。
+export const OFFICE_GAME_PROCESSES = new Set([
+  'javaw.exe', 'java.exe', 'minecraft.windows.exe', 'minecraftlauncher.exe',
+  'valorant.exe', 'valorant-win64-shipping.exe', 'league of legends.exe', 'leagueclientux.exe',
+  'genshinimpact.exe', 'yuanshen.exe', 'starrail.exe', 'zenlesszonezero.exe',
+  'cs2.exe', 'dota2.exe', 'overwatch.exe', 'wow.exe', 'diablo iv.exe',
+  'eldenring.exe', 'sekiro.exe', 'dark souls iii.exe', 'bg3.exe', 'baldur\'s gate 3.exe',
+  'pathofexile.exe', 'terraria.exe', 'factorio.exe', 'stardew valley.exe', 'hollow_knight.exe',
+  'gta5.exe', 'rdr2.exe', 'forzahorizon5.exe', 'fh5.exe', 'apex_legends.exe', 'r5apex.exe',
+  'pubg.exe', 'tslgame.exe', 'naraka.exe', 'narakabladepoint.exe', 'hades.exe', 'hades2.exe',
+  'civilizationvi.exe', 'civ6.exe', 'total war warhammer 3.exe', 'rome2.exe',
+  'destiny2.exe', 'warframe.exe', 'ffxiv_dx11.exe', 'ffxiv.exe', 'wuthering waves.exe',
+]);
+
+// 这些全屏多半是在看视频/开会/写代码，不能当成游戏把人吓一跳。
+export const OFFICE_EXCEPTION_PROCESSES = new Set([
+  'chrome.exe', 'msedge.exe', 'firefox.exe', 'brave.exe', 'opera.exe', 'opera_gx.exe', 'vivaldi.exe',
+  'vlc.exe', 'potplayermini.exe', 'potplayermini64.exe', 'mpc-hc.exe', 'mpc-be.exe', 'mpv.exe',
+  'zoom.exe', 'teams.exe', 'ms-teams.exe', 'wemeetapp.exe', 'dingtalk.exe', 'feishu.exe', 'lark.exe',
+  'code.exe', 'devenv.exe', 'idea64.exe', 'pycharm64.exe', 'webstorm.exe', 'rider64.exe',
+  'winword.exe', 'excel.exe', 'powerpnt.exe', 'wps.exe', 'et.exe', 'wpp.exe',
+  'acrobat.exe', 'acrord32.exe', 'photoshop.exe', 'illustrator.exe', 'premiere pro.exe', 'afterfx.exe',
+  'steam.exe', 'epicgameslauncher.exe', 'battle.net.exe', 'steamwebhelper.exe',
+]);
+
+export interface OfficeTrigger {
+  on: boolean;
+  reason: string;
+}
+
+/**
+ * 全屏游戏自动办公判定。
+ * 只认游戏进程时，最大化的游戏窗口也算：Minecraft 经 PCL2 等启动器启动后常自动最大化，
+ * 只覆盖工作区（不盖任务栏）时 fullscreen 为 false，但 maximized 为 true。
+ */
+export function detectOfficeTrigger(top: ForeignWindow | null | undefined, mode: OfficeDetectMode): OfficeTrigger {
+  if (!top) return { on: false, reason: '' };
+  const process = top.process;
+  if (mode === 'anyFullscreen') {
+    const hit = top.fullscreen && Boolean(process) && !OFFICE_EXCEPTION_PROCESSES.has(process);
+    return { on: hit, reason: hit ? `全屏 · ${process}` : '' };
+  }
+  const hit = (top.fullscreen || top.maximized) && OFFICE_GAME_PROCESSES.has(process);
+  return {
+    on: hit,
+    reason: hit ? `${top.fullscreen ? '全屏' : '最大化'} · ${process}` : '',
+  };
+}
+
+/** 办公模式下遇到全屏窗口或最大化的已知游戏时临时不置顶，避免挡住游戏。 */
+export function foregroundBlocksTopmost(top: ForeignWindow | null | undefined): boolean {
+  if (!top) return false;
+  if (top.fullscreen) return true;
+  return top.maximized && OFFICE_GAME_PROCESSES.has(top.process);
+}

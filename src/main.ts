@@ -57,6 +57,7 @@ import { trayClickAction } from './main/tray-click';
 import {
   canAttemptWindowSit, describeSitMiss, fallTargetY, followBounds, pickSitTarget, sitTopY, shouldDropSit, type SitSession,
 } from './main/window-sit';
+import { detectOfficeTrigger, foregroundBlocksTopmost } from './main/office-detect';
 import { JsonLogger } from './main/logger';
 import { installRpcDispatcher, rpcHandle } from './main/ipc/rpc';
 import { BroadcastPipeline } from './main/ipc/broadcast';
@@ -219,29 +220,6 @@ function officeWindowSize(): { width: number; height: number } {
   const head = officeHeadSize();
   return { width: head, height: head };
 }
-// 全屏且是这些进程才认为在玩游戏；只读进程名，不注入、不读内存。
-const OFFICE_GAME_PROCESSES = new Set([
-  'javaw.exe', 'java.exe', 'minecraft.windows.exe', 'minecraftlauncher.exe',
-  'valorant.exe', 'valorant-win64-shipping.exe', 'league of legends.exe', 'leagueclientux.exe',
-  'genshinimpact.exe', 'yuanshen.exe', 'starrail.exe', 'zenlesszonezero.exe',
-  'cs2.exe', 'dota2.exe', 'overwatch.exe', 'wow.exe', 'diablo iv.exe',
-  'eldenring.exe', 'sekiro.exe', 'dark souls iii.exe', 'bg3.exe', 'baldur\'s gate 3.exe',
-  'pathofexile.exe', 'terraria.exe', 'factorio.exe', 'stardew valley.exe', 'hollow_knight.exe',
-  'gta5.exe', 'rdr2.exe', 'forzahorizon5.exe', 'fh5.exe', 'apex_legends.exe', 'r5apex.exe',
-  'pubg.exe', 'tslgame.exe', 'naraka.exe', 'narakabladepoint.exe', 'hades.exe', 'hades2.exe',
-  'civilizationvi.exe', 'civ6.exe', 'total war warhammer 3.exe', 'rome2.exe',
-  'destiny2.exe', 'warframe.exe', 'ffxiv_dx11.exe', 'ffxiv.exe', 'wuthering waves.exe',
-]);
-// 这些全屏多半是在看视频/开会/写代码，不能当成游戏把人吓一跳。
-const OFFICE_EXCEPTION_PROCESSES = new Set([
-  'chrome.exe', 'msedge.exe', 'firefox.exe', 'brave.exe', 'opera.exe', 'opera_gx.exe', 'vivaldi.exe',
-  'vlc.exe', 'potplayermini.exe', 'potplayermini64.exe', 'mpc-hc.exe', 'mpc-be.exe', 'mpv.exe',
-  'zoom.exe', 'teams.exe', 'ms-teams.exe', 'wemeetapp.exe', 'dingtalk.exe', 'feishu.exe', 'lark.exe',
-  'code.exe', 'devenv.exe', 'idea64.exe', 'pycharm64.exe', 'webstorm.exe', 'rider64.exe',
-  'winword.exe', 'excel.exe', 'powerpnt.exe', 'wps.exe', 'et.exe', 'wpp.exe',
-  'acrobat.exe', 'acrord32.exe', 'photoshop.exe', 'illustrator.exe', 'premiere pro.exe', 'afterfx.exe',
-  'steam.exe', 'epicgameslauncher.exe', 'battle.net.exe', 'steamwebhelper.exe',
-]);
 /** 自己家的窗口（桌宠悬浮层、面板）参与 z 序，但不算"用户前台窗口"。 */
 const OFFICE_SELF_PROCESSES = new Set(['stevepet.exe', 'electron.exe']);
 let safeBoostAt = 0;
@@ -695,7 +673,7 @@ function broadcastOfficeState(): void {
  * 不会切模式就变。唯一例外是办公模式碰到全屏游戏时临时不置顶，避免挡住游戏。
  */
 function petTopmostWanted(): boolean {
-  if (officeModeActive && windowBridge.ready && windowBridge.foreground?.fullscreen) return false;
+  if (officeModeActive && windowBridge.ready && foregroundBlocksTopmost(windowBridge.foreground)) return false;
   return settings.alwaysOnTop;
 }
 
@@ -728,13 +706,7 @@ function topForeignWindow() {
 }
 
 function officeTrigger(): { on: boolean; reason: string } {
-  const top = topForeignWindow();
-  if (!top || !top.fullscreen) return { on: false, reason: '' };
-  const process = top.process;
-  const hit = settings.officeMode.detectMode === 'anyFullscreen'
-    ? Boolean(process) && !OFFICE_EXCEPTION_PROCESSES.has(process)
-    : OFFICE_GAME_PROCESSES.has(process);
-  return { on: hit, reason: `全屏 · ${process || '未知进程'}` };
+  return detectOfficeTrigger(topForeignWindow(), settings.officeMode.detectMode);
 }
 
 function enterOfficeMode(origin: 'auto' | 'manual', reason: string): void {
