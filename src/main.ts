@@ -57,7 +57,7 @@ import { trayClickAction } from './main/tray-click';
 import {
   canAttemptWindowSit, describeSitMiss, fallTargetY, followBounds, pickSitTarget, sitTopY, shouldDropSit, type SitSession,
 } from './main/window-sit';
-import { detectOfficeTrigger, foregroundBlocksTopmost } from './main/office-detect';
+import { detectOfficeTrigger, foregroundBlocksTopmost, pickOfficeTriggerWindow } from './main/office-detect';
 import { JsonLogger } from './main/logger';
 import { installRpcDispatcher, rpcHandle } from './main/ipc/rpc';
 import { BroadcastPipeline } from './main/ipc/broadcast';
@@ -673,7 +673,8 @@ function broadcastOfficeState(): void {
  * 不会切模式就变。唯一例外是办公模式碰到全屏游戏时临时不置顶，避免挡住游戏。
  */
 function petTopmostWanted(): boolean {
-  if (officeModeActive && windowBridge.ready && foregroundBlocksTopmost(windowBridge.foreground)) return false;
+  if (officeModeActive && windowBridge.ready
+    && (foregroundBlocksTopmost(windowBridge.foreground) || officeTrigger().on)) return false;
   return settings.alwaysOnTop;
 }
 
@@ -706,7 +707,9 @@ function topForeignWindow() {
 }
 
 function officeTrigger(): { on: boolean; reason: string } {
-  return detectOfficeTrigger(topForeignWindow(), settings.officeMode.detectMode);
+  const mode = settings.officeMode.detectMode;
+  const top = pickOfficeTriggerWindow(windowBridge.foreground, windowBridge.list, mode);
+  return detectOfficeTrigger(top, mode);
 }
 
 function enterOfficeMode(origin: 'auto' | 'manual', reason: string): void {

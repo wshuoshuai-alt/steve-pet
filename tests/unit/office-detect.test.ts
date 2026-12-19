@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { detectOfficeTrigger, foregroundBlocksTopmost } from '../../src/main/office-detect';
+import { detectOfficeTrigger, foregroundBlocksTopmost, pickOfficeTriggerWindow } from '../../src/main/office-detect';
 import type { ForeignWindow } from '../../src/main/windows-bridge';
 
 function win(partial: Partial<ForeignWindow> = {}): ForeignWindow {
@@ -32,6 +32,15 @@ test('办公模式检测：任何全屏模式排除浏览器，且不把普通�
   assert.equal(detectOfficeTrigger(win({ process: 'chrome.exe', fullscreen: true }), 'anyFullscreen').on, false);
   assert.equal(detectOfficeTrigger(win({ process: 'notepad.exe', maximized: true }), 'anyFullscreen').on, false);
   assert.equal(detectOfficeTrigger(win({ process: 'notepad.exe', fullscreen: true }), 'anyFullscreen').on, true);
+});
+
+test('办公模式检测：前台被桌宠抢走时仍能从窗口列表找到最大化游戏', () => {
+  const game = win({ hwnd: 'G', process: 'java.exe', maximized: true });
+  const picked = pickOfficeTriggerWindow(null, [win({ hwnd: 'B', process: 'chrome.exe' }), game], 'whitelist');
+  assert.equal(picked?.hwnd, 'G');
+  assert.equal(detectOfficeTrigger(picked, 'whitelist').on, true);
+  assert.equal(pickOfficeTriggerWindow(win({ hwnd: 'B', process: 'chrome.exe' }), [game], 'whitelist')?.hwnd, 'G');
+  assert.equal(pickOfficeTriggerWindow(win({ hwnd: 'B', process: 'notepad.exe' }), [game], 'anyFullscreen'), null);
 });
 
 test('办公模式层级：全屏窗口和最大化的已知游戏会临时不置顶', () => {

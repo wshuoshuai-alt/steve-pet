@@ -51,6 +51,20 @@ export function detectOfficeTrigger(top: ForeignWindow | null | undefined, mode:
   };
 }
 
+/**
+ * 选出用于办公模式判定的窗口：优先前台窗口；「只认游戏」时如果前台被桌宠/悬浮球等
+ * 短暂抢走，但可见窗口列表里仍有全屏/最大化的已知游戏，也按游戏处理。
+ */
+export function pickOfficeTriggerWindow(
+  foreground: ForeignWindow | null | undefined,
+  windows: readonly ForeignWindow[],
+  mode: OfficeDetectMode,
+): ForeignWindow | null {
+  if (foreground && detectOfficeTrigger(foreground, mode).on) return foreground;
+  if (mode !== 'whitelist') return null;
+  return windows.find((win) => detectOfficeTrigger(win, mode).on) ?? null;
+}
+
 /** 办公模式下遇到全屏窗口或最大化的已知游戏时临时不置顶，避免挡住游戏。 */
 export function foregroundBlocksTopmost(top: ForeignWindow | null | undefined): boolean {
   if (!top) return false;

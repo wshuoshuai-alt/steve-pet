@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "abc036275d08ef7f13e969fb158c324982b2964b64e0176388667df9a82a57e0",
+    "src/main.ts": "647a5a432b14177b2cd7291c5ad708d57936615d2403ecb749828d00a8198443",
     "src/preload.ts": "e9381a18dc9302334b8b647c9f744afdaa6123d66ecd8c418cf21a82d7160183",
     "src/main/data-validation.ts": "a934bc8f165168efb7514e914d9833fd09a38a2b6a0a0a3293f7587539eb4453",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -2894,6 +2894,21 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "游戏模式：窗口列表兜底识别游戏窗口",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797677863812.json",
+      "rebasedAt": "2026-12-19T10:57:43.817Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -4429,6 +4444,13 @@
       "toSha256": "b66b474e7f5fc152ea422b797167b606cf83f4719fdb53645843d115adf9d5d7",
       "reason": "游戏模式：最大化游戏窗口识别与不置顶",
       "recordedAt": "2026-12-19T10:47:49.625Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "abc036275d08ef7f13e969fb158c324982b2964b64e0176388667df9a82a57e0",
+      "toSha256": "647a5a432b14177b2cd7291c5ad708d57936615d2403ecb749828d00a8198443",
+      "reason": "游戏模式：窗口列表兜底识别游戏窗口",
+      "recordedAt": "2026-12-19T10:57:43.817Z"
     }
   ]
 }

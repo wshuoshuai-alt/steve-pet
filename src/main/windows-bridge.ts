@@ -221,6 +221,12 @@ public class PetWinProbe {
           * (long)Math.Max(0, Math.Min(r.Bottom, mi.rcMonitor.Bottom) - Math.Max(r.Top, mi.rcMonitor.Top));
         if (cover >= monArea * 0.98) fs = true;
       }
+      long waArea = (long)(mi.rcWork.Right - mi.rcWork.Left) * (mi.rcWork.Bottom - mi.rcWork.Top);
+      if (waArea > 0) {
+        long coverWa = (long)Math.Max(0, Math.Min(r.Right, mi.rcWork.Right) - Math.Max(r.Left, mi.rcWork.Left))
+          * (long)Math.Max(0, Math.Min(r.Bottom, mi.rcWork.Bottom) - Math.Max(r.Top, mi.rcWork.Top));
+        if (coverWa >= waArea * 0.98) mx = true;
+      }
     }
     double dpi = GetDpiForWindow(h);
     if (dpi <= 0) dpi = 96;
