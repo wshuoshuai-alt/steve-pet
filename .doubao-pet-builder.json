@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "bba694806499d484a32be8c2217db28bc2b77fe079bf11859f1f0573efa0c2d0",
+    "src/main.ts": "abc036275d08ef7f13e969fb158c324982b2964b64e0176388667df9a82a57e0",
     "src/preload.ts": "e9381a18dc9302334b8b647c9f744afdaa6123d66ecd8c418cf21a82d7160183",
     "src/main/data-validation.ts": "a934bc8f165168efb7514e914d9833fd09a38a2b6a0a0a3293f7587539eb4453",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -20,7 +20,7 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "27ceeeaf16b0f8a5ab2a63253e9d0ea7693ace4f53c1f9f3dbf19f56d7231c4c",
+    "package.json": "b66b474e7f5fc152ea422b797167b606cf83f4719fdb53645843d115adf9d5d7",
     "package-lock.json": "19225012546c3b97876e6525b08a7d999a0d40a58fbf69f0420be252746345e4",
     "src/shared/contracts.ts": "9d6f848524d2eee215dd055c4ddb964b705d5f74438a74c84a717a9f121f4241",
     "src/renderer/pet/index.ts": "5054f32f9b83849e64306bed310decba37b21935cf1580b14ab17456426c087b",
@@ -2878,6 +2878,22 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "游戏模式：最大化游戏窗口识别与不置顶",
+      "changedFiles": [
+        "src/main.ts",
+        "package.json"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797677269622.json",
+      "rebasedAt": "2026-12-19T10:47:49.625Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -4399,6 +4415,20 @@
       "toSha256": "bba694806499d484a32be8c2217db28bc2b77fe079bf11859f1f0573efa0c2d0",
       "reason": "性能优化：整理悬浮球轮询代码格式",
       "recordedAt": "2026-12-18T05:38:21.585Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "bba694806499d484a32be8c2217db28bc2b77fe079bf11859f1f0573efa0c2d0",
+      "toSha256": "abc036275d08ef7f13e969fb158c324982b2964b64e0176388667df9a82a57e0",
+      "reason": "游戏模式：最大化游戏窗口识别与不置顶",
+      "recordedAt": "2026-12-19T10:47:49.625Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "27ceeeaf16b0f8a5ab2a63253e9d0ea7693ace4f53c1f9f3dbf19f56d7231c4c",
+      "toSha256": "b66b474e7f5fc152ea422b797167b606cf83f4719fdb53645843d115adf9d5d7",
+      "reason": "游戏模式：最大化游戏窗口识别与不置顶",
+      "recordedAt": "2026-12-19T10:47:49.625Z"
     }
   ]
 }

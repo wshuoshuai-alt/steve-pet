@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { detectOfficeTrigger, foregroundBlocksTopmost } from '../../src/main/office-detect';
+import type { ForeignWindow } from '../../src/main/windows-bridge';
+
+function win(partial: Partial<ForeignWindow> = {}): ForeignWindow {
+  return {
+    hwnd: '1', x: 0, y: 0, w: 1920, h: 1080, fullscreen: false, maximized: false, z: 0, process: '', ...partial,
+  };
+}
+
+test('办公模式检测：PCL2 启动 Minecraft 后的最大化 java.exe 窗口算游戏', () => {
+  const trigger = detectOfficeTrigger(win({ process: 'java.exe', maximized: true }), 'whitelist');
+  assert.equal(trigger.on, true);
+  assert.match(trigger.reason, /最大化 · java\.exe/);
+});
+
+test('办公模式检测：游戏全屏时仍正常触发', () => {
+  const trigger = detectOfficeTrigger(win({ process: 'javaw.exe', fullscreen: true }), 'whitelist');
+  assert.equal(trigger.on, true);
+  assert.match(trigger.reason, /全屏 · javaw\.exe/);
+});
+
+test('办公模式检测：普通窗口与非游戏进程不触发', () => {
+  assert.equal(detectOfficeTrigger(win({ process: 'java.exe' }), 'whitelist').on, false);
+  assert.equal(detectOfficeTrigger(win({ process: 'chrome.exe', fullscreen: true }), 'whitelist').on, false);
+  assert.equal(detectOfficeTrigger(win({ process: 'notepad.exe', maximized: true }), 'whitelist').on, false);
+  assert.equal(detectOfficeTrigger(null, 'whitelist').on, false);
+});
+
+test('办公模式检测：任何全屏模式排除浏览器，且不把普通最大化窗口当全屏', () => {
+  assert.equal(detectOfficeTrigger(win({ process: 'chrome.exe', fullscreen: true }), 'anyFullscreen').on, false);
+  assert.equal(detectOfficeTrigger(win({ process: 'notepad.exe', maximized: true }), 'anyFullscreen').on, false);
+  assert.equal(detectOfficeTrigger(win({ process: 'notepad.exe', fullscreen: true }), 'anyFullscreen').on, true);
+});
+
+test('办公模式层级：全屏窗口和最大化的已知游戏会临时不置顶', () => {
+  assert.equal(foregroundBlocksTopmost(win({ process: 'notepad.exe', fullscreen: true })), true);
+  assert.equal(foregroundBlocksTopmost(win({ process: 'java.exe', maximized: true })), true);
+  assert.equal(foregroundBlocksTopmost(win({ process: 'notepad.exe', maximized: true })), false);
+  assert.equal(foregroundBlocksTopmost(win({ process: 'java.exe' })), false);
+  assert.equal(foregroundBlocksTopmost(null), false);
+});
