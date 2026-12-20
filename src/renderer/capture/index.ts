@@ -2,6 +2,15 @@ import './index.css';
 import '../theme/bloom.css';
 import './bloom.css';
 import type { CapturePayload, CaptureWindowRect, CaptureSaveFormat } from '../../shared/efficiency';
+import {
+  annotationBounds,
+  hitAnnotationIndex,
+  normalizeRect,
+  translateAnnotation,
+  type Annotation,
+  type Point,
+  type Rect,
+} from './annotation-math';
 
 const api = window.petAPI?.efficiency;
 const shot = document.getElementById('shot') as HTMLImageElement;
@@ -31,27 +40,18 @@ const ocrCopyButton = document.getElementById('ocr-copy') as HTMLButtonElement;
 const ctx = overlay.getContext('2d');
 const zoomCtx = zoom.getContext('2d');
 
-interface Rect { x: number; y: number; w: number; h: number }
-interface Point { x: number; y: number }
-type Tool = 'pen' | 'arrow' | 'rect' | 'ellipse' | 'text' | 'highlight' | 'mosaic' | 'pick';
-type Annotation =
-  | { type: 'pen'; points: Point[]; color: string; width: number }
-  | { type: 'highlight'; points: Point[]; color: string; width: number }
-  | { type: 'arrow'; x1: number; y1: number; x2: number; y2: number; color: string; width: number }
-  | { type: 'rect'; x1: number; y1: number; x2: number; y2: number; color: string; width: number }
-  | { type: 'ellipse'; x1: number; y1: number; x2: number; y2: number; color: string; width: number }
-  | { type: 'mosaic'; x1: number; y1: number; x2: number; y2: number }
-  | { type: 'text'; x: number; y: number; text: string; color: string; size: number };
+type Tool = 'pen' | 'arrow' | 'rect' | 'ellipse' | 'text' | 'highlight' | 'mosaic' | 'eraser' | 'pick';
 
 const PALETTE = ['#ffffff', '#181818', '#e05a4f', '#e6a23c', '#e8d45b', '#7fbd5a', '#5aa6e0', '#b07fe0'];
 const TOOL_TIPS: Record<Tool, string> = {
-  pen: '按住拖动写字 · Ctrl+Z 撤销',
-  arrow: '按住拖出箭头',
-  rect: '按住拖出矩形',
-  ellipse: '按住拖出椭圆',
+  pen: '按住拖动写字 · 拖已有标注可移动',
+  arrow: '按住拖出箭头 · 拖已有标注可移动',
+  rect: '按住拖出矩形 · 拖已有标注可移动',
+  ellipse: '按住拖出椭圆 · 拖已有标注可移动',
   text: '点一下输入文字，回车确认',
-  highlight: '半透明粗线高亮重点',
-  mosaic: '拖一块区域打码',
+  highlight: '半透明粗线高亮 · 拖已有标注可移动',
+  mosaic: '拖一块区域打码 · 拖已有马赛克可移动',
+  eraser: '按住拖动擦除整条标注 · Ctrl+Z 可撤销',
   pick: '点一下从截图中取色',
 };
 
@@ -79,6 +79,11 @@ let undoStack: Annotation[][] = [];
 let redoStack: Annotation[][] = [];
 let draft: Annotation | undefined;
 let draftSnapshot: Annotation[] | undefined;
+/** 编辑中直接拖已有标注：记录起点、原始标注和拖动前快照，松手才写入撤销栈。 */
+let moving: { index: number; origin: Annotation; startX: number; startY: number; snapshot: Annotation[]; moved: boolean } | undefined;
+/** 橡皮按住拖动：一次拖动里擦掉多条也只算一步撤销。 */
+let erasing: { snapshot: Annotation[]; pushed: boolean } | undefined;
+let measureContext: CanvasRenderingContext2D | undefined;
 let savedPath: string | undefined;
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
 let pendingTextPoint: Point | undefined;
@@ -213,8 +218,26 @@ function cloneAnnotations(list: Annotation[]): Annotation[] {
   try { return structuredClone(list); } catch { return JSON.parse(JSON.stringify(list)) as Annotation[]; }
 }
 
-function normalizeRect(a: Point, b: Point): Rect {
-  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+function measureTextWidth(text: string, size: number): number {
+  if (!measureContext) measureContext = document.createElement('canvas').getContext('2d') ?? undefined;
+  if (!measureContext) return text.length * size * 0.62;
+  measureContext.font = `600 ${size}px "Microsoft YaHei UI", "Microsoft YaHei", sans-serif`;
+  return measureContext.measureText(text).width;
+}
+
+function annotationHitIndex(point: Point): number {
+  return hitAnnotationIndex(annotations, point, 10, measureTextWidth);
+}
+
+function eraseAt(point: Point): void {
+  const index = annotationHitIndex(point);
+  if (index < 0) return;
+  if (erasing && !erasing.pushed) {
+    pushHistory(erasing.snapshot);
+    erasing.pushed = true;
+  }
+  annotations.splice(index, 1);
+  draw();
 }
 
 function resize(): void {
@@ -477,6 +500,23 @@ function drawScreenshot(): void {
     if (draft) {
       drawAnnotation(ctx, draft, 1, 1, selection.x, selection.y, baseCanvas, baseCanvas.width / selection.w, baseCanvas.height / selection.h);
     }
+    if (moving) {
+      const ann = annotations[moving.index];
+      if (ann) {
+        const bounds = annotationBounds(ann, measureTextWidth);
+        ctx.save();
+        ctx.strokeStyle = '#f0d9a8';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 3]);
+        ctx.strokeRect(
+          selection.x + bounds.x - 5,
+          selection.y + bounds.y - 5,
+          Math.max(10, bounds.w + 10),
+          Math.max(10, bounds.h + 10),
+        );
+        ctx.restore();
+      }
+    }
   }
   drawSelectionBorder(selection, editing);
 }
@@ -643,6 +683,7 @@ function setTool(next: Tool): void {
   }
   toolTip.textContent = TOOL_TIPS[next];
   document.body.dataset.tool = next;
+  if (editing) document.body.style.cursor = next === 'eraser' ? 'cell' : 'crosshair';
 }
 
 function setColor(next: string): void {
@@ -703,6 +744,10 @@ function enterEdit(rect: Rect, keepAnnotations = false): void {
   editing = true;
   adjusting = false;
   adjustDrag = undefined;
+  moving = undefined;
+  erasing = undefined;
+  draft = undefined;
+  draftSnapshot = undefined;
   document.body.style.cursor = 'crosshair';
   if (!keepAnnotations) {
     annotations = [];
@@ -730,6 +775,8 @@ function beginAdjust(rect: Rect): void {
   adjusting = true;
   adjustDrag = undefined;
   adjustMoved = false;
+  moving = undefined;
+  erasing = undefined;
   baseCanvas = undefined;
   draft = undefined;
   draftSnapshot = undefined;
@@ -829,6 +876,8 @@ function reselect(): void {
   adjusting = false;
   adjustDrag = undefined;
   adjustMoved = false;
+  moving = undefined;
+  erasing = undefined;
   document.body.style.cursor = 'crosshair';
   selection = undefined;
   baseCanvas = undefined;
@@ -900,6 +949,7 @@ function beginDraft(x: number, y: number): void {
     }
     return;
   }
+  if (tool === 'eraser') return;
   if (tool === 'text') {
     openTextEditor(x, y, point);
     return;
@@ -1135,6 +1185,30 @@ function installPointer(): void {
       return;
     }
     if (!pointInSelection(event.clientX, event.clientY)) return;
+    const point = localPoint(event.clientX, event.clientY);
+    if (tool === 'eraser') {
+      erasing = { snapshot: cloneAnnotations(annotations), pushed: false };
+      document.body.style.cursor = 'cell';
+      eraseAt(point);
+      return;
+    }
+    if (tool !== 'pick') {
+      const hit = annotationHitIndex(point);
+      const hitAnn = hit >= 0 ? annotations[hit] : undefined;
+      if (hit >= 0 && hitAnn) {
+        moving = {
+          index: hit,
+          origin: cloneAnnotations([hitAnn])[0] as Annotation,
+          startX: event.clientX,
+          startY: event.clientY,
+          snapshot: cloneAnnotations(annotations),
+          moved: false,
+        };
+        document.body.style.cursor = 'move';
+        draw();
+        return;
+      }
+    }
     beginDraft(event.clientX, event.clientY);
   });
   window.addEventListener('pointermove', (event) => {
@@ -1167,7 +1241,22 @@ function installPointer(): void {
         sizeLabel.hidden = false;
       }
       return;
-    }    if (!editing) {
+    }
+    if (moving) {
+      const dx = event.clientX - moving.startX;
+      const dy = event.clientY - moving.startY;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) moving.moved = true;
+      if (moving.moved) {
+        annotations[moving.index] = translateAnnotation(moving.origin, dx, dy);
+        draw();
+      }
+      return;
+    }
+    if (erasing) {
+      eraseAt(localPoint(event.clientX, event.clientY));
+      return;
+    }
+    if (!editing) {
       if (adjusting) {
         const handle = handleAt(event.clientX, event.clientY);
         document.body.style.cursor = handle ? HANDLE_CURSORS[handle] : 'crosshair';
@@ -1183,7 +1272,16 @@ function installPointer(): void {
         return;
       }
       const handle = handleAt(event.clientX, event.clientY);
-      document.body.style.cursor = handle && handle !== 'move' ? HANDLE_CURSORS[handle] : 'crosshair';
+      if (handle && handle !== 'move') {
+        document.body.style.cursor = HANDLE_CURSORS[handle];
+        return;
+      }
+      if (tool === 'eraser') {
+        document.body.style.cursor = 'cell';
+        return;
+      }
+      const hoverHit = tool !== 'pick' && annotationHitIndex(localPoint(event.clientX, event.clientY)) >= 0;
+      document.body.style.cursor = hoverHit ? 'move' : 'crosshair';
     }
   });
   window.addEventListener('pointerup', (event) => {
@@ -1233,7 +1331,31 @@ function installPointer(): void {
       enterEdit(rect);
       return;
     }
+    if (moving) {
+      const done = moving;
+      moving = undefined;
+      if (done.moved) pushHistory(done.snapshot);
+      document.body.style.cursor = tool === 'eraser' ? 'cell' : 'crosshair';
+      draw();
+      return;
+    }
+    if (erasing) {
+      erasing = undefined;
+      document.body.style.cursor = tool === 'eraser' ? 'cell' : 'crosshair';
+      draw();
+      return;
+    }
     if (editing && draft) endDraft();
+  });
+  window.addEventListener('pointercancel', () => {
+    moving = undefined;
+    erasing = undefined;
+    adjustDrag = undefined;
+    dragging = false;
+    draft = undefined;
+    draftSnapshot = undefined;
+    document.body.style.cursor = 'crosshair';
+    draw();
   });
   window.addEventListener('contextmenu', (event) => {
     event.preventDefault();
@@ -1254,6 +1376,7 @@ function installKeys(): void {
     }
     // 焦点在识字面板里时，Ctrl+C / Ctrl+A 等留给文本框自己的默认行为。
     if ((event.target as HTMLElement | null)?.closest?.('.ocr-panel')) return;
+    if (!textEditor.hidden || (event.target as HTMLElement | null)?.closest?.('.text-editor')) return;
     if (mode === 'color' && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
       void finishColor();
@@ -1274,6 +1397,11 @@ function installKeys(): void {
     if (mode === 'screenshot' && adjusting && selection && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
       enterEdit({ ...selection }, true);
+      return;
+    }
+    if (mode === 'screenshot' && editing && event.key === 'Enter') {
+      event.preventDefault();
+      void copyComposite();
       return;
     }
     if (mode !== 'screenshot' || !editing) return;
@@ -1323,8 +1451,8 @@ function bindToolbar(): void {
     void api.captureReveal(savedPath).then((result) => setStatus(result.message, !result.ok)).catch(() => undefined);
   });
   textInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') { event.preventDefault(); commitText(); }
-    if (event.key === 'Escape') { event.preventDefault(); textEditor.hidden = true; pendingTextPoint = undefined; }
+    if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); commitText(); }
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); textEditor.hidden = true; pendingTextPoint = undefined; }
   });
   document.getElementById('text-ok')?.addEventListener('click', commitText);
   winPickButton.addEventListener('click', () => {
@@ -1368,6 +1496,8 @@ function resetCapture(): void {
   redoStack = [];
   draft = undefined;
   draftSnapshot = undefined;
+  moving = undefined;
+  erasing = undefined;
   savedPath = undefined;
   pendingTextPoint = undefined;
   imageReady = false;

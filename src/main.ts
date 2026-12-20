@@ -674,7 +674,7 @@ function broadcastOfficeState(): void {
  */
 function petTopmostWanted(): boolean {
   if (officeModeActive && windowBridge.ready
-    && pickTopmostBlockWindow(windowBridge.foreground, windowBridge.list)) return false;
+    && pickTopmostBlockWindow(windowBridge.foreground, windowBridge.list, windowBridge.gameProcesses)) return false;
   return settings.alwaysOnTop;
 }
 
@@ -708,8 +708,9 @@ function topForeignWindow() {
 
 function officeTrigger(): { on: boolean; reason: string } {
   const mode = settings.officeMode.detectMode;
-  const top = pickOfficeTriggerWindow(windowBridge.foreground, windowBridge.list, mode);
-  return detectOfficeTrigger(top, mode);
+  const games = windowBridge.gameProcesses;
+  const top = pickOfficeTriggerWindow(windowBridge.foreground, windowBridge.list, mode, games);
+  return detectOfficeTrigger(top, mode, games);
 }
 
 function enterOfficeMode(origin: 'auto' | 'manual', reason: string): void {

@@ -4,6 +4,13 @@ import { searchEfficiency } from '../../src/main/efficiency/search';
 import { parseSettings } from '../../src/main/data-validation';
 import { searchSettingsGroups, settingsTextMatches } from '../../src/shared/settings-search';
 import {
+  annotationBounds,
+  hitAnnotation,
+  hitAnnotationIndex,
+  translateAnnotation,
+  type Annotation,
+} from '../../src/renderer/capture/annotation-math';
+import {
   assertEfficiencyHotkeys,
   assertEfficiencyItemInput,
   assertOrbFunctions,
@@ -528,4 +535,39 @@ test('MC 指令显示条件校验与数字比较', () => {
   const render = renderCommandText('/give @s $(a) $(b) 1', { a: '1' }, { hiddenFields: ['b'] });
   assert.equal(render, '/give @s 1 1');
   assert.equal(renderCommandText('$(b) /say hi', {}, { hiddenFields: ['b'] }), '/say hi');
+});
+
+test('截图标注：描边命中、空心形状不挡内部作画、平移不改原对象', () => {
+  const pen: Annotation = { type: 'pen', points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], color: '#f00', width: 1 };
+  assert.equal(hitAnnotation(pen, { x: 50, y: 3 }), true);
+  assert.equal(hitAnnotation(pen, { x: 50, y: 30 }), false);
+
+  const arrow: Annotation = { type: 'arrow', x1: 0, y1: 0, x2: 100, y2: 0, color: '#f00', width: 1 };
+  assert.equal(hitAnnotation(arrow, { x: 50, y: 4 }), true);
+  assert.equal(hitAnnotation(arrow, { x: 50, y: 25 }), false);
+
+  const rect: Annotation = { type: 'rect', x1: 10, y1: 10, x2: 110, y2: 60, color: '#f00', width: 1 };
+  assert.equal(hitAnnotation(rect, { x: 60, y: 10 }), true);
+  assert.equal(hitAnnotation(rect, { x: 60, y: 35 }), false);
+
+  const ellipse: Annotation = { type: 'ellipse', x1: 10, y1: 10, x2: 110, y2: 60, color: '#f00', width: 1 };
+  assert.equal(hitAnnotation(ellipse, { x: 60, y: 10 }), true);
+  assert.equal(hitAnnotation(ellipse, { x: 60, y: 35 }), false);
+
+  const mosaic: Annotation = { type: 'mosaic', x1: 10, y1: 10, x2: 50, y2: 50 };
+  assert.equal(hitAnnotation(mosaic, { x: 30, y: 30 }), true);
+  assert.equal(hitAnnotation(mosaic, { x: 70, y: 30 }), false);
+
+  const text: Annotation = { type: 'text', x: 20, y: 20, text: 'hello', color: '#f00', size: 10 };
+  assert.equal(hitAnnotation(text, { x: 40, y: 30 }), true);
+  assert.equal(hitAnnotation(text, { x: 120, y: 30 }), false);
+
+  assert.equal(hitAnnotationIndex([pen, text], { x: 80, y: 0 }), 0);
+  assert.equal(hitAnnotationIndex([pen, text], { x: 150, y: 30 }), -1);
+
+  const moved = translateAnnotation(pen, 5, -3);
+  assert.deepEqual(moved, { ...pen, points: [{ x: 5, y: -3 }, { x: 105, y: -3 }] });
+  assert.deepEqual(pen.points[0], { x: 0, y: 0 });
+  const movedRect = translateAnnotation(rect, 5, -3);
+  assert.deepEqual(annotationBounds(movedRect), { x: 15, y: 7, w: 100, h: 50 });
 });

@@ -262,6 +262,44 @@ public class PetWinProbe {
 $parentPid = 0
 if ($args.Length -ge 1) { $parentPid = [uint32]$args[0] }
 
+$gameExeCache = @()
+$lastGameScan = [DateTime]::MinValue
+
+function Read-GameExeNames {
+  $names = @()
+  try {
+    $root = 'HKCU:\System\GameConfigStore\Children'
+    if (Test-Path -LiteralPath $root) {
+      Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue | ForEach-Object {
+        $prop = Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue
+        $exe = $prop.MatchedExeFullPath
+        if ($exe -and (Test-Path -LiteralPath $exe -PathType Leaf)) {
+          $name = [IO.Path]::GetFileName($exe).ToLowerInvariant()
+          if ($name -and $name.EndsWith('.exe')) { $names += $name }
+        }
+      }
+    }
+  } catch { }
+  return @($names | Sort-Object -Unique)
+}
+
+function Get-GameJson {
+  if ($gameExeCache.Count -eq 0) { return '[]' }
+  $items = @()
+  foreach ($name in $gameExeCache) {
+    $items += '"' + $name.Replace('\', '\\').Replace('"', '\"') + '"'
+  }
+  return '[' + ($items -join ',') + ']'
+}
+
+function Get-FullSnapshot {
+  $json = [PetWinProbe]::Snapshot($parentPid)
+  return $json.Substring(0, $json.Length - 1) + ',"games":' + (Get-GameJson) + '}'
+}
+
+$lastGameScan = [DateTime]::Now
+$gameExeCache = Read-GameExeNames
+
 $reader = New-Object System.IO.StreamReader([Console]::OpenStandardInput())
 $pending = $reader.ReadLineAsync()
 $pins = @{}
@@ -289,7 +327,7 @@ while ($true) {
       break
     } elseif ($parts[0] -eq 'S') {
       # Emit an immediate snapshot: screenshot snapping needs current window positions.
-      [Console]::Out.WriteLine([PetWinProbe]::Snapshot($parentPid))
+      [Console]::Out.WriteLine((Get-FullSnapshot))
       [Console]::Out.Flush()
     } elseif ($parts[0] -eq 'R' -and $parts.Length -ge 2) {
       $r = [int]$parts[1]
@@ -316,7 +354,12 @@ while ($true) {
     }
   }
 
-  $json = [PetWinProbe]::Snapshot($parentPid)
+  if (([DateTime]::Now - $lastGameScan).TotalSeconds -ge 30) {
+    $lastGameScan = [DateTime]::Now
+    $gameExeCache = Read-GameExeNames
+  }
+
+  $json = Get-FullSnapshot
   [Console]::Out.WriteLine($json)
   [Console]::Out.Flush()
   # Wait for the next command or timeout: Z-order commands must apply immediately.
@@ -428,6 +471,10 @@ export class WindowsBridge extends EventEmitter {
   /** 当前前台窗口；自己家窗口时是 null。 */
   foreground: ForeignWindow | null = null;
 
+  /** Windows 游戏栏记录里现存游戏的 exe 小写名单（每 30 秒刷新）。 */
+  private gameProcessesSet: ReadonlySet<string> = new Set();
+  get gameProcesses(): ReadonlySet<string> { return this.gameProcessesSet; }
+
   setZ(hwnd: string, mode: ZMode): boolean {
     if (!this.child || !this.available) return false;
     try {
@@ -462,6 +509,7 @@ export class WindowsBridge extends EventEmitter {
 
   private fail(error: unknown): void {
     this.available = false;
+    this.gameProcessesSet = new Set();
     // 起不来就别把临时脚本留在盘上。
     const dir = this.scriptDir;
     this.scriptDir = undefined;
@@ -503,11 +551,18 @@ export class WindowsBridge extends EventEmitter {
   }
 
   private ingestLine(text: string): void {
-    let parsed: { t?: string; windows?: Array<{ h: string; x: number; y: number; w: number; hh: number; px?: number; py?: number; pw?: number; ph?: number; fs: number; mx: number; z: number; tm?: number; p?: string }>; fg?: { h: string; x: number; y: number; w: number; hh: number; fs: number; mx: number; p?: string } | null };
+    let parsed: { t?: string; windows?: Array<{ h: string; x: number; y: number; w: number; hh: number; px?: number; py?: number; pw?: number; ph?: number; fs: number; mx: number; z: number; tm?: number; p?: string }>; fg?: { h: string; x: number; y: number; w: number; hh: number; fs: number; mx: number; p?: string } | null; games?: unknown };
     try { parsed = JSON.parse(text); } catch { return; }
     if (parsed.t !== 'snap' || !Array.isArray(parsed.windows)) return;
     this.lastDataAt = Date.now();
     this.available = true;
+    if (Array.isArray(parsed.games)) {
+      const next = new Set<string>();
+      for (const item of parsed.games) {
+        if (typeof item === 'string' && item.toLowerCase().endsWith('.exe')) next.add(item.toLowerCase());
+      }
+      this.gameProcessesSet = next;
+    }
     const fg = parsed.fg && Number.isFinite(parsed.fg.x) && Number.isFinite(parsed.fg.y) && parsed.fg.w > 0 && parsed.fg.hh > 0
       ? {
           hwnd: parsed.fg.h,

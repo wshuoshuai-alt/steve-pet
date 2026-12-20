@@ -24,6 +24,7 @@
       <button class="tool-button" data-tool="text" title="文字">T<small>文字</small></button>
       <button class="tool-button" data-tool="highlight" title="高亮">▮<small>高亮</small></button>
       <button class="tool-button" data-tool="mosaic" title="马赛克">▦<small>马赛克</small></button>
+      <button class="tool-button" data-tool="eraser" title="橡皮：按住拖动擦除整条标注">⌫<small>橡皮</small></button>
       <button class="tool-button" data-tool="pick" title="从截图取色">◉<small>取色</small></button>
       <span class="divider"></span>
       <button class="tool-button" id="undo-btn" title="撤销 Ctrl+Z">↶<small>撤销</small></button>
@@ -38,13 +39,13 @@
       <button class="width-button active" data-width="1" title="细">细</button>
       <button class="width-button" data-width="2" title="中">中</button>
       <button class="width-button" data-width="3" title="粗">粗</button>
-      <span class="tool-tip" id="tool-tip">选择工具后在框选区域内标注</span>
+      <span class="tool-tip" id="tool-tip">选择工具后在框选区域内标注 · 拖已有标注可移动 · Enter 复制</span>
     </div>
   </section>
 
   <section class="actionbar" id="actionbar" hidden>
     <button class="cap-button quiet" id="reselect">重选</button>
-    <button class="cap-button" id="copy-btn">复制</button>
+    <button class="cap-button" id="copy-btn" title="复制 (Enter)">复制</button>
     <button class="cap-button" id="ocr-btn">OCR</button>
     <label class="format-label">格式
       <select id="format-select">

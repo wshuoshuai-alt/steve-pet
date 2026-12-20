@@ -27,6 +27,25 @@ test('办公模式检测：游戏窗口化运行时也触发', () => {
   assert.match(trigger.reason, /窗口化 · java\.exe/);
 });
 
+test('办公模式检测：内置名单补全三角洲等常见游戏', () => {
+  const trigger = detectOfficeTrigger(win({ process: 'DeltaForceClient-Win64-Shipping.exe' }), 'whitelist');
+  assert.equal(trigger.on, true);
+  assert.match(trigger.reason, /窗口化 · DeltaForceClient-Win64-Shipping\.exe/);
+});
+
+test('办公模式检测：Windows 游戏记录动态补充的游戏进程也能触发，且排除启动器/后台助手', () => {
+  const extra = new Set(['newgame-win64-shipping.exe', 'tgp_daemon.exe']);
+  assert.equal(detectOfficeTrigger(win({ process: 'newgame-win64-shipping.exe' }), 'whitelist').on, false);
+  const trigger = detectOfficeTrigger(win({ process: 'newgame-win64-shipping.exe' }), 'whitelist', extra);
+  assert.equal(trigger.on, true);
+  assert.match(trigger.reason, /窗口化 · newgame-win64-shipping\.exe/);
+  assert.equal(detectOfficeTrigger(win({ process: 'tgp_daemon.exe' }), 'whitelist', extra).on, false);
+  const picked = pickOfficeTriggerWindow(win({ process: 'notepad.exe' }), [win({ hwnd: 'D', process: 'newgame-win64-shipping.exe' })], 'whitelist', extra);
+  assert.equal(picked?.hwnd, 'D');
+  assert.equal(foregroundBlocksTopmost(win({ process: 'newgame-win64-shipping.exe', maximized: true }), extra), true);
+  assert.equal(pickTopmostBlockWindow(null, [win({ hwnd: 'D', process: 'newgame-win64-shipping.exe', maximized: true })], extra)?.hwnd, 'D');
+});
+
 test('办公模式检测：普通窗口与非游戏进程不触发', () => {
   assert.equal(detectOfficeTrigger(win({ process: 'notepad.exe' }), 'whitelist').on, false);
   assert.equal(detectOfficeTrigger(win({ process: 'chrome.exe', fullscreen: true }), 'whitelist').on, false);

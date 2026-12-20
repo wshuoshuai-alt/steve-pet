@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "754a5829a8e5bcec90f8497dde861c6ee711168473eee24e1225587c5c17bcf2",
+    "src/main.ts": "fb5b8fd212fff19762c8d7b7595013cea5c4c94930e30e7c2986bf5bf1e238b9",
     "src/preload.ts": "e9381a18dc9302334b8b647c9f744afdaa6123d66ecd8c418cf21a82d7160183",
     "src/main/data-validation.ts": "a934bc8f165168efb7514e914d9833fd09a38a2b6a0a0a3293f7587539eb4453",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -2925,6 +2925,21 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "接入 Windows 游戏栏动态游戏进程名单到办公模式与置顶判定",
+      "changedFiles": [
+        "src/main.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797747361761.json",
+      "rebasedAt": "2026-12-20T06:16:01.764Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -4481,6 +4496,13 @@
       "toSha256": "7a6e1cef7d74d7c06036bc36869459710d163ce29eb0b36c9b259b4902eb8c07",
       "reason": "游戏模式：窗口化游戏也触发检测",
       "recordedAt": "2026-12-19T11:19:36.333Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "754a5829a8e5bcec90f8497dde861c6ee711168473eee24e1225587c5c17bcf2",
+      "toSha256": "fb5b8fd212fff19762c8d7b7595013cea5c4c94930e30e7c2986bf5bf1e238b9",
+      "reason": "接入 Windows 游戏栏动态游戏进程名单到办公模式与置顶判定",
+      "recordedAt": "2026-12-20T06:16:01.764Z"
     }
   ]
 }

@@ -10,10 +10,11 @@ export const OFFICE_GAME_PROCESSES = new Set([
   'cs2.exe', 'dota2.exe', 'overwatch.exe', 'wow.exe', 'diablo iv.exe',
   'eldenring.exe', 'sekiro.exe', 'dark souls iii.exe', 'bg3.exe', 'baldur\'s gate 3.exe',
   'pathofexile.exe', 'terraria.exe', 'factorio.exe', 'stardew valley.exe', 'hollow_knight.exe',
-  'gta5.exe', 'rdr2.exe', 'forzahorizon5.exe', 'fh5.exe', 'apex_legends.exe', 'r5apex.exe',
-  'pubg.exe', 'tslgame.exe', 'naraka.exe', 'narakabladepoint.exe', 'hades.exe', 'hades2.exe',
-  'civilizationvi.exe', 'civ6.exe', 'total war warhammer 3.exe', 'rome2.exe',
+  'gta5.exe', 'gta-vc.exe', 'rdr2.exe', 'forzahorizon5.exe', 'forzahorizon4.exe', 'fh5.exe',
+  'apex_legends.exe', 'r5apex.exe', 'pubg.exe', 'tslgame.exe', 'naraka.exe', 'narakabladepoint.exe',
+  'hades.exe', 'hades2.exe', 'civilizationvi.exe', 'civ6.exe', 'total war warhammer 3.exe', 'rome2.exe',
   'destiny2.exe', 'warframe.exe', 'ffxiv_dx11.exe', 'ffxiv.exe', 'wuthering waves.exe',
+  'deltaforceclient-win64-shipping.exe', 'crossfire.exe', 'left4dead2.exe', 'ittakestwo.exe', 'misidefull.exe',
 ]);
 
 // 这些全屏多半是在看视频/开会/写代码，不能当成游戏把人吓一跳。
@@ -25,6 +26,7 @@ export const OFFICE_EXCEPTION_PROCESSES = new Set([
   'winword.exe', 'excel.exe', 'powerpnt.exe', 'wps.exe', 'et.exe', 'wpp.exe',
   'acrobat.exe', 'acrord32.exe', 'photoshop.exe', 'illustrator.exe', 'premiere pro.exe', 'afterfx.exe',
   'steam.exe', 'epicgameslauncher.exe', 'battle.net.exe', 'steamwebhelper.exe',
+  'tgp_daemon.exe', 'tgp.exe', 'wegame.exe', 'qq.exe', 'qqnt.exe', 'weixin.exe', 'wechat.exe',
 ]);
 
 export interface OfficeTrigger {
@@ -32,18 +34,32 @@ export interface OfficeTrigger {
   reason: string;
 }
 
+/** 是否算已知游戏进程：内置名单优先，其次用 Windows 游戏记录动态补充，并排除启动器/后台助手。 */
+export function isKnownGameProcess(process: string, extraGames?: ReadonlySet<string>): boolean {
+  if (!process) return false;
+  const name = process.toLowerCase();
+  if (OFFICE_GAME_PROCESSES.has(name)) return true;
+  if (OFFICE_EXCEPTION_PROCESSES.has(name)) return false;
+  return Boolean(extraGames?.has(name));
+}
+
 /**
  * 游戏自动办公判定。
  * 只认游戏进程时，只要已知游戏的窗口可见就算（窗口化、最大化、全屏均触发）。
+ * extraGames 是 Windows 游戏栏记录里动态读到的游戏 exe 名单。
  */
-export function detectOfficeTrigger(top: ForeignWindow | null | undefined, mode: OfficeDetectMode): OfficeTrigger {
+export function detectOfficeTrigger(
+  top: ForeignWindow | null | undefined,
+  mode: OfficeDetectMode,
+  extraGames?: ReadonlySet<string>,
+): OfficeTrigger {
   if (!top) return { on: false, reason: '' };
   const process = top.process;
   if (mode === 'anyFullscreen') {
-    const hit = top.fullscreen && Boolean(process) && !OFFICE_EXCEPTION_PROCESSES.has(process);
+    const hit = top.fullscreen && Boolean(process) && !OFFICE_EXCEPTION_PROCESSES.has(process.toLowerCase());
     return { on: hit, reason: hit ? `全屏 · ${process}` : '' };
   }
-  const hit = OFFICE_GAME_PROCESSES.has(process);
+  const hit = isKnownGameProcess(process, extraGames);
   const form = top.fullscreen ? '全屏' : top.maximized ? '最大化' : '窗口化';
   return { on: hit, reason: hit ? `${form} · ${process}` : '' };
 }
@@ -56,17 +72,18 @@ export function pickOfficeTriggerWindow(
   foreground: ForeignWindow | null | undefined,
   windows: readonly ForeignWindow[],
   mode: OfficeDetectMode,
+  extraGames?: ReadonlySet<string>,
 ): ForeignWindow | null {
-  if (foreground && detectOfficeTrigger(foreground, mode).on) return foreground;
+  if (foreground && detectOfficeTrigger(foreground, mode, extraGames).on) return foreground;
   if (mode !== 'whitelist') return null;
-  return windows.find((win) => detectOfficeTrigger(win, mode).on) ?? null;
+  return windows.find((win) => detectOfficeTrigger(win, mode, extraGames).on) ?? null;
 }
 
 /** 办公模式下遇到全屏窗口或最大化的已知游戏时临时不置顶，避免挡住游戏。 */
-export function foregroundBlocksTopmost(top: ForeignWindow | null | undefined): boolean {
+export function foregroundBlocksTopmost(top: ForeignWindow | null | undefined, extraGames?: ReadonlySet<string>): boolean {
   if (!top) return false;
   if (top.fullscreen) return true;
-  return top.maximized && OFFICE_GAME_PROCESSES.has(top.process);
+  return top.maximized && isKnownGameProcess(top.process, extraGames);
 }
 
 /**
@@ -76,7 +93,8 @@ export function foregroundBlocksTopmost(top: ForeignWindow | null | undefined): 
 export function pickTopmostBlockWindow(
   foreground: ForeignWindow | null | undefined,
   windows: readonly ForeignWindow[],
+  extraGames?: ReadonlySet<string>,
 ): ForeignWindow | null {
-  if (foreground && foregroundBlocksTopmost(foreground)) return foreground;
-  return windows.find((win) => (win.fullscreen || win.maximized) && OFFICE_GAME_PROCESSES.has(win.process)) ?? null;
+  if (foreground && foregroundBlocksTopmost(foreground, extraGames)) return foreground;
+  return windows.find((win) => (win.fullscreen || win.maximized) && isKnownGameProcess(win.process, extraGames)) ?? null;
 }
