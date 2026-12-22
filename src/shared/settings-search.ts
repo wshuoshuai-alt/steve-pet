@@ -24,7 +24,12 @@ export const SETTINGS_SEARCH_GROUPS: readonly SettingsSearchGroup[] = [
   {
     id: 'office',
     title: '办公模式',
-    keywords: '办公 游戏 模式 免打扰 全屏 自动检测 提醒 打扰 弹窗 判定 进程 名单 窗口化 置顶 暂停 生命 饥饿',
+    keywords: '办公 手动 模式 免打扰 提醒 打扰 弹窗 层级 置顶 切换 暂停 生命 饥饿',
+  },
+  {
+    id: 'game',
+    title: '游戏模式',
+    keywords: '游戏 模式 自动 检测 全屏 判定 进程 名单 快捷键 热键 截图 OCR 识字 取色 剪贴板 提醒 弹窗 悬浮球',
   },
   {
     id: 'pet',

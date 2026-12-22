@@ -2,7 +2,7 @@ import spec from '../../../pet-spec.json';
 import iphoneRadarUrl from '../../assets/alarms/iphone-radar.mp3';
 import vivoNewWorldUrl from '../../assets/alarms/vivo-new-world.mp3';
 import type {
-  Alarm, AlarmInput, AlarmSoundConfig, AlarmsSnapshot, Anniversary, AnniversaryCycleUnit, AnniversaryInput, AudioSnapshot, CompanionSnapshot, CompanionAchievement, CountdownState, EquipmentSnapshot, InventorySnapshot, ItemStack, PetProfile, PetSpec, PetStats, Settings,
+  Alarm, AlarmInput, AlarmSoundConfig, AlarmsSnapshot, Anniversary, AnniversaryCycleUnit, AnniversaryInput, AudioSnapshot, CompanionSnapshot, CompanionAchievement, CountdownState, EquipmentSnapshot, GameModeFeatureSettings, InventorySnapshot, ItemStack, OfficeModeState, PetProfile, PetSpec, PetStats, Settings,
   SlotRef, SurvivalSnapshot, WorldSnapshot,
 } from '../../shared/contracts';
 import {
@@ -2249,31 +2249,43 @@ const sizeSliderValue = $('size-slider-value');
 let currentSettings: Settings | null = null;
 let autoLaunchEnabled = false;
 const officeToggleEnabled = $('office-toggle-enabled') as HTMLButtonElement | null;
-const officeToggleAuto = $('office-toggle-auto') as HTMLButtonElement | null;
-const officeDetectMode = $('office-detect-mode');
-const officeToggleWindowedTopmost = document.getElementById('office-toggle-windowed-topmost') as HTMLButtonElement | null;
 const officeToggleReminderInterrupt = $('office-toggle-reminder-interrupt') as HTMLButtonElement | null;
 const officeHotkeyInput = $('office-hotkey') as HTMLInputElement | null;
 const officeHotkeyClear = $('office-hotkey-clear') as HTMLButtonElement | null;
 const officeStatusLine = $('office-status-line');
+const gameToggleEnabled = $('game-toggle-enabled') as HTMLButtonElement | null;
+const gameDetectMode = $('game-detect-mode');
+const gameFeatureToggles: Array<[keyof GameModeFeatureSettings, HTMLButtonElement | null]> = [
+  ['hotkeys', $('game-toggle-hotkeys') as HTMLButtonElement | null],
+  ['screenshot', $('game-toggle-screenshot') as HTMLButtonElement | null],
+  ['ocr', $('game-toggle-ocr') as HTMLButtonElement | null],
+  ['colorPick', $('game-toggle-color-pick') as HTMLButtonElement | null],
+  ['clipboard', $('game-toggle-clipboard') as HTMLButtonElement | null],
+  ['reminderPopup', $('game-toggle-reminder-popup') as HTMLButtonElement | null],
+  ['orb', $('game-toggle-orb') as HTMLButtonElement | null],
+];
 
 function syncOfficeUi(settings: Settings): void {
   const office = settings.officeMode;
+  const game = settings.gameMode;
   if (officeToggleEnabled) syncToggle(officeToggleEnabled, office.enabled);
-  if (officeToggleAuto) syncToggle(officeToggleAuto, office.autoDetect);
-  if (officeToggleWindowedTopmost) syncToggle(officeToggleWindowedTopmost, office.windowedTopmost);
   if (officeToggleReminderInterrupt) syncToggle(officeToggleReminderInterrupt, office.reminderInterrupt);
   if (officeHotkeyInput) officeHotkeyInput.value = office.hotkey || '';
-  for (const button of officeDetectMode?.querySelectorAll<HTMLButtonElement>('.size-btn') ?? []) {
-    button.classList.toggle('active', button.dataset.mode === office.detectMode);
+  if (gameToggleEnabled) syncToggle(gameToggleEnabled, game.enabled);
+  for (const [key, button] of gameFeatureToggles) {
+    if (button) syncToggle(button, game.features[key]);
+  }
+  for (const button of gameDetectMode?.querySelectorAll<HTMLButtonElement>('.size-btn') ?? []) {
+    button.classList.toggle('active', button.dataset.mode === game.detectMode);
   }
 }
 
-function renderOfficeState(state: { active: boolean; origin: 'auto' | 'manual' | null; reason: string }): void {
+function renderOfficeState(state: OfficeModeState): void {
   if (!officeStatusLine) return;
-  officeStatusLine.textContent = state.active
-    ? `当前：已开启 · ${state.origin === 'manual' ? '手动' : '自动'}${state.reason ? ` · ${state.reason}` : ''}`
-    : '当前：未开启办公模式';
+  const label = state.mode === 'game' ? '游戏模式' : state.mode === 'office' ? '办公模式' : '默认模式';
+  officeStatusLine.textContent = state.mode === 'default'
+    ? '当前：默认模式'
+    : `当前：${label}${state.reason ? ` · ${state.reason}` : ''}`;
 }
 
 async function refreshOfficeState(): Promise<void> {
@@ -2283,6 +2295,20 @@ async function refreshOfficeState(): Promise<void> {
 async function patchOfficeMode(patch: Partial<Settings['officeMode']>): Promise<void> {
   if (!currentSettings || !api) return;
   const settings = await api.settings.update({ officeMode: { ...currentSettings.officeMode, ...patch } });
+  applySettings(settings);
+}
+
+type GameModePatch = Partial<Omit<Settings['gameMode'], 'features'>> & { features?: Partial<GameModeFeatureSettings> };
+
+async function patchGameMode(patch: GameModePatch): Promise<void> {
+  if (!currentSettings || !api) return;
+  const current = currentSettings.gameMode;
+  const next = {
+    ...current,
+    ...patch,
+    features: { ...current.features, ...(patch.features ?? {}) },
+  };
+  const settings = await api.settings.update({ gameMode: next });
   applySettings(settings);
 }
 
@@ -2404,24 +2430,27 @@ officeToggleEnabled?.addEventListener('click', () => {
   if (!currentSettings) return;
   void patchOfficeMode({ enabled: !currentSettings.officeMode.enabled }).catch((error) => console.error('Failed to update office mode:', error));
 });
-officeToggleAuto?.addEventListener('click', () => {
-  if (!currentSettings) return;
-  void patchOfficeMode({ autoDetect: !currentSettings.officeMode.autoDetect }).catch((error) => console.error('Failed to update office mode:', error));
-});
-officeToggleWindowedTopmost?.addEventListener('click', () => {
-  if (!currentSettings) return;
-  void patchOfficeMode({ windowedTopmost: !currentSettings.officeMode.windowedTopmost }).catch((error) => console.error('Failed to update office mode:', error));
-});
 officeToggleReminderInterrupt?.addEventListener('click', () => {
   if (!currentSettings) return;
   void patchOfficeMode({ reminderInterrupt: !currentSettings.officeMode.reminderInterrupt }).catch((error) => console.error('Failed to update office reminder setting:', error));
 });
-officeDetectMode?.addEventListener('click', (event) => {
+gameToggleEnabled?.addEventListener('click', () => {
+  if (!currentSettings) return;
+  void patchGameMode({ enabled: !currentSettings.gameMode.enabled }).catch((error) => console.error('Failed to update game mode:', error));
+});
+gameDetectMode?.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('.size-btn');
   const mode = button?.dataset.mode;
   if (!currentSettings || (mode !== 'whitelist' && mode !== 'anyFullscreen')) return;
-  void patchOfficeMode({ detectMode: mode }).catch((error) => console.error('Failed to update office mode:', error));
+  void patchGameMode({ detectMode: mode }).catch((error) => console.error('Failed to update game detect mode:', error));
 });
+for (const [key, button] of gameFeatureToggles) {
+  button?.addEventListener('click', () => {
+    if (!currentSettings) return;
+    void patchGameMode({ features: { [key]: !currentSettings.gameMode.features[key] } })
+      .catch((error) => console.error(`Failed to update game feature ${key}:`, error));
+  });
+}
 officeHotkeyInput?.addEventListener('keydown', (event) => {
   event.preventDefault();
   const accelerator = acceleratorFromEvent(event);

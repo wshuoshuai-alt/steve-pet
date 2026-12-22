@@ -778,10 +778,10 @@ async function runTool(tool: 'boost' | 'capture' | 'color' | 'ocr' | 'clipboard'
   }
   if (!api) return;
   closePalette();
-  const capture = await api.captureStart(tool === 'color' ? 'color' : 'screenshot').catch((error: unknown) => ({
+  const result = await api.runBuiltin(tool).catch((error: unknown) => ({
     ok: false, message: error instanceof Error ? error.message : String(error),
   }));
-  if (!capture.ok) showToast(capture.message, true);
+  if (!result.ok) showToast(result.message, true);
 }
 
 async function copyText(text: string): Promise<boolean> {

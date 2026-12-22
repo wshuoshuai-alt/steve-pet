@@ -1,4 +1,4 @@
-import type { AudioSettings, OfficeModeSettings, Reminder, Settings } from '../shared/contracts';
+import type { AudioSettings, GameModeFeatureSettings, GameModeSettings, OfficeModeSettings, Reminder, Settings } from '../shared/contracts';
 import { assertSkinRecords } from '../shared/contracts';
 import { normalizeCompanionLayout } from '../shared/companion-layout';
 import {
@@ -37,7 +37,7 @@ export function parseSettings(value: unknown): Settings {
     'edgeSnap', 'alwaysOnTop', 'typingReaction', 'clickThrough', 'captureHide', 'petScale', 'precisionPlacement',
     'showPlacementGrid',
     'pinyinFull', 'pinyinInitials', 'dockEnabled', 'dockAutoHideFullscreen', 'hotkeySearch', 'hotkeyCapture',
-    'orbEnabled', 'orbFunctions', 'hotkeys', 'theme', 'activeSkin', 'skins', 'officeMode', 'audio',
+    'orbEnabled', 'orbFunctions', 'hotkeys', 'theme', 'activeSkin', 'skins', 'officeMode', 'gameMode', 'audio',
     'companionLayout',
   ]);
   for (const key of Object.keys(obj)) if (!expected.has(key)) throw new TypeError(`Unknown settings field: ${key}`);
@@ -93,6 +93,7 @@ export function parseSettings(value: unknown): Settings {
     throw new TypeError('Invalid settings field: petScale');
   }
   const officeMode = parseOfficeModeSettings(obj.officeMode);
+  const gameMode = parseGameModeSettings(obj.gameMode, obj.officeMode);
   const audio = parseAudioSettings(obj.audio);
   const companionLayout = normalizeCompanionLayout(obj.companionLayout);
   return {
@@ -117,6 +118,7 @@ export function parseSettings(value: unknown): Settings {
     activeSkin,
     skins,
     officeMode,
+    gameMode,
     audio,
     companionLayout,
   };
@@ -142,45 +144,90 @@ export function parseAudioSettings(value: unknown): AudioSettings {
   return { deviceAliases };
 }
 
-/** 办公模式设置：缺字段补默认，旧存档无这一段也能正常读。 */
+/** 办公模式设置：只能手动进入；旧存档里的自动检测字段会被迁移到 gameMode。 */
 const DEFAULT_OFFICE_MODE: OfficeModeSettings = {
   enabled: true,
-  autoDetect: true,
-  detectMode: 'whitelist',
-  windowedTopmost: true,
   reminderInterrupt: true,
   hotkey: '',
 };
 
+const DEFAULT_GAME_FEATURES: GameModeFeatureSettings = {
+  hotkeys: true,
+  screenshot: true,
+  ocr: true,
+  colorPick: true,
+  clipboard: true,
+  reminderPopup: true,
+  orb: true,
+};
+
+const GAME_FEATURE_KEYS = ['hotkeys', 'screenshot', 'ocr', 'colorPick', 'clipboard', 'reminderPopup', 'orb'] as const;
+
 export function parseOfficeModeSettings(value: unknown): OfficeModeSettings {
   if (value === undefined) return { ...DEFAULT_OFFICE_MODE };
   const obj = record(value, 'officeMode');
-  const expected = new Set(['enabled', 'autoDetect', 'detectMode', 'windowedTopmost', 'reminderInterrupt', 'hotkey']);
+  const expected = new Set(['enabled', 'reminderInterrupt', 'hotkey', 'autoDetect', 'detectMode', 'windowedTopmost']);
   for (const key of Object.keys(obj)) if (!expected.has(key)) throw new TypeError(`Unknown officeMode field: ${key}`);
   const enabled = obj.enabled === undefined ? true : obj.enabled;
-  const autoDetect = obj.autoDetect === undefined ? true : obj.autoDetect;
-  const windowedTopmost = obj.windowedTopmost === undefined ? true : obj.windowedTopmost;
   const reminderInterrupt = obj.reminderInterrupt === undefined ? true : obj.reminderInterrupt;
   for (const [key, item] of [
-    ['enabled', enabled], ['autoDetect', autoDetect], ['windowedTopmost', windowedTopmost],
-    ['reminderInterrupt', reminderInterrupt],
+    ['enabled', enabled], ['reminderInterrupt', reminderInterrupt],
+    ['autoDetect', obj.autoDetect === undefined ? true : obj.autoDetect],
+    ['windowedTopmost', obj.windowedTopmost === undefined ? true : obj.windowedTopmost],
   ] as const) {
     if (typeof item !== 'boolean') throw new TypeError(`Invalid officeMode field: ${key}`);
   }
-  const detectMode = obj.detectMode === undefined ? 'whitelist' : obj.detectMode;
-  if (detectMode !== 'whitelist' && detectMode !== 'anyFullscreen') {
+  const legacyDetect = obj.detectMode === undefined ? 'whitelist' : obj.detectMode;
+  if (legacyDetect !== 'whitelist' && legacyDetect !== 'anyFullscreen') {
     throw new TypeError('Invalid officeMode field: detectMode');
   }
   const rawHotkey = obj.hotkey === undefined ? '' : obj.hotkey;
   if (typeof rawHotkey !== 'string' || rawHotkey.length > 80) throw new TypeError('Invalid officeMode field: hotkey');
   return {
     enabled: enabled as boolean,
-    autoDetect: autoDetect as boolean,
-    detectMode,
-    windowedTopmost: windowedTopmost as boolean,
     reminderInterrupt: reminderInterrupt as boolean,
     hotkey: normalizeHotkey(rawHotkey) ?? '',
   };
+}
+
+export function parseGameModeSettings(value: unknown, legacyOffice?: unknown): GameModeSettings {
+  if (value === undefined) {
+    let legacyEnabled = true;
+    let legacyAutoDetect = true;
+    let legacyDetectMode: GameModeSettings['detectMode'] = 'whitelist';
+    if (legacyOffice && typeof legacyOffice === 'object' && !Array.isArray(legacyOffice)) {
+      const legacy = legacyOffice as Record<string, unknown>;
+      if (typeof legacy.enabled === 'boolean') legacyEnabled = legacy.enabled;
+      if (typeof legacy.autoDetect === 'boolean') legacyAutoDetect = legacy.autoDetect;
+      if (legacy.detectMode === 'whitelist' || legacy.detectMode === 'anyFullscreen') legacyDetectMode = legacy.detectMode;
+    }
+    return {
+      enabled: legacyEnabled && legacyAutoDetect,
+      detectMode: legacyDetectMode,
+      features: { ...DEFAULT_GAME_FEATURES },
+    };
+  }
+  const obj = record(value, 'gameMode');
+  const expected = new Set(['enabled', 'detectMode', 'features']);
+  for (const key of Object.keys(obj)) if (!expected.has(key)) throw new TypeError(`Unknown gameMode field: ${key}`);
+  const enabled = obj.enabled === undefined ? true : obj.enabled;
+  if (typeof enabled !== 'boolean') throw new TypeError('Invalid gameMode field: enabled');
+  const detectMode = obj.detectMode === undefined ? 'whitelist' : obj.detectMode;
+  if (detectMode !== 'whitelist' && detectMode !== 'anyFullscreen') {
+    throw new TypeError('Invalid gameMode field: detectMode');
+  }
+  const features: GameModeFeatureSettings = { ...DEFAULT_GAME_FEATURES };
+  if (obj.features !== undefined) {
+    const raw = record(obj.features, 'gameMode.features');
+    const allowed = new Set<string>(GAME_FEATURE_KEYS);
+    for (const key of Object.keys(raw)) if (!allowed.has(key)) throw new TypeError(`Unknown gameMode feature: ${key}`);
+    for (const key of GAME_FEATURE_KEYS) {
+      const item = raw[key] === undefined ? true : raw[key];
+      if (typeof item !== 'boolean') throw new TypeError(`Invalid gameMode feature: ${key}`);
+      features[key] = item;
+    }
+  }
+  return { enabled, detectMode, features };
 }
 
 export function parsePersistedStats(value: unknown): PersistedStats {

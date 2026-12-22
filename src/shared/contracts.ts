@@ -245,8 +245,10 @@ export interface Settings {
   activeSkin: string;
   /** 用户自己导入的皮肤，随设置一起存本机。 */
   skins: SkinRecord[];
-  /** 办公模式（游戏模式）：整只史蒂夫缩成一个头，只留提效功能与用户提醒。 */
+  /** 办公模式：只能手动进入，整只史蒂夫缩成一个头。 */
   officeMode: OfficeModeSettings;
+  /** 游戏模式：检测到游戏自动进入，功能可独立开关。 */
+  gameMode: GameModeSettings;
   /** 声音中心：只持久化设备备注，应用音量不记忆。 */
   audio: AudioSettings;
   /** 陪伴页卡片排版：顺序、显隐、半宽/整行。 */
@@ -267,18 +269,37 @@ export interface AudioSettings {
 }
 
 export interface OfficeModeSettings {
-  /** 总开关；关掉后自动检测和手动入口一起失效。 */
+  /** 办公模式开关；关掉后手动入口失效。 */
   enabled: boolean;
-  /** 是否允许按游戏/全屏窗口自动进入。 */
-  autoDetect: boolean;
-  /** 自动检测范围：只认游戏名单（窗口化、最大化、全屏都可以）/ 任何全屏（排除浏览器播放器等）。 */
-  detectMode: 'whitelist' | 'anyFullscreen';
-  /** 窗口化游戏或手动办公时，头是否保持置顶。 */
-  windowedTopmost: boolean;
   /** 办公模式下，用户自己设的提醒是否照常弹出来打扰；关掉则只记日志、退出后再提示。 */
   reminderInterrupt: boolean;
-  /** 切换办公模式的全局快捷键；空串表示未绑定。 */
+  /** 切换办公模式的全局快捷键；游戏模式下不会触发进入办公模式。空串表示未绑定。 */
   hotkey: string;
+}
+
+export interface GameModeFeatureSettings {
+  /** 游戏模式下是否启用全局快捷键（办公模式切换热键在游戏模式下不生效）。 */
+  hotkeys: boolean;
+  /** 游戏模式下是否允许打开截图工具。 */
+  screenshot: boolean;
+  /** 游戏模式下截图窗口内是否可用 OCR 识字。 */
+  ocr: boolean;
+  /** 游戏模式下是否可用取色（截图工具栏取色与独立取色）。 */
+  colorPick: boolean;
+  /** 游戏模式下是否启用剪贴板历史面板与监听。 */
+  clipboard: boolean;
+  /** 游戏模式下是否弹出提醒卡片/通知。 */
+  reminderPopup: boolean;
+  /** 游戏模式下是否启用悬浮球。 */
+  orb: boolean;
+}
+
+export interface GameModeSettings {
+  /** 检测到游戏运行时自动进入游戏模式。 */
+  enabled: boolean;
+  /** 自动检测范围：只认游戏名单（窗口化、最大化、全屏都可以）/ 任何全屏（排除浏览器播放器等）。 */
+  detectMode: 'whitelist' | 'anyFullscreen';
+  features: GameModeFeatureSettings;
 }
 
 export interface AudioDeviceState {
@@ -303,8 +324,11 @@ export interface AudioSnapshot {
 }
 
 export interface OfficeModeState {
+  /** 当前完整模式：default 默认 / office 手动办公 / game 自动游戏。 */
+  mode: 'default' | 'office' | 'game';
+  /** 是否处于只剩头的模式（office 或 game）。 */
   active: boolean;
-  /** 谁开的：auto 表示前台游戏触发，manual 表示用户手动，null 表示未开启。 */
+  /** 谁开的：auto 表示游戏自动进入，manual 表示用户手动进入办公，null 表示默认模式。 */
   origin: 'auto' | 'manual' | null;
   /** 当前命中原因，展示用，如「全屏 · javaw.exe」。 */
   reason: string;
@@ -853,7 +877,7 @@ export function assertSettingsPatch(value: unknown): asserts value is Partial<Se
     'pinyinFull', 'pinyinInitials', 'dockEnabled', 'dockAutoHideFullscreen', 'orbEnabled',
   ]);
   const stringKeys = new Set(['hotkeySearch', 'hotkeyCapture', 'activeSkin']);
-  const allowedKeys = new Set([...booleanKeys, ...stringKeys, 'petScale', 'orbFunctions', 'hotkeys', 'theme', 'skins', 'officeMode', 'audio', 'companionLayout']);
+  const allowedKeys = new Set([...booleanKeys, ...stringKeys, 'petScale', 'orbFunctions', 'hotkeys', 'theme', 'skins', 'officeMode', 'gameMode', 'audio', 'companionLayout']);
   for (const [key, item] of Object.entries(obj)) {
     if (!allowedKeys.has(key)) throw new TypeError(`Unknown settings field: ${key}`);
     if (booleanKeys.has(key) && typeof item !== 'boolean') throw new TypeError(`Invalid settings field: ${key}`);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { detectOfficeTrigger, foregroundBlocksTopmost, pickOfficeTriggerWindow, pickTopmostBlockWindow } from '../../src/main/office-detect';
+import { initialModeTracker, manualExitGameTracker, stepModeTracker } from '../../src/main/pet-mode';
 import type { ForeignWindow } from '../../src/main/windows-bridge';
 
 function win(partial: Partial<ForeignWindow> = {}): ForeignWindow {
@@ -82,4 +83,57 @@ test('办公模式层级：全屏窗口和最大化的已知游戏会临时不�
   assert.equal(pickTopmostBlockWindow(maximized, [maximized])?.hwnd, 'M');
   assert.equal(pickTopmostBlockWindow(null, [maximized])?.hwnd, 'M');
   assert.equal(pickTopmostBlockWindow(win({ hwnd: 'C', process: 'chrome.exe' }), [win({ hwnd: 'F', process: 'chrome.exe', fullscreen: true })]), null);
+});
+
+test('游戏模式状态机：默认启动游戏，关闭后回默认；关闭游戏模式开关立即退出', () => {
+  const base = { gameEnabled: true, officeEnabled: true, gameReason: '窗口化 · java.exe', gameHwnd: 'G' };
+  const started = stepModeTracker(initialModeTracker(), { ...base, gameOn: true });
+  assert.equal(started.tracker.mode, 'game');
+  assert.deepEqual(started.actions, [{ type: 'enter-game', reason: '窗口化 · java.exe', fromMode: 'default' }]);
+
+  const ended = stepModeTracker(started.tracker, { ...base, gameOn: false, gameReason: '' });
+  assert.equal(ended.tracker.mode, 'default');
+  assert.deepEqual(ended.actions, [{ type: 'exit-to-default', reason: '游戏结束', fromMode: 'game' }]);
+
+  const disabled = stepModeTracker(started.tracker, { ...base, gameEnabled: false, gameOn: true });
+  assert.equal(disabled.tracker.mode, 'default');
+  assert.deepEqual(disabled.actions, [{ type: 'exit-to-default', reason: '游戏模式已关闭', fromMode: 'game' }]);
+});
+
+test('游戏模式状态机：办公模式中打开游戏，游戏结束回办公；手动退出后本局不再自动进入', () => {
+  const base = { gameEnabled: true, officeEnabled: true, gameReason: '窗口化 · java.exe', gameHwnd: 'G' };
+  const office = { ...initialModeTracker(), mode: 'office' as const };
+  const started = stepModeTracker(office, { ...base, gameOn: true });
+  assert.equal(started.tracker.mode, 'game');
+  assert.equal(started.tracker.preGameMode, 'office');
+  assert.deepEqual(started.actions, [{ type: 'enter-game', reason: '窗口化 · java.exe', fromMode: 'office' }]);
+
+  const ended = stepModeTracker(started.tracker, { ...base, gameOn: false, gameReason: '' });
+  assert.equal(ended.tracker.mode, 'office');
+  assert.deepEqual(ended.actions, [{ type: 'switch-to-office', reason: '游戏结束' }]);
+
+  const manual = manualExitGameTracker(started.tracker, 'G');
+  assert.equal(manual.mode, 'default');
+  assert.equal(manual.preGameMode, 'default');
+  assert.equal(manual.dismissedGameHwnd, 'G');
+  // 同一扇游戏窗口还在运行：不自动重进。
+  const suppressed = stepModeTracker(manual, { ...base, gameOn: true });
+  assert.equal(suppressed.tracker.mode, 'default');
+  assert.deepEqual(suppressed.actions, []);
+  // 游戏关闭后再启动一局：重新自动进入。
+  const closed = stepModeTracker(suppressed.tracker, { ...base, gameOn: false, gameReason: '' });
+  assert.equal(closed.tracker.dismissedGameHwnd, null);
+  const again = stepModeTracker(closed.tracker, { ...base, gameOn: true });
+  assert.equal(again.tracker.mode, 'game');
+  assert.deepEqual(again.actions, [{ type: 'enter-game', reason: '窗口化 · java.exe', fromMode: 'default' }]);
+});
+
+test('游戏模式状态机：办公中手动退出游戏模式，关闭游戏后仍回默认而不是恢复办公', () => {
+  const base = { gameEnabled: true, officeEnabled: true, gameReason: '窗口化 · java.exe', gameHwnd: 'G' };
+  const started = stepModeTracker({ ...initialModeTracker(), mode: 'office' }, { ...base, gameOn: true });
+  const manual = manualExitGameTracker(started.tracker, 'G');
+  assert.equal(manual.mode, 'default');
+  const ended = stepModeTracker(manual, { ...base, gameOn: false, gameReason: '' });
+  assert.equal(ended.tracker.mode, 'default');
+  assert.deepEqual(ended.actions, []);
 });

@@ -32,7 +32,15 @@ test('settings accept only complete, finite, whitelisted values', () => {
     theme: 'garden' as const,
     activeSkin: '',
     skins: [],
-    officeMode: { enabled: true, autoDetect: true, detectMode: 'whitelist' as const, windowedTopmost: true, reminderInterrupt: true, hotkey: '' },
+    officeMode: { enabled: true, reminderInterrupt: true, hotkey: '' },
+    gameMode: {
+      enabled: true,
+      detectMode: 'whitelist' as const,
+      features: {
+        hotkeys: true, screenshot: true, ocr: true, colorPick: true,
+        clipboard: true, reminderPopup: true, orb: true,
+      },
+    },
     audio: { deviceAliases: {} },
     companionLayout: defaultCompanionLayout(),
   };
@@ -51,6 +59,50 @@ test('settings accept only complete, finite, whitelisted values', () => {
   assert.throws(() => parseSettings({ ...valid, surprise: true }), /Unknown/);
   assert.throws(() => assertSettingsPatch({ edgeSnap: 1 }), /edgeSnap/);
   assert.throws(() => assertSettingsPatch({ constructor: true }), /Unknown/);
+});
+
+test('legacy office auto-detect settings migrate into the independent game mode', () => {
+  const legacy = {
+    edgeSnap: true, alwaysOnTop: true, typingReaction: false, clickThrough: false, captureHide: false,
+    petScale: 0.8,
+    precisionPlacement: false, showPlacementGrid: true,
+    pinyinFull: true, pinyinInitials: false, dockEnabled: true, dockAutoHideFullscreen: true,
+    orbEnabled: true, orbFunctions: ['safe-boost', 'search', 'screenshot'], hotkeys: {},
+    hotkeySearch: '', hotkeyCapture: '',
+    theme: 'garden' as const,
+    activeSkin: '',
+    skins: [],
+    officeMode: {
+      enabled: true, autoDetect: false, detectMode: 'anyFullscreen' as const,
+      windowedTopmost: false, reminderInterrupt: false, hotkey: '',
+    },
+    audio: { deviceAliases: {} },
+    companionLayout: defaultCompanionLayout(),
+  };
+  const parsed = parseSettings(legacy);
+  assert.deepEqual(parsed.officeMode, { enabled: true, reminderInterrupt: false, hotkey: '' });
+  assert.equal(parsed.gameMode.enabled, false);
+  assert.equal(parsed.gameMode.detectMode, 'anyFullscreen');
+  assert.deepEqual(parsed.gameMode.features, {
+    hotkeys: true, screenshot: true, ocr: true, colorPick: true,
+    clipboard: true, reminderPopup: true, orb: true,
+  });
+
+  const game = {
+    enabled: true,
+    detectMode: 'whitelist' as const,
+    features: {
+      hotkeys: true, screenshot: true, ocr: true, colorPick: true,
+      clipboard: true, reminderPopup: true, orb: true,
+    },
+  };
+  const custom = parseSettings({ ...legacy, officeMode: parsed.officeMode, gameMode: { ...game, features: { ...game.features, ocr: false } } });
+  assert.equal(custom.gameMode.features.ocr, false);
+  assert.doesNotThrow(() => assertSettingsPatch({ gameMode: game }));
+  assert.throws(
+    () => parseSettings({ ...legacy, officeMode: parsed.officeMode, gameMode: { ...game, features: { ...game.features, orb: 'yes' } } }),
+    /gameMode feature/,
+  );
 });
 
 test('persisted stats and reminders reject malformed values', () => {

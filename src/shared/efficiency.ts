@@ -259,6 +259,8 @@ export interface CapturePayload {
   overlays?: CaptureOverlay[];
   /** 当前屏幕上的可见窗口（z 序从上到下），用于单击选窗。 */
   windows?: CaptureWindowRect[];
+  /** 当前模式下截图窗内可用的子功能；缺省视为全部可用。 */
+  features?: { ocr: boolean; colorPick: boolean };
 }
 
 export type CaptureFinish =

@@ -1449,7 +1449,7 @@ async function executeSearchResult(result: EfficiencySearchResult): Promise<void
     if (result.builtin === 'dashboard') { showStatus('已经在小屋里'); return; }
     if (result.builtin === 'clipboard') { activeSection = 'clipboard'; setSections(); return; }
     if (result.builtin === 'capture' || result.builtin === 'ocr' || result.builtin === 'color') {
-      const started = await api.efficiency.captureStart(result.builtin === 'color' ? 'color' : 'screenshot').catch((error: unknown) => ({
+      const started = await api.efficiency.runBuiltin(result.builtin).catch((error: unknown) => ({
         ok: false, message: error instanceof Error ? error.message : String(error),
       }));
       showStatus(started.message, !started.ok);

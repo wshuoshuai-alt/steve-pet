@@ -29,7 +29,15 @@ const defaults: Settings = {
     theme: 'garden' as const,
     activeSkin: '',
     skins: [],
-    officeMode: { enabled: true, autoDetect: true, detectMode: 'whitelist', windowedTopmost: true, reminderInterrupt: true, hotkey: '' },
+    officeMode: { enabled: true, reminderInterrupt: true, hotkey: '' },
+    gameMode: {
+      enabled: true,
+      detectMode: 'whitelist' as const,
+      features: {
+        hotkeys: true, screenshot: true, ocr: true, colorPick: true,
+        clipboard: true, reminderPopup: true, orb: true,
+      },
+    },
     audio: { deviceAliases: {} },
     companionLayout: defaultCompanionLayout(),
 };

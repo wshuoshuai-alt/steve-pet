@@ -37,6 +37,8 @@ const ocrPanel = document.getElementById('ocr-panel') as HTMLElement;
 const ocrCount = document.getElementById('ocr-count') as HTMLElement;
 const ocrText = document.getElementById('ocr-text') as HTMLTextAreaElement;
 const ocrCopyButton = document.getElementById('ocr-copy') as HTMLButtonElement;
+const ocrButton = document.getElementById('ocr-btn') as HTMLButtonElement | null;
+const pickToolButton = toolbar.querySelector<HTMLButtonElement>('[data-tool="pick"]');
 const ctx = overlay.getContext('2d');
 const zoomCtx = zoom.getContext('2d');
 
@@ -724,6 +726,19 @@ function showToolbars(): void {
   sizeLabel.hidden = false;
 }
 
+function captureFeatures(): { ocr: boolean; colorPick: boolean } {
+  return payload?.features ?? { ocr: true, colorPick: true };
+}
+
+/** 按当前模式的功能开关控制截图窗里的 OCR / 取色入口。 */
+function applyCaptureFeatures(): void {
+  const features = captureFeatures();
+  if (ocrButton) ocrButton.hidden = !features.ocr;
+  if (pickToolButton) pickToolButton.hidden = !features.colorPick;
+  if (!features.colorPick && tool === 'pick') setTool('pen');
+  if (!features.ocr) hideOcrPanel();
+}
+
 function updateSizeLabel(): void {
   if (!selection) { sizeLabel.hidden = true; return; }
   sizeLabel.textContent = `${Math.round(selection.w)} × ${Math.round(selection.h)}`;
@@ -1022,6 +1037,7 @@ async function copyComposite(): Promise<void> {
 }
 
 async function ocrSelection(): Promise<void> {
+  if (!captureFeatures().ocr) { setStatus('当前模式下已关闭 OCR', true); return; }
   if (busy || !api || !baseCanvas) return;
   try {
     busy = true;
@@ -1524,6 +1540,7 @@ async function applyPayload(next: CapturePayload): Promise<void> {
   const seq = captureSeq;
   payload = next;
   mode = next.mode;
+  applyCaptureFeatures();
   hint.textContent = mode === 'color'
     ? '移动鼠标取色，点击复制色值 · Esc 取消'
     : '移动高亮窗口 · 单击选窗 · 拖动框选 · Esc 取消';

@@ -15,6 +15,7 @@ import type {
   CursorDrop,
   DesktopMaskPayload,
   EquipmentSnapshot,
+  GameModeFeatureSettings,
   InteractionResult,
   InventorySnapshot,
   ItemDestroyResult,
@@ -58,6 +59,7 @@ import {
   canAttemptWindowSit, describeSitMiss, fallTargetY, followBounds, pickSitTarget, sitTopY, shouldDropSit, type SitSession,
 } from './main/window-sit';
 import { detectOfficeTrigger, pickOfficeTriggerWindow, pickTopmostBlockWindow } from './main/office-detect';
+import { initialModeTracker, manualExitGameTracker, stepModeTracker, type ModeTracker, type PetMode } from './main/pet-mode';
 import { JsonLogger } from './main/logger';
 import { installRpcDispatcher, rpcHandle } from './main/ipc/rpc';
 import { BroadcastPipeline } from './main/ipc/broadcast';
@@ -121,7 +123,7 @@ import { defaultDockResults, searchEfficiency } from './main/efficiency/search';
 import { searchSettingsGroups } from './shared/settings-search';
 import { recognizeImage } from './main/efficiency/ocr';
 import { scanMinecraft } from './main/efficiency/minecraft-scan';
-import { assertEfficiencyItemInput, commandFieldIssues, commandFieldVisibility, renderCommandWithFields, type BoostResult, type CaptureFinish, type CaptureOverlay, type CapturePayload, type CaptureSaveRequest, type CaptureSaveResult, type CaptureWindowRect, type EfficiencyAction, type EfficiencyDockState, type EfficiencyItemInput, type EfficiencyPaletteView, type EfficiencyRunResult, type EfficiencySearchResult, type EfficiencyState, type OrbRenderState, DEFAULT_ORB_FUNCTIONS, ORB_ACTIONS, EFFICIENCY_ACTION_LABELS, computeOrbLayout, hitOrbBall, isEfficiencyAction, normalizeHotkey } from './shared/efficiency';
+import { assertEfficiencyItemInput, commandFieldIssues, commandFieldVisibility, renderCommandWithFields, type BoostResult, type BuiltinTool, type CaptureFinish, type CaptureOverlay, type CapturePayload, type CaptureSaveRequest, type CaptureSaveResult, type CaptureWindowRect, type EfficiencyAction, type EfficiencyDockState, type EfficiencyItemInput, type EfficiencyPaletteView, type EfficiencyRunResult, type EfficiencySearchResult, type EfficiencyState, type OrbRenderState, DEFAULT_ORB_FUNCTIONS, ORB_ACTIONS, EFFICIENCY_ACTION_LABELS, computeOrbLayout, hitOrbBall, isEfficiencyAction, normalizeHotkey } from './shared/efficiency';
 
 const spec = specData as PetSpec;
 
@@ -195,16 +197,15 @@ let captureStarting = false;
 let lastClipboardText = '';
 let clipboardTimer: ReturnType<typeof setInterval> | undefined;
 let dockFullscreenTimer: ReturnType<typeof setInterval> | undefined;
-// ---- 办公模式（原游戏模式）：史蒂夫缩成一个头，只留提效功能与用户提醒 ----
+// ---- 三态模式：默认 / 办公（手动）/ 游戏（自动触发）----
+// officeModeActive 表示“只剩史蒂夫头”的头模式（办公或游戏共用表现）；modeTracker.mode 区分具体模式。
 let officeModeActive = false;
 let officeOrigin: 'auto' | 'manual' | null = null;
 let officeReason = '';
+let modeTracker: ModeTracker = initialModeTracker();
 let officeWorldWasVisible = false;
 let officeDetectTimer: ReturnType<typeof setInterval> | undefined;
-/** 用户手动关掉后，前台窗口没换之前不再自动进入。 */
-let officeSuppressed = false;
-let officeSuppressedHwnd = '';
-/** 办公模式下世界层是隐藏的；右键菜单临时把它放出来，关菜单再收回去。 */
+/** 头模式下世界层是隐藏的；右键菜单临时把它放出来，关菜单再收回去。 */
 let worldShownForMenu = false;
 /** 办公模式头窗边长基准：按 petScale 等比缩放（petScale 0.8 时正好是 44px）。 */
 const OFFICE_HEAD_BASE_PX = 55;
@@ -380,11 +381,21 @@ const defaultSettings: Settings = {
   skins: [],
   officeMode: {
     enabled: true,
-    autoDetect: true,
-    detectMode: 'whitelist',
-    windowedTopmost: true,
     reminderInterrupt: true,
     hotkey: '',
+  },
+  gameMode: {
+    enabled: true,
+    detectMode: 'whitelist',
+    features: {
+      hotkeys: true,
+      screenshot: true,
+      ocr: true,
+      colorPick: true,
+      clipboard: true,
+      reminderPopup: true,
+      orb: true,
+    },
   },
   audio: { deviceAliases: {} },
   companionLayout: defaultCompanionLayout(),
@@ -658,7 +669,7 @@ function applyCaptureHide(): void {
 }
 
 function officeState(): OfficeModeState {
-  return { active: officeModeActive, origin: officeOrigin, reason: officeReason };
+  return { mode: modeTracker.mode, active: officeModeActive, origin: officeOrigin, reason: officeReason };
 }
 
 function broadcastOfficeState(): void {
@@ -669,8 +680,8 @@ function broadcastOfficeState(): void {
 }
 
 /**
- * 显示层级：办公模式和默认模式共用同一个开关 settings.alwaysOnTop，
- * 不会切模式就变。唯一例外是办公模式碰到全屏窗口或全屏/最大化游戏时临时不置顶，避免挡住游戏。
+ * 显示层级：头模式和默认模式共用同一个开关 settings.alwaysOnTop，
+ * 不会切模式就变。唯一例外是头模式碰到全屏窗口或全屏/最大化游戏时临时不置顶，避免挡住游戏。
  */
 function petTopmostWanted(): boolean {
   if (officeModeActive && windowBridge.ready
@@ -683,15 +694,14 @@ function petLayerPrefersTop(): boolean {
   return settings.alwaysOnTop;
 }
 
-/** 切换史蒂夫层级：动的是全局「置顶显示」，办公模式的旧开关同步镜像，两处设置永远一致。 */
+/** 切换史蒂夫层级：动的是全局「置顶显示」。 */
 function togglePetLayer(): void {
   const wantTop = !settings.alwaysOnTop;
-  // 办公模式里不播"从窗口上沿掉下来"的动画（那只头只有 44px），直接解除坐窗状态。
+  // 头模式里不播"从窗口上沿掉下来"的动画（那只头只有 44px），直接解除坐窗状态。
   if (officeModeActive && !wantTop && sitSession) cancelSit();
   void saveSettings({
     ...settings,
     alwaysOnTop: wantTop,
-    officeMode: { ...settings.officeMode, windowedTopmost: wantTop },
   });
   sendActivity({
     kind: 'feedback',
@@ -701,37 +711,96 @@ function togglePetLayer(): void {
   });
 }
 
-/** 当前前台窗口；办公模式触发还会结合可见窗口列表做兜底。 */
+/** 当前前台窗口；游戏检测还会结合可见窗口列表做兜底。 */
 function topForeignWindow() {
   return windowBridge.foreground;
 }
 
-function officeTrigger(): { on: boolean; reason: string } {
-  const mode = settings.officeMode.detectMode;
+function gameTrigger(): { on: boolean; reason: string; hwnd: string } {
+  const mode = settings.gameMode.detectMode;
   const games = windowBridge.gameProcesses;
   const top = pickOfficeTriggerWindow(windowBridge.foreground, windowBridge.list, mode, games);
-  return detectOfficeTrigger(top, mode, games);
+  const trigger = detectOfficeTrigger(top, mode, games);
+  return { ...trigger, hwnd: top?.hwnd ?? '' };
 }
 
-function enterOfficeMode(origin: 'auto' | 'manual', reason: string): void {
-  if (officeModeActive || !settings.officeMode.enabled) return;
+/** 七项功能开关只在游戏模式下收窄；默认/办公模式保持原行为。 */
+function gameFeatureEnabled(feature: keyof GameModeFeatureSettings): boolean {
+  return modeTracker.mode !== 'game' || settings.gameMode.features[feature];
+}
+
+function effectiveOrbFunctions(): EfficiencyAction[] {
+  if (modeTracker.mode !== 'game') return settings.orbFunctions;
+  return settings.orbFunctions.filter((action) => {
+    if (action === 'screenshot') return settings.gameMode.features.screenshot;
+    if (action === 'clipboard') return settings.gameMode.features.clipboard;
+    return true;
+  });
+}
+
+function effectiveOrbEnabled(): boolean {
+  return settings.orbEnabled && gameFeatureEnabled('orb') && effectiveOrbFunctions().length > 0;
+}
+
+function remindersAllowedFor(snapshot: Settings, mode: PetMode): boolean {
+  if (mode === 'office') return snapshot.officeMode.reminderInterrupt;
+  if (mode === 'game') return snapshot.gameMode.features.reminderPopup;
+  return true;
+}
+
+function remindersAllowedNow(): boolean {
+  return remindersAllowedFor(settings, modeTracker.mode);
+}
+
+function setModeTracker(next: ModeTracker): void {
+  modeTracker = next;
+  officeModeActive = next.mode !== 'default';
+  officeOrigin = next.mode === 'game' ? 'auto' : next.mode === 'office' ? 'manual' : null;
+}
+
+function logModeChange(mode: PetMode, on: boolean, reason: string, extra: Record<string, unknown> = {}): void {
+  void logger?.write('info', 'pet-mode', { mode, on, reason, ...extra });
+}
+
+function applyReminderWindowVisibility(): void {
+  if (!remindersAllowedNow() && reminderWindow && !reminderWindow.isDestroyed() && reminderWindow.isVisible()) {
+    reminderWindow.hide();
+  }
+}
+
+function refreshModeFeatures(): void {
+  applyGlobalHotkeys();
+  syncClipboardWatcher();
+  if (!effectiveOrbEnabled()) hideOrbs('mode-feature-disabled');
+  applyReminderWindowVisibility();
+  refreshTrayMenu();
+}
+
+/** 被当前模式压住的提醒，回到允许弹窗的模式后补一次。 */
+function scheduleSuppressedReminders(): void {
+  if (!remindersAllowedNow()) return;
+  if (dueCardList().length === 0 && notices.length === 0) return;
+  setTimeout(() => {
+    if (!remindersAllowedNow()) return;
+    if (dueCardList().length === 0 && notices.length === 0) return;
+    surfaceCards();
+  }, 400);
+}
+
+/** 从默认模式进入头模式（办公或游戏）：缩成头、暂停生存/坐窗，隐藏世界层与悬浮球。 */
+function enterHeadPresentation(): void {
   if (!petWindow || petWindow.isDestroyed()) return;
-  officeModeActive = true;
-  officeOrigin = origin;
-  officeReason = reason;
-  officeSuppressed = false;
-  // 办公模式只渲染头，不能继续把 44px 的头按“坐窗口”几何吸到别人窗口上沿。
-  // 只暂停跟随、保留 sitSession；退出办公模式后原样恢复坐在那扇窗口上。
+  // 头模式只渲染头，不能继续把 44px 的头按“坐窗口”几何吸到别人窗口上沿。
+  // 只暂停跟随、保留 sitSession；退回默认模式后原样恢复坐在那扇窗口上。
   if (sitSession) {
     windowBridge.setRate(IDLE_FOLLOW_RATE_MS);
     setSitFollowActive(false);
   }
   survival?.setPaused(true);
   // 不再把世界层整窗 hide：右键菜单画在这层里，藏了再 showInactive 会被 Windows 当成新窗口播出现动画。
-  // 改成留在原地清空画布 + 强制鼠标穿透（applyWorldMouse 在办公模式下恒定穿透），菜单直接出现在已显示的窗口里。
+  // 改成留在原地清空画布 + 强制鼠标穿透（applyWorldMouse 在头模式下恒定穿透），菜单直接出现在已显示的窗口里。
   officeWorldWasVisible = true;
   worldHovered = false;
-  // 先关菜单（它会顺手处理菜单期间的临时显示），再把世界层清空保持显示。
   closeWorldMenu();
   worldHideSerial += 1;
   if (worldWindow && !worldWindow.isDestroyed()) {
@@ -739,25 +808,17 @@ function enterOfficeMode(origin: 'auto' | 'manual', reason: string): void {
     worldWindow.webContents.send('world:bare', true);
   }
   hideDock();
-  hideOrbs('office-mode');
+  hideOrbs('head-mode');
   // 窗口尺寸和相机一起走 280ms 的过渡，不再一步跳到 44px。
   officeMorphing = true;
   applyPetSettings();
   officeMorphing = false;
   if (!petWindow.isDestroyed()) petWindow.webContents.send('pet:office-mode', true);
-  broadcastOfficeState();
-  refreshTrayMenu();
-  void logger?.write('info', 'office-mode', { on: true, origin, reason });
 }
 
-function exitOfficeMode(reason: string): void {
-  if (!officeModeActive) return;
-  officeModeActive = false;
-  officeOrigin = null;
-  officeReason = '';
+/** 从头模式退回默认模式：头缩小位置为锚点居中长回全身，恢复世界层与生存。 */
+function exitHeadPresentation(): void {
   survival?.setPaused(false);
-  // 以当前头的中心为锚点放大回全身：不再回到进办公模式前的位置，
-  // 头被拖到哪儿，史蒂夫就从哪儿居中长回原大小。
   officeMorphing = true;
   const headBounds = petWindow && !petWindow.isDestroyed() ? petWindow.getBounds() : undefined;
   const body = petSize();
@@ -772,21 +833,13 @@ function exitOfficeMode(reason: string): void {
     applyPetSettings();
   }
   officeMorphing = false;
-  // 坐下状态在办公模式期间只是暂停跟随；恢复全身后再接回同一扇窗口。
   if (sitSession) {
     windowBridge.setRate(SIT_FOLLOW_RATE_MS);
     followSitWindow();
     if (sitSession && !dropAnimating) setSitFollowActive(true);
   }
-  if (!settings.officeMode.reminderInterrupt && dueCardList().length > 0) {
-    // 办公模式里被压住的用户提醒，退出后补一次提示，避免错过。
-    setTimeout(() => { if (!officeModeActive) surfaceCards(); }, 400);
-  }
-  // 办公模式里开过右键菜单的话，菜单还开在世界层上：不关掉，史蒂夫会一直被压在菜单下面、
-  // 菜单期间的"解钉"也不会复位（用户这时只会说找不到史蒂夫）。
   closeWorldMenu();
   if (officeWorldWasVisible && worldWindow && !worldWindow.isDestroyed()) {
-    // 收回世界层：先把挂起的"空白后隐藏"作废，恢复画实体；史蒂夫本身被隐藏时别把世界层单独亮出来。
     worldHideSerial += 1;
     worldWindow.webContents.send('world:bare', false);
     if (!petWindow || petWindow.isDestroyed() || petWindow.isVisible()) worldWindow.showInactive();
@@ -796,50 +849,144 @@ function exitOfficeMode(reason: string): void {
   worldHovered = false;
   applyWorldMouse();
   if (petWindow && !petWindow.isDestroyed()) petWindow.webContents.send('pet:office-mode', false);
+}
+
+function enterHeadFromDefault(kind: 'office' | 'game', reason: string): void {
+  enterHeadPresentation();
+  refreshModeFeatures();
   broadcastOfficeState();
-  refreshTrayMenu();
-  void logger?.write('info', 'office-mode', { on: false, reason });
+  scheduleSuppressedReminders();
+  logModeChange(kind, true, reason, { from: 'default' });
+}
+
+/** 办公 <-> 游戏切换时已经是头模式，不重播缩头/长回动画，只切换功能与菜单。 */
+function refreshHeadModeInPlace(kind: 'office' | 'game', reason: string, from: PetMode): void {
+  hideDock();
+  hideOrbs('switch-head-mode');
+  closeWorldMenu();
+  refreshModeFeatures();
+  broadcastOfficeState();
+  scheduleSuppressedReminders();
+  logModeChange(kind, true, reason, { from });
+}
+
+function applyEnterOffice(reason: string): void {
+  if (modeTracker.mode !== 'default' || !settings.officeMode.enabled) return;
+  if (!petWindow || petWindow.isDestroyed()) return;
+  setModeTracker({
+    mode: 'office', preGameMode: 'default', activeGameHwnd: '', dismissedGameHwnd: null, gameReason: '',
+  });
+  officeReason = reason;
+  enterHeadFromDefault('office', reason);
+}
+
+function applyExitOffice(reason: string, nextTracker?: ModeTracker): void {
+  if (modeTracker.mode !== 'office') return;
+  setModeTracker(nextTracker ?? {
+    mode: 'default', preGameMode: 'default', activeGameHwnd: '', dismissedGameHwnd: modeTracker.dismissedGameHwnd, gameReason: '',
+  });
+  officeReason = '';
+  exitHeadPresentation();
+  refreshModeFeatures();
+  broadcastOfficeState();
+  scheduleSuppressedReminders();
+  logModeChange('office', false, reason);
+}
+
+function applyEnterGame(nextTracker: ModeTracker, reason: string, fromMode: 'default' | 'office'): void {
+  if (modeTracker.mode !== fromMode) return;
+  if (!petWindow || petWindow.isDestroyed()) return;
+  setModeTracker(nextTracker);
+  officeReason = reason;
+  if (fromMode === 'default') {
+    enterHeadFromDefault('game', reason);
+  } else {
+    refreshHeadModeInPlace('game', reason, 'office');
+  }
+}
+
+function applySwitchGameToOffice(nextTracker: ModeTracker, reason: string): void {
+  if (modeTracker.mode !== 'game') return;
+  setModeTracker(nextTracker);
+  officeReason = reason;
+  refreshHeadModeInPlace('office', reason, 'game');
+}
+
+function applyExitGameToDefault(nextTracker: ModeTracker, reason: string): void {
+  if (modeTracker.mode !== 'game') return;
+  setModeTracker(nextTracker);
+  officeReason = '';
+  exitHeadPresentation();
+  refreshModeFeatures();
+  broadcastOfficeState();
+  scheduleSuppressedReminders();
+  logModeChange('game', false, reason);
+}
+
+function exitGameModeManually(reason: string): void {
+  if (modeTracker.mode !== 'game') return;
+  const trigger = gameTrigger();
+  setModeTracker(manualExitGameTracker(modeTracker, trigger.hwnd));
+  officeReason = '';
+  exitHeadPresentation();
+  refreshModeFeatures();
+  broadcastOfficeState();
+  scheduleSuppressedReminders();
+  logModeChange('game', false, reason, { manual: true });
 }
 
 function currentOfficeState(): OfficeModeState { return officeState(); }
 
 function toggleOfficeMode(force?: boolean): OfficeModeState {
-  if (!settings.officeMode.enabled) return officeState();
-  const want = typeof force === 'boolean' ? force : !officeModeActive;
-  if (want) {
-    if (!officeModeActive) enterOfficeMode('manual', '手动 · 办公');
-  } else {
-    if (officeModeActive) exitOfficeMode('手动关闭');
-    // 手动关掉后，前台窗口换来换去之前别再自动把人拽进办公模式。
-    const top = topForeignWindow();
-    officeSuppressed = true;
-    officeSuppressedHwnd = top?.hwnd ?? '';
+  if (modeTracker.mode === 'game') {
+    // 游戏模式下不能进入办公模式，只能退出游戏模式。
+    if (force !== true) exitGameModeManually('手动退出游戏模式');
+    return officeState();
   }
+  if (modeTracker.mode === 'office') {
+    if (force !== true) applyExitOffice('手动关闭');
+    return officeState();
+  }
+  if (force === false || !settings.officeMode.enabled) return officeState();
+  applyEnterOffice('手动 · 办公');
   return officeState();
 }
 
 function tickOfficeMode(): void {
-  if (!settings.officeMode.enabled || !settings.officeMode.autoDetect) {
-    if (officeModeActive && officeOrigin === 'auto') exitOfficeMode('自动检测已关闭');
+  if (!settings) return;
+  const trigger = gameTrigger();
+  const result = stepModeTracker(modeTracker, {
+    gameEnabled: settings.gameMode.enabled,
+    officeEnabled: settings.officeMode.enabled,
+    gameOn: trigger.on,
+    gameReason: trigger.reason,
+    gameHwnd: trigger.hwnd,
+  });
+  if (result.actions.length === 0) {
+    modeTracker = result.tracker;
     return;
   }
-  const top = topForeignWindow();
-  if (officeSuppressed && (top?.hwnd ?? '') !== officeSuppressedHwnd) officeSuppressed = false;
-  const trigger = officeTrigger();
-  const suppressed = officeSuppressed && (top?.hwnd ?? '') === officeSuppressedHwnd;
-  if (!officeModeActive) {
-    if (trigger.on && !suppressed) enterOfficeMode('auto', trigger.reason);
-    return;
-  }
-  if (officeOrigin !== 'auto') return;
-  if (trigger.on && !suppressed) {
-    if (trigger.reason !== officeReason) {
-      officeReason = trigger.reason;
-      broadcastOfficeState();
+  for (const action of result.actions) {
+    switch (action.type) {
+      case 'enter-game':
+        applyEnterGame(result.tracker, action.reason, action.fromMode);
+        break;
+      case 'switch-to-office':
+        applySwitchGameToOffice(result.tracker, action.reason);
+        break;
+      case 'exit-to-default':
+        if (action.fromMode === 'game') applyExitGameToDefault(result.tracker, action.reason);
+        else applyExitOffice(action.reason, result.tracker);
+        break;
+      case 'update-game-reason':
+        modeTracker = result.tracker;
+        if (officeReason !== action.reason) {
+          officeReason = action.reason;
+          broadcastOfficeState();
+        }
+        break;
     }
-    return;
   }
-  exitOfficeMode('游戏结束');
 }
 
 /** 缓入缓出：0→1 的过渡曲线，窗口和相机共用。 */
@@ -1509,7 +1656,7 @@ function dockDrag(phase: 'begin' | 'update' | 'end'): void {
 }
 
 function applyDockSettings(): void {
-  if (!settings.orbEnabled) hideOrbs('dock-settings-disabled');
+  if (!effectiveOrbEnabled()) hideOrbs('dock-settings-disabled');
   maybeAutoHideDock();
 }
 
@@ -1727,8 +1874,8 @@ function orbHint(action: EfficiencyAction): string {
 
 function orbRenderState(): OrbRenderState | undefined {
   if (!orbsWindow || orbsWindow.isDestroyed()) return undefined;
-  if (!orbBalls.length && petWindow && !petWindow.isDestroyed() && settings.orbEnabled) {
-    orbBalls = computeOrbLayout(petWindow.getBounds(), settings.orbFunctions, screen.getDisplayMatching(petWindow.getBounds()).workArea, officeModeActive ? 'head' : 'body');
+  if (!orbBalls.length && petWindow && !petWindow.isDestroyed() && effectiveOrbEnabled()) {
+    orbBalls = computeOrbLayout(petWindow.getBounds(), effectiveOrbFunctions(), screen.getDisplayMatching(petWindow.getBounds()).workArea, officeModeActive ? 'head' : 'body');
   }
   const bounds = orbsWindow.getBounds();
   const pet = petWindow && !petWindow.isDestroyed() ? petWindow.getBounds() : undefined;
@@ -1737,7 +1884,7 @@ function orbRenderState(): OrbRenderState | undefined {
     ? { x: Math.round(pet.x + pet.width / 2 - bounds.x), y: Math.round(pet.y + pet.height * 0.18 - bounds.y) }
     : { x: Math.round(bounds.width / 2), y: Math.round(bounds.height / 2) };
   return {
-    enabled: settings.orbEnabled,
+    enabled: effectiveOrbEnabled(),
     visible: orbVisible,
     origin,
     balls: orbBalls.map((ball) => ({
@@ -1839,7 +1986,7 @@ function cursorInWindow(target?: BrowserWindow): boolean {
 /** 光标刚进史蒂夫边界就把球层窗口空着放出来，等真正浮出时首帧已经在合成。 */
 function prewarmOrbsWindow(): void {
   if (!orbsWindow || orbsWindow.isDestroyed()) return;
-  if (!settings?.orbEnabled || orbVisible || orbWindowWarm) return;
+  if (!effectiveOrbEnabled() || orbVisible || orbWindowWarm) return;
   if (!petWindow || petWindow.isDestroyed() || !petWindow.isVisible()) return;
   if (captureStarting || captureActive) return;
   if (cursorInWindow(dashboardWindow) && !dashboardPrewarm) return;
@@ -1925,7 +2072,7 @@ function tickOrbs(prefetched?: { cursor: { x: number; y: number }; petBounds: El
     updatePetHover(false);
     return;
   }
-  if (!settings.orbEnabled || settings.clickThrough) { hideOrbs('tick-disabled'); updatePetHover(false); return; }
+  if (!effectiveOrbEnabled() || settings.clickThrough) { hideOrbs('tick-disabled'); updatePetHover(false); return; }
   if (!petWindow || petWindow.isDestroyed() || !petWindow.isVisible()) { hideOrbs('tick-pet-hidden'); updatePetHover(false); return; }
   // 截图准备阶段先保留球层画面（startCaptureWindow 要先抓球层再隐藏），不要让定时器提前把球清掉。
   if (captureStarting) { updatePetHover(false); return; }
@@ -1939,7 +2086,7 @@ function tickOrbs(prefetched?: { cursor: { x: number; y: number }; petBounds: El
     return;
   }
   const area = screen.getDisplayMatching(pet).workArea;
-  orbBalls = computeOrbLayout(pet, settings.orbFunctions, area, officeModeActive ? 'head' : 'body');
+  orbBalls = computeOrbLayout(pet, effectiveOrbFunctions(), area, officeModeActive ? 'head' : 'body');
   const ballAction = hitOrbBall(cursor, orbBalls);
   if (e2eMode) {
     // Playwright 的鼠标事件不移动系统光标，E2E 下保留常显和可点，悬停逻辑由单测覆盖。
@@ -2053,7 +2200,36 @@ async function performSafeBoost(): Promise<BoostResult> {
   });
 }
 
+function builtinAllowedInCurrentMode(tool: BuiltinTool): boolean {
+  if (modeTracker.mode !== 'game') return true;
+  const features = settings.gameMode.features;
+  if (tool === 'capture') return features.screenshot;
+  if (tool === 'ocr') return features.screenshot && features.ocr;
+  if (tool === 'color') return features.colorPick;
+  if (tool === 'clipboard') return features.clipboard;
+  return true;
+}
+
+function filterDisabledBuiltins(results: EfficiencySearchResult[]): EfficiencySearchResult[] {
+  return results.filter((result) => !result.builtin || builtinAllowedInCurrentMode(result.builtin));
+}
+
+function efficiencyActionBlockedMessage(action: EfficiencyAction): string | null {
+  if (modeTracker.mode !== 'game') return null;
+  const features = settings.gameMode.features;
+  if (action === 'screenshot' && !features.screenshot) return '游戏模式下已关闭截图';
+  if (action === 'ocr') {
+    if (!features.screenshot) return '游戏模式下已关闭截图（OCR 在截图窗口内使用）';
+    if (!features.ocr) return '游戏模式下已关闭 OCR';
+  }
+  if (action === 'color' && !features.colorPick) return '游戏模式下已关闭取色';
+  if (action === 'clipboard' && !features.clipboard) return '游戏模式下已关闭剪贴板';
+  return null;
+}
+
 async function runEfficiencyAction(action: EfficiencyAction): Promise<EfficiencyRunResult> {
+  const blocked = efficiencyActionBlockedMessage(action);
+  if (blocked) return { ok: false, message: blocked };
   switch (action) {
     case 'safe-boost': {
       const result = await performSafeBoost();
@@ -2097,7 +2273,7 @@ async function runEfficiencyAction(action: EfficiencyAction): Promise<Efficiency
 }
 
 async function handleOrbAction(action: EfficiencyAction): Promise<EfficiencyRunResult> {
-  if (!settings.orbFunctions.includes(action)) return { ok: false, message: '这个功能不在悬浮球里' };
+  if (!effectiveOrbFunctions().includes(action)) return { ok: false, message: '这个功能不在悬浮球里' };
   void logger?.write('info', 'efficiency-orb-action', {
     action,
     visible: orbVisible,
@@ -3174,6 +3350,7 @@ function showDashboard(tab?: string): void {
 
 function showNoticeWindow(notice: PetNotice): void {
   if (!spec.features.reminders || !reminderWindow) return;
+  if (!remindersAllowedNow()) return;
   positionAbovePet(reminderWindow);
   // 统一不抢焦点：通知只显示，用户点一下才进窗口。
   reminderWindow.showInactive();
@@ -3414,15 +3591,20 @@ function menuAction(
 function buildPetMenuItems(): WorldMenuItem[] {
   const items: WorldMenuItem[] = [];
   if (officeModeActive) {
+    const inGame = modeTracker.mode === 'game';
     menuAction(items, 'office:search', '⚡ 搜索面板', () => showDock(true, 'results'));
-    menuAction(items, 'office:screenshot', '📷 截图', () => void runEfficiencyAction('screenshot'));
+    if (gameFeatureEnabled('screenshot')) {
+      menuAction(items, 'office:screenshot', '📷 截图', () => void runEfficiencyAction('screenshot'));
+    }
     // 取色和识字已经收进截图工具栏（取色工具 / OCR 按钮），这里不再单列。
-    menuAction(items, 'office:clipboard', '📋 剪贴板', () => void runEfficiencyAction('clipboard'));
+    if (gameFeatureEnabled('clipboard')) {
+      menuAction(items, 'office:clipboard', '📋 剪贴板', () => void runEfficiencyAction('clipboard'));
+    }
     menuAction(items, 'office:dashboard', `🏠 ${currentName()}的小屋`, () => showDashboard());
     menuAction(items, 'office:reminder', '⏰ 添加提醒', () => showReminderComposer());
     menuAction(items, 'office:layer', petLayerPrefersTop() ? '🖥 只留桌面' : '📌 置顶显示', togglePetLayer);
     menuAction(items, 'office:hide', '🙈 隐藏史蒂夫', () => hidePet());
-    menuAction(items, 'office:exit', '🎮 退出办公模式', () => { toggleOfficeMode(false); });
+    menuAction(items, 'office:exit', inGame ? '🎮 退出游戏模式' : '💼 退出办公模式', () => { toggleOfficeMode(false); });
     return items;
   }
   const held = carriedPet();
@@ -3493,7 +3675,9 @@ function buildPetMenuItems(): WorldMenuItem[] {
   if (spec.features.filePocket) {
     menuAction(items, 'pet:files', '📁 文件口袋', () => void openPocket());
   }
-  menuAction(items, 'pet:office', '🎮 进入办公模式', () => { toggleOfficeMode(true); });
+  if (settings.officeMode.enabled) {
+    menuAction(items, 'pet:office', '💼 进入办公模式', () => { toggleOfficeMode(true); });
+  }
   menuAction(items, 'pet:click-through', settings.clickThrough ? '🖱️ 关闭鼠标穿透' : '🖱️ 开启鼠标穿透', () => {
     void saveSettings({ ...settings, clickThrough: !settings.clickThrough });
   });
@@ -3857,13 +4041,14 @@ function createTray(): void {
 function buildTrayMenuItems(): WorldMenuItem[] {
   const items: WorldMenuItem[] = [];
   if (officeModeActive) {
+    const inGame = modeTracker.mode === 'game';
     menuAction(items, 'office:show-pet', '🐾 显示史蒂夫头', showPet);
     menuAction(items, 'office:search', '⚡ 搜索面板', () => showDock(true, 'results'));
     menuAction(items, 'office:dashboard', `🏠 ${currentName()}的小屋`, () => showDashboard());
     menuAction(items, 'office:reminder', '⏰ 添加提醒', () => showReminderComposer());
     menuAction(items, 'office:layer', petLayerPrefersTop() ? '🖥 只留桌面' : '📌 置顶显示', togglePetLayer);
     menuAction(items, 'office:hide', '🙈 隐藏史蒂夫', hidePet);
-    menuAction(items, 'office:exit', '🎮 退出办公模式', () => { toggleOfficeMode(false); });
+    menuAction(items, 'office:exit', inGame ? '🎮 退出游戏模式' : '💼 退出办公模式', () => { toggleOfficeMode(false); });
     menuAction(items, 'office:quit', '🚪 退出', () => requestQuit(), { danger: true });
     return items;
   }
@@ -3871,7 +4056,9 @@ function buildTrayMenuItems(): WorldMenuItem[] {
   menuAction(items, 'tray:dashboard', `🏠 ${currentName()}的小屋`, showDashboard);
   menuAction(items, 'tray:search', '⚡ 搜索面板', () => showDock(true, 'results'));
   menuAction(items, 'tray:reminder', '⏰ 提醒与专注', () => showDashboard('companion'));
-  menuAction(items, 'tray:office', '🎮 进入办公模式', () => { toggleOfficeMode(true); });
+  if (settings.officeMode.enabled) {
+    menuAction(items, 'tray:office', '💼 进入办公模式', () => { toggleOfficeMode(true); });
+  }
   menuAction(items, 'tray:through', settings.clickThrough ? '🖱️ 关闭鼠标穿透' : '🖱️ 开启鼠标穿透', () => {
     void saveSettings({ ...settings, clickThrough: !settings.clickThrough });
   });
@@ -3911,15 +4098,18 @@ function refreshTrayMenu(): void {
 }
 
 async function saveSettings(next: Settings): Promise<Settings> {
+  const previous = settings;
+  const remindersBefore = remindersAllowedFor(previous, modeTracker.mode);
   settings = next;
   await atomicWriteJson(userFile('settings.json'), settings);
   applyPetSettings();
   syncWorldSelection();
   restartTypingListener();
   applyDockSettings();
-  applyGlobalHotkeys();
+  refreshModeFeatures();
   pushActiveSkin();
-  refreshTrayMenu();
+  if (!remindersBefore && remindersAllowedNow()) scheduleSuppressedReminders();
+  tickOfficeMode();
   return settings;
 }
 
@@ -3979,10 +4169,10 @@ function hideReminderIfEmpty(): void {
   if (dueCardList().length === 0 && notices.length === 0) reminderWindow.hide();
 }
 
-function surfaceCards(force = false): void {
+function surfaceCards(_force = false): void {
   if (!spec.features.reminders || !reminderWindow) return;
-  // 办公模式下用户可以选择"提醒别打扰我"：这时一张卡都不弹，留在待办里，退出办公模式后再集中提示。
-  if (!force && officeModeActive && !settings.officeMode.reminderInterrupt) return;
+  // 办公模式/游戏模式各有独立的提醒弹窗开关：关闭时不弹卡，留在待办里，切回允许的模式后补提示。
+  if (!remindersAllowedNow()) return;
   positionAbovePet(reminderWindow);
   // 提醒 2.0：到点只显示、不抢键盘焦点，避免打字被打断。
   // 办公模式下前台可能是全屏游戏：先关掉后台节流再抬到最高层，保证提醒一定画出来、盖在游戏上面。
@@ -4481,6 +4671,20 @@ function startClipboardWatcher(): void {
   }, 1000);
 }
 
+function stopClipboardWatcher(): void {
+  if (clipboardTimer) clearInterval(clipboardTimer);
+  clipboardTimer = undefined;
+}
+
+/** 游戏模式关闭剪贴板功能时停止监听；切回允许的模式再恢复。 */
+function syncClipboardWatcher(): void {
+  if (!gameFeatureEnabled('clipboard')) {
+    stopClipboardWatcher();
+    return;
+  }
+  if (!clipboardTimer) startClipboardWatcher();
+}
+
 let registeredHotkeys: string[] = [];
 
 function applyGlobalHotkeys(): void {
@@ -4489,13 +4693,21 @@ function applyGlobalHotkeys(): void {
     try { globalShortcut.unregister(accelerator); } catch { /* already gone */ }
   }
   registeredHotkeys = [];
+  if (!gameFeatureEnabled('hotkeys')) return;
   const jobs: Array<[string, () => void]> = [];
   const officeAccelerator = normalizeHotkey(settings.officeMode.hotkey);
-  if (officeAccelerator) jobs.push([officeAccelerator, () => { toggleOfficeMode(); }]);
+  // 游戏模式下不能进入办公模式，所以不注册办公模式切换热键。
+  if (officeAccelerator && modeTracker.mode !== 'game') {
+    jobs.push([officeAccelerator, () => { toggleOfficeMode(); }]);
+  }
   for (const action of ORB_ACTIONS) {
     const accelerator = normalizeHotkey(settings.hotkeys[action] ?? '');
     if (!accelerator) continue;
-    jobs.push([accelerator, () => { void runEfficiencyAction(action).catch(() => undefined); }]);
+    jobs.push([accelerator, () => {
+      void runEfficiencyAction(action).then((result) => {
+        if (!result.ok) efficiencyToast(result.message);
+      }).catch(() => undefined);
+    }]);
   }
   for (const [accelerator, action] of jobs) {
     if (registeredHotkeys.includes(accelerator)) continue;
@@ -4665,6 +4877,12 @@ async function freshCaptureWindowRects(display: Display): Promise<CaptureWindowR
 
 async function startCapture(mode: 'screenshot' | 'color'): Promise<{ ok: boolean; message: string }> {
   if (mode !== 'screenshot' && mode !== 'color') throw new TypeError('Invalid capture mode');
+  if (mode === 'screenshot' && !gameFeatureEnabled('screenshot')) {
+    return { ok: false, message: '游戏模式下已关闭截图' };
+  }
+  if (mode === 'color' && !gameFeatureEnabled('colorPick')) {
+    return { ok: false, message: '游戏模式下已关闭取色' };
+  }
   if (captureStarting) return { ok: true, message: '截图正在准备中' };
   captureStarting = true;
   try {
@@ -4764,6 +4982,10 @@ async function startCaptureWindow(mode: 'screenshot' | 'color'): Promise<{ ok: b
       height: shot.height,
       scaleFactor: display.scaleFactor,
       displayBounds: area,
+      features: {
+        ocr: gameFeatureEnabled('screenshot') && gameFeatureEnabled('ocr'),
+        colorPick: gameFeatureEnabled('colorPick'),
+      },
       ...(mode === 'screenshot' && overlays.length ? { overlays } : {}),
       ...(mode === 'screenshot' && windows.length ? { windows } : {}),
     };
@@ -4927,15 +5149,6 @@ function registerIpc(): void {
     assertSender(event, ['dashboard']);
     assertSettingsPatch(patch);
     const merged = parseSettings({ ...settings, ...patch });
-    // 显示层级统一：不管改的是「置顶显示」还是旧的「窗口化/手动办公时置顶」，两边一起对齐。
-    const record = (typeof patch === 'object' && patch !== null ? patch : {}) as { alwaysOnTop?: boolean; officeMode?: { windowedTopmost?: boolean } };
-    const layerPatch = typeof record.alwaysOnTop === 'boolean'
-      ? record.alwaysOnTop
-      : typeof record.officeMode?.windowedTopmost === 'boolean' ? record.officeMode.windowedTopmost : undefined;
-    if (layerPatch !== undefined) {
-      merged.alwaysOnTop = layerPatch;
-      merged.officeMode.windowedTopmost = layerPatch;
-    }
     return saveSettings(merged);
   });
   rpcHandle('office:state', (event) => { assertSender(event, ['pet', 'dashboard', 'world', 'reminder', 'orbs', 'dock']); return currentOfficeState(); });
@@ -5088,18 +5301,18 @@ function registerIpc(): void {
   rpcHandle('efficiency:search', (event, query: unknown) => {
     assertSender(event, ['dock', 'dashboard']);
     if (typeof query !== 'string' || query.length > 200) throw new TypeError('Invalid search query');
-    return searchEfficiency(efficiencyState().items, query, {
+    return filterDisabledBuiltins(searchEfficiency(efficiencyState().items, query, {
       pinyinFull: settings.pinyinFull,
       pinyinInitials: settings.pinyinInitials,
-    });
+    }));
   });
   rpcHandle('efficiency:search-all', (event, query: unknown) => {
     assertSender(event, ['dock']);
     if (typeof query !== 'string' || query.length > 200) throw new TypeError('Invalid search query');
-    const efficiency = searchEfficiency(efficiencyState().items, query, {
+    const efficiencyResults = filterDisabledBuiltins(searchEfficiency(efficiencyState().items, query, {
       pinyinFull: settings.pinyinFull,
       pinyinInitials: settings.pinyinInitials,
-    }, 18);
+    }, 18));
     const settingsResults = searchSettingsGroups(query, {
       pinyinFull: settings.pinyinFull,
       pinyinInitials: settings.pinyinInitials,
@@ -5113,7 +5326,7 @@ function registerIpc(): void {
       keywords: `${group.title} ${group.keywords}`,
       useCount: 0,
     }));
-    return [...efficiency, ...settingsResults].slice(0, 24);
+    return [...efficiencyResults, ...settingsResults].slice(0, 24);
   });
   rpcHandle('efficiency:default-results', (event) => {
     assertSender(event, ['dock', 'dashboard']);
@@ -5184,8 +5397,16 @@ function registerIpc(): void {
     assertSender(event, ['dock', 'dashboard', 'orbs']);
     const role = roles.get(event.sender.id);
     if (typeof tool !== 'string') throw new TypeError('Invalid builtin tool');
-    if (tool === 'capture' || tool === 'ocr' || tool === 'color') {
-      return startCapture(tool === 'color' ? 'color' : 'screenshot');
+    if (tool === 'capture') {
+      return startCapture('screenshot');
+    }
+    if (tool === 'ocr') {
+      const blocked = efficiencyActionBlockedMessage('ocr');
+      if (blocked) return { ok: false, message: blocked };
+      return startCapture('screenshot');
+    }
+    if (tool === 'color') {
+      return startCapture('color');
     }
     if (tool === 'dashboard') {
       showDashboard();
@@ -5196,6 +5417,8 @@ function registerIpc(): void {
       return { ok: true, message: '已打开加速面板' };
     }
     if (tool === 'clipboard') {
+      const blocked = efficiencyActionBlockedMessage('clipboard');
+      if (blocked) return { ok: false, message: blocked };
       if (role === 'orbs') showDock(true, 'clipboard');
       return { ok: true, message: '已打开剪贴板面板' };
     }
@@ -5301,6 +5524,7 @@ function registerIpc(): void {
   rpcHandle('efficiency:ocr', (event, dataUrl: unknown) => {
     assertSender(event, ['capture', 'dock', 'dashboard']);
     if (typeof dataUrl !== 'string' || dataUrl.length > 50_000_000) throw new TypeError('Invalid OCR image');
+    if (!gameFeatureEnabled('ocr')) return { ok: false, text: '', message: '游戏模式下已关闭 OCR' };
     return recognizeImage(dataUrl);
   });
   rpcHandle('profile:get', (event) => {
@@ -6012,8 +6236,6 @@ async function initialize(): Promise<void> {
   await verifySourceAssetGate();
   logger = new JsonLogger(userFile('logs/app.jsonl'));
   settings = await readValidatedJson(userFile('settings.json'), defaultSettings, parseSettings);
-  // 显示层级已统一：以「置顶显示」为准，旧版办公模式独立开关对齐过去，切模式不再变层级。
-  settings.officeMode.windowedTopmost = settings.alwaysOnTop;
   reminders = await readValidatedJson(userFile('reminders.json'), [] as Reminder[], parseReminders);
   reminderPrefs = await readValidatedJson(userFile('reminder-prefs.json'), DEFAULT_REMINDER_PREFS, parseReminderPrefs);
   const storedCards = await readValidatedJson(userFile('cards.json'), [] as ReminderCard[], (value) => {
@@ -6104,7 +6326,7 @@ async function initialize(): Promise<void> {
   createWindows();
   createTray();
   startWindowBridge();
-  startClipboardWatcher();
+  syncClipboardWatcher();
   applyGlobalHotkeys();
   dockFullscreenTimer = setInterval(maybeAutoHideDock, 1200);
   officeDetectTimer = setInterval(tickOfficeMode, 1200);

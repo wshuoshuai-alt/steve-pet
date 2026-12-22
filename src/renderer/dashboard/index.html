@@ -552,46 +552,99 @@
               </div>
             </section>
 
-            <section class="mc-section settings-group" data-settings-group="office" data-keywords="办公 游戏 模式 免打扰 全屏 置顶">
-              <div class="mc-section-title">办公模式（游戏模式）</div>
-              <div class="mc-row" data-setting-item data-keywords="办公模式 游戏模式 总开关">
+            <section class="mc-section settings-group" data-settings-group="office" data-keywords="办公模式 手动 免打扰 提醒 切换">
+              <div class="mc-section-title">办公模式（手动）</div>
+              <div class="mc-row" data-setting-item data-keywords="办公模式 总开关 手动">
                 <div class="mc-row-text">
                   <div class="mc-row-label">启用办公模式</div>
-                  <div class="mc-row-desc">开启后史蒂夫只剩一个头，只保留提效功能和你设置的提醒；关掉则自动检测与手动入口一起失效</div>
+                  <div class="mc-row-desc">只能手动进入（右键史蒂夫、托盘菜单或切换快捷键）；进入后只剩史蒂夫头，不再随机跟随游戏自动切换</div>
                 </div>
                 <button class="mc-button mc-toggle active" id="office-toggle-enabled">开</button>
               </div>
-              <div class="mc-row" data-setting-item data-keywords="自动 检测 窗口 游戏 全屏">
-                <div class="mc-row-text">
-                  <div class="mc-row-label">检测到游戏自动进入</div>
-                  <div class="mc-row-desc">检测到游戏窗口运行时自动进入（不要求全屏或最大化）；关掉后只能手动进入，自动进入的实例会随游戏结束自动退出</div>
-                </div>
-                <button class="mc-button mc-toggle active" id="office-toggle-auto">开</button>
-              </div>
-              <div class="mc-row" data-setting-item data-keywords="提醒 打扰 弹窗 免打扰">
+              <div class="mc-row" data-setting-item data-keywords="办公模式 提醒 打扰 弹窗 免打扰">
                 <div class="mc-row-text">
                   <div class="mc-row-label">办公模式下，我的提醒仍然打扰我</div>
-                  <div class="mc-row-desc">开：到点照常弹卡并压在最上层；关：办公时只记日志不弹，退出办公模式后统一补提示</div>
+                  <div class="mc-row-desc">开：到点照常弹卡和通知；关：办公时只留待办不弹，退出办公模式后统一补提示</div>
                 </div>
                 <button class="mc-button mc-toggle active" id="office-toggle-reminder-interrupt">开</button>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="办公模式 层级 置顶 显示">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">显示层级与默认模式统一</div>
+                  <div class="mc-row-desc">和默认模式共用「设置 → 桌面与窗口 → 置顶显示」，全屏游戏一律不置顶</div>
+                </div>
+              </div>
+            </section>
+
+            <section class="mc-section settings-group" data-settings-group="game" data-keywords="游戏模式 自动 游戏 进程 全屏 快捷键 截图 OCR 取色 剪贴板 提醒 悬浮球">
+              <div class="mc-section-title">游戏模式（自动）</div>
+              <div class="mc-row" data-setting-item data-keywords="游戏模式 自动 检测 总开关">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">启用游戏模式</div>
+                  <div class="mc-row-desc">检测到游戏运行时自动进入，不能手动进入；进入后只剩史蒂夫头。在办公模式中打开游戏，游戏结束回到办公模式；其他情况关闭游戏回到默认模式</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="game-toggle-enabled">开</button>
               </div>
               <div class="mc-row" data-setting-item data-keywords="判定 进程 游戏 名单 全屏">
                 <div class="mc-row-text">
                   <div class="mc-row-label">自动检测范围</div>
                   <div class="mc-row-desc">只认游戏：按内置游戏名单 + Windows 游戏栏记录动态补充的游戏进程判断，窗口化、最大化、全屏都算，并过滤启动器/后台助手；任何全屏：额外接受其他全屏窗口，但排除浏览器/播放器/会议软件，仍有误判可能</div>
                 </div>
-                <div class="mc-size-row" id="office-detect-mode">
+                <div class="mc-size-row" id="game-detect-mode">
                   <button class="mc-button size-btn active" data-mode="whitelist">只认游戏</button>
                   <button class="mc-button size-btn" data-mode="anyFullscreen">任何全屏</button>
                 </div>
               </div>
-              <div class="mc-row" data-setting-item data-keywords="窗口化 置顶 显示">
+              <div class="mc-row" data-setting-item data-keywords="游戏模式 快捷键 热键">
                 <div class="mc-row-text">
-                  <div class="mc-row-label">显示层级与默认模式统一</div>
-                  <div class="mc-row-desc">办公模式不再单独设置层级：和默认模式共用「设置 → 桌面与窗口 → 置顶显示」，全屏游戏一律不置顶</div>
+                  <div class="mc-row-label">快捷键</div>
+                  <div class="mc-row-desc">游戏模式下启用全局快捷键；「切换办公模式」热键在游戏模式下不生效，避免误切</div>
                 </div>
+                <button class="mc-button mc-toggle active" id="game-toggle-hotkeys">开</button>
               </div>
-              <div class="mc-hint" id="office-status-line">当前：未开启办公模式</div>
+              <div class="mc-row" data-setting-item data-keywords="游戏模式 截图">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">截图</div>
+                  <div class="mc-row-desc">允许打开截图工具；OCR 依托截图窗口，关闭截图后 OCR 也无法使用（取色仍可独立使用）</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="game-toggle-screenshot">开</button>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="游戏模式 OCR 文字识别">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">OCR 识字</div>
+                  <div class="mc-row-desc">截图窗口中保留 OCR 按钮与文字识别</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="game-toggle-ocr">开</button>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="游戏模式 取色 吸色">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">取色</div>
+                  <div class="mc-row-desc">截图工具栏保留取色工具，并允许独立取色</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="game-toggle-color-pick">开</button>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="游戏模式 剪贴板 历史">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">剪贴板</div>
+                  <div class="mc-row-desc">游戏模式下监听剪贴板并显示历史面板；关闭后停止监听与入口</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="game-toggle-clipboard">开</button>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="游戏模式 提醒 弹窗">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">提醒弹窗</div>
+                  <div class="mc-row-desc">游戏模式下到点弹提醒卡片和通知；关闭后只留待办，退出游戏模式后补提示</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="game-toggle-reminder-popup">开</button>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="游戏模式 悬浮球 功能球">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">悬浮球</div>
+                  <div class="mc-row-desc">游戏模式下鼠标悬停史蒂夫头时显示悬浮球；关闭后不显示且不预热</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="game-toggle-orb">开</button>
+              </div>
+              <div class="mc-hint" id="office-status-line">当前：默认模式</div>
             </section>
 
             <section class="mc-section settings-group" data-settings-group="pet" data-keywords="桌宠 外观 大小 尺寸 缩放">

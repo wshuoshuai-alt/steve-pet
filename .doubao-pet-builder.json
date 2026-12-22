@@ -5,9 +5,9 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "fb5b8fd212fff19762c8d7b7595013cea5c4c94930e30e7c2986bf5bf1e238b9",
+    "src/main.ts": "5c7259faa62e8e0e7c36a5d24684e30b20edfc9c7b0d4d92651378a8f8cb1354",
     "src/preload.ts": "e9381a18dc9302334b8b647c9f744afdaa6123d66ecd8c418cf21a82d7160183",
-    "src/main/data-validation.ts": "a934bc8f165168efb7514e914d9833fd09a38a2b6a0a0a3293f7587539eb4453",
+    "src/main/data-validation.ts": "2ccf851bd5b16b24588ea667271d3736da4c4c5a8a6173ab0007ea9300e38128",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
     "tools/process-assets.mjs": "ba1f9c8c8abd0c4a230ebdaf99b1a3736e504b0e60df77da60c8a2a5f2fffbdc",
@@ -22,7 +22,7 @@
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
     "package.json": "b66b474e7f5fc152ea422b797167b606cf83f4719fdb53645843d115adf9d5d7",
     "package-lock.json": "19225012546c3b97876e6525b08a7d999a0d40a58fbf69f0420be252746345e4",
-    "src/shared/contracts.ts": "7a6e1cef7d74d7c06036bc36869459710d163ce29eb0b36c9b259b4902eb8c07",
+    "src/shared/contracts.ts": "9e1be4a18ae52a2fdea4af8ef56c442b03d5d727a9d7a13ca0b46ecd7ff364b4",
     "src/renderer/pet/index.ts": "5054f32f9b83849e64306bed310decba37b21935cf1580b14ab17456426c087b",
     "tests/e2e/app.e2e.ts": "d711123d2285bf1c061a82f81ac36f0ca6b847aa6329fbe14deb8159ae47c036",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
@@ -2940,6 +2940,23 @@
         "src/renderer/pet/steve-interaction.ts"
       ],
       "renderedWorldWindow": true
+    },
+    {
+      "reason": "拆分办公模式与游戏模式并新增游戏模式七项功能开关",
+      "changedFiles": [
+        "src/main.ts",
+        "src/main/data-validation.ts",
+        "src/shared/contracts.ts"
+      ],
+      "originalHashesBackup": ".doubao-pet-builder.pre-1797915944376.json",
+      "rebasedAt": "2026-12-22T05:05:44.378Z",
+      "addedModules": [
+        "src/renderer/pet/chain-ik.ts",
+        "src/renderer/pet/pet-anchors.ts",
+        "src/renderer/pet/pet-contact.ts",
+        "src/renderer/pet/steve-interaction.ts"
+      ],
+      "renderedWorldWindow": true
     }
   ],
   "customizations": [
@@ -4503,6 +4520,27 @@
       "toSha256": "fb5b8fd212fff19762c8d7b7595013cea5c4c94930e30e7c2986bf5bf1e238b9",
       "reason": "接入 Windows 游戏栏动态游戏进程名单到办公模式与置顶判定",
       "recordedAt": "2026-12-20T06:16:01.764Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "fb5b8fd212fff19762c8d7b7595013cea5c4c94930e30e7c2986bf5bf1e238b9",
+      "toSha256": "5c7259faa62e8e0e7c36a5d24684e30b20edfc9c7b0d4d92651378a8f8cb1354",
+      "reason": "拆分办公模式与游戏模式并新增游戏模式七项功能开关",
+      "recordedAt": "2026-12-22T05:05:44.378Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "a934bc8f165168efb7514e914d9833fd09a38a2b6a0a0a3293f7587539eb4453",
+      "toSha256": "2ccf851bd5b16b24588ea667271d3736da4c4c5a8a6173ab0007ea9300e38128",
+      "reason": "拆分办公模式与游戏模式并新增游戏模式七项功能开关",
+      "recordedAt": "2026-12-22T05:05:44.378Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "7a6e1cef7d74d7c06036bc36869459710d163ce29eb0b36c9b259b4902eb8c07",
+      "toSha256": "9e1be4a18ae52a2fdea4af8ef56c442b03d5d727a9d7a13ca0b46ecd7ff364b4",
+      "reason": "拆分办公模式与游戏模式并新增游戏模式七项功能开关",
+      "recordedAt": "2026-12-22T05:05:44.378Z"
     }
   ]
 }
