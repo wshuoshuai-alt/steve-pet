@@ -18,16 +18,15 @@ const SKIN_SIZE = 64;
 const HAND_LOCAL = new THREE.Vector3(0, -6, 0);
 const HAND_POINT = new THREE.Vector3();
 
-// 主手扁平物品（工具/武器/食物/药水/杂项）挂在右手腕的 cardGroup 上，随前臂旋转，
-// 不再固定在身体坐标里当贴纸。数值以原版物品 display 为基准：
-// - item/handheld thirdperson_righthand：rotation [0,-90,55]、translation [0,4,0.5]、scale 0.85（工具与剑共用）
-// - item/generated thirdperson_righthand：rotation [0,0,0]、translation [0,3,1]、scale 0.55（食物/药水/杂项）
-// 原版持物平面沿前后方向，桌面宠物固定正面机位会看到侧边一条线，因此额外绕竖轴做正面可读补偿：
-// yaw 让正面转向镜头，roll 保留原版 Z 轴的 55° 握持倾角，pitch 微调上下俯仰。
-// 坐标系为右手腕局部系：X 向画面右、Y 向上、Z 向镜头。
+// 主手扁平物品（工具/武器/食物/药水/杂项）挂在右手腕的 cardGroup 上，随前臂摆动。
+// 手腕局部系（手臂自然下垂时）：+X 指向画面右、+Y 向上、+Z 指向镜头。
+// 原版 F5 正面待机里，剑/工具的握柄落在掌心，图标从手里向角色外侧（画面左）伸出、
+// 平整面朝镜头：剑接近水平略上扬，镐/斧/锹的头在左上。物品图标的柄都画在左下→右上的
+// 45° 对角线上，绕屏幕法线（Z 轴）逆时针转 125° 后长轴约指向 170°，即从右手向外伸。
+// 位置贴着手掌（拳头前表面 z≈2），不再往镜头前或身体内侧额外偏移；食物/药水正向朝镜头，只轻微外倾。
 const HELD_CARD = {
-  handheld: { pos: [-1.0, 0.8, 2.7], yawDeg: -28, pitchDeg: -6, rollDeg: 55, scale: 0.85 },
-  generated: { pos: [-1.0, 1.5, 2.7], yawDeg: -18, pitchDeg: -4, rollDeg: 8, scale: 0.62 },
+  handheld: { pos: [0.2, 1.2, 2.2], yawDeg: 0, pitchDeg: 0, rollDeg: 125, scale: 1 },
+  generated: { pos: [-0.6, 1.7, 2.2], yawDeg: 0, pitchDeg: 0, rollDeg: 6, scale: 1 },
 } as const;
 // 进食/喝药/喂宠物时手臂会抬到脸前，卡片若继续跟着手腕翻转，正面会变成仰视或背对镜头；
 // 这几种状态下把朝向锁回身体坐标系里的“微侧对镜头”，位置仍跟着手走。
@@ -782,7 +781,9 @@ function buildItemVoxelGeometry(
   if (gripBottom && hasBottomPixel) {
     const gripX = bottomPixelX * pixel - halfWidth + pixel / 2;
     const gripY = halfHeight - bottomPixelY * pixel - pixel / 2;
-    geometry.translate(-gripX, -gripY, 0);
+    // 握点从手柄最底端的像素沿 45° 手柄上移约 1.5 个源像素，让掌心包住手柄而不是捏着柄尖。
+    const along = pixel * 1.5;
+    geometry.translate(-gripX - along, -gripY - along, 0);
   }
   geometry.computeBoundingSphere();
   return geometry;
@@ -792,7 +793,7 @@ function itemSizeFor(id: string): number {
   const def = ITEM_CATALOG[id];
   if (def?.shield) return 10.8;
   if (def?.kind === 'tool' || def?.kind === 'weapon') return 13.6;
-  return 8.2;
+  return 8.8;
 }
 
 function croppedTexture(image: HTMLImageElement, x: number, y: number, width: number, height: number): THREE.Texture {
@@ -1802,8 +1803,8 @@ export class PetModel {
     }
 
     if (this.cardGroup.visible) {
-      // 工具/剑走原版 handheld（握点在底部手柄像素），食物/药水/杂项走 generated。
-      // 物品挂在右手腕上随前臂摆动；姿态里的 itemRot 作为平面内附加旋转叠在握持倾角上。
+      // 工具/剑（handheld）在掌心横握、向角色外侧伸出；食物/药水/杂项（generated）正向朝镜头。
+      // 物品挂在右手腕上随前臂摆动；姿态里的 itemRot 作为平面内附加旋转叠在握持角上。
       const handheld = shownKind === 'tool' || shownKind === 'weapon';
       const config = handheld ? HELD_CARD.handheld : HELD_CARD.generated;
       const workLift = workState ? 0.25 : 0;
