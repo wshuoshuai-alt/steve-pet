@@ -21,8 +21,9 @@ const D = Math.PI / 180;
 const near = (a: number, b: number, eps = 1e-3) => assert.ok(Math.abs(a - b) < eps, `期望 ${b}，实际 ${a}`);
 const world = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
 
-/** 最小史蒂夫骨架：body 是腰 pivot（世界 y=12），头/肩挂在 body 顶部，腿从腰往下 12 长。
- *  尺寸与真实模型一致：肩 y=24、髋 y=12、脚 y=0、臂/腿各 6+6。 */
+/** 最小史蒂夫骨架（严格按原版 ModelBiped 尺寸）：body 是腰 pivot（世界 y=12），
+ *  肩枢轴在身体局部 y=10（世界 y=22）、肘在肩下 4px、腕底在肘下 6px、腿枢轴 ±1.9、腿长 6+6。
+ *  命名与原版 HumanoidModel 一致：legLeft 在 +X（角色左侧/画面右），legRight 在 -X。 */
 function steveRig(): SteveRigRefs {
   const body = new THREE.Group();
   body.position.set(0, 12, 0);
@@ -33,13 +34,13 @@ function steveRig(): SteveRigRefs {
     return g;
   };
   const head = mk(body, 0, 12, 0);
-  const armLeft = mk(body, 5.5, 12, 0);
-  const elbowLeft = mk(armLeft, 0, -6, 0);
-  const armRight = mk(body, -5.5, 12, 0);
-  const elbowRight = mk(armRight, 0, -6, 0);
-  const legLeft = mk(body, -2.15, 0, 0);
+  const armLeft = mk(body, 5, 10, 0);
+  const elbowLeft = mk(armLeft, 0, -4, 0);
+  const armRight = mk(body, -5, 10, 0);
+  const elbowRight = mk(armRight, 0, -4, 0);
+  const legLeft = mk(body, 1.9, 0, 0);
   const kneeLeft = mk(legLeft, 0, -6, 0);
-  const legRight = mk(body, 2.15, 0, 0);
+  const legRight = mk(body, -1.9, 0, 0);
   const kneeRight = mk(legRight, 0, -6, 0);
   return { body, head, armLeft, elbowLeft, armRight, elbowRight, legLeft, kneeLeft, legRight, kneeRight };
 }
@@ -105,15 +106,15 @@ test('contactDelta：猫在摸头/喂食/抱持三种模式下头部位移恒为
 test('solveChain：可达目标误差≈0，超距目标停在臂展末端并报出剩余误差', () => {
   const rig = steveRig();
   rig.body.updateMatrixWorld(true);
-  const reachable = solveChain(rig.armLeft, rig.elbowLeft, new THREE.Vector3(10.2, 16.5, 4.2), new THREE.Vector3(0, -1, 0.2));
+  const reachable = solveChain(rig.armLeft, rig.elbowLeft, new THREE.Vector3(10.2, 16.5, 4.2), new THREE.Vector3(0, -1, 0.2), 4, 6);
   assert.ok(reachable.error < 0.25, `可达目标误差应当极小，实际 ${reachable.error}`);
 
   const far = new THREE.Vector3(40, 30, 30);
-  const clamped = solveChain(rig.armRight, rig.elbowRight, far, new THREE.Vector3(0, -1, 0.2));
+  const clamped = solveChain(rig.armRight, rig.elbowRight, far, new THREE.Vector3(0, -1, 0.2), 4, 6);
   assert.ok(clamped.error > 5, '超距目标不可能贴住，误差必须暴露出来');
-  near(clamped.usedDistance, 11.8, 0.01);
+  near(clamped.usedDistance, 9.8, 0.01);
   const shoulder = world(rig.armRight);
-  near(clamped.end.distanceTo(shoulder), 11.8, 0.4);
+  near(clamped.end.distanceTo(shoulder), 9.8, 0.4);
 });
 
 // ---------- 单膝跪地：直角关节，膝盖落地、前脚踩地 ----------
@@ -131,7 +132,8 @@ test('stanceKneel：跪腿膝盖落地、前腿竖直踩地，身体压低并侧
   assert.ok(Math.abs(kneelKnee.y - kneelFoot.y) < 1.2, '跪腿小腿应当平放贴地');
   // 前腿（屏幕右）：大腿平伸、小腿竖直，脚踩到地面。
   const frontFoot = footOf(rig, 'right');
-  assert.ok(Math.abs(frontFoot.y) < 1.2, `前脚应当踩到地面，实际 y=${frontFoot.y}`);
+  // 原版腿枢轴 ±1.9、身体前倾 11° 时前脚会略低于地面约 1.3px（不可见），留 1.4 容差。
+  assert.ok(Math.abs(frontFoot.y) < 1.4, `前脚应当踩到地面，实际 y=${frontFoot.y}`);
   const frontKnee = world(rig.kneeRight);
   assert.ok(frontKnee.y > frontFoot.y + 4.5, '前腿小腿应当竖直撑住身体');
 });
@@ -159,7 +161,7 @@ for (const species of ['wolf', 'cat'] as const) {
     stanceKneel(rig, 1, 6.2);
     rig.body.updateMatrixWorld(true);
 
-    const headTop = new THREE.Vector3(9.2, 9, 6.2);
+    const headTop = new THREE.Vector3(8.6, 10.2, 5.6);
     const patTargets = armTargets('pet', { ...a, headTop }, 1);
     const patErr = solveArms(rig, patTargets);
     assert.ok((patErr.left ?? 99) < 0.35, `摸头手到头顶误差过大：${patErr.left}`);

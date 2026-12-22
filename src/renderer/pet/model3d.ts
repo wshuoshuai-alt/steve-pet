@@ -15,19 +15,27 @@ type Rect = { x: number; y: number; w: number; h: number };
 
 const SKIN_SIZE = 64;
 // 每帧算手部锚点用的复用向量，避免 60fps 下持续创建临时 Vector3 制造 GC。
-const HAND_LOCAL = new THREE.Vector3(0, -6, 0);
+// 原版 ItemInHandLayer 的手部锚点（相对肘关节，单位 px）：右手外侧 1px、腕底往下 6px、朝前 2px。
+// 左手镜像。模型面朝 +Z（镜头），角色右手在 -X（画面左）。
+const HAND_LEFT = new THREE.Vector3(1, -6, 2);
+const HAND_RIGHT = new THREE.Vector3(-1, -6, 2);
 const HAND_POINT = new THREE.Vector3();
 
-// 主手扁平物品（工具/武器/食物/药水/杂项）挂在右手腕的 cardGroup 上，随前臂摆动。
-// 手腕局部系（手臂自然下垂时）：+X 指向画面右、+Y 向上、+Z 指向镜头。
-// 原版 F5 正面待机里，剑/工具的握柄落在掌心，图标从手里向角色外侧（画面左）伸出、
-// 平整面朝镜头：剑接近水平略上扬，镐/斧/锹的头在左上。物品图标的柄都画在左下→右上的
-// 45° 对角线上，绕屏幕法线（Z 轴）逆时针转 125° 后长轴约指向 170°，即从右手向外伸。
-// 位置贴着手掌（拳头前表面 z≈2），不再往镜头前或身体内侧额外偏移；食物/药水正向朝镜头，只轻微外倾。
+// 主手扁平物品（工具/武器/食物/药水/杂项）挂在右手腕的 cardGroup 上，随整条手臂一起摆动。
+// 腕部局部系（手臂自然下垂时）：+X 画面右、+Y 向上、+Z 指向镜头。
+// 按 Java 原版第三人称正面（F5）对齐：
+// - item/handheld：图标平面正对镜头，绕屏幕法线逆时针转 155.5°——剑尖约朝左下方 20°，
+//   镐/斧/锹头朝左上，长柄向左伸出；物品原点（图标左下角）落在原版手部锚点上。
+// - item/generated（食物/药水/杂项）：图标直立正对镜头，绕 X 轴 +18° 抵消原版持物手臂前抬的 18° 俯仰。
+// 尺寸：handheld 16×0.85=13.6px，generated 16×0.55=8.8px（均在 itemSizeFor 中）。
 const HELD_CARD = {
-  handheld: { pos: [0.2, 1.2, 2.2], yawDeg: 0, pitchDeg: 0, rollDeg: 125, scale: 1 },
-  generated: { pos: [-0.6, 1.7, 2.2], yawDeg: 0, pitchDeg: 0, rollDeg: 6, scale: 1 },
+  // 护手落点：cardMesh.position 让图标（护手附近 ≈ 图标局部 (-3.8,-3.0)px）正好压在掌心锚点。
+  handheld: { pos: [-4.7, -1.1, 0.2], yawDeg: 0, pitchDeg: 0, rollDeg: 155.5, scale: 1 },
+  generated: { pos: [0.4, 1.7, 0.2], yawDeg: 0, pitchDeg: 18, rollDeg: 0, scale: 1 },
 } as const;
+// 姿态关键帧里的 itemRot 是按 v2.1.2 的基准握持角（handheld 125° / generated 6°）编排的；
+// 基准角改为原版角度后统一减去差值，工作/进食等既有动作的画面保持不变。
+const ITEM_ROT_BASE_SHIFT = { handheld: 155.5 - 125, generated: 6 } as const;
 // 进食/喝药/喂宠物时手臂会抬到脸前，卡片若继续跟着手腕翻转，正面会变成仰视或背对镜头；
 // 这几种状态下把朝向锁回身体坐标系里的“微侧对镜头”，位置仍跟着手走。
 const HAND_ORIENT = new THREE.Quaternion();
@@ -87,7 +95,8 @@ function skinBox(
   const hw = width / 2;
   const hh = height / 2;
   const hd = depth / 2;
-  const faceRects = [uv.right!, uv.left!, uv.top!, uv.bottom!, uv.front!, uv.back!];
+  // 原版皮肤：uv.right 贴角色右侧面（在 -X），uv.left 贴左侧面（在 +X）。
+  const faceRects = [uv.left!, uv.right!, uv.top!, uv.bottom!, uv.front!, uv.back!];
   const corners: Array<Array<[number, number, number]>> = [
     [[hw, hh, hd], [hw, hh, -hd], [hw, -hh, hd], [hw, -hh, -hd]],
     [[-hw, hh, -hd], [-hw, hh, hd], [-hw, -hh, -hd], [-hw, -hh, hd]],
@@ -293,14 +302,15 @@ const STATES: Record<string, { cycleMs: number; keys: Key[] }> = {
       { t: 1, pose: { lean: 18, headX: 24, legKnee: 8, legSpread: 4, armRx: -20, armRz: -12, armRElbow: -40, armRElbowZ: 5, armLx: -10, armLz: 2, armLElbow: -12, itemRot: 112 } },
     ],
   },
+  // 待机：手臂保持原版完全伸直（肘部 0°），外展摆动与持物前抬 18° 由 update() 按原版 HumanoidModel 公式叠加。
   idle: {
     cycleMs: 3600,
     keys: [
-      { t: 0, pose: { bob: 0, breathe: 0, armLz: 2, armRz: -2, armLElbow: -3, armRElbow: -3 } },
-      { t: 0.28, pose: { bob: 0.2, breathe: 1, armLz: 2.8, armRz: -2.8, armLElbow: -4, armRElbow: -4, headX: 1.5 } },
-      { t: 0.55, pose: { bob: 0.45, breathe: 1.35, armLz: 3.2, armRz: -3.2, armLElbow: -4, armRElbow: -4, headX: 3, headY: 1.5 } },
-      { t: 0.8, pose: { bob: 0.1, breathe: 0.4, armLz: 2.2, armRz: -2.2, armLElbow: -3, armRElbow: -3, headX: 0.5 } },
-      { t: 1, pose: { bob: 0, breathe: 0, armLz: 2, armRz: -2, armLElbow: -3, armRElbow: -3 } },
+      { t: 0, pose: { bob: 0, breathe: 0 } },
+      { t: 0.28, pose: { bob: 0.2, breathe: 1, headX: 1.5 } },
+      { t: 0.55, pose: { bob: 0.45, breathe: 1.35, headX: 3, headY: 1.5 } },
+      { t: 0.8, pose: { bob: 0.1, breathe: 0.4, headX: 0.5 } },
+      { t: 1, pose: { bob: 0, breathe: 0 } },
     ],
   },
   // 抱起宠物：弯腰 → 双手前伸 → 合拢到胸前 → 起身。收尾姿态与 carry 对齐。
@@ -684,7 +694,6 @@ function armorTexture(layer: string, layerNumber: 1 | 2): THREE.Texture | null {
 function buildItemVoxelGeometry(
   image: HTMLImageElement | HTMLCanvasElement,
   itemSize: number,
-  gripBottom = false,
 ): THREE.BufferGeometry | null {
   const width = 'naturalWidth' in image ? (image.naturalWidth || image.width) : image.width;
   const height = 'naturalHeight' in image ? (image.naturalHeight || image.height) : image.height;
@@ -706,9 +715,6 @@ function buildItemVoxelGeometry(
   const depth = Math.max(0.55, Math.min(1.6, pixel * 2.2));
   const halfWidth = width * pixel / 2;
   const halfHeight = height * pixel / 2;
-  let bottomPixelY = 0;
-  let bottomPixelX = Math.floor(width / 2);
-  let hasBottomPixel = false;
   const alphaAt = (x: number, y: number): number => {
     if (x < 0 || y < 0 || x >= width || y >= height) return 0;
     return pixels[(y * width + x) * 4 + 3] ?? 0;
@@ -735,11 +741,6 @@ function buildItemVoxelGeometry(
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       if (alphaAt(x, y) < 24) continue;
-      if (!hasBottomPixel || y > bottomPixelY) {
-        hasBottomPixel = true;
-        bottomPixelY = y;
-        bottomPixelX = x;
-      }
       const u0 = x / width;
       const u1 = (x + 1) / width;
       const v0 = 1 - y / height;
@@ -778,13 +779,6 @@ function buildItemVoxelGeometry(
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices);
-  if (gripBottom && hasBottomPixel) {
-    const gripX = bottomPixelX * pixel - halfWidth + pixel / 2;
-    const gripY = halfHeight - bottomPixelY * pixel - pixel / 2;
-    // 握点从手柄最底端的像素沿 45° 手柄上移约 1.5 个源像素，让掌心包住手柄而不是捏着柄尖。
-    const along = pixel * 1.5;
-    geometry.translate(-gripX - along, -gripY - along, 0);
-  }
   geometry.computeBoundingSphere();
   return geometry;
 }
@@ -843,7 +837,6 @@ export class PetModel {
   private readonly kneeLeftPivot = new THREE.Group();
   private readonly kneeRightPivot = new THREE.Group();
   private readonly sitChair = new THREE.Group();
-  private readonly legSeam: THREE.Mesh;
   private readonly itemAnchor = new THREE.Group();
   private readonly offhandAnchor = new THREE.Group();
   private readonly eyelids = new THREE.Group();
@@ -945,12 +938,14 @@ export class PetModel {
       [-1, this.armLeftPivot, this.elbowLeftPivot, ARM_LEFT] as const,
       [1, this.armRightPivot, this.elbowRightPivot, ARM_RIGHT] as const,
     ]) {
-      pivot.position.set(-side * 5.5, 12, 0);
+      // 原版 HumanoidModel：手臂枢轴在 (±5, 22, 0)，比躯干顶低 2px；臂盒 4×12×4 占 x ±4..±8、y 12..24，
+      // 即盒中心再向外 1px、上半段高出枢轴 2px。肘关节在 y=18（枢轴下 4px），前臂再往下 6px 到腕。
+      pivot.position.set(-side * 5, 10, 0);
       const upper = make(4, 6, 4, armPartUv(uvBase, false));
-      upper.position.y = -3;
-      elbow.position.y = -6;
+      upper.position.set(-side * 1, -1, 0);
+      elbow.position.y = -4;
       const lower = make(4, 6, 4, armPartUv(uvBase, true));
-      lower.position.y = -3;
+      lower.position.set(-side * 1, -3, 0);
       elbow.add(lower);
       pivot.add(upper);
       pivot.add(elbow);
@@ -968,12 +963,12 @@ export class PetModel {
     });
     this.cardMesh = new THREE.Mesh(this.itemPlaceholderGeometry, this.cardMaterial);
     this.cardMesh.renderOrder = 20;
-    this.cardMesh.position.set(0.1, -1.1, 2.2);
+    this.cardMesh.position.set(-9.0, -3.37, 0);
     this.cardMesh.visible = false;
     this.cardMesh.rotation.order = 'YXZ';
     this.cardGroup.add(this.cardMesh);
-    // 手柄/护手落在掌心：cardGroup 挂在右肘末端（HAND_LOCAL），天然继承肩、肘、手腕的旋转。
-    this.cardGroup.position.copy(HAND_LOCAL);
+    // 物品原点落在原版手部锚点（右腕外侧 1px、腕底、朝前 2px），天然继承肩、肘的旋转。
+    this.cardGroup.position.copy(HAND_RIGHT);
     this.elbowRightPivot.add(this.cardGroup);
     // 盾牌背面是一块深色木板；正面盾面有厚度，侧转时能看见木质背板和边缘。
     this.shieldBackMain = new THREE.Mesh(this.itemPlaceholderGeometry, new THREE.MeshBasicMaterial({ color: 0x6b4a2f, side: THREE.DoubleSide }));
@@ -1075,8 +1070,10 @@ export class PetModel {
     this.offhandBlockGroup.visible = false;
     this.offhandAnchor.add(this.offhandBlockGroup);
 
+    // 原版 HumanoidModel：左腿枢轴在 (+1.9, 12, 0)、右腿在 (-1.9, 12, 0)（角色面朝 +Z，
+// 角色左侧在 +X），腿盒 x 各占 ±0.1..±3.9，两腿在正中几乎贴合——不需要额外的假缝线。
     for (const [side, pivot, knee] of [[-1, this.legLeftPivot, this.kneeLeftPivot], [1, this.legRightPivot, this.kneeRightPivot]] as const) {
-      pivot.position.set(side * 2.15, 0, 0);
+      pivot.position.set(-side * 1.9, 0, 0);
       const legUv = side < 0 ? LEG_LEFT : LEG_RIGHT;
       // 关节面：原版皮肤在腿"底面"上拍的是鞋底，只要弯膝就会把一块近黑的鞋底转到镜头前，
       // 看起来像膝盖破了个洞。膝盖处的断面按裤腿色取，弯曲时就是一道自然的折痕。
@@ -1097,12 +1094,6 @@ export class PetModel {
       pivot.add(knee);
       this.bodyGroup.add(pivot);
     }
-    this.legSeam = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.34, 11.8),
-      new THREE.MeshBasicMaterial({ color: 0x23235e }),
-    );
-    this.legSeam.position.set(0, -6, -2.04);
-    this.bodyGroup.add(this.legSeam);
 
     this.buildArmorMeshes();
     this.bodyGroup.position.y = 12;
@@ -1157,9 +1148,9 @@ export class PetModel {
     addShell(this.headPivot, [0, 4, 0], [8.7, 8.7, 8.7], HEAD, 'head');
     // 胸甲
     addShell(this.bodyGroup, [0, 6, 0], [8.8, 12.35, 4.75], BODY, 'chest');
-    // 胸甲覆盖上臂
-    for (const pivot of [this.armLeftPivot, this.armRightPivot]) {
-      addShell(pivot, [0, -3, 0], [4.45, 6.15, 4.45], armorArm, 'chest');
+    // 胸甲覆盖上臂（对齐原版上臂盒：枢轴外侧 1px、高出枢轴 2px 的上半段）
+    for (const [pivot, offsetX] of [[this.armLeftPivot, 1], [this.armRightPivot, -1]] as const) {
+      addShell(pivot, [offsetX, -1, 0], [4.45, 6.15, 4.45], armorArm, 'chest');
     }
     // 护腿按膝盖拆成上下两段，坐下弯膝时不会整条腿变成一块斜板。
     for (const [pivot, knee] of [[this.legLeftPivot, this.kneeLeftPivot], [this.legRightPivot, this.kneeRightPivot]] as const) {
@@ -1313,7 +1304,7 @@ export class PetModel {
   debugInteraction(): Record<string, unknown> {
     const pet = this.foregroundPet.debugInfo();
     this.bodyGroup.updateMatrixWorld(true);
-    const handOf = (elbow: THREE.Object3D): number[] => elbow.localToWorld(new THREE.Vector3(0, -6, 0))
+    const handOf = (elbow: THREE.Object3D): number[] => elbow.localToWorld(new THREE.Vector3(0, -6, 2))
       .toArray().map((n) => Math.round(n * 100) / 100);
     const toScreen = (point: THREE.Vector3): number[] => {
       const ndc = point.clone().project(this.camera);
@@ -1333,7 +1324,7 @@ export class PetModel {
         steveHeadTop: toScreen(headTopWorld),
         steveFeet: toScreen(feetWorld),
         petHead: petHeadWorld ? toScreen(petHeadWorld) : null,
-        handLeft: toScreen(this.elbowLeftPivot.localToWorld(new THREE.Vector3(0, -6, 0))),
+        handLeft: toScreen(this.elbowLeftPivot.localToWorld(HAND_LEFT.clone())),
       },
       shoulders: {
         left: this.armLeftPivot.getWorldPosition(new THREE.Vector3()).toArray().map((n) => Math.round(n * 100) / 100),
@@ -1398,8 +1389,6 @@ export class PetModel {
     // 1) 身体：摸头/喂食单膝跪地（腿钉在地面）；抱起/放下沿用原有弯腰曲线。
     if (mode === 'pet' || mode === 'feed') {
       stanceKneel(refs, side, 6.2);
-      // 跨腿之间的那根黑色缝线在跪姿里会露成一根竖直的黑杠。
-      this.legSeam.visible = false;
     }
     this.bodyGroup.updateMatrixWorld(true);
 
@@ -1524,8 +1513,8 @@ export class PetModel {
     if (itemGeometryCache.has(id) || itemGeometryLoading.has(id)) return;
     const def = ITEM_CATALOG[id];
     if (!def) return;
-    // 工具与剑都用 item/handheld：握点是底部手柄像素中心，剑不再做 x 轴镜像。
-    const gripBottom = def.kind === 'tool' || def.kind === 'weapon';
+    // 原版物品模型以贴图中心为原点，物品原点（图标左下角）再通过显示变换落到手部锚点；
+    // 居中几何 + 每类物品的固定旋转/位置偏移就是这套显示变换的等价写法。
     const textureKey = `${def.texture}.png`;
     const url = MC_ITEM_TEXTURES[textureKey] ?? MC_BLOCK_TEXTURES[textureKey] ?? MC_SKINS[textureKey];
     if (!url) return;
@@ -1533,7 +1522,7 @@ export class PetModel {
     const image = new Image();
     image.onload = () => {
       itemGeometryLoading.delete(id);
-      const geometry = buildItemVoxelGeometry(image, itemSizeFor(id), gripBottom);
+      const geometry = buildItemVoxelGeometry(image, itemSizeFor(id));
       if (!geometry) return;
       itemGeometryCache.set(id, geometry);
       // 贴图加载是异步的；如果玩家已经切到别的物品，不要把旧几何塞回当前手里的网格。
@@ -1732,7 +1721,6 @@ export class PetModel {
     const shownKind = itemKind(shownItem);
     const shownShield = Boolean(shownItem && ITEM_CATALOG[shownItem]?.shield);
     const offhandShield = Boolean(this.offhandItemId && ITEM_CATALOG[this.offhandItemId]?.shield);
-    const holdingTool = shownKind === 'tool' || shownKind === 'weapon';
 
     this.bodyGroup.position.y = 12 + pose.bob;
     this.bodyGroup.position.x = 0;
@@ -1743,20 +1731,35 @@ export class PetModel {
     this.headPivot.rotation.x = THREE.MathUtils.degToRad(pose.headX);
     this.headPivot.rotation.y = THREE.MathUtils.degToRad(pose.headY);
     this.headPivot.rotation.z = THREE.MathUtils.degToRad(pose.headZ);
-    this.armLeftPivot.rotation.x = THREE.MathUtils.degToRad(pose.armLx);
+    // 原版 HumanoidModel 待机细节（仅 idle/walk 且没有互动 IK 覆盖时生效）：
+    // - 两臂随呼吸轻微外展：右臂 zRot += cos(age*0.09)*0.05+0.05，左臂对称取反；
+    // - 主/副手拿着物品时走 ArmPose.ITEM：整条手臂前抬 18°，摆臂幅度减半（xRot*0.5 - 18°）。
+    // 工作/进食/互动等自定义动作自带手臂关键帧，不再叠加这层原版基准，也不再做任何“工具外展”补偿。
+    const vanillaBase = !this.foregroundPet.isActive
+      && (this.stateId === 'idle' || this.stateId === 'walk');
+    const armSway = Math.cos((now / 50) * 0.09) * 0.05 + 0.05;
+    const rightHoldsItem = Boolean(shownItem) && !shownShield;
+    const leftHoldsItem = Boolean(this.offhandItemId) && !offhandShield && !workState
+      && !EMOTE_HIDES_ITEMS.has(this.stateId);
+    const leftArmX = vanillaBase && leftHoldsItem ? pose.armLx * 0.5 - 18 : pose.armLx;
+    const rightArmX = vanillaBase && rightHoldsItem ? pose.armRx * 0.5 - 18 : pose.armRx;
+
+    this.armLeftPivot.rotation.x = THREE.MathUtils.degToRad(leftArmX);
     this.armLeftPivot.rotation.y = THREE.MathUtils.degToRad(pose.armLy);
-    // 持盾/持工具时手臂略向外让开身体，物品才是“握在手里”，不是贴在胸口。
+    // 持盾时手臂略向外让开身体，物品才是“握在手里”，不是贴在胸口。
     // 盾牌不能跟着欢呼动作抬到头顶，否则会出画；有盾时这条手臂保持自然下垂。
     // 双手动作期间副手盾牌已经收起，左臂不能再按持盾状态锁死，否则 T 姿/耸肩会变成单手。
     const offhandCovered = offhandShield && !EMOTE_HIDES_ITEMS.has(this.stateId) && !workState;
     const cheerfulLeft = offhandCovered ? 0 : pose.armLz;
     const cheerfulRight = shownShield ? 0 : pose.armRz;
-    this.armLeftPivot.rotation.z = THREE.MathUtils.degToRad(-cheerfulLeft + (offhandCovered ? 9 : 0));
+    this.armLeftPivot.rotation.z = THREE.MathUtils.degToRad(-cheerfulLeft + (offhandCovered ? 9 : 0))
+      + (vanillaBase ? armSway : 0);
     this.elbowLeftPivot.rotation.x = THREE.MathUtils.degToRad(pose.armLElbow);
     this.elbowLeftPivot.rotation.z = THREE.MathUtils.degToRad(pose.armLElbowZ);
-    this.armRightPivot.rotation.x = THREE.MathUtils.degToRad(pose.armRx);
+    this.armRightPivot.rotation.x = THREE.MathUtils.degToRad(rightArmX);
     this.armRightPivot.rotation.y = THREE.MathUtils.degToRad(pose.armRy);
-    this.armRightPivot.rotation.z = THREE.MathUtils.degToRad(-cheerfulRight - (holdingTool ? 7 : 0));
+    this.armRightPivot.rotation.z = THREE.MathUtils.degToRad(-cheerfulRight)
+      - (vanillaBase ? armSway : 0);
     this.elbowRightPivot.rotation.x = THREE.MathUtils.degToRad(pose.armRElbow);
     this.elbowRightPivot.rotation.z = THREE.MathUtils.degToRad(pose.armRElbowZ);
     this.legLeftPivot.rotation.x = THREE.MathUtils.degToRad(pose.legLx);
@@ -1771,19 +1774,19 @@ export class PetModel {
     this.legRightPivot.visible = true;
     this.kneeLeftPivot.visible = true;
     this.kneeRightPivot.visible = true;
-    this.legSeam.visible = this.stateId !== 'sit' && this.stateId !== 'sit_edge';
-    this.legLeftPivot.rotation.z = THREE.MathUtils.degToRad(-pose.legSpread + pose.legLz);
-    this.legRightPivot.rotation.z = THREE.MathUtils.degToRad(pose.legSpread + pose.legRz);
+    // 角色左腿在 +X（画面右）、右腿在 -X（画面左）：向外展开分别是 +z / -z。
+    this.legLeftPivot.rotation.z = THREE.MathUtils.degToRad(pose.legSpread + pose.legLz);
+    this.legRightPivot.rotation.z = THREE.MathUtils.degToRad(-pose.legSpread + pose.legRz);
 
     // 方块/门/盾牌和副手物品只跟随手腕位置（itemAnchor 不继承前臂旋转）；
     // 扁平主手物品（工具/剑/食物/药水等）已挂在右手腕 cardGroup 上，随前臂一起摆动。
     this.bodyGroup.updateMatrixWorld(true);
     this.applyInteraction(now);
-    HAND_POINT.copy(HAND_LOCAL);
+    HAND_POINT.copy(HAND_RIGHT);
     this.elbowRightPivot.localToWorld(HAND_POINT);
     this.bodyGroup.worldToLocal(HAND_POINT);
     this.itemAnchor.position.copy(HAND_POINT);
-    HAND_POINT.copy(HAND_LOCAL);
+    HAND_POINT.copy(HAND_LEFT);
     this.elbowLeftPivot.localToWorld(HAND_POINT);
     this.bodyGroup.worldToLocal(HAND_POINT);
     this.offhandAnchor.position.copy(HAND_POINT);
@@ -1803,19 +1806,22 @@ export class PetModel {
     }
 
     if (this.cardGroup.visible) {
-      // 工具/剑（handheld）在掌心横握、向角色外侧伸出；食物/药水/杂项（generated）正向朝镜头。
-      // 物品挂在右手腕上随前臂摆动；姿态里的 itemRot 作为平面内附加旋转叠在握持角上。
+      // 工具/剑（handheld）在原版腕部坐标系里是“图标平面正对镜头、绕 Z 轴 155.5°”，
+      // 再叠加整条手臂的原版持物前抬 18°（ArmPose.ITEM），剑尖朝左下方约 20°、镐头朝左上；
+      // 食物/药水/杂项（generated）直立正对镜头，用 +18° 抵消手臂前抬的俯仰。
       const handheld = shownKind === 'tool' || shownKind === 'weapon';
       const config = handheld ? HELD_CARD.handheld : HELD_CARD.generated;
       const workLift = workState ? 0.25 : 0;
       this.cardMesh.position.set(config.pos[0], config.pos[1], config.pos[2] + workLift);
       const pitch = THREE.MathUtils.degToRad(config.pitchDeg);
       const yaw = THREE.MathUtils.degToRad(config.yawDeg);
-      const roll = THREE.MathUtils.degToRad(config.rollDeg + pose.itemRot);
+      const shift = handheld ? ITEM_ROT_BASE_SHIFT.handheld : ITEM_ROT_BASE_SHIFT.generated;
+      const roll = THREE.MathUtils.degToRad(config.rollDeg + pose.itemRot - shift);
       const faceCamera = this.stateId === 'eat' || this.stateId === 'drink' || this.foregroundPet.mode === 'feed';
       if (faceCamera) {
+        // 进食/喝药/喂宠物时手臂抬到脸前：把物品朝向锁回身体坐标系里的“直立微侧对镜头”，位置仍跟着手。
         HAND_ORIENT.copy(this.armRightPivot.quaternion).multiply(this.elbowRightPivot.quaternion);
-        CARD_EULER.set(pitch, yaw, roll, 'YXZ');
+        CARD_EULER.set(THREE.MathUtils.degToRad(-4), THREE.MathUtils.degToRad(-16), THREE.MathUtils.degToRad(pose.itemRot + 6), 'YXZ');
         CARD_ORIENT.setFromEuler(CARD_EULER);
         CARD_LOCAL_ORIENT.copy(HAND_ORIENT).invert().multiply(CARD_ORIENT);
         this.cardMesh.quaternion.copy(CARD_LOCAL_ORIENT);

@@ -26,7 +26,7 @@ const clamp = (value: number, min: number, max: number): number => Math.min(max,
 /** 单膝跪地：靠宠物那一侧的膝着地、另一条腿前脚掌撑地，重心压低 6 个单位。
  *  跪姿用两个固定 90° 关节，而不是让 IK 猜膝关节位置：髋高 5.8 + 大腿 6 = 膝盖正好贴地，
  *  前小腿 6 正好落到地面——四条边都是直角，才是"跪"该有的形状。
- *  注意腿的命名是按屏幕左右来的（legLeft 在 x=-2.15），不是解剖学左右。 */
+ *  腿的命名与原版 HumanoidModel 一致：legLeft 在 +X（角色左侧/画面右），legRight 在 -X。 */
 export function stanceKneel(refs: SteveRigRefs, side: number, drop = 6.2): void {
   refs.body.position.y -= drop;
   // 单膝跪要弯腰探向宠物，否则只是"整体下沉"，看着像蹲马步。
@@ -77,8 +77,8 @@ export function armTargets(
   side: number,
   release = 0,
 ): ArmTargets {
-  const leftShoulder = new THREE.Vector3(5.5, 22, 0);
-  const rightShoulder = new THREE.Vector3(-5.5, 22, 0);
+  const leftShoulder = new THREE.Vector3(5, 22, 0);
+  const rightShoulder = new THREE.Vector3(-5, 22, 0);
   const outward = (point: THREE.Vector3, shoulder: THREE.Vector3, gap: number): THREE.Vector3 => {
     const direction = shoulder.clone().sub(point);
     const length = direction.length();
@@ -112,8 +112,9 @@ export function armTargets(
 /** 把两只手 IK 到目标；返回每只手到目标的误差（调试/测试断言用）。 */
 export function solveArms(refs: SteveRigRefs, targets: ArmTargets): { left?: number; right?: number } {
   const out: { left?: number; right?: number } = {};
-  if (targets.left) out.left = solveChain(refs.armLeft, refs.elbowLeft, targets.left, new THREE.Vector3(0, -1, 0.2)).error;
-  if (targets.right) out.right = solveChain(refs.armRight, refs.elbowRight, targets.right, new THREE.Vector3(0, -1, 0.2)).error;
+  // 原版肩枢轴在 y=22、肘在 y=18：上臂段 4px，肘到腕底（手部锚点）6px。
+  if (targets.left) out.left = solveChain(refs.armLeft, refs.elbowLeft, targets.left, new THREE.Vector3(0, -1, 0.2), 4, 6).error;
+  if (targets.right) out.right = solveChain(refs.armRight, refs.elbowRight, targets.right, new THREE.Vector3(0, -1, 0.2), 4, 6).error;
   return out;
 }
 
