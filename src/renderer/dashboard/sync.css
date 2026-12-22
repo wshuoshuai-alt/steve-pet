@@ -1,0 +1,254 @@
+/* 手机同步页（第 6 个页签）：与 serene 主题共用变量，主色取青绿。 */
+body.serenity-ui[data-tab="sync"] {
+  --accent: #2e9e8f;
+  --accent-2: #66c0b2;
+  --accent-soft: #d8f0ea;
+  --accent-ink: #1c6a60;
+  --ring: rgba(46, 158, 143, .3);
+}
+
+/* 6 个页签在 400px 宽里排得下：略收窄左右内边距，不换行。 */
+body.serenity-ui .mc-tabs .mc-tab {
+  padding-left: 6px;
+  padding-right: 6px;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.sync-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 2px 18px;
+}
+
+.sync-head {
+  margin-bottom: 0;
+}
+
+.sync-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sync-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sync-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sync-row-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sync-status-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sync-status-label {
+  font-weight: 700;
+  color: var(--ink, #3d2c1b);
+}
+
+.sync-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  border: 1px solid transparent;
+}
+
+.sync-badge.is-on {
+  color: #16624f;
+  background: #d6f3e4;
+  border-color: rgba(22, 98, 79, .28);
+}
+
+.sync-badge.is-off {
+  color: #7b6449;
+  background: #eee3cc;
+  border-color: rgba(123, 100, 73, .25);
+}
+
+.sync-badge.is-warn {
+  color: #8a4a18;
+  background: #fbe3c4;
+  border-color: rgba(138, 74, 24, .28);
+}
+
+.sync-endpoint {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 13px;
+  color: var(--ink, #3d2c1b);
+  word-break: break-all;
+}
+
+.sync-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sync-meta-chip {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--ink-2, #7b6449);
+  background: rgba(255, 255, 255, .55);
+  border: 1px solid var(--line, rgba(126, 94, 60, .2));
+}
+
+.sync-error {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #8a2c1c;
+  background: #fbe0d8;
+  border: 1px solid rgba(138, 44, 28, .25);
+  word-break: break-all;
+}
+
+.sync-action-hint {
+  font-size: 12px;
+  color: var(--accent-ink, #1c6a60);
+}
+
+.sync-action-hint.is-error {
+  color: #a03a26;
+}
+
+.sync-small {
+  padding: 4px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.sync-toggle {
+  flex: 0 0 auto;
+}
+
+.sync-qr-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 204px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #fffdf7;
+  border: 1px dashed var(--line, rgba(126, 94, 60, .3));
+}
+
+.sync-qr {
+  width: 196px;
+  height: 196px;
+  display: block;
+  image-rendering: pixelated;
+  background: #fff;
+  border-radius: 6px;
+}
+
+.sync-qr-empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-2, #7b6449);
+}
+
+.sync-pair-text-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sync-pair-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-2, #7b6449);
+  background: rgba(255, 255, 255, .6);
+  border: 1px solid var(--line, rgba(126, 94, 60, .2));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sync-copy-helper {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  opacity: 0;
+}
+
+.sync-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink-2, #7b6449);
+}
+
+.sync-device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sync-device {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .55);
+  border: 1px solid var(--line, rgba(126, 94, 60, .2));
+}
+
+.sync-device-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sync-device-name {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--ink, #3d2c1b);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-device-meta {
+  font-size: 12px;
+  color: var(--ink-2, #7b6449);
+}
+
+.sync-device-remove {
+  flex: 0 0 auto;
+}

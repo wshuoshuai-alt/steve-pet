@@ -555,6 +555,31 @@ export interface RuntimeFailureReport { message: string }
 export interface InteractionResult { interaction: InteractionSpec; feedback: string; stats: PetStats }
 export interface TypingStatus { enabled: boolean; reason: string }
 
+/** 已配对的手机设备（手机同步）。 */
+export interface SyncDeviceInfo {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string;
+}
+
+/** 「手机同步」页签用的状态汇总。 */
+export interface SyncUiState {
+  enabled: boolean;
+  running: boolean;
+  port: number | null;
+  hosts: string[];
+  token: string;
+  /** 配对二维码（data:image/svg+xml;base64,...）。 */
+  qr: string | null;
+  /** 二维码里的原始文本，供手动复制。 */
+  pairingText: string;
+  devices: SyncDeviceInfo[];
+  connected: number;
+  error?: string;
+  updatedAt: string;
+}
+
 export type RendererRole = 'pet' | 'reminder' | 'dashboard' | 'world' | 'dock' | 'capture' | 'orbs';
 export type InventoryArea = 'main' | 'armor' | 'offhand';
 export interface SlotRef { area: InventoryArea; index: number }
@@ -785,6 +810,12 @@ export interface PetAPI {
     ready: (report: RuntimeReadyReport) => Promise<void>;
     fail: (report: RuntimeFailureReport) => Promise<void>;
   };
+  sync: {
+    state: () => Promise<SyncUiState>;
+    setEnabled: (enabled: boolean) => Promise<SyncUiState>;
+    regenerateToken: () => Promise<SyncUiState>;
+    removeDevice: (id: string) => Promise<SyncUiState>;
+  };
   events: {
     onStateActivity: (listener: (activity: StateActivity) => void) => () => void;
     onReminder: (listener: (reminder: Reminder) => void) => () => void;
@@ -828,6 +859,7 @@ export interface PetAPI {
     onEfficiencyPalette: (listener: (view: EfficiencyPaletteView) => void) => () => void;
     onOrbsState: (listener: (state: OrbRenderState) => void) => () => void;
     onOrbsToast: (listener: (message: string) => void) => () => void;
+    onSyncChanged: (listener: (state: SyncUiState) => void) => () => void;
   };
 }
 

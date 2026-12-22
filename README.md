@@ -2,7 +2,7 @@
 
 一个运行在 Windows 桌面上的《我的世界》风格桌宠：Electron + three.js 渲染史蒂夫、狼、猫与方块世界，支持喂食、摸头、抱起、坐下、跟随、方块放置、背包/生存/提醒、效率工具与办公模式等玩法。
 
-当前版本：**v2.0.0**。完整功能说明见 [FEATURES.md](FEATURES.md)，更新日志见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本：**v2.1.0**。完整功能说明见 [FEATURES.md](FEATURES.md)，更新日志见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
@@ -15,6 +15,7 @@
 - **效率中心**：悬浮球与搜索面板（快捷启动/文件/文件夹/网页/本地 HTML/MC 指令/启动器目录）、中文/全拼/可选首字母搜索、CPU/内存监控、安全加速与逐项确认的系统加速、剪贴板记录/固定片段、应用内截图标注、取色、OCR。
 - **MC 指令**：指令字段化（数字、下拉、开关、文本），每个字段和下拉每个选项都可写中文备注；文本字段默认空白并记住上次复制内容；字段可设置最多 8 条显示条件（支持全部满足/任一满足），不满足时隐藏且不参与复制；内置「属性调整」`/attribute`（愚者整合包 45 个玩家属性）；支持 Excel / CSV / TSV / JSON 批量导入，导入能力留给 agent 统一收编，界面不设导入入口。
 - **声音中心**：主音量、应用音量、输出/输入设备、设备别名与备注。
+- **手机同步**：小屋新增「手机同步」页签，生成二维码配对（局域网 WebSocket 直连，默认端口 39527 起）。手机 App（`steve-pet-mobile`，Flutter/Android）扫码后实时全量同步：小屋状态、喂食/药水、背包与装备、猫狗伙伴、陪伴（专注/倒计时/闹钟/纪念日/提醒卡/成就）、剪贴板；电脑端为唯一权威，手机断网看缓存、操作排队，电脑上线连上后按序补发。
 - **右键与托盘**：挖方块、搭方块、吃东西、喝药水、19 个动作、打开小屋、搜索面板、添加提醒（办公模式）、办公模式、鼠标穿透、只留桌面/置顶显示、隐藏、托盘显隐与退出；右键菜单无弹出动画。
 - **多窗口**：pet / world / dashboard / reminder / dock / orbs / capture 七个角色窗，按窗口来源做 IPC 权限校验。
 
@@ -31,8 +32,10 @@ npm run check        # 类型 + 契约 + IPC 奇偶 + 资产 + UI/体验 QA
 npm test             # 单测
 npm run test:e2e     # 打包版端到端（会先构建）
 npm run package:win  # 生成 release/StevePet-win32-x64-ready-to-run 并同步到本机安装目录
-npm run make:win     # 生成 release/StevePet-2.0.0-x64-Setup.exe 安装包
+npm run make:win     # 生成 release/StevePet-2.1.0-x64-Setup.exe 安装包
 ```
+
+手机端工程位于同级的 `../steve-pet-mobile`（Flutter）。桌面端素材有变动时先在桌面工程运行 `npx tsx tools/export-mobile-data.ts` 重新导出物品目录、2D 帧与像素图标，再在手机工程运行 `flutter build apk --release`。
 
 性能与 soak：
 
@@ -60,6 +63,9 @@ src/main/pets.ts         狼/猫状态机
 src/main/inventory.ts    背包/装备
 src/main/survival.ts     生命/饥饿/环境
 src/main/efficiency/     效率数据、系统监控/加速、拼音搜索、OCR、MC 扫描
+src/main/sync/           手机同步服务：配对持久化、局域网地址、二维码、WebSocket Hub
+src/shared/sync-protocol.ts  手机同步协议与命令校验
+src/renderer/dashboard/sync.ts 小屋「手机同步」页签
 src/renderer/pet/        史蒂夫 3D 渲染与互动 IK
 src/renderer/world/      世界层绘制、节拍调度、静态层、方块造型
 src/renderer/dashboard/  小屋面板（含效率配置页）
@@ -87,7 +93,7 @@ docs/                    评审、重构计划、性能记录
 
 ## 数据与隐私
 
-存档位于 `%APPDATA%\StevePet`（`world.json`、`profile.json`、`settings.json`、`pet-stats.json`、`anniversaries.json` 等），纪念照压缩后保存在 `anniversary-photos/`；效率快捷项、MC 指令库、剪贴板、MC 目录和导入的本地 HTML 位于 `efficiency/`，效率坞位置在 `efficiency-dock.json`；日志位于同目录 `logs/`，按 2MB 滚动保留 2 份。项目不上传任何本地数据。
+存档位于 `%APPDATA%\StevePet`（`world.json`、`profile.json`、`settings.json`、`pet-stats.json`、`anniversaries.json` 等），纪念照压缩后保存在 `anniversary-photos/`；效率快捷项、MC 指令库、剪贴板、MC 目录和导入的本地 HTML 位于 `efficiency/`，效率坞位置在 `efficiency-dock.json`；手机同步的配对码与已配对设备在 `sync.json`，日志位于同目录 `logs/`，按 2MB 滚动保留 2 份。项目不上传任何本地数据，手机同步只在同一局域网内直连，不经任何云端服务器。
 
 ## 许可
 

@@ -6,6 +6,7 @@ import {
 import { spawn } from 'node:child_process';
 import { copyFile, lstat, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { hostname } from 'node:os';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import specData from '../pet-spec.json';
@@ -40,6 +41,7 @@ import type {
   SlotRef,
   StateActivity,
   SurvivalSnapshot,
+  SyncUiState,
   TypingStatus,
   WorldEvent,
   WorldMenuItem,
@@ -99,6 +101,13 @@ import {
 import { CompanionStore, companionFilePath } from './main/companion';
 import { AnniversaryStore, anniversaryFilePath } from './main/anniversary';
 import { AlarmCenter, type AlarmFireEvent } from './main/alarms';
+import { SyncPairingStore } from './main/sync/pairing';
+import { SyncHub } from './main/sync/hub';
+import { lanHosts } from './main/sync/net';
+import { renderQrDataUrl } from './main/sync/qr';
+import type {
+  SyncCommand, SyncCommandResult, SyncPairingPayload, SyncPetEntry, SyncSnapshotData,
+} from './shared/sync-protocol';
 import {
   anniversaryAnchor,
   anniversaryDaysElapsed,
@@ -143,6 +152,8 @@ let orbsWindow: BrowserWindow | undefined;
 let captureWindow: BrowserWindow | undefined;
 let efficiency: EfficiencyStore | undefined;
 let alarmCenter: AlarmCenter | undefined;
+let syncPairing: SyncPairingStore | undefined;
+let syncHub: SyncHub | undefined;
 let dockState: EfficiencyDockState = { mode: 'bar', visible: false };
 let dockView: EfficiencyPaletteView = 'results';
 let dockSaveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -450,9 +461,309 @@ function currentTitle(): string { return profile.title || '方块世界居民'; 
 
 async function persistProfile(): Promise<void> { await atomicWriteJson(userFile('profile.json'), profile); }
 
+// ---- 手机同步（局域网直连）：电脑端是唯一权威，手机发命令、收快照 ----
+
+/** 电脑端业务状态变了（喂食、背包、世界、伴侣、剪贴板、卡片…）→ 合并后推给已连手机。 */
+function notifySyncChanged(): void {
+  syncHub?.scheduleBroadcast();
+}
+
+function buildSyncSnapshot(): SyncSnapshotData {
+  normalizeStatsDay();
+  const worldSnapshot = worldEngine?.snapshot();
+  const pets: SyncPetEntry[] = [];
+  for (const object of worldSnapshot?.objects ?? []) {
+    if (object.kind === 'pet' && object.pet) pets.push({ id: object.id, pet: object.pet, stored: false });
+  }
+  for (const stored of worldSnapshot?.storedPets ?? []) pets.push({ id: stored.id, pet: stored.pet, stored: true });
+  return {
+    serverName: hostname(),
+    serverVersion: spec.app.version,
+    profile: { ...profile, personality: [...profile.personality] },
+    stats: publicStats(),
+    survival: survival?.snapshot() ?? null,
+    inventory: inventory?.snapshot() ?? null,
+    equipment: inventory?.equipment() ?? null,
+    pets,
+    companion: companion?.snapshot() ?? null,
+    alarms: alarmCenter?.snapshot() ?? null,
+    anniversaries: anniversaries?.list() ?? [],
+    reminders: reminders.map((item) => ({ ...item })),
+    cards: cards
+      .filter((card) => card.status === 'pending' || card.status === 'snoozed')
+      .map((card) => ({ ...card })),
+    clipboard: efficiencyState().clipboard,
+    interactions: spec.experience.interactions,
+  };
+}
+
+/** 手机发来的命令 → 转到桌面端现有业务函数，规则只在这里执行一份。 */
+async function executeSyncCommand(cmd: SyncCommand): Promise<SyncCommandResult> {
+  switch (cmd.op) {
+    case 'interact': {
+      const result = await triggerInteraction(cmd.id);
+      return { ok: true, message: result.feedback };
+    }
+    case 'feed':
+    case 'drink': {
+      const result = cmd.op === 'feed'
+        ? await actionFeed(cmd.itemId, cmd.slot)
+        : await actionDrink(cmd.itemId, cmd.slot);
+      return { ok: result.ok, message: result.message };
+    }
+    case 'profile-update': {
+      const input = { displayName: cmd.displayName, title: cmd.title, personality: cmd.personality };
+      assertProfileInput(input);
+      profile = {
+        displayName: input.displayName.trim(),
+        title: (input.title ?? profile.title).trim() || '方块世界居民',
+        personality: (input.personality ?? profile.personality).map((item) => item.trim()).filter(Boolean).slice(0, 8),
+      };
+      await persistProfile();
+      broadcastProfile();
+      refreshTrayMenu();
+      return { ok: true, message: '基本信息已保存' };
+    }
+    case 'inv-move': {
+      if (!inventory) return { ok: false, message: '背包还没准备好' };
+      if (cmd.from.area === cmd.to.area && cmd.from.index === cmd.to.index) return { ok: true, message: '没有移动' };
+      const taken = inventory.take(cmd.from);
+      if (!taken.stack) return { ok: false, message: '这一格是空的' };
+      try {
+        const placed = inventory.put(cmd.to, taken.stack);
+        if (placed.remaining) inventory.put(cmd.from, placed.remaining);
+        return { ok: true, message: '已移动' };
+      } catch {
+        inventory.put(cmd.from, taken.stack);
+        return { ok: false, message: '这个物品不能放进这里' };
+      }
+    }
+    case 'inv-quick-move': {
+      if (!inventory) return { ok: false, message: '背包还没准备好' };
+      if (cmd.ref.area !== 'main') return { ok: true, message: '护甲槽不能快速转移' };
+      inventory.quickMove(cmd.ref);
+      return { ok: true, message: '已快速转移' };
+    }
+    case 'inv-select': {
+      if (!inventory) return { ok: false, message: '背包还没准备好' };
+      inventory.select(cmd.index);
+      return { ok: true, message: '已切换手持物品' };
+    }
+    case 'inv-give': {
+      if (!inventory) return { ok: false, message: '背包还没准备好' };
+      const def = ITEM_CATALOG[cmd.itemId];
+      if (!def) return { ok: false, message: '没有这个物品' };
+      inventory.creativeGive(cmd.itemId, cmd.count ?? 1);
+      return { ok: true, message: `已拿出 ${def.name}` };
+    }
+    case 'inv-drop': {
+      const result = dropSlotCore(cmd.ref, cmd.count ?? 1);
+      return { ok: result.ok, message: result.message };
+    }
+    case 'inv-destroy': {
+      const result = destroySlotCore(cmd.ref, cmd.count ?? 1);
+      return { ok: result.ok, message: result.message };
+    }
+    case 'pet-interact':
+      return runPetInteraction(cmd.id, cmd.action, cmd.itemId);
+    case 'pet-sit': {
+      const ok = worldEngine?.setPetSitting(cmd.id, cmd.sitting);
+      return ok ? { ok: true, message: cmd.sitting ? '坐下了' : '站起来了' } : { ok: false, message: '只有驯服的宠物会听指令' };
+    }
+    case 'pet-follow': {
+      const ok = worldEngine?.setPetFollow(cmd.id, cmd.follow);
+      return ok ? { ok: true, message: cmd.follow ? '开始跟随' : '改为自己游荡' } : { ok: false, message: '只有驯服的宠物听得懂' };
+    }
+    case 'pet-rename': {
+      const ok = worldEngine?.renamePet(cmd.id, cmd.name) ?? false;
+      return ok ? { ok: true, message: '名字已保存' } : { ok: false, message: '这只宠物已经不在了' };
+    }
+    case 'pet-store':
+      return worldEngine?.storePet(cmd.id) ?? { ok: false, message: '世界还没准备好' };
+    case 'pet-release': {
+      const result = worldEngine?.releasePet(cmd.id);
+      if (!result) return { ok: false, message: '世界还没准备好' };
+      return { ok: result.ok, message: result.message };
+    }
+    case 'alarm-save': {
+      if (!alarmCenter) return { ok: false, message: '闹钟中心还没准备好' };
+      await alarmCenter.saveAlarm(cmd.input, cmd.id);
+      return { ok: true, message: '闹钟已保存' };
+    }
+    case 'alarm-remove': {
+      if (!alarmCenter) return { ok: false, message: '闹钟中心还没准备好' };
+      await alarmCenter.removeAlarm(cmd.id);
+      return { ok: true, message: '闹钟已删除' };
+    }
+    case 'alarm-toggle': {
+      if (!alarmCenter) return { ok: false, message: '闹钟中心还没准备好' };
+      await alarmCenter.setEnabled(cmd.id, cmd.enabled);
+      return { ok: true, message: cmd.enabled ? '闹钟已启用' : '闹钟已关闭' };
+    }
+    case 'countdown-start': {
+      if (!alarmCenter) return { ok: false, message: '闹钟中心还没准备好' };
+      await alarmCenter.countdownStart(cmd.durationMs, cmd.sound);
+      return { ok: true, message: '倒计时已开始' };
+    }
+    case 'countdown-pause': {
+      if (!alarmCenter) return { ok: false, message: '闹钟中心还没准备好' };
+      await alarmCenter.countdownPause();
+      return { ok: true, message: '倒计时已暂停' };
+    }
+    case 'countdown-resume': {
+      if (!alarmCenter) return { ok: false, message: '闹钟中心还没准备好' };
+      await alarmCenter.countdownResume();
+      return { ok: true, message: '倒计时已继续' };
+    }
+    case 'countdown-reset': {
+      if (!alarmCenter) return { ok: false, message: '闹钟中心还没准备好' };
+      await alarmCenter.countdownReset();
+      return { ok: true, message: '倒计时已重置' };
+    }
+    case 'anniversary-add': {
+      await anniversaries?.add(parseAnniversaryInput(cmd.input));
+      return { ok: true, message: '纪念日已添加' };
+    }
+    case 'anniversary-update': {
+      await anniversaries?.update(cmd.id, parseAnniversaryInput(cmd.input));
+      return { ok: true, message: '纪念日已更新' };
+    }
+    case 'anniversary-remove': {
+      const item = anniversaries?.find(cmd.id);
+      if (item?.photoFile) await removeAnniversaryPhotoFile(item.photoFile);
+      await anniversaries?.remove(cmd.id);
+      return { ok: true, message: '纪念日已删除' };
+    }
+    case 'reminder-add': {
+      const input = { text: cmd.text, dueAt: cmd.dueAt };
+      assertReminderInput(input);
+      const reminder: Reminder = {
+        id: randomUUID(),
+        text: input.text.trim(),
+        dueAt: new Date(input.dueAt).toISOString(),
+        createdAt: new Date().toISOString(),
+      };
+      reminders.push(reminder);
+      await persistReminders();
+      await pushCard(createCustomCard({ id: reminder.id, text: reminder.text, dueAt: reminder.dueAt, createdAt: reminder.createdAt }));
+      return { ok: true, message: '提醒已保存' };
+    }
+    case 'reminder-remove': {
+      const oldLength = reminders.length;
+      reminders = reminders.filter((item) => item.id !== cmd.id);
+      clearReminderTimer(cmd.id);
+      await persistReminders();
+      await finishCard(cmd.id, 'dismissed');
+      return oldLength !== reminders.length
+        ? { ok: true, message: '提醒已删除' }
+        : { ok: false, message: '这条提醒已经不在了' };
+    }
+    case 'card-action': {
+      if (cmd.action === 'snooze') {
+        const ok = await snoozeCardById(cmd.id, cmd.minutes ?? 10);
+        return ok ? { ok: true, message: `已稍后提醒 ${cmd.minutes ?? 10} 分钟` } : { ok: false, message: '这张卡片已经不在了' };
+      }
+      const ok = await finishCard(cmd.id, cmd.action === 'complete' ? 'done' : 'dismissed');
+      return ok ? { ok: true, message: cmd.action === 'complete' ? '已完成' : '已忽略' } : { ok: false, message: '这张卡片已经不在了' };
+    }
+    case 'focus-start': {
+      if (!companion) return { ok: false, message: '陪伴数据还没准备好' };
+      const mode = cmd.mode ?? 'focus';
+      await companion.startFocus(cmd.minutes, mode);
+      sendActivity(mode === 'break'
+        ? { kind: 'action', stateId: 'idle', visual: 'sit', durationMs: 5000, feedback: `☕ 休息 ${Math.round(cmd.minutes)} 分钟，史蒂夫坐下等你。` }
+        : { kind: 'action', stateId: 'idle', visual: 'mine', durationMs: 0, visualItem: 'diamond_pickaxe', feedback: `⏱️ 专注 ${Math.round(cmd.minutes)} 分钟开始。` });
+      return { ok: true, message: mode === 'break' ? '休息开始' : '专注开始' };
+    }
+    case 'focus-cancel': {
+      if (!companion) return { ok: false, message: '陪伴数据还没准备好' };
+      const snapshot = await companion.cancelFocus();
+      if (snapshot) sendActivity({ kind: 'feedback', stateId: 'idle', durationMs: 900, feedback: '⏹️ 这一轮专注已结束。' });
+      return { ok: true, message: '这一轮专注已结束' };
+    }
+    case 'clip-add': {
+      if (!efficiency) return { ok: false, message: '剪贴板还没准备好' };
+      efficiency.addSnippet(cmd.text);
+      broadcastEfficiency();
+      return { ok: true, message: '已保存到剪贴板' };
+    }
+    case 'clip-pin': {
+      const updated = efficiency?.toggleClipboardPin(cmd.id);
+      if (!updated) return { ok: false, message: '这条剪贴板记录不存在' };
+      broadcastEfficiency();
+      return { ok: true, message: updated.pinned ? '已固定' : '已取消固定' };
+    }
+    case 'clip-remove': {
+      if (!efficiency) return { ok: false, message: '剪贴板还没准备好' };
+      efficiency.removeClipboard(cmd.id);
+      broadcastEfficiency();
+      return { ok: true, message: '已删除' };
+    }
+    case 'clip-clear': {
+      if (!efficiency) return { ok: false, message: '剪贴板还没准备好' };
+      efficiency.clearClipboard(false);
+      broadcastEfficiency();
+      return { ok: true, message: '已清空未固定的记录' };
+    }
+    default:
+      return { ok: false, message: '不支持的命令' };
+  }
+}
+
+function syncUiState(): SyncUiState {
+  const enabled = syncPairing?.enabled ?? false;
+  const running = syncHub?.running ?? false;
+  const port = syncHub?.port ?? null;
+  const token = syncPairing?.token ?? '';
+  const hosts = running ? lanHosts() : [];
+  const payload: SyncPairingPayload | null = running && port !== null && hosts.length > 0 && token
+    ? { v: 1, name: hostname(), hosts, port, token }
+    : null;
+  const pairingText = payload ? JSON.stringify(payload) : '';
+  let qr: string | null = null;
+  if (pairingText) {
+    try { qr = renderQrDataUrl(pairingText); } catch { qr = null; }
+  }
+  return {
+    enabled,
+    running,
+    port,
+    hosts,
+    token,
+    qr,
+    pairingText,
+    devices: syncHub?.devices() ?? [],
+    connected: syncHub?.connectedCount ?? 0,
+    ...(syncHub?.lastError ? { error: syncHub.lastError } : {}),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function broadcastSyncState(): void {
+  if (dashboardWindow && !dashboardWindow.isDestroyed()) {
+    dashboardWindow.webContents.send('sync:changed', syncUiState());
+  }
+}
+
+async function initSyncHub(): Promise<void> {
+  syncPairing = new SyncPairingStore(userFile('sync.json'));
+  await syncPairing.load();
+  syncHub = new SyncHub({
+    serverName: hostname(),
+    serverVersion: spec.app.version,
+    pairing: syncPairing,
+    getSnapshot: buildSyncSnapshot,
+    execute: executeSyncCommand,
+    log: (message, data) => { void logger?.write('info', message, data); },
+    onChanged: () => broadcastSyncState(),
+  });
+  await syncHub.start();
+}
+
 function broadcastProfile(): void {
   broadcaster.send(['pet', 'reminder', 'dashboard'], 'profile:changed', profile);
   dashboardWindow?.setTitle(`${currentName()}的小屋`);
+  notifySyncChanged();
 }
 
 async function verifySourceAssetGate(): Promise<void> {
@@ -2314,6 +2625,7 @@ function requestQuit(): void {
   isQuitting = true;
   // 抱着宠物时退出：先放回世界，carried 绝不写进存档。
   worldEngine?.releaseAllCarried();
+  syncHub?.stop();
   typingListener?.stop();
   signalWatcher?.stop();
   companion?.dispose();
@@ -2360,6 +2672,7 @@ function requestQuit(): void {
 
 function broadcastStats(): void {
   broadcaster.send(['pet', 'reminder', 'dashboard'], 'pet:stats', publicStats());
+  notifySyncChanged();
 }
 
 /**
@@ -2395,16 +2708,19 @@ function broadcastInventory(): void {
   survival?.setArmor(armor.points, armor.toughness);
   broadcaster.schedule('inventory', ['pet', 'dashboard'], 'inventory:changed', () => inventory?.snapshot());
   broadcaster.schedule('equipment', ['pet', 'dashboard'], 'equipment:changed', () => inventory?.equipment());
+  notifySyncChanged();
 }
 
 function broadcastSurvival(): void {
   if (!survival) return;
   broadcaster.schedule('survival', ['pet', 'dashboard'], 'survival:changed', () => survival?.snapshot());
+  notifySyncChanged();
 }
 
 function broadcastWorld(): void {
   if (!worldEngine) return;
   broadcaster.schedule('world', ['world'], 'world:state', () => worldEngine?.snapshot());
+  notifySyncChanged();
 }
 
 function petBounds(): Rect | undefined {
@@ -3298,6 +3614,7 @@ function broadcastCompanion(): void {
   for (const window of [dashboardWindow, reminderWindow]) {
     if (window && !window.isDestroyed()) window.webContents.send('companion:state', snapshot);
   }
+  notifySyncChanged();
 }
 
 async function handleFocusDue(data: { mode: 'focus' | 'break'; minutes: number; completedCount: number; streak: number }): Promise<void> {
@@ -4160,6 +4477,7 @@ function dueCardList(): ReminderCard[] {
 }
 
 function broadcastCards(): void {
+  notifySyncChanged();
   if (!reminderWindow || reminderWindow.isDestroyed()) return;
   reminderWindow.webContents.send('cards:state', dueCardList());
 }
@@ -4262,6 +4580,7 @@ async function handleAlarmFire(event: AlarmFireEvent): Promise<void> {
     sound: event.sound,
     actions: ['complete', 'dismiss'],
   }, { force: true });
+  notifySyncChanged();
 }
 
 async function finishCard(id: string, status: 'done' | 'dismissed'): Promise<boolean> {
@@ -4450,6 +4769,7 @@ function broadcastEfficiency(): void {
   for (const window of [dockWindow, dashboardWindow]) {
     if (window && !window.isDestroyed()) window.webContents.send('efficiency:changed', state);
   }
+  notifySyncChanged();
 }
 
 function efficiencyToast(message: string): void {
@@ -5618,12 +5938,15 @@ function registerIpc(): void {
         throw error;
       }
     }
+    notifySyncChanged();
     return list;
   });
   rpcHandle('anniversary:update', async (event, id: unknown, input: unknown) => {
     assertSender(event, ['dashboard']);
     if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid anniversary id');
-    return anniversaries?.update(id, parseAnniversaryInput(input)) ?? [];
+    const list = await anniversaries?.update(id, parseAnniversaryInput(input)) ?? [];
+    notifySyncChanged();
+    return list;
   });
   rpcHandle('anniversary:set-photo', async (event, id: unknown, dataUrl: unknown) => {
     assertSender(event, ['dashboard']);
@@ -5640,6 +5963,7 @@ function registerIpc(): void {
     if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid anniversary id');
     const item = anniversaries?.find(id);
     if (item?.photoFile) await removeAnniversaryPhotoFile(item.photoFile);
+    notifySyncChanged();
     return anniversaries?.setPhoto(id, undefined) ?? [];
   });
   rpcHandle('anniversary:photo', async (event, id: unknown) => {
@@ -5652,7 +5976,9 @@ function registerIpc(): void {
     if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid anniversary id');
     const item = anniversaries?.find(id);
     if (item?.photoFile) await removeAnniversaryPhotoFile(item.photoFile);
-    return anniversaries?.remove(id) ?? [];
+    const list = await anniversaries?.remove(id) ?? [];
+    notifySyncChanged();
+    return list;
   });
   rpcHandle('alarms:get', (event) => {
     assertSender(event, ['dashboard']);
@@ -5664,20 +5990,26 @@ function registerIpc(): void {
     if (!alarmCenter) throw new TypeError('Alarm center is not ready');
     if (id !== undefined && (typeof id !== 'string' || id.length > 100)) throw new TypeError('Invalid alarm id');
     if (!input || typeof input !== 'object') throw new TypeError('Invalid alarm input');
-    return alarmCenter.saveAlarm(input as AlarmInput, typeof id === 'string' ? id : undefined);
+    const snapshot = await alarmCenter.saveAlarm(input as AlarmInput, typeof id === 'string' ? id : undefined);
+    notifySyncChanged();
+    return snapshot;
   });
   rpcHandle('alarms:remove', async (event, id: unknown) => {
     assertSender(event, ['dashboard']);
     if (!alarmCenter) throw new TypeError('Alarm center is not ready');
     if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid alarm id');
-    return alarmCenter.removeAlarm(id);
+    const snapshot = await alarmCenter.removeAlarm(id);
+    notifySyncChanged();
+    return snapshot;
   });
   rpcHandle('alarms:set-enabled', async (event, id: unknown, enabled: unknown) => {
     assertSender(event, ['dashboard']);
     if (!alarmCenter) throw new TypeError('Alarm center is not ready');
     if (typeof id !== 'string' || id.length > 100) throw new TypeError('Invalid alarm id');
     if (typeof enabled !== 'boolean') throw new TypeError('Invalid alarm enabled state');
-    return alarmCenter.setEnabled(id, enabled);
+    const snapshot = await alarmCenter.setEnabled(id, enabled);
+    notifySyncChanged();
+    return snapshot;
   });
   rpcHandle('alarms:save-sound', async (event, name: unknown, wavBase64: unknown, durationMs: unknown) => {
     assertSender(event, ['dashboard']);
@@ -5702,25 +6034,33 @@ function registerIpc(): void {
       throw new TypeError('Invalid countdown duration');
     }
     if (!sound || typeof sound !== 'object') throw new TypeError('Invalid countdown sound');
-    return alarmCenter.countdownStart(
+    const snapshot = await alarmCenter.countdownStart(
       durationMs,
       sound as Parameters<AlarmCenter['countdownStart']>[1],
     );
+    notifySyncChanged();
+    return snapshot;
   });
   rpcHandle('alarms:countdown-pause', async (event) => {
     assertSender(event, ['dashboard']);
     if (!alarmCenter) throw new TypeError('Alarm center is not ready');
-    return alarmCenter.countdownPause();
+    const snapshot = await alarmCenter.countdownPause();
+    notifySyncChanged();
+    return snapshot;
   });
   rpcHandle('alarms:countdown-resume', async (event) => {
     assertSender(event, ['dashboard']);
     if (!alarmCenter) throw new TypeError('Alarm center is not ready');
-    return alarmCenter.countdownResume();
+    const snapshot = await alarmCenter.countdownResume();
+    notifySyncChanged();
+    return snapshot;
   });
   rpcHandle('alarms:countdown-reset', async (event) => {
     assertSender(event, ['dashboard']);
     if (!alarmCenter) throw new TypeError('Alarm center is not ready');
-    return alarmCenter.countdownReset();
+    const snapshot = await alarmCenter.countdownReset();
+    notifySyncChanged();
+    return snapshot;
   });
   rpcHandle('cards:list', (event) => { assertSender(event, ['dashboard', 'reminder']); return dueCardList(); });
   rpcHandle('cards:complete', async (event, id: unknown) => {
@@ -6169,6 +6509,31 @@ function registerIpc(): void {
     dashboardWindow.setBounds({ x: bounds.x, y: Math.max(workArea.y, nextY), width: bounds.width, height: nextHeight }, false);
   });
   rpcHandle('window:hide-pet', (event) => { assertSender(event, ['pet', 'dashboard']); hidePet(); });
+  // ---- 手机同步控制面板 ----
+  rpcHandle('sync:get-state', (event) => {
+    assertSender(event, ['dashboard']);
+    return syncUiState();
+  });
+  rpcHandle('sync:set-enabled', async (event, enabled: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (typeof enabled !== 'boolean') throw new TypeError('Invalid sync enabled state');
+    if (!syncHub) throw new Error('Sync hub is not ready');
+    await syncHub.setEnabled(enabled);
+    return syncUiState();
+  });
+  rpcHandle('sync:regenerate-token', async (event) => {
+    assertSender(event, ['dashboard']);
+    if (!syncHub) throw new Error('Sync hub is not ready');
+    await syncHub.regenerateToken();
+    return syncUiState();
+  });
+  rpcHandle('sync:remove-device', async (event, id: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (typeof id !== 'string' || id.length < 1 || id.length > 100) throw new TypeError('Invalid device id');
+    if (!syncHub) throw new Error('Sync hub is not ready');
+    await syncHub.removeDevice(id);
+    return syncUiState();
+  });
   // 97 个处理器全部登记进 RPC 表后，只向 Electron 注册一个真通道。
   installRpcDispatcher({
     slowMs: 50,
@@ -6361,6 +6726,11 @@ async function initialize(): Promise<void> {
   anniversaryTimer = setInterval(() => {
     void checkAnniversaryCards();
   }, 20 * 60_000);
+  try {
+    await initSyncHub();
+  } catch (error) {
+    await logger.write('warn', 'sync-init-failed', { message: error instanceof Error ? error.message : String(error) });
+  }
   restartTypingListener();
   if (dueCardList().length > 0) {
     setTimeout(() => surfaceCards(), 1500);

@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type {
   ActionResult, AlarmsSnapshot, Anniversary, AudioSnapshot, CompanionSnapshot, CursorDrop, DesktopMaskPayload, EquipmentSnapshot, InventorySnapshot, InteractionResult, InteractionSpec, ItemDestroyResult, ItemDropResult, OfficeModeState, PetAPI, PetNotice,
   PetInteractionEvent, PetProfile, PetReaction, PetStats, Reminder, ReminderCard, ReminderPrefs, RendererRole, RuntimeFailureReport, RuntimeReadyReport, Settings, SlotRef, StateActivity,
-  SurvivalSnapshot, TypingStatus, WorldEvent, WorldMenuPayload, WorldSnapshot,
+  SurvivalSnapshot, SyncUiState, TypingStatus, WorldEvent, WorldMenuPayload, WorldSnapshot,
 } from './shared/contracts';
 import type {
   BoostResult, CaptureFinish, CapturePayload, CaptureSaveRequest, CaptureSaveResult, CaptureStartResult,
@@ -226,6 +226,12 @@ const api: PetAPI = {
     ready: (report: RuntimeReadyReport) => rpcInvoke('runtime:ready', report) as Promise<void>,
     fail: (report: RuntimeFailureReport) => rpcInvoke('runtime:fail', report) as Promise<void>,
   },
+  sync: {
+    state: () => rpcInvoke('sync:get-state') as Promise<SyncUiState>,
+    setEnabled: (enabled) => rpcInvoke('sync:set-enabled', enabled) as Promise<SyncUiState>,
+    regenerateToken: () => rpcInvoke('sync:regenerate-token') as Promise<SyncUiState>,
+    removeDevice: (id) => rpcInvoke('sync:remove-device', id) as Promise<SyncUiState>,
+  },
   events: {
     onStateActivity: (listener) => subscribe<StateActivity>('state:activity', listener),
     onReminder: (listener) => subscribe<Reminder>('reminder:due', listener),
@@ -261,6 +267,7 @@ const api: PetAPI = {
     onEfficiencyPalette: (listener) => subscribe<EfficiencyPaletteView>('efficiency:palette-open', listener),
     onOrbsState: (listener) => subscribe<OrbRenderState>('orbs:state', listener),
     onOrbsToast: (listener) => subscribe<string>('orbs:toast', listener),
+    onSyncChanged: (listener) => subscribe<SyncUiState>('sync:changed', listener),
   },
 };
 
