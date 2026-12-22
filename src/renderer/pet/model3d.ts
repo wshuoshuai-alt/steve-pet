@@ -21,27 +21,76 @@ const HAND_LEFT = new THREE.Vector3(1, -6, 2);
 const HAND_RIGHT = new THREE.Vector3(-1, -6, 2);
 const HAND_POINT = new THREE.Vector3();
 
-// 主手扁平物品（工具/武器/食物/药水/杂项）挂在右手腕的 cardGroup 上，随整条手臂一起摆动。
-// 腕部局部系（手臂自然下垂时）：+X 画面右、+Y 向上、+Z 指向镜头。
-// 按 Java 原版第三人称正面（F5）对齐：
-// - item/handheld：图标平面正对镜头，绕屏幕法线逆时针转 155.5°——剑尖约朝左下方 20°，
-//   镐/斧/锹头朝左上，长柄向左伸出；物品原点（图标左下角）落在原版手部锚点上。
-// - item/generated（食物/药水/杂项）：图标直立正对镜头，绕 X 轴 +18° 抵消原版持物手臂前抬的 18° 俯仰。
-// 尺寸：handheld 16×0.85=13.6px，generated 16×0.55=8.8px（均在 itemSizeFor 中）。
+// 主手非方块物品挂在右手腕的 cardGroup 上，随整条手臂一起摆动（建模基准 = 肩枢轴局部系：
+// +X 画面右、+Y 向上、+Z 指向镜头，单位 px；cardGroup 在枢轴系里的落点 = 肘(0,-4,0)+HAND_RIGHT(-1,-6,2) = (-1,-10,2)）。
+//
+// 主手持物姿态严格按原版 Java 1.20.1 官方实现推算（反编译 client.jar 逐行核对）：
+//   ItemInHandLayer.renderArmWithItem：
+//     translateToHand(右臂) → Rx(-90°) → Ry(180°) → translate(+1/16, 0.125, -0.625)
+//   ItemRenderer：ItemTransform.apply(先 translate，再 rotationXYZ(rx,ry,rz)，最后 scale)
+//     → translate(-0.5,-0.5,-0.5) 渲染单位立方（图标在 z=±0.5 面，y 向上）
+//   官方模型 JSON（item/generated、item/handheld、block/block）里 thirdperson_righthand 的 display 数值：
+//     generated: rotation [0,0,0]       translation [0,3,1]   scale 0.55
+//     handheld : rotation [0,-90,55]    translation [0,4,0.5] scale 0.85
+//     block    : rotation [75,45,0]     translation [0,2.5,0] scale 0.375
+// 把整条 PoseStack 变换链用 JOML 矩阵按调用顺序相乘，再经原版玩家渲染的镜像/旋转
+//   （LivingEntityRenderer：Ry(180-yaw)·scale(-1,-1,1)）换到本项目的肩枢轴局部系，得到：
+//   handheld ：纯平面内旋转 Rz(+145°)（90+55）——图标平面正对镜头，剑/镐的 45° 对角线转成朝左略偏下；
+//   generated：图标平躺（法线朝上）——“图标上”指向角色外侧、“图标右”指向屏幕里；
+//   block    ：Rx(75°)·Ry(45°) 的对角立方体，边长 6px（16×0.375），贴在拳前外侧。
+// 尺寸由 itemSizeFor 直接取原版 16×scale（工具 13.6px / 其余 8.8px），这里的旋转矩阵已归一化为单位缩放。
+type HoldBasis = { rot: readonly [number, number, number, number, number, number, number, number, number]; pos: readonly [number, number, number] };
+const VANILLA_HOLD_CARD: Record<'handheld' | 'generated', HoldBasis> = {
+  handheld: { rot: [-0.819152, -0.573576, 0, 0.573576, -0.819152, 0, 0, 0, 1], pos: [-6, -9.5, -1] },
+  generated: { rot: [0, -1, 0, 0, 0, 1, -1, 0, 0], pos: [-5, -9, -1] },
+};
+const VANILLA_HOLD_BLOCK: HoldBasis = {
+  rot: [-0.683013, -0.258819, 0.683013, -0.183013, 0.965926, 0.183013, -0.707107, 0, -0.707107],
+  pos: [-4.5, -10, -1],
+};
+const VANILLA_HOLD_BLOCK_SCALE = 0.375;
+// 进食/喝药/喂宠物时手臂抬到脸前，物品朝向锁回身体系“直立微侧对镜头”（位置仍跟着手）：
+// 这几种状态的抬手姿态沿用调好的配置，不走上面的平持矩阵。
 const HELD_CARD = {
-  // 护手落点：cardMesh.position 让图标（护手附近 ≈ 图标局部 (-3.8,-3.0)px）正好压在掌心锚点。
-  handheld: { pos: [-4.7, -1.1, 0.2], yawDeg: 0, pitchDeg: 0, rollDeg: 155.5, scale: 1 },
-  generated: { pos: [0.4, 1.7, 0.2], yawDeg: 0, pitchDeg: 18, rollDeg: 0, scale: 1 },
+  generated: { pos: [0.4, 3.0, 0.7], scale: 1 },
 } as const;
 // 姿态关键帧里的 itemRot 是按 v2.1.2 的基准握持角（handheld 125° / generated 6°）编排的；
-// 基准角改为原版角度后统一减去差值，工作/进食等既有动作的画面保持不变。
-const ITEM_ROT_BASE_SHIFT = { handheld: 155.5 - 125, generated: 6 } as const;
+// 本体基准角改为原版 145° 后，动作帧减去 (145-125)=20° 保持既有动作编排画面。
+const ITEM_ROT_BASE_SHIFT = { handheld: 20, generated: 6 } as const;
+// 工作动作（work_*）里的木板/线团/方块沿用旧的贴手小平块显示（该分支深度测试关闭、摆在胸前），
+// 普通持握的方块走 VANILLA_HOLD_BLOCK。
+const HELD_BLOCK = {
+  workPos: [0, -0.64, 2.76] as const,
+  workScale: 0.37,
+} as const;
 // 进食/喝药/喂宠物时手臂会抬到脸前，卡片若继续跟着手腕翻转，正面会变成仰视或背对镜头；
 // 这几种状态下把朝向锁回身体坐标系里的“微侧对镜头”，位置仍跟着手走。
 const HAND_ORIENT = new THREE.Quaternion();
 const CARD_ORIENT = new THREE.Quaternion();
 const CARD_LOCAL_ORIENT = new THREE.Quaternion();
 const CARD_EULER = new THREE.Euler();
+// 持物矩阵复用对象（避免每帧分配）。
+const HOLD_BASE = new THREE.Matrix4();
+const HOLD_ROLL = new THREE.Matrix4();
+const HOLD_LOCAL = new THREE.Matrix4();
+const HOLD_CARD_PIVOT_OFFSET = new THREE.Matrix4().makeTranslation(1, 10, -2);
+const HOLD_BLOCK_ARM = new THREE.Matrix4();
+const HOLD_BLOCK_ELBOW = new THREE.Matrix4();
+const HOLD_BLOCK_ANCHOR = new THREE.Matrix4();
+const HOLD_BLOCK_HANDPOINT = new THREE.Matrix4().makeTranslation(-1, -6, 2);
+const HOLD_ONE = new THREE.Vector3(1, 1, 1);
+const HOLD_SCALE = new THREE.Vector3();
+
+function holdBasisMatrix(basis: HoldBasis, target: THREE.Matrix4, scale = 1): THREE.Matrix4 {
+  const r = basis.rot;
+  target.set(
+    r[0] * scale, r[1] * scale, r[2] * scale, basis.pos[0],
+    r[3] * scale, r[4] * scale, r[5] * scale, basis.pos[1],
+    r[6] * scale, r[7] * scale, r[8] * scale, basis.pos[2],
+    0, 0, 0, 1,
+  );
+  return target;
+}
 
 const HEAD: Record<string, Rect> = {
   top: { x: 8, y: 0, w: 8, h: 8 }, bottom: { x: 16, y: 0, w: 8, h: 8 },
@@ -1006,8 +1055,9 @@ export class PetModel {
       });
       this.blockMaterials.push(material);
     }
-    const cube = new THREE.Mesh(new THREE.BoxGeometry(7.4, 7.4, 7.4), this.blockMaterials);
-    cube.position.set(0, -0.8, 2.2);
+    // 原版方块模型是 16px 立方体，第三人称显示缩放 0.375（成品 6px），由 blockGroup 统一做显示变换。
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(16, 16, 16), this.blockMaterials);
+    cube.position.set(0, 0, 0);
     this.blockGroup.add(cube);
     this.blockGroup.visible = false;
     this.itemAnchor.add(this.blockGroup);
@@ -1791,8 +1841,27 @@ export class PetModel {
     this.bodyGroup.worldToLocal(HAND_POINT);
     this.offhandAnchor.position.copy(HAND_POINT);
 
-    this.blockGroup.scale.setScalar(workState ? 0.8 : 1);
-    this.blockGroup.position.z = workState ? 1.0 : 0;
+    if (workState) {
+      this.blockGroup.scale.setScalar(HELD_BLOCK.workScale);
+      this.blockGroup.position.set(HELD_BLOCK.workPos[0], HELD_BLOCK.workPos[1], HELD_BLOCK.workPos[2]);
+      this.blockGroup.rotation.set(0, 0, 0);
+    } else {
+      // 原版 block/block 第三人称显示：肩枢轴系里 Rx(75°)·Ry(45°) 的 6px 立方体（16×0.375），
+      // 随整条手臂（肩+肘）一起摆；blockGroup 挂在 itemAnchor（身体系腕点、无旋转）下，
+      // 这里把“腕点→肩枢轴”的姿态链整体乘进去再分解回局部 TRS。
+      HOLD_BLOCK_ARM.compose(this.armRightPivot.position, this.armRightPivot.quaternion, HOLD_ONE);
+      HOLD_BLOCK_ELBOW.compose(this.elbowRightPivot.position, this.elbowRightPivot.quaternion, HOLD_ONE);
+      HOLD_BLOCK_ANCHOR.makeTranslation(-this.itemAnchor.position.x, -this.itemAnchor.position.y, -this.itemAnchor.position.z);
+      holdBasisMatrix(VANILLA_HOLD_BLOCK, HOLD_BASE, VANILLA_HOLD_BLOCK_SCALE);
+      HOLD_LOCAL.copy(HOLD_BLOCK_ANCHOR)
+        .multiply(HOLD_BLOCK_ARM)
+        .multiply(HOLD_BLOCK_ELBOW)
+        .multiply(HOLD_BLOCK_HANDPOINT)
+        .multiply(HOLD_CARD_PIVOT_OFFSET)
+        .multiply(HOLD_BASE);
+      HOLD_LOCAL.decompose(this.blockGroup.position, this.blockGroup.quaternion, HOLD_SCALE);
+      this.blockGroup.scale.copy(HOLD_SCALE);
+    }
     // 工作道具的前景层级只在进入/退出工作动作时变化，不必每帧遍历材质和整棵子树。
     if (workState !== this.renderedWorkState) {
       this.renderedWorkState = workState;
@@ -1806,29 +1875,31 @@ export class PetModel {
     }
 
     if (this.cardGroup.visible) {
-      // 工具/剑（handheld）在原版腕部坐标系里是“图标平面正对镜头、绕 Z 轴 155.5°”，
-      // 再叠加整条手臂的原版持物前抬 18°（ArmPose.ITEM），剑尖朝左下方约 20°、镐头朝左上；
-      // 食物/药水/杂项（generated）直立正对镜头，用 +18° 抵消手臂前抬的俯仰。
       const handheld = shownKind === 'tool' || shownKind === 'weapon';
-      const config = handheld ? HELD_CARD.handheld : HELD_CARD.generated;
-      const workLift = workState ? 0.25 : 0;
-      this.cardMesh.position.set(config.pos[0], config.pos[1], config.pos[2] + workLift);
-      const pitch = THREE.MathUtils.degToRad(config.pitchDeg);
-      const yaw = THREE.MathUtils.degToRad(config.yawDeg);
-      const shift = handheld ? ITEM_ROT_BASE_SHIFT.handheld : ITEM_ROT_BASE_SHIFT.generated;
-      const roll = THREE.MathUtils.degToRad(config.rollDeg + pose.itemRot - shift);
       const faceCamera = this.stateId === 'eat' || this.stateId === 'drink' || this.foregroundPet.mode === 'feed';
       if (faceCamera) {
-        // 进食/喝药/喂宠物时手臂抬到脸前：把物品朝向锁回身体坐标系里的“直立微侧对镜头”，位置仍跟着手。
+        // 进食/喝药/喂宠物时手臂抬到脸前：沿用直立微侧对镜头的抬手姿态（位置跟着手），不走平持矩阵。
+        const config = HELD_CARD.generated;
+        const workLift = workState ? 0.25 : 0;
+        this.cardMesh.position.set(config.pos[0], config.pos[1], config.pos[2] + workLift);
         HAND_ORIENT.copy(this.armRightPivot.quaternion).multiply(this.elbowRightPivot.quaternion);
         CARD_EULER.set(THREE.MathUtils.degToRad(-4), THREE.MathUtils.degToRad(-16), THREE.MathUtils.degToRad(pose.itemRot + 6), 'YXZ');
         CARD_ORIENT.setFromEuler(CARD_EULER);
         CARD_LOCAL_ORIENT.copy(HAND_ORIENT).invert().multiply(CARD_ORIENT);
         this.cardMesh.quaternion.copy(CARD_LOCAL_ORIENT);
+        this.cardMesh.scale.set(config.scale, config.scale, 1);
       } else {
-        this.cardMesh.rotation.set(pitch, yaw, roll);
+        // 原版第三人称主手（ItemInHandLayer + ItemTransform 的矩阵结果，见文件顶部常量注释）：
+        //   handheld = 枢轴系 Rz(+145°) 图标正对镜头，generated = 图标平躺；
+        // cardGroup 在肘系里的位置 HAND_RIGHT(-1,-6,2) + 肘偏移(0,-4,0) 相对枢轴系，故本地矩阵左乘 T(1,10,-2) 把落点换回枢轴系。
+        // 动作帧的 itemRot 是在图标法线方向上的平面内滚动。
+        const shift = pose.itemRot === 0 ? 0 : (handheld ? ITEM_ROT_BASE_SHIFT.handheld : ITEM_ROT_BASE_SHIFT.generated);
+        HOLD_ROLL.makeRotationZ(THREE.MathUtils.degToRad(pose.itemRot - shift));
+        holdBasisMatrix(handheld ? VANILLA_HOLD_CARD.handheld : VANILLA_HOLD_CARD.generated, HOLD_BASE);
+        HOLD_LOCAL.copy(HOLD_CARD_PIVOT_OFFSET).multiply(HOLD_ROLL).multiply(HOLD_BASE);
+        HOLD_LOCAL.decompose(this.cardMesh.position, this.cardMesh.quaternion, HOLD_SCALE);
+        this.cardMesh.scale.copy(HOLD_SCALE);
       }
-      this.cardMesh.scale.set(config.scale, config.scale, 1);
     }
     if (this.doorGroup.visible) {
       this.doorGroup.position.set(-0.3, -1.1, 2.15);
