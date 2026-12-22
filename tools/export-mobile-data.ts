@@ -1,6 +1,7 @@
-// 把桌面端的小屋素材导出给手机端（steve-pet-mobile）：物品目录、互动项、2D 帧、像素图标。
-// 用法：npx tsx tools/export-mobile-data.ts [输出目录，默认 ../steve-pet-mobile]
-import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
+// 把桌面端的小屋素材导出给手机端（steve-pet-mobile）：物品目录、互动项、史蒂夫动画帧、像素图标。
+// 动画帧来源是 tools/render-mobile-frames.mjs 用桌面 3D 模型离屏渲染的 tools/mobile-frames（不再是旧 src/assets/pet 2D 精灵）。
+// 用法：node tools/render-mobile-frames.mjs && npx tsx tools/export-mobile-data.ts [输出目录，默认 ../steve-pet-mobile]
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import spec from '../pet-spec.json';
 import { CAT_VARIANTS, CREATIVE_CATEGORIES, ITEM_CATALOG, catVariantLabel } from '../src/shared/mc-catalog';
@@ -8,7 +9,7 @@ import { MC_BLOCK_TEXTURES, MC_ITEM_TEXTURES, MC_SKINS } from '../src/shared/mc-
 
 const outRoot = path.resolve(process.argv[2] ?? path.join(process.cwd(), '..', 'steve-pet-mobile'));
 const desktopRoot = process.cwd();
-const petSrc = path.join(desktopRoot, 'src', 'assets', 'pet');
+const petSrc = path.join(desktopRoot, 'tools', 'mobile-frames');
 const petOut = path.join(outRoot, 'assets', 'pet');
 const dataOut = path.join(outRoot, 'assets', 'data');
 const iconOut = path.join(outRoot, 'assets', 'mc', 'icons');
@@ -73,15 +74,30 @@ async function main(): Promise<void> {
   // 3) 猫的变体中文名
   const catVariants = CAT_VARIANTS.map((variant) => ({ id: variant, label: catVariantLabel(variant) }));
 
-  // 4) 2D 帧：拷到 assets/pet，并按前缀分组
-  const petFiles = (await readdir(petSrc)).filter((name) => name.endsWith('.png'));
-  const frames: Record<string, string[]> = {};
-  for (const name of petFiles) {
-    await copyFile(path.join(petSrc, name), path.join(petOut, name));
-    const group = name.replace(/-\d+\.png$/, '');
-    (frames[group] ??= []).push(`assets/pet/${name}`);
+  // 4) 史蒂夫动画帧：来自 3D 模型离屏渲染产物 tools/mobile-frames，按状态分组并带上桌面规格的帧时长/循环规则
+  interface ManifestState { frames: string[]; frameDurationMs: number; loop: boolean }
+  let manifest: { states: Record<string, ManifestState> };
+  try {
+    manifest = JSON.parse(await readFile(path.join(petSrc, 'manifest.json'), 'utf8')) as { states: Record<string, ManifestState> };
+  } catch {
+    throw new Error('缺少 tools/mobile-frames/manifest.json，请先运行 node tools/render-mobile-frames.mjs');
   }
-  for (const group of Object.keys(frames)) frames[group]!.sort();
+  for (const old of await readdir(petOut)) {
+    if (old.endsWith('.png')) await rm(path.join(petOut, old), { force: true });
+  }
+  const frames: Record<string, string[]> = {};
+  const motion: Record<string, { frameDurationMs: number; loop: boolean }> = {};
+  let frameCount = 0;
+  for (const [stateId, state] of Object.entries(manifest.states)) {
+    const list: string[] = [];
+    for (const name of state.frames) {
+      await copyFile(path.join(petSrc, name), path.join(petOut, name));
+      list.push(`assets/pet/${name}`);
+      frameCount += 1;
+    }
+    frames[stateId] = list;
+    motion[stateId] = { frameDurationMs: state.frameDurationMs, loop: state.loop };
+  }
 
   await writeFile(
     path.join(dataOut, 'meta.json'),
@@ -90,11 +106,12 @@ async function main(): Promise<void> {
       petName: spec.character.displayName,
       catVariants,
       frames,
+      motion,
     }, null, 2),
     'utf8',
   );
 
-  console.log(`exported ${items.length} items, ${written.size} icons, ${petFiles.length} pet frames -> ${outRoot}`);
+  console.log(`exported ${items.length} items, ${written.size} icons, ${frameCount} pet frames (3D rendered, ${Object.keys(motion).length} states) -> ${outRoot}`);
 }
 
 void main();

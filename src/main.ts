@@ -1,5 +1,5 @@
 import {
-  app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, protocol, screen, session, shell, Tray,
+  app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, powerMonitor, protocol, screen, session, shell, Tray,
   type Display,
   type IpcMainInvokeEvent,
 } from 'electron';
@@ -103,6 +103,7 @@ import { AnniversaryStore, anniversaryFilePath } from './main/anniversary';
 import { AlarmCenter, type AlarmFireEvent } from './main/alarms';
 import { SyncPairingStore } from './main/sync/pairing';
 import { SyncHub } from './main/sync/hub';
+import { SyncDiscovery } from './main/sync/discovery';
 import { lanHosts } from './main/sync/net';
 import { renderQrDataUrl } from './main/sync/qr';
 import type {
@@ -154,6 +155,7 @@ let efficiency: EfficiencyStore | undefined;
 let alarmCenter: AlarmCenter | undefined;
 let syncPairing: SyncPairingStore | undefined;
 let syncHub: SyncHub | undefined;
+let syncDiscovery: SyncDiscovery | undefined;
 let dockState: EfficiencyDockState = { mode: 'bar', visible: false };
 let dockView: EfficiencyPaletteView = 'results';
 let dockSaveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -758,6 +760,16 @@ async function initSyncHub(): Promise<void> {
     onChanged: () => broadcastSyncState(),
   });
   await syncHub.start();
+  // UDP 重新发现：手机连不上旧 IP 时广播请求，电脑回复当前端口和候选地址（电脑 IP 变了也能自动找回）。
+  syncDiscovery = new SyncDiscovery(() => {
+    if (!syncHub?.running || syncHub.port === null) return undefined;
+    const hosts = lanHosts();
+    if (hosts.length === 0) return undefined;
+    return { port: syncHub.port, name: hostname(), hosts, version: spec.app.version };
+  });
+  syncDiscovery.start();
+  // 电脑休眠唤醒后旧的 TCP/WebSocket 连接已失效：立刻做存活检查并补发快照，不等下一个 20 秒周期。
+  powerMonitor.on('resume', () => { syncHub?.kick(); });
 }
 
 function broadcastProfile(): void {
@@ -2625,6 +2637,8 @@ function requestQuit(): void {
   isQuitting = true;
   // 抱着宠物时退出：先放回世界，carried 绝不写进存档。
   worldEngine?.releaseAllCarried();
+  syncDiscovery?.stop();
+  syncDiscovery = undefined;
   syncHub?.stop();
   typingListener?.stop();
   signalWatcher?.stop();

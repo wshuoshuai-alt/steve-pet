@@ -23,6 +23,8 @@ interface ClientRecord {
   deviceId: string;
   deviceName: string;
   alive: boolean;
+  /** 同一连接的消息按到达顺序串行处理：断线补发的队列命令不会并发乱序。 */
+  chain: Promise<void>;
 }
 
 interface RecentCommand {
@@ -47,6 +49,8 @@ export class SyncHub {
   private wss?: WebSocketServer;
   private readonly clients = new Map<WebSocket, ClientRecord>();
   private readonly recent = new Map<string, RecentCommand>();
+  /** 正在执行中的命令：手机在电脑执行期间断线重发同 id 时等待同一份结果，不重复执行。 */
+  private readonly inflight = new Map<string, Promise<RecentCommand>>();
   private broadcastTimer?: ReturnType<typeof setTimeout>;
   private pulseTimer?: ReturnType<typeof setInterval>;
   private starting?: Promise<void>;
@@ -208,6 +212,12 @@ export class SyncHub {
     }, delayMs);
   }
 
+  /** 补发一次快照：立刻做一轮存活检查（电脑休眠唤醒后旧连接已死，不等下一个 20 秒周期）。 */
+  kick(): void {
+    if (!this._running) return;
+    this.pulse();
+  }
+
   private pulse(): void {
     for (const [socket, record] of this.clients.entries()) {
       if (!record.alive) {
@@ -256,10 +266,14 @@ export class SyncHub {
       try { socket.close(1011, 'server error'); } catch { /* ignore */ }
       return;
     }
-    const record: ClientRecord = { deviceId: device.id, deviceName: device.name, alive: true };
+    const record: ClientRecord = { deviceId: device.id, deviceName: device.name, alive: true, chain: Promise.resolve() };
     this.clients.set(socket, record);
     socket.on('pong', () => { record.alive = true; });
-    socket.on('message', (data) => { void this.handleMessage(socket, data); });
+    socket.on('message', (data) => {
+      record.chain = record.chain
+        .then(() => this.handleMessage(socket, data))
+        .catch(() => { /* 单条消息失败不影响后续消息与连接 */ });
+    });
     socket.on('close', () => {
       if (this.clients.delete(socket)) this.options.onChanged?.();
     });
@@ -306,20 +320,34 @@ export class SyncHub {
       this.send(socket, { type: 'cmdResult', id, ok: cached.ok, message: cached.message, rev: snapshot.rev, snapshot });
       return;
     }
-    let result: SyncCommandResult;
-    try {
-      const cmd = parseSyncCommand(message.cmd);
-      result = await this.options.execute(cmd);
-    } catch (error) {
-      result = { ok: false, message: error instanceof Error ? error.message : String(error) };
+    const running = this.inflight.get(id);
+    if (running) {
+      // 同一条命令还在执行中（例如执行期间断线、新连接重发）：等那一次的结果，不重复执行。
+      const result = await running;
+      const snapshot = this.buildSnapshot(false);
+      this.send(socket, { type: 'cmdResult', id, ok: result.ok, message: result.message, rev: snapshot.rev, snapshot });
+      return;
     }
-    this.rememberRecent(id, { ok: result.ok, message: result.message });
-    const snapshot = result.ok ? this.nextSnapshot() : undefined;
+    const job = (async (): Promise<RecentCommand> => {
+      let result: SyncCommandResult;
+      try {
+        const cmd = parseSyncCommand(message.cmd);
+        result = await this.options.execute(cmd);
+      } catch (error) {
+        result = { ok: false, message: error instanceof Error ? error.message : String(error) };
+      }
+      return { ok: result.ok, message: result.message };
+    })();
+    this.inflight.set(id, job);
+    const outcome = await job;
+    this.inflight.delete(id);
+    this.rememberRecent(id, outcome);
+    const snapshot = outcome.ok ? this.nextSnapshot() : undefined;
     this.send(socket, {
       type: 'cmdResult',
       id,
-      ok: result.ok,
-      ...(result.message === undefined ? {} : { message: result.message }),
+      ok: outcome.ok,
+      ...(outcome.message === undefined ? {} : { message: outcome.message }),
       ...(snapshot ? { rev: snapshot.rev, snapshot } : {}),
     });
     if (snapshot) this.broadcastSnapshot(snapshot, socket);

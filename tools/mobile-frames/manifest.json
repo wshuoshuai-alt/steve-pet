@@ -1,0 +1,122 @@
+{
+  "size": 384,
+  "states": {
+    "idle": {
+      "frames": [
+        "idle-01.png",
+        "idle-02.png",
+        "idle-03.png",
+        "idle-04.png",
+        "idle-05.png",
+        "idle-06.png",
+        "idle-07.png",
+        "idle-08.png"
+      ],
+      "frameDurationMs": 450,
+      "loop": true,
+      "cycleMs": 3600
+    },
+    "happy": {
+      "frames": [
+        "happy-01.png",
+        "happy-02.png",
+        "happy-03.png",
+        "happy-04.png",
+        "happy-05.png",
+        "happy-06.png",
+        "happy-07.png",
+        "happy-08.png",
+        "happy-09.png",
+        "happy-10.png"
+      ],
+      "frameDurationMs": 120,
+      "loop": false,
+      "cycleMs": 1200
+    },
+    "notify": {
+      "frames": [
+        "notify-01.png",
+        "notify-02.png",
+        "notify-03.png",
+        "notify-04.png",
+        "notify-05.png",
+        "notify-06.png",
+        "notify-07.png",
+        "notify-08.png",
+        "notify-09.png",
+        "notify-10.png"
+      ],
+      "frameDurationMs": 150,
+      "loop": false,
+      "cycleMs": 1500
+    },
+    "peek": {
+      "frames": [
+        "peek-01.png",
+        "peek-02.png",
+        "peek-03.png",
+        "peek-04.png",
+        "peek-05.png",
+        "peek-06.png",
+        "peek-07.png",
+        "peek-08.png",
+        "peek-09.png",
+        "peek-10.png"
+      ],
+      "frameDurationMs": 150,
+      "loop": false,
+      "cycleMs": 1500
+    },
+    "mine": {
+      "frames": [
+        "mine-01.png",
+        "mine-02.png",
+        "mine-03.png",
+        "mine-04.png",
+        "mine-05.png",
+        "mine-06.png",
+        "mine-07.png",
+        "mine-08.png",
+        "mine-09.png",
+        "mine-10.png"
+      ],
+      "frameDurationMs": 140,
+      "loop": true,
+      "cycleMs": 1400
+    },
+    "place": {
+      "frames": [
+        "place-01.png",
+        "place-02.png",
+        "place-03.png",
+        "place-04.png",
+        "place-05.png",
+        "place-06.png",
+        "place-07.png",
+        "place-08.png",
+        "place-09.png",
+        "place-10.png"
+      ],
+      "frameDurationMs": 132,
+      "loop": true,
+      "cycleMs": 1320
+    },
+    "eat": {
+      "frames": [
+        "eat-01.png",
+        "eat-02.png",
+        "eat-03.png",
+        "eat-04.png",
+        "eat-05.png",
+        "eat-06.png",
+        "eat-07.png",
+        "eat-08.png",
+        "eat-09.png",
+        "eat-10.png"
+      ],
+      "frameDurationMs": 140,
+      "loop": true,
+      "cycleMs": 1400
+    }
+  }
+}

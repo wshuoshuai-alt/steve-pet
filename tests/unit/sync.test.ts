@@ -253,3 +253,64 @@ test('SyncHub: falls back to next port when preferred port is occupied', async (
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('SyncHub: serializes commands per connection and dedupes in-flight resends', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'steve-sync-order-'));
+  const pairing = new SyncPairingStore(path.join(dir, 'sync.json'));
+  await pairing.load();
+  const timeline: string[] = [];
+  const hub = new SyncHub({
+    serverName: 'test-pc',
+    serverVersion: '2.0.0',
+    pairing,
+    preferredPort: 39700,
+    getSnapshot: emptySnapshotData,
+    execute: async (cmd) => {
+      const label = cmd.op === 'interact' ? `interact:${cmd.id}` : cmd.op;
+      timeline.push(`start:${label}`);
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      timeline.push(`end:${label}`);
+      return { ok: true, message: 'ok' };
+    },
+  });
+  try {
+    await hub.start();
+    const port = hub.port;
+    assert.ok(typeof port === 'number');
+    const base = `ws://127.0.0.1:${port}/ws`;
+
+    // 同一连接连续发两条：必须按到达顺序串行执行，不能并发。
+    const phone = await openClient(`${base}?token=${pairing.token}&device=phone-seq&name=手机`);
+    await phone.waitFor((msg) => msg.type === 'welcome');
+    phone.socket.send(JSON.stringify({ type: 'cmd', id: 'seq-1', cmd: { op: 'interact', id: 'headpat' } }));
+    phone.socket.send(JSON.stringify({ type: 'cmd', id: 'seq-2', cmd: { op: 'interact', id: 'feed-apple' } }));
+    await phone.waitFor((msg) => msg.type === 'cmdResult' && msg.id === 'seq-2');
+    assert.deepEqual(timeline, [
+      'start:interact:headpat', 'end:interact:headpat',
+      'start:interact:feed-apple', 'end:interact:feed-apple',
+    ]);
+
+    // 同一条命令在执行期间从另一条连接重发：等待同一份结果，不重复执行。
+    timeline.length = 0;
+    const first = await openClient(`${base}?token=${pairing.token}&device=phone-d1&name=手机1`);
+    const second = await openClient(`${base}?token=${pairing.token}&device=phone-d2&name=手机2`);
+    await first.waitFor((msg) => msg.type === 'welcome');
+    await second.waitFor((msg) => msg.type === 'welcome');
+    first.socket.send(JSON.stringify({ type: 'cmd', id: 'dup-1', cmd: { op: 'interact', id: 'place-block' } }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    second.socket.send(JSON.stringify({ type: 'cmd', id: 'dup-1', cmd: { op: 'interact', id: 'place-block' } }));
+    const [r1, r2] = await Promise.all([
+      first.waitFor((msg) => msg.type === 'cmdResult' && msg.id === 'dup-1'),
+      second.waitFor((msg) => msg.type === 'cmdResult' && msg.id === 'dup-1'),
+    ]);
+    assert.equal(r1.type === 'cmdResult' ? r1.ok : undefined, true);
+    assert.equal(r2.type === 'cmdResult' ? r2.ok : undefined, true);
+    assert.deepEqual(timeline, ['start:interact:place-block', 'end:interact:place-block']);
+    first.socket.close();
+    second.socket.close();
+    phone.socket.close();
+  } finally {
+    hub.stop();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
