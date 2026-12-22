@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { SyncPairingStore } from '../../src/main/sync/pairing';
@@ -223,6 +224,32 @@ test('SyncHub: auth, welcome, idempotent commands, broadcast and token rotation'
     assert.equal(staleClose, 4001);
   } finally {
     hub.stop();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('SyncHub: falls back to next port when preferred port is occupied', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'steve-sync-port-'));
+  const pairing = new SyncPairingStore(path.join(dir, 'sync.json'));
+  await pairing.load();
+  const blocker = createServer();
+  await new Promise<void>((resolve) => blocker.listen(0, '0.0.0.0', resolve));
+  const occupied = (blocker.address() as AddressInfo).port;
+  const hub = new SyncHub({
+    serverName: 'test-pc',
+    serverVersion: '2.0.0',
+    pairing,
+    preferredPort: occupied,
+    getSnapshot: emptySnapshotData,
+    execute: async () => ({ ok: true, message: 'ok' }),
+  });
+  try {
+    await hub.start();
+    assert.equal(hub.running, true);
+    assert.equal(hub.port, occupied + 1);
+  } finally {
+    hub.stop();
+    await new Promise<void>((resolve) => blocker.close(() => resolve()));
     await rm(dir, { recursive: true, force: true });
   }
 });

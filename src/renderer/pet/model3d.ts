@@ -18,6 +18,24 @@ const SKIN_SIZE = 64;
 const HAND_LOCAL = new THREE.Vector3(0, -6, 0);
 const HAND_POINT = new THREE.Vector3();
 
+// 主手扁平物品（工具/武器/食物/药水/杂项）挂在右手腕的 cardGroup 上，随前臂旋转，
+// 不再固定在身体坐标里当贴纸。数值以原版物品 display 为基准：
+// - item/handheld thirdperson_righthand：rotation [0,-90,55]、translation [0,4,0.5]、scale 0.85（工具与剑共用）
+// - item/generated thirdperson_righthand：rotation [0,0,0]、translation [0,3,1]、scale 0.55（食物/药水/杂项）
+// 原版持物平面沿前后方向，桌面宠物固定正面机位会看到侧边一条线，因此额外绕竖轴做正面可读补偿：
+// yaw 让正面转向镜头，roll 保留原版 Z 轴的 55° 握持倾角，pitch 微调上下俯仰。
+// 坐标系为右手腕局部系：X 向画面右、Y 向上、Z 向镜头。
+const HELD_CARD = {
+  handheld: { pos: [-1.0, 0.8, 2.7], yawDeg: -28, pitchDeg: -6, rollDeg: 55, scale: 0.85 },
+  generated: { pos: [-1.0, 1.5, 2.7], yawDeg: -18, pitchDeg: -4, rollDeg: 8, scale: 0.62 },
+} as const;
+// 进食/喝药/喂宠物时手臂会抬到脸前，卡片若继续跟着手腕翻转，正面会变成仰视或背对镜头；
+// 这几种状态下把朝向锁回身体坐标系里的“微侧对镜头”，位置仍跟着手走。
+const HAND_ORIENT = new THREE.Quaternion();
+const CARD_ORIENT = new THREE.Quaternion();
+const CARD_LOCAL_ORIENT = new THREE.Quaternion();
+const CARD_EULER = new THREE.Euler();
+
 const HEAD: Record<string, Rect> = {
   top: { x: 8, y: 0, w: 8, h: 8 }, bottom: { x: 16, y: 0, w: 8, h: 8 },
   right: { x: 0, y: 8, w: 8, h: 8 }, front: { x: 8, y: 8, w: 8, h: 8 },
@@ -951,13 +969,16 @@ export class PetModel {
     this.cardMesh.renderOrder = 20;
     this.cardMesh.position.set(0.1, -1.1, 2.2);
     this.cardMesh.visible = false;
+    this.cardMesh.rotation.order = 'YXZ';
     this.cardGroup.add(this.cardMesh);
+    // 手柄/护手落在掌心：cardGroup 挂在右肘末端（HAND_LOCAL），天然继承肩、肘、手腕的旋转。
+    this.cardGroup.position.copy(HAND_LOCAL);
+    this.elbowRightPivot.add(this.cardGroup);
     // 盾牌背面是一块深色木板；正面盾面有厚度，侧转时能看见木质背板和边缘。
     this.shieldBackMain = new THREE.Mesh(this.itemPlaceholderGeometry, new THREE.MeshBasicMaterial({ color: 0x6b4a2f, side: THREE.DoubleSide }));
     this.shieldBackMain.position.set(0, 0, -0.55);
     this.shieldBackMain.visible = false;
     this.cardMesh.add(this.shieldBackMain);
-    this.itemAnchor.add(this.cardGroup);
 
     // 门是两格高、一格薄的物品，不能塞进 7.4×7.4×7.4 的方块立方体。
     // 这里用上下两块真正的门板平面拼成 2 格高，背面加一块深色背板；
@@ -1502,7 +1523,8 @@ export class PetModel {
     if (itemGeometryCache.has(id) || itemGeometryLoading.has(id)) return;
     const def = ITEM_CATALOG[id];
     if (!def) return;
-    const gripBottom = def.kind === 'tool';
+    // 工具与剑都用 item/handheld：握点是底部手柄像素中心，剑不再做 x 轴镜像。
+    const gripBottom = def.kind === 'tool' || def.kind === 'weapon';
     const textureKey = `${def.texture}.png`;
     const url = MC_ITEM_TEXTURES[textureKey] ?? MC_BLOCK_TEXTURES[textureKey] ?? MC_SKINS[textureKey];
     if (!url) return;
@@ -1752,7 +1774,8 @@ export class PetModel {
     this.legLeftPivot.rotation.z = THREE.MathUtils.degToRad(-pose.legSpread + pose.legLz);
     this.legRightPivot.rotation.z = THREE.MathUtils.degToRad(pose.legSpread + pose.legRz);
 
-    // 手持物跟随手腕的世界位置，但不跟着前臂一起翻转，避免卡片侧对镜头。
+    // 方块/门/盾牌和副手物品只跟随手腕位置（itemAnchor 不继承前臂旋转）；
+    // 扁平主手物品（工具/剑/食物/药水等）已挂在右手腕 cardGroup 上，随前臂一起摆动。
     this.bodyGroup.updateMatrixWorld(true);
     this.applyInteraction(now);
     HAND_POINT.copy(HAND_LOCAL);
@@ -1779,37 +1802,31 @@ export class PetModel {
     }
 
     if (this.cardGroup.visible) {
-      // 工具按原版 16×16 物品的底部手柄作为握点：手柄落在右手，镐头自然朝左上。
-      const tool = shownKind === 'tool';
-      const weapon = shownKind === 'weapon';
-      const food = shownKind === 'food' || shownKind === 'potion';
-      this.cardMesh.position.set(
-        shownShield ? 0.4 : tool ? -0.8 : weapon ? -1.0 : food ? 0.2 : 0,
-        shownShield ? -2.2 : tool ? 0.0 : weapon ? 2.4 : food ? 0 : -1.1,
-        (shownShield ? 1.9 : 2.25) + (workState ? 1.0 : 0),
-      );
-      this.cardMesh.rotation.set(
-        shownShield ? 0.04 : tool ? 0.04 : weapon ? -0.06 : 0.05,
-        shownShield ? 0.5 : tool ? -0.40 : weapon ? -0.35 : 0.15,
-        (tool ? THREE.MathUtils.degToRad(55) : 0) + THREE.MathUtils.degToRad(pose.itemRot) + (shownShield ? 0.12 : weapon ? 0.1 : 0),
-      );
-      this.cardMesh.scale.set(
-        shownShield ? 0.78 : tool ? 0.80 : weapon ? -1.0 : food ? 0.62 : 0.9,
-        shownShield ? 0.78 : tool ? 0.80 : 1.0,
-        shownShield ? 0.78 : 1,
-      );
+      // 工具/剑走原版 handheld（握点在底部手柄像素），食物/药水/杂项走 generated。
+      // 物品挂在右手腕上随前臂摆动；姿态里的 itemRot 作为平面内附加旋转叠在握持倾角上。
+      const handheld = shownKind === 'tool' || shownKind === 'weapon';
+      const config = handheld ? HELD_CARD.handheld : HELD_CARD.generated;
+      const workLift = workState ? 0.25 : 0;
+      this.cardMesh.position.set(config.pos[0], config.pos[1], config.pos[2] + workLift);
+      const pitch = THREE.MathUtils.degToRad(config.pitchDeg);
+      const yaw = THREE.MathUtils.degToRad(config.yawDeg);
+      const roll = THREE.MathUtils.degToRad(config.rollDeg + pose.itemRot);
+      const faceCamera = this.stateId === 'eat' || this.stateId === 'drink' || this.foregroundPet.mode === 'feed';
+      if (faceCamera) {
+        HAND_ORIENT.copy(this.armRightPivot.quaternion).multiply(this.elbowRightPivot.quaternion);
+        CARD_EULER.set(pitch, yaw, roll, 'YXZ');
+        CARD_ORIENT.setFromEuler(CARD_EULER);
+        CARD_LOCAL_ORIENT.copy(HAND_ORIENT).invert().multiply(CARD_ORIENT);
+        this.cardMesh.quaternion.copy(CARD_LOCAL_ORIENT);
+      } else {
+        this.cardMesh.rotation.set(pitch, yaw, roll);
+      }
+      this.cardMesh.scale.set(config.scale, config.scale, 1);
     }
     if (this.doorGroup.visible) {
       this.doorGroup.position.set(-0.3, -1.1, 2.15);
       this.doorGroup.rotation.set(0.04, -0.32, 0.12);
       this.doorGroup.scale.setScalar(workState ? 0.66 : 0.76);
-    }
-    // 喂食：食物要贴在手心里。默认卡片会往镜头方向浮 2.25 个单位，
-    // 交互时手伸到宠物嘴边，那点偏移会让肉悬在史蒂夫肚子前面，所以单独收紧。
-    if (this.foregroundPet.mode === 'feed' && this.cardGroup.visible) {
-      this.cardMesh.position.set(0.35, -0.15, 1.0);
-      this.cardMesh.rotation.set(0.02, 0.12, -0.12);
-      this.cardMesh.scale.set(0.52, 0.52, 1);
     }
     this.offhandMesh.position.set(offhandShield ? -0.8 : -0.2, offhandShield ? -2.3 : -1.2, offhandShield ? 2.1 : 2.0);
     this.offhandMesh.rotation.set(0.02, offhandShield ? -0.55 : 0.12, 0.06);

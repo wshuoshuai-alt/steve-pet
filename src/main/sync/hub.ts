@@ -103,6 +103,9 @@ export class SyncHub {
       maxPayload: SYNC_MAX_PAYLOAD,
       perMessageDeflate: false,
     });
+    // ws 会把底层 HTTP server 的 error 同步转发到 WebSocketServer；没有监听器就会变成未捕获异常，
+    // 导致默认端口被占用时无法进入下一端口重试。运行时错误统一由下方的 server error 监听处理。
+    wss.on('error', () => {});
     wss.on('connection', (socket, req) => { void this.handleConnection(socket, req); });
 
     let lastError: unknown;
