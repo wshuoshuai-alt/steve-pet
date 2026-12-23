@@ -54,15 +54,18 @@ export const QUARK_EMOTES: Record<string, EmoteState> = {
     { t: 1, pose: { bob: 0, lean: 0 } },
   ]),
 
-  // 鼓掌：上臂内收到胸前，前臂向前伸，再靠内收幅度开合拍手。
+  // 鼓掌：双手抬到胸前正中、前臂竖立掌心相对，靠肘角与内收幅度小幅开合拍手。
+  // 旧版内收 46~52° + 肘 -60~-68° 会让两条前臂在胸前交叉成 X 互相穿插，现在收到“刚好相碰”为止（腕点 x≈±1.9）。
   clap: state(2200, [
     { t: 0, pose: {} },
-    { t: 0.16, pose: { armLx: -10, armRx: -10, armLz: 46, armRz: -46, armLElbow: -60, armRElbow: -60, headX: 3 } },
-    { t: 0.3, pose: { armLz: 34, armRz: -34, armLElbow: -48, armRElbow: -48 } },
-    { t: 0.42, pose: { armLz: 52, armRz: -52, armLElbow: -68, armRElbow: -68, headX: 2 } },
-    { t: 0.54, pose: { armLz: 34, armRz: -34, armLElbow: -48, armRElbow: -48 } },
-    { t: 0.66, pose: { armLz: 52, armRz: -52, armLElbow: -68, armRElbow: -68, headX: 3 } },
-    { t: 0.84, pose: { armLx: -4, armRx: -4, armLz: 14, armRz: -14, armLElbow: -28, armRElbow: -28 } },
+    { t: 0.1, pose: { armLx: -14, armLz: 24.7, armLElbow: -107, armLElbowZ: 0, armRx: -14, armRz: -24.7, armRElbow: -107, armRElbowZ: 0, headX: 2, bob: 0.1 } },
+    { t: 0.21, pose: { armLx: -22.7, armLz: 31.9, armLElbow: -85.5, armLElbowZ: -8.1, armRx: -22.7, armRz: -31.9, armRElbow: -85.5, armRElbowZ: 8.1, headX: 3, bob: -0.3 } },
+    { t: 0.32, pose: { armLx: -14, armLz: 24.7, armLElbow: -107, armLElbowZ: 0, armRx: -14, armRz: -24.7, armRElbow: -107, armRElbowZ: 0, headX: 2, bob: 0.1 } },
+    { t: 0.43, pose: { armLx: -22.7, armLz: 31.9, armLElbow: -85.5, armLElbowZ: -8.1, armRx: -22.7, armRz: -31.9, armRElbow: -85.5, armRElbowZ: 8.1, headX: 3, bob: -0.3 } },
+    { t: 0.54, pose: { armLx: -14, armLz: 24.7, armLElbow: -107, armLElbowZ: 0, armRx: -14, armRz: -24.7, armRElbow: -107, armRElbowZ: 0, headX: 2, bob: 0.1 } },
+    { t: 0.65, pose: { armLx: -22.7, armLz: 31.9, armLElbow: -85.5, armLElbowZ: -8.1, armRx: -22.7, armRz: -31.9, armRElbow: -85.5, armRElbowZ: 8.1, headX: 3, bob: -0.3 } },
+    { t: 0.78, pose: { armLx: -14, armLz: 24.7, armLElbow: -107, armLElbowZ: 0, armRx: -14, armRz: -24.7, armRElbow: -107, armRElbowZ: 0, headX: 2, bob: 0.1 } },
+    { t: 0.9, pose: { armLx: -8, armLz: 12, armLElbow: -45, armLElbowZ: 0, armRx: -8, armRz: -12, armRElbow: -45, armRElbowZ: 0, headX: 1 } },
     { t: 1, pose: {} },
   ]),
 
@@ -111,17 +114,18 @@ export const QUARK_EMOTES: Record<string, EmoteState> = {
     { t: 1, pose: {} },
   ]),
 
-  // 哭泣：双手抬到脸侧，头低下去抽泣。
+  // 哭泣：双手抬到眼前掩面，头低下去抽泣；手肘停在脸前 z≈6.3，不与头部方块穿插。
   weep: state(5200, [
-    { t: 0, pose: { headX: 0 } },
-    { t: 0.1, pose: { armRx: -58, armRz: -32, armRElbow: -140, armLx: -10, armLz: -6, armLElbow: -30, headX: 22, bob: -1 } },
-    { t: 0.22, pose: { headX: 34, headZ: -5, bob: -1.6 } },
-    { t: 0.32, pose: { headX: 40, headZ: 4, bob: -1.2, armRx: -24, armRz: -12, armRElbow: -64 } },
-    { t: 0.42, pose: { headX: 24, headZ: -4, bob: -1.4, armRx: -58, armRz: -32, armRElbow: -140 } },
-    { t: 0.52, pose: { headX: 38, headZ: 5, bob: -1.8, armLx: -58, armLz: 32, armLElbow: -140 } },
-    { t: 0.62, pose: { headX: 26, headZ: -3, bob: -1.2, armLx: -24, armLz: 12, armLElbow: -64 } },
-    { t: 0.74, pose: { headX: 34, headZ: 3, bob: -1.4, armLx: -42, armLz: 24, armLElbow: -96 } },
-    { t: 0.9, pose: { headX: 0, headZ: 0, armLx: -28, armRx: -28, armLz: 6, armRz: -6, armLElbow: -18, armRElbow: -18 } },
+    { t: 0, pose: {} },
+    { t: 0.1, pose: { armLx: -91, armLz: 19, armLElbow: -60.5, armLElbowZ: -3.8, armRx: -91, armRz: -19, armRElbow: -60.5, armRElbowZ: 3.8, headX: 6, bob: -0.6 } },
+    { t: 0.2, pose: { armLx: -92, armLz: 17.5, armLElbow: -58, armLElbowZ: -3.8, armRx: -92, armRz: -17.5, armRElbow: -58, armRElbowZ: 3.8, headX: 11, headZ: -3, bob: -1.2 } },
+    { t: 0.3, pose: { armLx: -91, armLz: 19, armLElbow: -60.5, armLElbowZ: -3.8, armRx: -91, armRz: -19, armRElbow: -60.5, armRElbowZ: 3.8, headX: 6, headZ: 2, bob: -0.5 } },
+    { t: 0.4, pose: { armLx: -92, armLz: 17.5, armLElbow: -58, armLElbowZ: -3.8, armRx: -92, armRz: -17.5, armRElbow: -58, armRElbowZ: 3.8, headX: 11, headZ: -2, bob: -1.2 } },
+    { t: 0.5, pose: { armLx: -91, armLz: 19, armLElbow: -60.5, armLElbowZ: -3.8, armRx: -91, armRz: -19, armRElbow: -60.5, armRElbowZ: 3.8, headX: 7, headZ: 2, bob: -0.6 } },
+    { t: 0.6, pose: { armLx: -92, armLz: 17.5, armLElbow: -58, armLElbowZ: -3.8, armRx: -92, armRz: -17.5, armRElbow: -58, armRElbowZ: 3.8, headX: 12, headZ: -3, bob: -1.3 } },
+    { t: 0.7, pose: { armLx: -91, armLz: 19, armLElbow: -60.5, armLElbowZ: -3.8, armRx: -91, armRz: -19, armRElbow: -60.5, armRElbowZ: 3.8, headX: 7, headZ: 1, bob: -0.7 } },
+    { t: 0.82, pose: { armLx: -88, armLz: 19, armLElbow: -62, armLElbowZ: -3.8, armRx: -88, armRz: -19, armRElbow: -62, armRElbowZ: 3.8, headX: 5, headZ: 0, bob: -0.4 } },
+    { t: 0.92, pose: { armLx: -50, armLz: 10, armLElbow: -70, armLElbowZ: 0, armRx: -50, armRz: -10, armRElbow: -70, armRElbowZ: 0, headX: 3, bob: -0.1 } },
     { t: 1, pose: {} },
   ]),
 
@@ -150,13 +154,15 @@ export const QUARK_EMOTES: Record<string, EmoteState> = {
     { t: 1, pose: {} },
   ]),
 
-  // 嘻哈超人手势：左臂上抬、肘抬到脸侧，前臂横过眼前；右臂斜向上伸。
+  // 嘻哈超人手势：左臂抬到外上方、肘在脸侧，前臂横过眼前，头歪进肘弯；右臂斜向上伸直。
+  // 旧版 armLx -48 在手臂抬过水平后会把上臂朝身后甩（绕 X 负角对举起的臂是向后），整条左臂藏到脑袋后面；
+  // 现在 armLx 取正把肘带到脸前，肘角由求解得到（前臂横过眼前、手腕停在右眼外侧）。
   dab: state(2600, [
-    { t: 0, pose: { bob: 0, lean: 0 } },
-    { t: 0.18, pose: { bob: 0.8, lean: 4, roll: -5, headX: 8, headY: 8, headZ: -16, armLx: -48, armLz: -132, armLElbow: 0, armLElbowZ: 138, armRx: 0, armRz: 128, armRElbow: 0 } },
-    { t: 0.5, pose: { bob: 0.9, lean: 5, roll: -6, headX: 10, headY: 10, headZ: -18, armLx: -52, armLz: -136, armLElbowZ: 142, armRx: 0, armRz: 134 } },
-    { t: 0.72, pose: { bob: 0.8, lean: 4, roll: -5, headX: 8, headY: 8, headZ: -16, armLx: -48, armLz: -132, armLElbowZ: 138, armRx: 0, armRz: 128 } },
-    { t: 0.9, pose: { armLx: -10, armLz: -24, armLElbowZ: -18, armRz: 46, headX: 2, headY: 2, headZ: 0, lean: 2, bob: 0.2 } },
+    { t: 0, pose: {} },
+    { t: 0.2, pose: { bob: 0.6, lean: 8, roll: -7, headX: 14, headY: -4, headZ: -18, armLx: 64.3, armLz: -155, armLElbow: 34.9, armLElbowZ: 74.6, armRx: -6, armRz: 124, armRElbow: -4, armRElbowZ: 0 } },
+    { t: 0.5, pose: { bob: 0.9, lean: 9, roll: -8, headX: 15, headY: -5, headZ: -20, armLx: 64.3, armLz: -158, armLElbow: 34.9, armLElbowZ: 76, armRx: -6, armRz: 128, armRElbow: -4, armRElbowZ: 0 } },
+    { t: 0.74, pose: { bob: 0.6, lean: 8, roll: -7, headX: 14, headY: -4, headZ: -18, armLx: 64.3, armLz: -155, armLElbow: 34.9, armLElbowZ: 74.6, armRx: -6, armRz: 124, armRElbow: -4, armRElbowZ: 0 } },
+    { t: 0.9, pose: { bob: 0.2, lean: 3, roll: -3, headX: 6, headY: -2, headZ: -8, armLx: 30, armLz: -75, armLElbow: 15, armLElbowZ: 35, armRx: -4, armRz: 60, armRElbow: -2, armRElbowZ: 0 } },
     { t: 1, pose: {} },
   ]),
 

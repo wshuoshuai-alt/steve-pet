@@ -585,14 +585,16 @@ const STATES: Record<string, { cycleMs: number; keys: Key[] }> = {
       { t: 1, pose: { armRz: -18, armRx: -6, armRElbow: -4 } },
     ],
   },
+  // 盘腿坐地：大腿朝前外展、膝盖弯曲（legKnee 为正才是小腿向后/向下折的生理方向），
+  // 小腿横在身前地面交叉，双手搭在腿上。旧版 legKnee -168 把小腿反折朝天、腿向两侧摊成 W 形。
   sit: {
     cycleMs: 8000,
     keys: [
       { t: 0, pose: {} },
-      { t: 0.14, pose: { bob: -9.8, lean: 5, legLx: -14, legRx: -14, legSpread: 71, legLz: -3, legRz: 3, legKnee: -168, kneeLz: 13, kneeRz: -13, armLx: -22, armRx: -22, armLz: -28, armRz: 28, armLElbow: -30, armRElbow: -30, headX: 4 } },
-      { t: 0.38, pose: { bob: -10.6, lean: 6, legLx: -14, legRx: -6, legSpread: 75, legKnee: -170, kneeLz: 15, kneeRz: -15, armLx: -24, armRx: -24, armLz: -30, armRz: 30, armLElbow: -34, armRElbow: -34, headX: 5 } },
-      { t: 0.72, pose: { bob: -10.6, lean: 6, legLx: -14, legRx: -6, legSpread: 75, legKnee: -170, kneeLz: 15, kneeRz: -15, armLx: -24, armRx: -24, armLz: -30, armRz: 30, armLElbow: -34, armRElbow: -34, headX: 4, breathe: 1.2 } },
-      { t: 0.9, pose: { bob: -10.2, lean: 5, legLx: -14, legRx: -10, legSpread: 73, legKnee: -169, kneeLz: 14, kneeRz: -14, armLx: -23, armRx: -23, armLz: -29, armRz: 29, armLElbow: -32, armRElbow: -32, headX: 3 } },
+      { t: 0.14, pose: { bob: -8.8, lean: 5, headX: 4, legSpread: 37.8, legLx: -100, legLy: 27.3, legKnee: 149.9, kneeLz: -40, legRx: -100, legRy: -28.2, kneeRz: 39.9, armLx: -10, armLz: 10.9, armLElbow: -30, armLElbowZ: 12.8, armRx: -10, armRz: -10.9, armRElbow: -30, armRElbowZ: -12.8 } },
+      { t: 0.38, pose: { bob: -9, lean: 5, headX: 5, headZ: 2, breathe: 1.2, legSpread: 37.8, legLx: -100, legLy: 27.3, legKnee: 149.9, kneeLz: -40, legRx: -100, legRy: -28.2, kneeRz: 39.9, armLx: -10, armLz: 10.9, armLElbow: -30, armLElbowZ: 12.8, armRx: -10, armRz: -10.9, armRElbow: -30, armRElbowZ: -12.8 } },
+      { t: 0.72, pose: { bob: -8.8, lean: 5, headX: 4, headZ: -2, breathe: 0.5, legSpread: 37.8, legLx: -100, legLy: 27.3, legKnee: 149.9, kneeLz: -40, legRx: -100, legRy: -28.2, kneeRz: 39.9, armLx: -10, armLz: 10.9, armLElbow: -30, armLElbowZ: 12.8, armRx: -10, armRz: -10.9, armRElbow: -30, armRElbowZ: -12.8 } },
+      { t: 0.9, pose: { bob: -8.9, lean: 5, headX: 4, legSpread: 37.8, legLx: -100, legLy: 27.3, legKnee: 149.9, kneeLz: -40, legRx: -100, legRy: -28.2, kneeRz: 39.9, armLx: -10, armLz: 10.9, armLElbow: -30, armLElbowZ: 12.8, armRx: -10, armRz: -10.9, armRElbow: -30, armRElbowZ: -12.8 } },
       { t: 1, pose: {} },
     ],
   },
@@ -625,18 +627,19 @@ const STATES: Record<string, { cycleMs: number; keys: Key[] }> = {
       { t: 1, pose: { bob: -0.3, lean: 2, headX: 2, legKnee: 4 } },
     ],
   },
+  // 蓄力重拳：先收拳摆架势（左手护脸、右拳收在胸前、后仰屈膝），再右拳沿正前方直拳打出（armRx≈-90 伸直），
+  // 随后收拳回架再放下。旧版用 armRz 82 横抡，手臂被抬成侧平举（T 形侧伸），不是向前出拳。
   heavy_punch: {
     cycleMs: 1500,
     keys: [
-      { t: 0, pose: { armLx: -6, armRx: -8, armLElbow: -6, armRElbow: -8 } },
-      // 蓄力：右拳收到胸前，左臂抬起护住面部，身体后仰、屈膝下沉。
-      { t: 0.18, pose: { lean: -9, headX: -6, roll: 3, armLx: -30, armLz: 28, armLElbow: -68, armRz: -28, armRx: 10, armRElbow: -95, bob: -0.8, legKnee: 8 } },
-      { t: 0.4, pose: { lean: -14, headX: -8, roll: 4, armLx: -33, armLz: 30, armLElbow: -74, armRz: -38, armRx: 16, armRElbow: -108, bob: -1.2, legKnee: 12, legRz: -8 } },
-      // 重击：右拳向身体右前方横抡出去，左臂继续护脸；不再把双臂举过头顶。
-      { t: 0.55, pose: { lean: 20, headX: 12, roll: -5, armLx: -35, armLz: 20, armLElbow: -72, armRz: 82, armRx: -18, armRElbow: -8, bob: 1.1, legKnee: 6, legRz: 8 } },
-      { t: 0.7, pose: { lean: 13, headX: 8, roll: -3, armLx: -24, armLz: 14, armLElbow: -48, armRz: 58, armRx: -28, armRElbow: -20, bob: 0.4, legKnee: 4, legRz: 4 } },
-      { t: 0.86, pose: { lean: 4, headX: 2, roll: -1, armLx: -10, armLz: 6, armLElbow: -18, armRz: 18, armRx: -16, armRElbow: -16, bob: 0.1 } },
-      { t: 1, pose: { armLx: -6, armRx: -8, armLElbow: -6, armRElbow: -8 } },
+      { t: 0, pose: {} },
+      { t: 0.16, pose: { lean: -8, headX: -5, bob: -1.4, legKnee: 9, legSpread: 4, armLx: -71, armLz: 19, armLElbow: -78.3, armLElbowZ: -8.8, armRx: -30, armRz: -15, armRElbow: -70.3, armRElbowZ: 35 } },
+      { t: 0.36, pose: { lean: -11, headX: -7, bob: -1.8, legKnee: 12, legSpread: 5, armLx: -73, armLz: 20, armLElbow: -80.3, armLElbowZ: -8.8, armRx: -34, armRz: -17, armRElbow: -76, armRElbowZ: 36 } },
+      { t: 0.5, pose: { lean: 16, headX: 7, bob: -0.6, legKnee: 7, legSpread: 4, armLx: -71, armLz: 19, armLElbow: -78.3, armLElbowZ: -8.8, armRx: -90.9, armRz: -29, armRElbow: 0, armRElbowZ: 1.3 } },
+      { t: 0.58, pose: { lean: 15, headX: 6, bob: -0.7, legKnee: 7, legSpread: 4, armLx: -71, armLz: 19, armLElbow: -78.3, armLElbowZ: -8.8, armRx: -88, armRz: -28, armRElbow: -4, armRElbowZ: 2 } },
+      { t: 0.72, pose: { lean: 9, headX: 4, bob: -0.8, legKnee: 8, legSpread: 4, armLx: -71, armLz: 19, armLElbow: -78.3, armLElbowZ: -8.8, armRx: -76.5, armRz: -34, armRElbow: -15, armRElbowZ: 13.5 } },
+      { t: 0.88, pose: { lean: 3, headX: 1, bob: -0.2, legKnee: 3, legSpread: 1, armLx: -35, armLz: 10, armLElbow: -40, armLElbowZ: -4, armRx: -30, armRz: -12, armRElbow: -35, armRElbowZ: 10 } },
+      { t: 1, pose: {} },
     ],
   },
 };
@@ -665,10 +668,22 @@ function poseAt(stateId: string, cycleProgress: number): Pose {
   return pose;
 }
 
+/** 把角度差折回 (-180, 180]：结束「驱魔人姿势」时 headY 停在 350°+，退回 idle 的 0° 要按最短方向收尾，不能再倒转一整圈。 */
+function shortestAngleDeg(delta: number): number {
+  let d = delta % 360;
+  if (d > 180) d -= 360;
+  if (d <= -180) d += 360;
+  return d;
+}
+
 function blendPose(from: Pose, to: Pose, t: number): Pose {
   const result: Pose = { ...ZERO };
   for (const key of ['bob', 'lean', 'roll', 'headX', 'headY', 'headZ', 'armLx', 'armLy', 'armLz', 'armLElbow', 'armLElbowZ', 'armRx', 'armRy', 'armRz', 'armRElbow', 'armRElbowZ', 'legLx', 'legLy', 'legLz', 'legRx', 'legRy', 'legRz', 'legKnee', 'kneeLz', 'kneeRz', 'legSpread', 'breathe', 'itemRot'] as const) {
-    result[key] = lerp(from[key], to[key], t);
+    if (key === 'headY') {
+      result.headY = from.headY + shortestAngleDeg(to.headY - from.headY) * t;
+    } else {
+      result[key] = lerp(from[key], to[key], t);
+    }
   }
   result.itemOverride = t >= 0.55 ? to.itemOverride : from.itemOverride;
   return result;
