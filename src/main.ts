@@ -3332,7 +3332,8 @@ function bucketCore(fluid: 'water' | 'lava' | 'empty', preferredIndex?: number):
   return { ok: true, message: fluid === 'water' ? '倒下一桶水，开始流动' : '倒下一桶岩浆，小心着火' };
 }
 
-async function actionWithFeedback(action: ActionResult, visual: string, stateId: string, durationMs = 1800, visualItem?: string): Promise<ActionResult> {
+// 单次交互默认只演一次挥臂（原版 setupAttackAnimation 一个周期 300ms，留 40ms 收势就回 idle）。
+async function actionWithFeedback(action: ActionResult, visual: string, stateId: string, durationMs = 340, visualItem?: string): Promise<ActionResult> {
   if (action.ok) sendActivity({ kind: 'action', stateId, visual, durationMs, visualItem, feedback: action.message });
   else sendActivity({ kind: 'feedback', stateId: 'idle', durationMs: 900, feedback: `⚠️ ${action.message}` });
   return { ...action, snapshot: inventory?.snapshot(), survival: survival?.snapshot() };
@@ -3341,12 +3342,12 @@ async function actionWithFeedback(action: ActionResult, visual: string, stateId:
 async function actionFeed(itemId?: string, slot?: SlotRef): Promise<ActionResult> {
   if (officeModeActive) return { ok: false, message: '办公模式下已关闭这个功能' };
   const foodId = itemId ?? (slot ? inventory?.snapshot().main[slot.index]?.id : firstFoodStack()?.stack.id);
-  return actionWithFeedback(feedCore(itemId, slot), 'eat', 'eat', 1800, foodId);
+  return actionWithFeedback(feedCore(itemId, slot), 'eat', 'eat', 1000, foodId);
 }
 
 async function actionDrink(itemId?: string, slot?: SlotRef): Promise<ActionResult> {
   const potionId = itemId ?? (slot ? inventory?.snapshot().main[slot.index]?.id : firstPotionStack()?.stack.id);
-  return actionWithFeedback(drinkCore(itemId, slot), 'drink', 'happy', 1600, potionId);
+  return actionWithFeedback(drinkCore(itemId, slot), 'drink', 'happy', 1000, potionId);
 }
 
 async function actionPlaceBlock(blockId?: string): Promise<ActionResult> {
@@ -3360,11 +3361,11 @@ async function actionPlaceBlock(blockId?: string): Promise<ActionResult> {
   }
   const result = placeBlockCore(blockId);
   if (result.ok) companion?.unlock('first_place');
-  return actionWithFeedback(result, 'place', 'place', 1800, inventory?.selectedStack()?.id);
+  return actionWithFeedback(result, 'place', 'place', 340, inventory?.selectedStack()?.id);
 }
 
 async function actionPlaceTnt(): Promise<ActionResult> {
-  return actionWithFeedback(placeTntCore(), 'place', 'place', 1800, 'tnt');
+  return actionWithFeedback(placeTntCore(), 'place', 'place', 340, 'tnt');
 }
 
 async function actionSleep(): Promise<ActionResult> {
@@ -3376,7 +3377,7 @@ async function actionWake(): Promise<ActionResult> {
 }
 
 async function actionBucket(fluid: 'water' | 'lava' | 'empty', preferredIndex?: number): Promise<ActionResult> {
-  const result = await actionWithFeedback(bucketCore(fluid, preferredIndex), 'place', 'place', 1800, fluid === 'empty' ? 'bucket' : `${fluid}_bucket`);
+  const result = await actionWithFeedback(bucketCore(fluid, preferredIndex), 'place', 'place', 340, fluid === 'empty' ? 'bucket' : `${fluid}_bucket`);
   if (result.ok && fluid === 'empty') companion?.unlock('first_fluid');
   return result;
 }
@@ -3386,7 +3387,7 @@ async function igniteNearest(): Promise<ActionResult> {
   if (!worldEngine || !bounds) return { ok: false, message: '世界还没准备好' };
   const count = worldEngine.igniteAllNear(bounds);
   if (!count) return { ok: false, message: '附近没有未点燃的 TNT' };
-  return actionWithFeedback({ ok: true, message: `点燃了 ${count} 块 TNT，4 秒后爆炸` }, 'ignite', 'mine', 1600);
+  return actionWithFeedback({ ok: true, message: `点燃了 ${count} 块 TNT，4 秒后爆炸` }, 'ignite', 'mine', 420);
 }
 
 async function mineFromContext(id: string): Promise<ActionResult> {
@@ -3400,7 +3401,7 @@ async function mineFromContext(id: string): Promise<ActionResult> {
     message: mined.kind === 'bed' ? '把床挖回背包了' : mined.kind === 'tnt' ? '把 TNT 挖回背包了' : `挖掉了${ITEM_CATALOG[mined.block ?? 'stone']?.name ?? '方块'}`,
   };
   companion?.unlock('first_mine');
-  return actionWithFeedback(action, 'mine', 'mine', 1800);
+  return actionWithFeedback(action, 'mine', 'mine', 340);
 }
 
 function pickupItemFromContext(id: string): ActionResult {
@@ -3534,7 +3535,7 @@ async function playMiningAction(feedback?: string): Promise<void> {
   if (officeModeActive) return;
   const action = await mineNearestWithApproach();
   if (action.ok) companion?.unlock('first_mine');
-  sendActivity({ kind: 'interaction', stateId: 'mine', durationMs: 1800, feedback: action.ok ? action.message : feedback ?? action.message, visualItem: 'diamond_pickaxe' });
+  sendActivity({ kind: 'interaction', stateId: 'mine', durationMs: 340, feedback: action.ok ? action.message : feedback ?? action.message, visualItem: 'diamond_pickaxe' });
 }
 
 async function triggerInteraction(id: string): Promise<InteractionResult> {
@@ -4100,7 +4101,7 @@ function buildWorldMenuItems(id: string): { title: string; items: WorldMenuItem[
     } else if (inRange && inventoryHasItem('flint_and_steel')) {
       menuAction(items, 'world:ignite-tnt', '🔥 点燃 TNT', () => {
         if (!worldEngine?.ignite(id)) return;
-        sendActivity({ kind: 'action', stateId: 'mine', visual: 'ignite', durationMs: 1600, visualItem: 'flint_and_steel', feedback: '🔥 点燃了 TNT，4 秒后爆炸' });
+        sendActivity({ kind: 'action', stateId: 'mine', visual: 'ignite', durationMs: 420, visualItem: 'flint_and_steel', feedback: '🔥 点燃了 TNT，4 秒后爆炸' });
         void logger?.write('info', 'tnt-ignited-by-menu');
       });
     } else {
@@ -4186,7 +4187,7 @@ function buildWorldMenuItems(id: string): { title: string; items: WorldMenuItem[
         if (mainSlotForItem('bone_meal')) {
           menuAction(items, 'world:bone-meal', '🦴 用骨粉催熟', () => {
             const result = actionBoneMeal(id);
-            sendActivity({ kind: result.ok ? 'action' : 'feedback', stateId: result.ok ? 'happy' : 'idle', visual: result.ok ? 'place' : undefined, visualItem: 'bone_meal', durationMs: 1200, feedback: result.ok ? `🦴 ${result.message}` : `⚠️ ${result.message}` });
+            sendActivity({ kind: result.ok ? 'action' : 'feedback', stateId: result.ok ? 'happy' : 'idle', visual: result.ok ? 'place' : undefined, visualItem: 'bone_meal', durationMs: 340, feedback: result.ok ? `🦴 ${result.message}` : `⚠️ ${result.message}` });
           });
         } else {
           items.push({ id: 'world:bone-meal-missing', label: '🔒 背包里没有骨粉', enabled: false });
@@ -4199,7 +4200,7 @@ function buildWorldMenuItems(id: string): { title: string; items: WorldMenuItem[
         for (const entry of seeds) {
           menuAction(seedItems, `world:plant:${entry.stack.id}:${entry.index}`, `${ITEM_CATALOG[entry.stack.id]?.name ?? entry.stack.id} ×${entry.stack.count}`, () => {
             const result = actionPlant(id, entry.stack.id);
-            sendActivity({ kind: result.ok ? 'action' : 'feedback', stateId: result.ok ? 'place' : 'idle', visual: result.ok ? 'place' : undefined, durationMs: 1000, feedback: result.ok ? `🌱 ${result.message}` : `⚠️ ${result.message}` });
+            sendActivity({ kind: result.ok ? 'action' : 'feedback', stateId: result.ok ? 'place' : 'idle', visual: result.ok ? 'place' : undefined, durationMs: 340, feedback: result.ok ? `🌱 ${result.message}` : `⚠️ ${result.message}` });
           });
         }
         items.push({ id: 'world:plant', label: '🌱 种下作物', children: seedItems });
@@ -4212,7 +4213,7 @@ function buildWorldMenuItems(id: string): { title: string; items: WorldMenuItem[
     if (inRange && hotbarToolSlot('hoe')) {
       menuAction(items, 'world:hoe', '🪓 用锄头开垦成耕地', () => {
         const result = actionHoe(id);
-        sendActivity({ kind: result.ok ? 'action' : 'feedback', stateId: result.ok ? 'place' : 'idle', visual: result.ok ? 'place' : undefined, durationMs: 1300, feedback: result.ok ? `🌱 ${result.message}` : `⚠️ ${result.message}` });
+        sendActivity({ kind: result.ok ? 'action' : 'feedback', stateId: result.ok ? 'place' : 'idle', visual: result.ok ? 'place' : undefined, durationMs: 340, feedback: result.ok ? `🌱 ${result.message}` : `⚠️ ${result.message}` });
       });
     } else {
       items.push({ id: 'world:hoe-locked', label: inRange ? '🔒 快捷栏里没有锄头' : '🔒 需要靠近这块地', enabled: false });
@@ -4347,7 +4348,7 @@ async function actionPickFluid(id: string): Promise<void> {
   const result = pickFluidFromContext(id);
   if (result.ok) {
     companion?.unlock('first_fluid');
-    sendActivity({ kind: 'action', stateId: 'place', durationMs: 1500, visual: 'place', feedback: result.message });
+    sendActivity({ kind: 'action', stateId: 'place', durationMs: 340, visual: 'place', feedback: result.message });
   } else sendActivity({ kind: 'feedback', stateId: 'idle', durationMs: 900, feedback: `⚠️ ${result.message}` });
 }
 

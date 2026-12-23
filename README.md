@@ -2,7 +2,7 @@
 
 一个运行在 Windows 桌面上的《我的世界》风格桌宠：Electron + three.js 渲染史蒂夫、狼、猫与方块世界，支持喂食、摸头、抱起、坐下、跟随、方块放置、背包/生存/提醒、效率工具与办公模式等玩法。
 
-当前版本：**v2.1.6**。完整功能说明见 [FEATURES.md](FEATURES.md)，更新日志见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本：**v2.1.7**。完整功能说明见 [FEATURES.md](FEATURES.md)，更新日志见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 

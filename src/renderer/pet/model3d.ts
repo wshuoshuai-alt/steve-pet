@@ -733,7 +733,8 @@ function buildItemVoxelGeometry(
     return null;
   }
   const pixel = itemSize / Math.max(width, height);
-  const depth = Math.max(0.55, Math.min(1.6, pixel * 2.2));
+  // 原版 generated/handheld 物品模型的元素厚度固定 1 个模型像素（8.5−7.5），这里的世界尺寸也就是 1px。
+  const depth = pixel;
   const halfWidth = width * pixel / 2;
   const halfHeight = height * pixel / 2;
   const alphaAt = (x: number, y: number): number => {
@@ -772,25 +773,28 @@ function buildItemVoxelGeometry(
       const y0 = y1 - pixel;
       const z0 = -depth / 2;
       const z1 = depth / 2;
-      const index = (y * width + x) * 4;
-      const shade = [pixels[index]! / 255, pixels[index + 1]! / 255, pixels[index + 2]! / 255] as [number, number, number];
       const faceUv: Array<[number, number]> = [[u0, v0], [u1, v0], [u0, v1], [u1, v1]];
       // 正面朝镜头，背面反向；正面和背面都使用原版像素的 UV。
       pushQuad([[x0, y1, z1], [x1, y1, z1], [x0, y0, z1], [x1, y0, z1]], faceUv, [1, 1, 1]);
       pushQuad([[x0, y1, z0], [x0, y0, z0], [x1, y1, z0], [x1, y0, z0]], [[u0, v0], [u0, v1], [u1, v0], [u1, v1]], [1, 1, 1]);
       // 只给轮廓外沿生成侧面，内部相邻像素不产生多余面，网格更轻也更干净。
-      const sideUv: Array<[number, number]> = [[u0, v0], [u0, v0], [u0, v0], [u0, v0]];
+      // 侧面取本像素中心点的贴图原色（顶点色留白，不再乘像素色/明暗），和原版一样不会二次变暗；
+      // 采样点放在像素中心，避免落在像素边界上取到邻像素颜色出现杂边。
+      const centerU = (u0 + u1) / 2;
+      const centerV = (v0 + v1) / 2;
+      const sideUv: Array<[number, number]> = [[centerU, centerV], [centerU, centerV], [centerU, centerV], [centerU, centerV]];
+      const sideColor: [number, number, number] = [1, 1, 1];
       if (alphaAt(x, y - 1) < 24) {
-        pushQuad([[x0, y1, z0], [x1, y1, z0], [x0, y1, z1], [x1, y1, z1]], sideUv, [shade[0] * 1.05, shade[1] * 1.05, shade[2] * 1.05]);
+        pushQuad([[x0, y1, z0], [x1, y1, z0], [x0, y1, z1], [x1, y1, z1]], sideUv, sideColor);
       }
       if (alphaAt(x, y + 1) < 24) {
-        pushQuad([[x0, y0, z0], [x0, y0, z1], [x1, y0, z0], [x1, y0, z1]], sideUv, [shade[0] * 0.55, shade[1] * 0.55, shade[2] * 0.55]);
+        pushQuad([[x0, y0, z0], [x0, y0, z1], [x1, y0, z0], [x1, y0, z1]], sideUv, sideColor);
       }
       if (alphaAt(x - 1, y) < 24) {
-        pushQuad([[x0, y1, z0], [x0, y0, z0], [x0, y1, z1], [x0, y0, z1]], sideUv, [shade[0] * 0.82, shade[1] * 0.82, shade[2] * 0.82]);
+        pushQuad([[x0, y1, z0], [x0, y0, z0], [x0, y1, z1], [x0, y0, z1]], sideUv, sideColor);
       }
       if (alphaAt(x + 1, y) < 24) {
-        pushQuad([[x1, y1, z0], [x1, y1, z1], [x1, y0, z0], [x1, y0, z1]], sideUv, [shade[0] * 0.68, shade[1] * 0.68, shade[2] * 0.68]);
+        pushQuad([[x1, y1, z0], [x1, y1, z1], [x1, y0, z0], [x1, y0, z1]], sideUv, sideColor);
       }
     }
   }

@@ -331,7 +331,7 @@ const B = (
 });
 
 export const BLOCK_DEFS: BlockDef[] = [
-  B('grass_block', '草方块', 'nature', 'grass_block_top', 'grass_block_side', 'dirt', 0.6, 0.6, 'shovel'),
+  B('grass_block', '草方块', 'nature', 'grass_block_top_tinted', 'grass_block_side', 'dirt', 0.6, 0.6, 'shovel'),
   B('dirt', '泥土', 'nature', 'dirt', 'dirt', 'dirt', 0.5, 0.5, 'shovel'),
   B('coarse_dirt', '粗泥土', 'nature', 'coarse_dirt', 'coarse_dirt', 'dirt', 0.5, 0.5, 'shovel'),
   B('stone', '石头', 'building', 'stone', 'stone', 'stone', 1.5, 6, 'pickaxe'),

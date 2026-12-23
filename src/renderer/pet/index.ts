@@ -378,8 +378,15 @@ const IDLE_RENDER_INTERVAL_MS = 30;
 function animate(timestamp: number): void {
   const snapshot = stateMachine.tick(timestamp);
   if (snapshot.stateId !== lastStateLabel) {
+    const previous = lastStateLabel;
     lastStateLabel = snapshot.stateId;
     container.dataset.state = snapshot.stateId;
+    // 一次性动作/眨眼到点后状态机会自己回落 idle（或被高优先级状态顶掉），但 3D 模型不会跟着走：
+    // 手持物已经切回背包里的东西了，身体还停在吃东西/放方块的循环里。这里把模型同步切到新状态。
+    // 持续型 visual（限时 visual、常驻 visualHold、工作动作、拖动、办公变形）各自管模型，不在这里抢。
+    if (previous && model && !dragVisualActive && visualHold === null && !workVisualActive && visualTimer === undefined && officeMorphFrame === null) {
+      model.setState(snapshot.stateId, timestamp);
+    }
   }
   syncViewport();
   // 待机/办公头状态只保留 30fps，拖动、动作、交互、命中检测和变形过渡仍按 60fps。
@@ -609,8 +616,8 @@ window.petAPI?.events.onStateActivity((activity: StateActivity) => {
     if (followupTimer) clearTimeout(followupTimer);
     if (feedbackDelayTimer) clearTimeout(feedbackDelayTimer);
     const durationMs = activity.kind === 'notify' ? Math.max(3000, activity.durationMs ?? 0) : 2000;
-    // 挖矿时先让举镐、落镐完整演一遍，气泡晚一点出来，别把镐头挡住。
-    const feedbackDelay = activity.stateId === 'mine' ? 650 : 0;
+    // 挖矿时等挥镐落到低点再冒气气泡，别把镐头挡住（一次挥臂 300ms，220ms 时已经抡到身前）。
+    const feedbackDelay = activity.stateId === 'mine' ? 220 : 0;
     const show = () => showFeedback(activity.feedback as string, durationMs);
     if (feedbackDelay > 0) feedbackDelayTimer = setTimeout(show, feedbackDelay);
     else show();
@@ -620,7 +627,7 @@ window.petAPI?.events.onStateActivity((activity: StateActivity) => {
     }
   } else if (activity.stateId === 'mine' || activity.stateId === 'place' || activity.stateId === 'eat') {
     // 挖矿台词等挥镐演完再冒泡，不然气泡会正好盖住举起的镐头。
-    const chatterDelay = activity.stateId === 'mine' ? 650 : 0;
+    const chatterDelay = activity.stateId === 'mine' ? 220 : 0;
     if (chatterDelay > 0) {
       if (feedbackDelayTimer) clearTimeout(feedbackDelayTimer);
       feedbackDelayTimer = setTimeout(() => say(chatterCategoryFor(activity.stateId)), chatterDelay);
