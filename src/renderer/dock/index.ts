@@ -710,7 +710,10 @@ function resultRow(result: EfficiencySearchResult, index: number): HTMLElement {
       item.classList.toggle('active', Number((item as HTMLElement).dataset.index) === index);
     }
   });
-  row.addEventListener('click', () => { void performAction(result, result.builtin ? 'run' : 'open'); });
+  row.addEventListener('click', () => {
+    // 带字段的 MC 指令点整行等同点「复制指令」：用行内当前值，别走 runItem 拿默认值。
+    void performAction(result, result.builtin ? 'run' : result.category === 'mc-command' ? 'copy' : 'open');
+  });
   return row;
 }
 
@@ -1010,7 +1013,7 @@ function bind(): void {
     } else if (event.key === 'Enter') {
       event.preventDefault();
       const result = currentResult();
-      if (result) void performAction(result, result.builtin ? 'run' : 'open');
+      if (result) void performAction(result, result.builtin ? 'run' : result.category === 'mc-command' ? 'copy' : 'open');
     } else if (event.key === 'e' && event.altKey) {
       event.preventDefault();
       const result = currentResult();

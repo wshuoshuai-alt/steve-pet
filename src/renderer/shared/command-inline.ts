@@ -92,6 +92,9 @@ export function createInlineCommand(item: EfficiencyItem, options: InlineCommand
           refreshVisibility();
         });
         button.addEventListener('pointerdown', stop);
+        // click 也要拦住：只拦 pointerdown 时 click 仍会冒泡到行级「打开」处理器，
+        // 主进程会拿旧默认值跑一遍并广播刷新，把刚改的值冲掉。
+        button.addEventListener('click', stop);
         return button;
       });
       for (const button of buttons) {
@@ -125,6 +128,8 @@ export function createInlineCommand(item: EfficiencyItem, options: InlineCommand
     input.addEventListener('pointerdown', stop);
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') { event.preventDefault(); input.blur(); }
+      // 行内改值按 Esc 只退出输入框，别把整个搜索面板关掉把改到一半的值丢了。
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); input.blur(); }
     });
     return input;
   };

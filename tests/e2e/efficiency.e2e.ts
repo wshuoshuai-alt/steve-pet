@@ -178,6 +178,13 @@ async function main(): Promise<void> {
       await window.petAPI!.efficiency.addItem({
         name: '钻石指令', category: 'mc-command', target: '/give @s diamond 64', note: 'MC 指令',
       });
+      await window.petAPI!.efficiency.addItem({
+        name: '测试规则', category: 'mc-command', target: '/gamerule $(选项) $(开关)',
+        fields: [
+          { name: '选项', kind: 'list', value: 'keepInventory', options: ['keepInventory // 死亡掉落', 'mobGriefing // 生物破坏'] },
+          { name: '开关', kind: 'toggle', value: 'true', onText: 'true', offText: 'false' },
+        ],
+      });
     }, { fileTarget });
     await dock.fill('#search', 'jisuanqi');
     await dock.waitForSelector('.result-row');
@@ -205,6 +212,24 @@ async function main(): Promise<void> {
     const fileActions = await dock.locator('.result-row').first().locator('.result-action').evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.action));
     console.log('file actions', fileActions);
     assert.deepEqual(fileActions.sort(), ['edit', 'open-with', 'reveal']);
+
+    // 行内改字段（下拉 + 开关）后点复制：复制的是改后的值，不能被重绘冲回默认值。
+    await dock.fill('#search', '测试规则');
+    await dock.waitForSelector('.result-row .cmd-inline');
+    await dock.locator('.result-row select.cmd-inline-select').selectOption('mobGriefing');
+    await dock.locator('.result-row .cmd-inline-word', { hasText: 'false' }).click();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(await dock.locator('.result-row select.cmd-inline-select').inputValue(), 'mobGriefing', '切换开关词不能把行内下拉冲回默认值');
+    await dock.locator('.result-row').first().hover();
+    await dock.locator('.result-row .result-action[data-action="copy"]').click();
+    await dock.waitForFunction(() => (document.getElementById('toast')?.textContent ?? '').includes('已复制指令：测试规则'), undefined, { timeout: 5_000 });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const remembered = await dock.evaluate(async () => {
+      const state = await window.petAPI!.efficiency.getState();
+      return state.items.find((item) => item.name === '测试规则')?.fields?.map((field) => [field.name, field.value]);
+    });
+    console.log('inline copy remembered', remembered);
+    assert.deepEqual(remembered, [['选项', 'mobGriefing'], ['开关', 'false']]);
 
     await dock.fill('#search', '一键加速');
     await dock.waitForSelector('.result-row');
