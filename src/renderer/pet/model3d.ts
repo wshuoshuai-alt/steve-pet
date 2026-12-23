@@ -928,6 +928,8 @@ export class PetModel {
   private stateStartedAt = 0;
   private cycleMs = 3600;
   private blinkUntil = 0;
+  /** 3D 模型忽略过 blink（仅 2D 帧动画用的眨眼状态），随后的 idle 回落不应重置待机循环。 */
+  private blinkIgnored = false;
   private renderedPose: Pose = { ...ZERO };
   private transitionFrom: Pose | null = null;
   private transitionStartedAt = 0;
@@ -1300,13 +1302,28 @@ export class PetModel {
     }
   }
   setState(stateId: string, startedAt: number, durationMs?: number): void {
+    // 眨眼只是 2D 帧动画的环境状态，3D 模型没有眼睑形变（eyelids 恒隐藏）。
+    // 之前把 blink 当普通状态切进来，stateId 离开 idle → vanillaBase 失效：
+    // 持物时整条主手前抬的 18°（ArmPose.ITEM）和呼吸摆动瞬间归零，眨眼结束再跳回 idle，
+    // 待机时主手就每隔几秒（blink 间隔 2.2–6.7s）抽搐一下；这里直接忽略。
+    if (stateId === 'blink') {
+      this.blinkUntil = startedAt + 180;
+      this.blinkIgnored = true;
+      return;
+    }
+    // 眨眼结束 stateMachine 会回到 idle 并再调一次 setState('idle')：模型本来就没离开过 idle，
+    // 不能重置待机循环，否则呼吸/摆臂相位被清零，同样是一次小抖动。
+    if (stateId === 'idle' && this.stateId === 'idle' && this.blinkIgnored) {
+      this.blinkIgnored = false;
+      return;
+    }
+    this.blinkIgnored = false;
     this.transitionFrom = { ...this.renderedPose };
     this.transitionStartedAt = startedAt;
     this.stateId = stateId in STATES ? stateId : 'idle';
     this.stateStartedAt = startedAt;
     const definition = STATES[this.stateId]!;
     this.cycleMs = durationMs && durationMs > 0 && durationMs < definition.cycleMs ? durationMs : definition.cycleMs;
-    if (this.stateId === 'blink') this.blinkUntil = startedAt + 180;
   }
 
   /** 互动前景宠物：由 pet 窗口收到主进程事件后驱动，和史蒂夫共用场景深度。

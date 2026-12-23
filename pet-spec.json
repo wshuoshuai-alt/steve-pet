@@ -3,7 +3,7 @@
   "app": {
     "name": "StevePet",
     "appId": "com.doubao.pet.steve",
-    "version": "2.1.9",
+    "version": "2.1.10",
     "language": "zh-CN"
   },
   "targets": {
