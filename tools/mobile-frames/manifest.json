@@ -80,9 +80,9 @@
         "mine-09.png",
         "mine-10.png"
       ],
-      "frameDurationMs": 140,
+      "frameDurationMs": 30,
       "loop": true,
-      "cycleMs": 1400
+      "cycleMs": 300
     },
     "place": {
       "frames": [
@@ -97,9 +97,9 @@
         "place-09.png",
         "place-10.png"
       ],
-      "frameDurationMs": 132,
+      "frameDurationMs": 30,
       "loop": true,
-      "cycleMs": 1320
+      "cycleMs": 300
     },
     "eat": {
       "frames": [

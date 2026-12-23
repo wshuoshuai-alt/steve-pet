@@ -20,8 +20,9 @@ const STATES = [
   { id: 'happy', cycleMs: 1200, frames: 10, loop: false, item: null },
   { id: 'notify', cycleMs: 1500, frames: 10, loop: false, item: null },
   { id: 'peek', cycleMs: 1500, frames: 10, loop: false, item: null },
-  { id: 'mine', cycleMs: 1400, frames: 10, loop: true, item: 'diamond_pickaxe' },
-  { id: 'place', cycleMs: 1320, frames: 10, loop: true, item: 'cobblestone' },
+  // mine / place 走原版 HumanoidModel.setupAttackAnimation：一次挥臂 6 tick = 300ms（原版挥臂周期）。
+  { id: 'mine', cycleMs: 300, frames: 10, loop: true, item: 'diamond_pickaxe' },
+  { id: 'place', cycleMs: 300, frames: 10, loop: true, item: 'cobblestone' },
   { id: 'eat', cycleMs: 1400, frames: 10, loop: true, item: 'apple' },
 ];
 
