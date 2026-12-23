@@ -15,6 +15,7 @@ if (dirt) document.documentElement.style.setProperty('--mc-dirt', `url("${dirt}"
 
 const NOTICE_TITLES: Record<PetNotice['kind'], string> = {
   'task-done': '任务完成',
+  'task-failed': '任务失败',
   progress: '阶段进度',
   'wait-reply': '等你回复',
   'need-auth': '等你授权',
@@ -23,6 +24,7 @@ const NOTICE_TITLES: Record<PetNotice['kind'], string> = {
 
 const NOTICE_EMOJI: Record<PetNotice['kind'], string> = {
   'task-done': '✅',
+  'task-failed': '❌',
   progress: '📌',
   'wait-reply': '🙋',
   'need-auth': '🔐',
@@ -270,7 +272,7 @@ function buildNoticeCard(notice: PetNotice): HTMLElement {
   title.textContent = NOTICE_TITLES[notice.kind];
   const meta = document.createElement('div');
   meta.className = 'card-meta';
-  meta.textContent = relativeTime(notice.createdAt);
+  meta.textContent = notice.taskTitle ? `${notice.taskTitle} · ${relativeTime(notice.createdAt)}` : relativeTime(notice.createdAt);
   headText.append(title, meta);
   head.append(emoji, headText);
 

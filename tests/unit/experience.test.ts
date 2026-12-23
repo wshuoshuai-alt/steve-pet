@@ -42,6 +42,7 @@ test('settings accept only complete, finite, whitelisted values', () => {
       },
     },
     audio: { deviceAliases: {} },
+    doubaoMonitor: { enabled: true },
     companionLayout: defaultCompanionLayout(),
   };
   assert.deepEqual(parseSettings(valid), valid);
@@ -59,6 +60,10 @@ test('settings accept only complete, finite, whitelisted values', () => {
   assert.throws(() => parseSettings({ ...valid, surprise: true }), /Unknown/);
   assert.throws(() => assertSettingsPatch({ edgeSnap: 1 }), /edgeSnap/);
   assert.throws(() => assertSettingsPatch({ constructor: true }), /Unknown/);
+  assert.doesNotThrow(() => assertSettingsPatch({ doubaoMonitor: { enabled: false } }));
+  assert.deepEqual(parseSettings({ ...valid, doubaoMonitor: { enabled: false } }).doubaoMonitor, { enabled: false });
+  assert.deepEqual(parseSettings({ ...valid, doubaoMonitor: undefined }).doubaoMonitor, { enabled: true });
+  assert.throws(() => parseSettings({ ...valid, doubaoMonitor: { enabled: 'no' } }), /doubaoMonitor/);
 });
 
 test('legacy office auto-detect settings migrate into the independent game mode', () => {
@@ -77,6 +82,7 @@ test('legacy office auto-detect settings migrate into the independent game mode'
       windowedTopmost: false, reminderInterrupt: false, hotkey: '',
     },
     audio: { deviceAliases: {} },
+    doubaoMonitor: { enabled: true },
     companionLayout: defaultCompanionLayout(),
   };
   const parsed = parseSettings(legacy);

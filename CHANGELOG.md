@@ -1,5 +1,15 @@
 # 更新日志
 
+## 未发布 · 2026-12-23 · 豆包工作模式监控（v2.1.12）
+
+### 桌面端
+
+- 新增 `doubaoMonitor` 设置与「设置 → 豆包工作监控」分组：独立开关、当前状态（空闲/工作中/等待回复/等待授权/已完成/失败）、任务标题、最近说明、进度与更新时间；关闭后忽略豆包信号。
+- 信号管道新增 `task-failed` 类型与可选 `taskTitle`；监控状态机把进度、等待回复、等待授权、完成、失败合并成当前任务状态，收到信号后更新设置页并走原有史蒂夫动作 + 提醒卡；提醒卡副标题显示任务标题。
+- 新增 IPC 通道 `doubao-monitor:state` 与事件推送 `events.onDoubaoMonitorState`；设置校验、设置搜索分组和旧配置默认值同步补齐。
+- 豆包侧新增用户技能 `stevepet-doubao-monitor`（仓库源码在 `integrations/stevepet-doubao-monitor`）与本地 CLI `tools/pet-signal.mjs`：仅手动开启的对话上报，写 `%APPDATA%\StevePet\signals\*.json`，不读取聊天内容，不联网；未开桌宠时信号保留到下次启动。
+- 版本号升至 2.1.12（package.json / package-lock / pet-spec.json / README / FEATURES）。
+
 ## 未发布 · 2026-12-23 · 修复待机时主手（持物手臂）每隔几秒抖动（v2.1.10）
 
 ### 根因

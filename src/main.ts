@@ -15,6 +15,7 @@ import type {
   AlarmInput,
   CursorDrop,
   DesktopMaskPayload,
+  DoubaoMonitorState,
   EquipmentSnapshot,
   GameModeFeatureSettings,
   InteractionResult,
@@ -71,8 +72,9 @@ import { TypingListener } from './main/typing-listener';
 import { localDateKey, parsePersistedStats, parseReminders, parseSettings, type PersistedStats } from './main/data-validation';
 import { defaultCompanionLayout } from './shared/companion-layout';
 import { readValidatedJson } from './main/persistence';
-import { SIGNAL_PREFIX, SignalWatcher, signalDir } from './main/signals';
+import { SIGNAL_PREFIX, SignalWatcher, signalDir, type SignalPayload } from './main/signals';
 import { noticeFromSignal, parseNotices } from './main/notices';
+import { applyDoubaoMonitorSignal, IDLE_DOUBAO_MONITOR_STATE } from './main/doubao-monitor';
 import {
   DEFAULT_REMINDER_PREFS,
   createCustomCard,
@@ -253,6 +255,7 @@ let logger: JsonLogger | undefined;
 let settings: Settings;
 let reminders: Reminder[] = [];
 let notices: PetNotice[] = [];
+let doubaoMonitorState: DoubaoMonitorState = { ...IDLE_DOUBAO_MONITOR_STATE };
 /** 提醒卡队列（自定义提醒 / 专注完成）；外部信号仍走 notices，在渲染层合并成同一叠卡片。 */
 let cards: ReminderCard[] = [];
 let reminderPrefs: ReminderPrefs = DEFAULT_REMINDER_PREFS;
@@ -414,6 +417,7 @@ const defaultSettings: Settings = {
       orb: true,
     },
   },
+  doubaoMonitor: { enabled: true },
   audio: { deviceAliases: {} },
   companionLayout: defaultCompanionLayout(),
 };
@@ -1005,6 +1009,11 @@ function broadcastOfficeState(): void {
   for (const window of [dashboardWindow, reminderWindow, worldWindow, orbsWindow, dockWindow]) {
     if (window && !window.isDestroyed()) window.webContents.send('office:state', state);
   }
+}
+
+function broadcastDoubaoMonitorState(): void {
+  if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
+  dashboardWindow.webContents.send('doubao-monitor:state', doubaoMonitorState);
 }
 
 /**
@@ -3695,6 +3704,21 @@ function showNoticeWindow(notice: PetNotice): void {
   broadcastCards();
 }
 
+async function handleDoubaoSignal(signal: SignalPayload): Promise<void> {
+  if (!settings.doubaoMonitor.enabled) {
+    void logger?.write('info', 'doubao-monitor-disabled-signal', { kind: signal.kind });
+    return;
+  }
+  doubaoMonitorState = applyDoubaoMonitorSignal(doubaoMonitorState, signal);
+  broadcastDoubaoMonitorState();
+  void logger?.write('info', 'doubao-monitor-signal', {
+    kind: signal.kind,
+    taskTitle: signal.title ?? '',
+    percent: signal.percent,
+  });
+  await enqueueNotice(signal);
+}
+
 async function enqueueNotice(signal: Parameters<typeof noticeFromSignal>[0]): Promise<void> {
   const notice = noticeFromSignal(signal);
   notices = [...notices, notice].slice(-20);
@@ -4446,6 +4470,7 @@ async function saveSettings(next: Settings): Promise<Settings> {
   refreshModeFeatures();
   pushActiveSkin();
   if (!remindersBefore && remindersAllowedNow()) scheduleSuppressedReminders();
+  if (previous.doubaoMonitor.enabled !== settings.doubaoMonitor.enabled) broadcastDoubaoMonitorState();
   tickOfficeMode();
   return settings;
 }
@@ -5502,6 +5527,7 @@ function registerIpc(): void {
     return saveSettings(merged);
   });
   rpcHandle('office:state', (event) => { assertSender(event, ['pet', 'dashboard', 'world', 'reminder', 'orbs', 'dock']); return currentOfficeState(); });
+  rpcHandle('doubao-monitor:state', (event) => { assertSender(event, ['dashboard']); return doubaoMonitorState; });
   rpcHandle('audio:state', async (event) => {
     assertSender(event, ['dashboard']);
     return audioBridge.snapshot(5000);
@@ -6744,7 +6770,7 @@ async function initialize(): Promise<void> {
   await persistProfile();
 
   signalWatcher = new SignalWatcher(signalDir(app.getPath('userData')), (signal) => {
-    void enqueueNotice(signal).catch((error) => {
+    void handleDoubaoSignal(signal).catch((error) => {
       void logger?.write('error', 'notice-enqueue-failed', { message: error instanceof Error ? error.message : String(error) });
     });
   });

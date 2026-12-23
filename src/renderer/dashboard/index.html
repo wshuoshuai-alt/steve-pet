@@ -653,6 +653,24 @@
               <div class="mc-hint" id="office-status-line">当前：默认模式</div>
             </section>
 
+            <section class="mc-section settings-group" data-settings-group="doubao" data-keywords="豆包 工作 监控 任务 完成 失败 等待回复 等待授权 信号 进度 提醒 弹窗 状态">
+              <div class="mc-section-title">豆包工作监控</div>
+              <div class="mc-row" data-setting-item data-keywords="豆包 工作 监控 总开关">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">启用豆包工作监控</div>
+                  <div class="mc-row-desc">接收豆包在任务开始、进度、等待回复、等待授权、完成、失败时主动上报的信号，更新下面的状态并触发史蒂夫动作和提醒卡；不读取聊天内容，数据只存本机</div>
+                </div>
+                <button class="mc-button mc-toggle active" id="doubao-toggle-enabled">开</button>
+              </div>
+              <div class="mc-row" data-setting-item data-keywords="豆包 工作 监控 状态 任务 进度">
+                <div class="mc-row-text">
+                  <div class="mc-row-label">当前任务：<span id="doubao-monitor-status">空闲</span></div>
+                  <div class="mc-row-desc" id="doubao-monitor-detail">还没有收到豆包上报；在豆包工作模式对话里说「开启桌宠监控」后，关键节点会自动同步到这里</div>
+                </div>
+              </div>
+              <div class="mc-hint">游戏模式下是否弹提醒卡仍由「游戏模式 → 提醒弹窗」控制；关闭本开关后豆包上报的信号会被忽略。</div>
+            </section>
+
             <section class="mc-section settings-group" data-settings-group="pet" data-keywords="桌宠 外观 大小 尺寸 缩放">
               <div class="mc-section-title">桌宠外观</div>
               <div class="mc-row mc-row-column" data-setting-item data-keywords="桌宠 大小 尺寸 缩放 滑条 迷你 标准">

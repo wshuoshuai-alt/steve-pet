@@ -1,18 +1,20 @@
 import { mkdir, readdir, readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
-export type SignalKind = 'task-done' | 'progress' | 'wait-reply' | 'need-auth';
+export type SignalKind = 'task-done' | 'task-failed' | 'progress' | 'wait-reply' | 'need-auth';
 
 export interface SignalPayload {
   kind: SignalKind;
   text?: string;
+  title?: string;
   percent?: number;
 }
 
-const SIGNAL_KINDS: SignalKind[] = ['task-done', 'progress', 'wait-reply', 'need-auth'];
+const SIGNAL_KINDS: SignalKind[] = ['task-done', 'task-failed', 'progress', 'wait-reply', 'need-auth'];
 
 export const SIGNAL_DEFAULT_TEXT: Record<SignalKind, string> = {
   'task-done': '任务跑完了',
+  'task-failed': '任务失败了',
   progress: '任务进行中',
   'wait-reply': '在等你回复',
   'need-auth': '在等你授权',
@@ -20,6 +22,7 @@ export const SIGNAL_DEFAULT_TEXT: Record<SignalKind, string> = {
 
 export const SIGNAL_PREFIX: Record<SignalKind, string> = {
   'task-done': '✅ ',
+  'task-failed': '❌ ',
   progress: '📌 ',
   'wait-reply': '🙋 ',
   'need-auth': '🔐 ',
@@ -30,11 +33,17 @@ export function parseSignal(value: unknown): SignalPayload | undefined {
   const record = value as Record<string, unknown>;
   if (typeof record.kind !== 'string' || !SIGNAL_KINDS.includes(record.kind as SignalKind)) return undefined;
   const text = typeof record.text === 'string' ? record.text.trim().slice(0, 80) : '';
+  const title = typeof record.title === 'string' ? record.title.trim().slice(0, 40) : '';
   const rawPercent = record.percent;
   const percent = typeof rawPercent === 'number' && Number.isFinite(rawPercent)
     ? Math.max(0, Math.min(100, Math.round(rawPercent)))
     : undefined;
-  return { kind: record.kind as SignalKind, text: text || undefined, percent };
+  return {
+    kind: record.kind as SignalKind,
+    text: text || undefined,
+    title: title || undefined,
+    percent,
+  };
 }
 
 export function signalDir(userData: string): string {
@@ -42,7 +51,7 @@ export function signalDir(userData: string): string {
 }
 
 /**
- * 看门狗式信号箱：外部（豆包这边）往 `signals\` 目录里丢一个 `{kind, text, percent}` 的 JSON，
+ * 看门狗式信号箱：外部（豆包这边）往 `signals\` 目录里丢一个 `{kind, text, title, percent}` 的 JSON，
  * 桌宠读到就删掉并弹一个必须确认的提醒。用目录而不是端口，是因为它不占端口、不要求常驻服务，
  * 即使桌宠没开，信号也只是躺着等下一次启动被读到。
  */

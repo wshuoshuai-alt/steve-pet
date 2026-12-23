@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { launchPackaged, packagedExecutable, quitGracefully, snapshot, waitForWindows } from './helpers';
+
+async function writeSignalAtomic(directory: string, name: string, payload: unknown): Promise<void> {
+  const target = path.join(directory, name);
+  const temp = `${target}.tmp`;
+  await writeFile(temp, JSON.stringify(payload), 'utf8');
+  await rename(temp, target);
+}
 
 async function main(): Promise<void> {
 const userData = await mkdtemp(path.join(os.tmpdir(), 'desktop-pet-e2e-'));
@@ -167,19 +174,22 @@ try {
   // 豆包信号 → 常驻提醒窗 → 点「收到」才关闭
   const signalDir = path.join(userData, 'signals');
   await mkdir(signalDir, { recursive: true });
-  await writeFile(
-    path.join(signalDir, 'e2e-progress.json'),
-    JSON.stringify({ kind: 'progress', text: 'E2E 阶段进度', percent: 76 }),
-    'utf8',
-  );
-  let pendingNotices: Array<{ id: string; percent?: number }> = [];
+  await writeSignalAtomic(signalDir, 'e2e-progress.json', { kind: 'progress', title: 'E2E 任务', text: 'E2E 阶段进度', percent: 76 });
+  let pendingNotices: Array<{ id: string; kind?: string; taskTitle?: string; percent?: number }> = [];
   for (let attempt = 0; attempt < 80; attempt += 1) {
     pendingNotices = await windows.reminder.evaluate(() => window.petAPI!.notices.pending());
     if (pendingNotices.length > 0) break;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   assert.equal(pendingNotices.length, 1, 'one progress signal should enqueue exactly one notice');
+  assert.equal(pendingNotices[0]?.kind, 'progress', 'progress kind should survive the signal pipeline');
+  assert.equal(pendingNotices[0]?.taskTitle, 'E2E 任务', 'task title should survive the signal pipeline');
   assert.equal(pendingNotices[0]?.percent, 76, 'progress percent should survive the signal pipeline');
+  let monitorState = await windows.dashboard.evaluate(() => window.petAPI!.doubaoMonitor.state());
+  assert.equal(monitorState.status, 'working');
+  assert.equal(monitorState.taskTitle, 'E2E 任务');
+  assert.equal(monitorState.detail, 'E2E 阶段进度');
+  assert.equal(monitorState.percent, 76);
   await windows.reminder.waitForFunction(
     () => document.getElementById('notice-panel')?.classList.contains('hidden') === false,
   );
@@ -206,6 +216,47 @@ try {
     false,
     'the reminder window should hide after the last notice is acknowledged',
   );
+
+  // 等待回复 / 失败信号：状态机更新到等待与终态，失败卡带任务标题
+  await writeSignalAtomic(signalDir, 'e2e-wait.json', { kind: 'wait-reply', title: 'E2E 任务', text: 'E2E 等待确认' });
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    monitorState = await windows.dashboard.evaluate(() => window.petAPI!.doubaoMonitor.state());
+    if (monitorState.status === 'waiting-reply') break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.equal(monitorState.status, 'waiting-reply');
+  assert.equal(monitorState.taskTitle, 'E2E 任务');
+  assert.equal(monitorState.detail, 'E2E 等待确认');
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    pendingNotices = await windows.reminder.evaluate(() => window.petAPI!.notices.pending());
+    if (pendingNotices.length > 0) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.equal(pendingNotices[0]?.kind, 'wait-reply');
+  for (const notice of pendingNotices) await windows.reminder.evaluate((id) => window.petAPI!.notices.ack(id), notice.id);
+  for (const card of await windows.reminder.evaluate(() => window.petAPI!.cards.list())) {
+    await windows.reminder.evaluate((id) => window.petAPI!.cards.complete(id), card.id);
+  }
+  await writeSignalAtomic(signalDir, 'e2e-failed.json', { kind: 'task-failed', title: 'E2E 任务', text: 'E2E 失败原因' });
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    monitorState = await windows.dashboard.evaluate(() => window.petAPI!.doubaoMonitor.state());
+    if (monitorState.status === 'failed') break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.equal(monitorState.status, 'failed');
+  assert.equal(monitorState.detail, 'E2E 失败原因');
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    pendingNotices = await windows.reminder.evaluate(() => window.petAPI!.notices.pending());
+    if (pendingNotices.length > 0) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.equal(pendingNotices[0]?.kind, 'task-failed');
+  assert.equal(pendingNotices[0]?.taskTitle, 'E2E 任务');
+  for (const notice of pendingNotices) await windows.reminder.evaluate((id) => window.petAPI!.notices.ack(id), notice.id);
+  for (const card of await windows.reminder.evaluate(() => window.petAPI!.cards.list())) {
+    await windows.reminder.evaluate((id) => window.petAPI!.cards.complete(id), card.id);
+  }
+  await new Promise((resolve) => setTimeout(resolve, 400));
 
   await windows.pet.evaluate(async () => {
     await window.petAPI!.window.showDashboard();

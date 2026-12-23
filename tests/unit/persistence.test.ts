@@ -39,6 +39,7 @@ const defaults: Settings = {
       },
     },
     audio: { deviceAliases: {} },
+    doubaoMonitor: { enabled: true },
     companionLayout: defaultCompanionLayout(),
 };
 

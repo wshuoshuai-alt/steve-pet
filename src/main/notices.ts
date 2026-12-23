@@ -5,6 +5,7 @@ import { SIGNAL_DEFAULT_TEXT } from './signals';
 
 export const NOTICE_TITLE: Record<NoticeKind, string> = {
   'task-done': '任务完成',
+  'task-failed': '任务失败',
   progress: '阶段进度',
   'wait-reply': '等你回复',
   'need-auth': '等你授权',
@@ -13,13 +14,14 @@ export const NOTICE_TITLE: Record<NoticeKind, string> = {
 
 export const NOTICE_EMOJI: Record<NoticeKind, string> = {
   'task-done': '✅',
+  'task-failed': '❌',
   progress: '📌',
   'wait-reply': '🙋',
   'need-auth': '🔐',
   focus: '⏱️',
 };
 
-const KINDS: NoticeKind[] = ['task-done', 'progress', 'wait-reply', 'need-auth', 'focus'];
+const KINDS: NoticeKind[] = ['task-done', 'task-failed', 'progress', 'wait-reply', 'need-auth', 'focus'];
 
 /** 从 signals 目录读到的原始信号，变成一条待确认提醒。 */
 export function noticeFromSignal(signal: SignalPayload): PetNotice {
@@ -27,6 +29,7 @@ export function noticeFromSignal(signal: SignalPayload): PetNotice {
     id: randomUUID(),
     kind: signal.kind,
     text: (signal.text ?? SIGNAL_DEFAULT_TEXT[signal.kind]).slice(0, 80),
+    ...(signal.title ? { taskTitle: signal.title.slice(0, 40) } : {}),
     ...(signal.percent === undefined ? {} : { percent: signal.percent }),
     createdAt: new Date().toISOString(),
   };
@@ -46,10 +49,14 @@ export function parseNotices(value: unknown): PetNotice[] {
     const percent = typeof record.percent === 'number' && Number.isFinite(record.percent)
       ? Math.max(0, Math.min(100, Math.round(record.percent)))
       : undefined;
+    const taskTitle = typeof record.taskTitle === 'string' && record.taskTitle.trim()
+      ? record.taskTitle.trim().slice(0, 40)
+      : undefined;
     result.push({
       id: record.id,
       kind: record.kind as NoticeKind,
       text: record.text.slice(0, 80),
+      ...(taskTitle === undefined ? {} : { taskTitle }),
       ...(percent === undefined ? {} : { percent }),
       createdAt: record.createdAt,
     });

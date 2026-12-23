@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type {
-  ActionResult, AlarmsSnapshot, Anniversary, AudioSnapshot, CompanionSnapshot, CursorDrop, DesktopMaskPayload, EquipmentSnapshot, InventorySnapshot, InteractionResult, InteractionSpec, ItemDestroyResult, ItemDropResult, OfficeModeState, PetAPI, PetNotice,
+  ActionResult, AlarmsSnapshot, Anniversary, AudioSnapshot, CompanionSnapshot, CursorDrop, DesktopMaskPayload, DoubaoMonitorState, EquipmentSnapshot, InventorySnapshot, InteractionResult, InteractionSpec, ItemDestroyResult, ItemDropResult, OfficeModeState, PetAPI, PetNotice,
   PetInteractionEvent, PetProfile, PetReaction, PetStats, Reminder, ReminderCard, ReminderPrefs, RendererRole, RuntimeFailureReport, RuntimeReadyReport, Settings, SlotRef, StateActivity,
   SurvivalSnapshot, SyncUiState, TypingStatus, WorldEvent, WorldMenuPayload, WorldSnapshot,
 } from './shared/contracts';
@@ -110,6 +110,9 @@ const api: PetAPI = {
   notices: {
     pending: () => rpcInvoke('notices:pending') as Promise<PetNotice[]>,
     ack: (id) => rpcInvoke('notices:ack', id) as Promise<boolean>,
+  },
+  doubaoMonitor: {
+    state: () => rpcInvoke('doubao-monitor:state') as Promise<DoubaoMonitorState>,
   },
   cards: {
     list: () => rpcInvoke('cards:list') as Promise<ReminderCard[]>,
@@ -246,6 +249,7 @@ const api: PetAPI = {
     onSkinChanged: (listener) => subscribe<string>('pet:skin', listener),
     onOfficeMode: (listener) => subscribe<boolean>('pet:office-mode', listener),
     onOfficeState: (listener) => subscribe<OfficeModeState>('office:state', listener),
+    onDoubaoMonitorState: (listener) => subscribe<DoubaoMonitorState>('doubao-monitor:state', listener),
     onDashboardTab: (listener) => subscribe<string>('dashboard:open-tab', listener),
     onSurvival: (listener) => subscribe<SurvivalSnapshot>('survival:changed', listener),
     onInventory: (listener) => subscribe<InventorySnapshot>('inventory:changed', listener),

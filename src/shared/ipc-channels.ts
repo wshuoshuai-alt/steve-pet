@@ -89,6 +89,7 @@ export const IPC_CHANNELS = [
   'inventory:quick-move',
   'inventory:select',
   'inventory:take',
+  'doubao-monitor:state',
   'notices:ack',
   'notices:pending',
   'office:state',

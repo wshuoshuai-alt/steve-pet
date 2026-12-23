@@ -32,6 +32,11 @@ export const SETTINGS_SEARCH_GROUPS: readonly SettingsSearchGroup[] = [
     keywords: '游戏 模式 自动 检测 全屏 判定 进程 名单 快捷键 热键 截图 OCR 识字 取色 剪贴板 提醒 弹窗 悬浮球',
   },
   {
+    id: 'doubao',
+    title: '豆包工作监控',
+    keywords: '豆包 工作 监控 任务 完成 失败 等待回复 等待授权 信号 进度 提醒 弹窗 状态',
+  },
+  {
     id: 'pet',
     title: '桌宠外观',
     keywords: '桌宠 外观 大小 尺寸 缩放 迷你 标准',

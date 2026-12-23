@@ -1,4 +1,4 @@
-import type { AudioSettings, GameModeFeatureSettings, GameModeSettings, OfficeModeSettings, Reminder, Settings } from '../shared/contracts';
+import type { AudioSettings, DoubaoMonitorSettings, GameModeFeatureSettings, GameModeSettings, OfficeModeSettings, Reminder, Settings } from '../shared/contracts';
 import { assertSkinRecords } from '../shared/contracts';
 import { normalizeCompanionLayout } from '../shared/companion-layout';
 import {
@@ -37,7 +37,7 @@ export function parseSettings(value: unknown): Settings {
     'edgeSnap', 'alwaysOnTop', 'typingReaction', 'clickThrough', 'captureHide', 'petScale', 'precisionPlacement',
     'showPlacementGrid',
     'pinyinFull', 'pinyinInitials', 'dockEnabled', 'dockAutoHideFullscreen', 'hotkeySearch', 'hotkeyCapture',
-    'orbEnabled', 'orbFunctions', 'hotkeys', 'theme', 'activeSkin', 'skins', 'officeMode', 'gameMode', 'audio',
+    'orbEnabled', 'orbFunctions', 'hotkeys', 'theme', 'activeSkin', 'skins', 'officeMode', 'gameMode', 'doubaoMonitor', 'audio',
     'companionLayout',
   ]);
   for (const key of Object.keys(obj)) if (!expected.has(key)) throw new TypeError(`Unknown settings field: ${key}`);
@@ -94,6 +94,7 @@ export function parseSettings(value: unknown): Settings {
   }
   const officeMode = parseOfficeModeSettings(obj.officeMode);
   const gameMode = parseGameModeSettings(obj.gameMode, obj.officeMode);
+  const doubaoMonitor = parseDoubaoMonitorSettings(obj.doubaoMonitor);
   const audio = parseAudioSettings(obj.audio);
   const companionLayout = normalizeCompanionLayout(obj.companionLayout);
   return {
@@ -119,6 +120,7 @@ export function parseSettings(value: unknown): Settings {
     skins,
     officeMode,
     gameMode,
+    doubaoMonitor,
     audio,
     companionLayout,
   };
@@ -228,6 +230,18 @@ export function parseGameModeSettings(value: unknown, legacyOffice?: unknown): G
     }
   }
   return { enabled, detectMode, features };
+}
+
+const DEFAULT_DOUBAO_MONITOR: DoubaoMonitorSettings = { enabled: true };
+
+export function parseDoubaoMonitorSettings(value: unknown): DoubaoMonitorSettings {
+  if (value === undefined) return { ...DEFAULT_DOUBAO_MONITOR };
+  const obj = record(value, 'doubaoMonitor');
+  const expected = new Set(['enabled']);
+  for (const key of Object.keys(obj)) if (!expected.has(key)) throw new TypeError(`Unknown doubaoMonitor field: ${key}`);
+  const enabled = obj.enabled === undefined ? true : obj.enabled;
+  if (typeof enabled !== 'boolean') throw new TypeError('Invalid doubaoMonitor field: enabled');
+  return { enabled };
 }
 
 export function parsePersistedStats(value: unknown): PersistedStats {

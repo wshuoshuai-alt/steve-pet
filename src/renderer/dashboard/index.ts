@@ -2,7 +2,7 @@ import spec from '../../../pet-spec.json';
 import iphoneRadarUrl from '../../assets/alarms/iphone-radar.mp3';
 import vivoNewWorldUrl from '../../assets/alarms/vivo-new-world.mp3';
 import type {
-  Alarm, AlarmInput, AlarmSoundConfig, AlarmsSnapshot, Anniversary, AnniversaryCycleUnit, AnniversaryInput, AudioSnapshot, CompanionSnapshot, CompanionAchievement, CountdownState, EquipmentSnapshot, GameModeFeatureSettings, InventorySnapshot, ItemStack, OfficeModeState, PetProfile, PetSpec, PetStats, Settings,
+  Alarm, AlarmInput, AlarmSoundConfig, AlarmsSnapshot, Anniversary, AnniversaryCycleUnit, AnniversaryInput, AudioSnapshot, CompanionSnapshot, CompanionAchievement, CountdownState, DoubaoMonitorState, EquipmentSnapshot, GameModeFeatureSettings, InventorySnapshot, ItemStack, OfficeModeState, PetProfile, PetSpec, PetStats, Settings,
   SlotRef, SurvivalSnapshot, WorldSnapshot,
 } from '../../shared/contracts';
 import {
@@ -2257,6 +2257,9 @@ const officeHotkeyClear = $('office-hotkey-clear') as HTMLButtonElement | null;
 const officeStatusLine = $('office-status-line');
 const gameToggleEnabled = $('game-toggle-enabled') as HTMLButtonElement | null;
 const gameDetectMode = $('game-detect-mode');
+const doubaoToggleEnabled = $('doubao-toggle-enabled') as HTMLButtonElement | null;
+const doubaoMonitorStatus = $('doubao-monitor-status');
+const doubaoMonitorDetail = $('doubao-monitor-detail');
 const gameFeatureToggles: Array<[keyof GameModeFeatureSettings, HTMLButtonElement | null]> = [
   ['hotkeys', $('game-toggle-hotkeys') as HTMLButtonElement | null],
   ['screenshot', $('game-toggle-screenshot') as HTMLButtonElement | null],
@@ -2274,6 +2277,7 @@ function syncOfficeUi(settings: Settings): void {
   if (officeToggleReminderInterrupt) syncToggle(officeToggleReminderInterrupt, office.reminderInterrupt);
   if (officeHotkeyInput) officeHotkeyInput.value = office.hotkey || '';
   if (gameToggleEnabled) syncToggle(gameToggleEnabled, game.enabled);
+  if (doubaoToggleEnabled) syncToggle(doubaoToggleEnabled, settings.doubaoMonitor.enabled);
   for (const [key, button] of gameFeatureToggles) {
     if (button) syncToggle(button, game.features[key]);
   }
@@ -2312,6 +2316,33 @@ async function patchGameMode(patch: GameModePatch): Promise<void> {
   };
   const settings = await api.settings.update({ gameMode: next });
   applySettings(settings);
+}
+
+const DOUBAO_STATUS_LABEL: Record<DoubaoMonitorState['status'], string> = {
+  idle: '空闲',
+  working: '工作中',
+  'waiting-reply': '等待回复',
+  'need-auth': '等待授权',
+  done: '已完成',
+  failed: '失败',
+};
+
+function renderDoubaoMonitorState(state: DoubaoMonitorState): void {
+  if (!doubaoMonitorStatus || !doubaoMonitorDetail) return;
+  const label = DOUBAO_STATUS_LABEL[state.status] ?? '空闲';
+  const disabled = currentSettings && !currentSettings.doubaoMonitor.enabled;
+  doubaoMonitorStatus.textContent = `${label}${state.taskTitle ? ` · ${state.taskTitle}` : ''}${disabled ? '（监控已关闭）' : ''}`;
+  if (state.status === 'idle') {
+    doubaoMonitorDetail.textContent = '还没有收到豆包上报；在豆包工作模式对话里说「开启桌宠监控」后，关键节点会自动同步到这里';
+    return;
+  }
+  const time = state.updatedAt ? new Date(state.updatedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '';
+  const percent = state.percent === undefined ? '' : ` · ${state.percent}%`;
+  doubaoMonitorDetail.textContent = `${state.detail || label}${percent}${time ? ` · ${time} 更新` : ''}`;
+}
+
+async function refreshDoubaoMonitorState(): Promise<void> {
+  try { const state = await api?.doubaoMonitor.state(); if (state) renderDoubaoMonitorState(state); } catch { /* ignore */ }
 }
 
 function acceleratorFromEvent(event: KeyboardEvent): string {
@@ -2439,6 +2470,13 @@ officeToggleReminderInterrupt?.addEventListener('click', () => {
 gameToggleEnabled?.addEventListener('click', () => {
   if (!currentSettings) return;
   void patchGameMode({ enabled: !currentSettings.gameMode.enabled }).catch((error) => console.error('Failed to update game mode:', error));
+});
+doubaoToggleEnabled?.addEventListener('click', () => {
+  if (!currentSettings || !api) return;
+  const enabled = !currentSettings.doubaoMonitor.enabled;
+  void api.settings.update({ doubaoMonitor: { ...currentSettings.doubaoMonitor, enabled } })
+    .then((settings) => { applySettings(settings); return refreshDoubaoMonitorState(); })
+    .catch((error) => console.error('Failed to update doubao monitor:', error));
 });
 gameDetectMode?.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('.size-btn');
@@ -3046,7 +3084,9 @@ async function init(): Promise<void> {
   // 先构建几百个物品按钮、再在首次 show 时抢主线程。
   await Promise.all([loadProfile(), loadSettings(), loadAutoLaunch(), loadStats(), loadSurvival(), loadCompanion(), loadAlarms()]);
   void refreshOfficeState();
+  void refreshDoubaoMonitorState();
   api?.events.onOfficeState?.((state) => renderOfficeState(state));
+  api?.events.onDoubaoMonitorState?.((state) => renderDoubaoMonitorState(state));
 }
 void init();
 

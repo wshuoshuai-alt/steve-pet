@@ -249,6 +249,8 @@ export interface Settings {
   officeMode: OfficeModeSettings;
   /** 游戏模式：检测到游戏自动进入，功能可独立开关。 */
   gameMode: GameModeSettings;
+  /** 豆包工作监控：接收豆包主动上报的任务开始/等待回复/授权/完成/失败信号。 */
+  doubaoMonitor: DoubaoMonitorSettings;
   /** 声音中心：只持久化设备备注，应用音量不记忆。 */
   audio: AudioSettings;
   /** 陪伴页卡片排版：顺序、显隐、半宽/整行。 */
@@ -300,6 +302,23 @@ export interface GameModeSettings {
   /** 自动检测范围：只认游戏名单（窗口化、最大化、全屏都可以）/ 任何全屏（排除浏览器播放器等）。 */
   detectMode: 'whitelist' | 'anyFullscreen';
   features: GameModeFeatureSettings;
+}
+
+export interface DoubaoMonitorSettings {
+  /** 接收豆包工作模式主动上报的信号并更新监控状态、触发提醒卡。 */
+  enabled: boolean;
+}
+
+export type DoubaoMonitorStatus = 'idle' | 'working' | 'waiting-reply' | 'need-auth' | 'done' | 'failed';
+
+export interface DoubaoMonitorState {
+  status: DoubaoMonitorStatus;
+  /** 当前任务标题；信号里没带时沿用上一次标题。 */
+  taskTitle: string;
+  /** 最近一次事件的简短说明。 */
+  detail: string;
+  percent?: number;
+  updatedAt: string | null;
 }
 
 export interface AudioDeviceState {
@@ -370,12 +389,14 @@ export interface PetProfile {
   personality: string[];
 }
 
-export type NoticeKind = 'task-done' | 'progress' | 'wait-reply' | 'need-auth' | 'focus';
+export type NoticeKind = 'task-done' | 'task-failed' | 'progress' | 'wait-reply' | 'need-auth' | 'focus';
 
 export interface PetNotice {
   id: string;
   kind: NoticeKind;
   text: string;
+  /** 豆包工作监控信号携带的任务标题（可选）。 */
+  taskTitle?: string;
   percent?: number;
   createdAt: string;
 }
@@ -689,6 +710,9 @@ export interface PetAPI {
     pending: () => Promise<PetNotice[]>;
     ack: (id: string) => Promise<boolean>;
   };
+  doubaoMonitor: {
+    state: () => Promise<DoubaoMonitorState>;
+  };
   cards: {
     list: () => Promise<ReminderCard[]>;
     complete: (id: string) => Promise<boolean>;
@@ -824,6 +848,7 @@ export interface PetAPI {
     onReminderCompose: (listener: () => void) => () => void;
     onNotice: (listener: (notice: PetNotice) => void) => () => void;
     onNoticeCleared: (listener: () => void) => () => void;
+    onDoubaoMonitorState: (listener: (state: DoubaoMonitorState) => void) => () => void;
     /** 提醒卡队列变化（自定义提醒 / 专注卡）。 */
     onCards: (listener: (cards: ReminderCard[]) => void) => () => void;
     onStats: (listener: (stats: PetStats) => void) => () => void;
@@ -911,7 +936,7 @@ export function assertSettingsPatch(value: unknown): asserts value is Partial<Se
     'pinyinFull', 'pinyinInitials', 'dockEnabled', 'dockAutoHideFullscreen', 'orbEnabled',
   ]);
   const stringKeys = new Set(['hotkeySearch', 'hotkeyCapture', 'activeSkin']);
-  const allowedKeys = new Set([...booleanKeys, ...stringKeys, 'petScale', 'orbFunctions', 'hotkeys', 'theme', 'skins', 'officeMode', 'gameMode', 'audio', 'companionLayout']);
+  const allowedKeys = new Set([...booleanKeys, ...stringKeys, 'petScale', 'orbFunctions', 'hotkeys', 'theme', 'skins', 'officeMode', 'gameMode', 'doubaoMonitor', 'audio', 'companionLayout']);
   for (const [key, item] of Object.entries(obj)) {
     if (!allowedKeys.has(key)) throw new TypeError(`Unknown settings field: ${key}`);
     if (booleanKeys.has(key) && typeof item !== 'boolean') throw new TypeError(`Invalid settings field: ${key}`);
