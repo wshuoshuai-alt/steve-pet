@@ -23,7 +23,9 @@ const STATES = [
   // mine / place 走原版 HumanoidModel.setupAttackAnimation：一次挥臂 6 tick = 300ms（原版挥臂周期）。
   { id: 'mine', cycleMs: 300, frames: 10, loop: true, item: 'diamond_pickaxe' },
   { id: 'place', cycleMs: 300, frames: 10, loop: true, item: 'cobblestone' },
-  { id: 'eat', cycleMs: 1400, frames: 10, loop: true, item: 'apple' },
+  // 进食/喝药：v2.1.14 自编举到嘴边关键帧（eat 600ms/口、drink 750ms/口），帧只作 WebView 失败时的兜底。
+  { id: 'eat', cycleMs: 600, frames: 8, loop: true, item: 'apple' },
+  { id: 'drink', cycleMs: 750, frames: 8, loop: true, item: 'potion-healing' },
 ];
 
 // 3D 离屏画布比成品大一档（512），再按 0.8 缩进 384 成品帧：

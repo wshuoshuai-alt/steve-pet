@@ -110,13 +110,26 @@
         "eat-05.png",
         "eat-06.png",
         "eat-07.png",
-        "eat-08.png",
-        "eat-09.png",
-        "eat-10.png"
+        "eat-08.png"
       ],
-      "frameDurationMs": 140,
+      "frameDurationMs": 75,
       "loop": true,
-      "cycleMs": 1400
+      "cycleMs": 600
+    },
+    "drink": {
+      "frames": [
+        "drink-01.png",
+        "drink-02.png",
+        "drink-03.png",
+        "drink-04.png",
+        "drink-05.png",
+        "drink-06.png",
+        "drink-07.png",
+        "drink-08.png"
+      ],
+      "frameDurationMs": 94,
+      "loop": true,
+      "cycleMs": 750
     }
   }
 }

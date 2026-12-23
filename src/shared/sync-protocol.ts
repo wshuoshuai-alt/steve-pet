@@ -32,16 +32,47 @@ export interface SyncPetEntry {
   stored: boolean;
 }
 
+/** 桌面端「动作」菜单里的 19 个表情动作 id（与 main.ts PET_ACTION_SPECS / model3d STATES 一一对应）。 */
+export const SYNC_PET_ACTION_IDS = [
+  'wave', 'yes', 'no', 'point', 'cheer', 'clap', 'think', 'shrug', 'facepalm', 'weep',
+  'headbang', 'dance', 'dab', 'tpose', 'jet', 'exorcist', 'zombie', 'sit', 'heavy_punch',
+] as const;
+export type SyncPetActionId = typeof SYNC_PET_ACTION_IDS[number];
+
+/** 手机端「动作」菜单条目（从桌面 PET_ACTION_SPECS 导出，手机端不写死）。 */
+export interface SyncPetActionSpec {
+  id: SyncPetActionId;
+  label: string;
+  group: string;
+  durationMs: number;
+}
+
+/** 桌面端当前模式（默认 / 办公 / 游戏），手机端据此渲染模式开关与办公只留头形态。 */
+export interface SyncOfficeState {
+  mode: 'default' | 'office' | 'game';
+  active: boolean;
+}
+
 /**
- * 桌面端史蒂夫当前动作（手机端拿它镜像播放同名动画）。
- * stateId 只会是手机端有帧的 7 种之一：idle / eat / happy / mine / notify / peek / place；
- * 桌面端其他状态（走路、坐、拖拽、睡觉、表情动作…）上报时按 idle 处理，手机端统一回落待机。
+ * 桌面端史蒂夫当前动作（手机端 3D 渲染器实时镜像播放同名动画）。
+ * v2.1.14 起扩展到：待机/短状态 7 种 + drink + 19 个表情动作；durationMs 为 0/缺省表示循环播放直到下一次上报。
+ * 桌面端其他状态（走路、拖拽、睡觉、工作动作…）上报时按 idle 处理，手机端统一回落待机。
  */
-export const SYNC_MIRRORED_PET_STATES = ['idle', 'eat', 'happy', 'mine', 'notify', 'peek', 'place'] as const;
+export const SYNC_MIRRORED_PET_STATES = [
+  'idle', 'eat', 'happy', 'mine', 'notify', 'peek', 'place', 'drink', ...SYNC_PET_ACTION_IDS,
+] as const;
 export type SyncMirroredPetState = typeof SYNC_MIRRORED_PET_STATES[number];
+
+export function isMirroredPetState(value: unknown): value is SyncMirroredPetState {
+  return typeof value === 'string' && (SYNC_MIRRORED_PET_STATES as readonly string[]).includes(value);
+}
 
 export interface SyncPetLiveState {
   stateId: SyncMirroredPetState;
+  /** 一次性/定长动作的总时长（ms）；缺省或 0 表示循环动作。 */
+  durationMs?: number;
+  /** 动作期间临时举在手里的物品（如吃苹果时的 apple、挖矿时的钻石镐），手机端渲染器用它当手持物。 */
+  itemId?: string;
   updatedAt: number;
 }
 
@@ -63,6 +94,10 @@ export interface SyncSnapshotData {
   cards: ReminderCard[];
   clipboard: ClipboardEntry[];
   interactions: InteractionSpec[];
+  /** 桌面「动作」菜单全量条目（19 个表情动作，按 group 分组展示）。 */
+  actions: SyncPetActionSpec[];
+  /** 桌面当前模式（默认 / 办公 / 游戏）。 */
+  office: SyncOfficeState;
 }
 
 export interface SyncSnapshot extends SyncSnapshotData {
@@ -75,6 +110,8 @@ export type SyncCardAction = 'complete' | 'snooze' | 'dismiss';
 
 export type SyncCommand =
   | { op: 'interact'; id: string }
+  | { op: 'pet-action'; id: string }
+  | { op: 'office-mode'; active: boolean }
   | { op: 'feed'; itemId?: string; slot?: SlotRef }
   | { op: 'drink'; itemId?: string; slot?: SlotRef }
   | { op: 'profile-update'; displayName: string; title?: string; personality?: string[] }
@@ -180,6 +217,13 @@ export function parseSyncCommand(value: unknown): SyncCommand {
   switch (op) {
     case 'interact':
       return { op, id: needString(value.id, 'interaction id', 80) };
+    case 'pet-action': {
+      const id = needString(value.id, 'pet action id', 40);
+      if (!(SYNC_PET_ACTION_IDS as readonly string[]).includes(id)) throw new TypeError('Unknown pet action');
+      return { op, id };
+    }
+    case 'office-mode':
+      return { op, active: needBoolean(value.active, 'office active') };
     case 'feed':
     case 'drink': {
       const itemId = optionalString(value.itemId, 'item id', 120);

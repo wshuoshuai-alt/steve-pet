@@ -299,7 +299,8 @@ let dragVisualActive = false;
 let dragCooldownUntil = 0;
 let dragSettleUntil = 0;
 
-function clearVisual(): void {
+function clearVisual(silent = false): void {
+  const hadVisual = visualHold !== null || workVisualActive || visualTimer !== undefined;
   visualToken += 1;
   if (visualTimer) clearTimeout(visualTimer);
   if (actionItemTimer) clearTimeout(actionItemTimer);
@@ -307,15 +308,22 @@ function clearVisual(): void {
   actionItemTimer = undefined;
   visualHold = null;
   workVisualActive = false;
+  activeVisualItem = null;
   model?.setActionItem(null);
   delete container.dataset.visual;
+  // 之前停在某个 visual 上，现在被清掉（新状态/拖拽/办公变形）→ 把回到的状态补报给手机。
+  if (hadVisual && !silent) reportPetStateToSync(stateMachine.currentStateId());
 }
+
+/** 当前动作期间临时举在手里的物品（挖矿=镐、进食=食物…），随状态一起报给手机。 */
+let activeVisualItem: string | null = null;
 
 function setState(stateId: string, durationMs?: number, visualItem?: string): void {
   if (dragVisualActive) return;
   const startedAt = performance.now();
   if (!stateMachine.start(stateId, startedAt, durationMs)) return;
-  clearVisual();
+  clearVisual(true);
+  activeVisualItem = visualItem ?? null;
   if (visualItem) {
     model?.setActionItem(visualItem);
     actionItemTimer = setTimeout(() => {
@@ -324,6 +332,7 @@ function setState(stateId: string, durationMs?: number, visualItem?: string): vo
     }, durationMs ?? 1800);
   }
   model?.setState(stateId, startedAt, durationMs);
+  reportPetStateToSync(stateId, durationMs, activeVisualItem);
 }
 
 /**
@@ -340,18 +349,25 @@ function playVisual(stateId: string, durationMs: number, visualItem?: string): v
   visualHold = durationMs > 0 ? null : stateId;
   workVisualActive = stateId.startsWith('work_');
   container.dataset.visual = stateId;
+  activeVisualItem = visualItem ?? null;
   model.setActionItem(visualItem ?? null);
   const startedAt = performance.now();
   model.setState(stateId, startedAt, durationMs || undefined);
+  // 表情动作 / 喝药等 visual 也要实时镜像到手机（durationMs=0 保持到下一次上报）。
+  reportPetStateToSync(stateId, durationMs, visualItem);
   if (durationMs > 0) {
     visualTimer = setTimeout(() => {
       if (token !== visualToken) return;
       visualTimer = undefined;
       visualHold = null;
       workVisualActive = false;
+      activeVisualItem = null;
       model?.setActionItem(null);
       delete container.dataset.visual;
-      model?.setState(stateMachine.currentStateId(), performance.now());
+      const fallbackState = stateMachine.currentStateId();
+      model?.setState(fallbackState, performance.now());
+      // 限时动作结束 → 通知手机回到状态机当前状态（通常 idle）。
+      reportPetStateToSync(fallbackState);
     }, durationMs);
   }
 }
@@ -376,14 +392,20 @@ function syncViewport(): void {
 let lastModelRenderAt = 0;
 const IDLE_RENDER_INTERVAL_MS = 30;
 
-/** 手机端只有 7 组帧：只上报 mirrored 里的状态，其余（眨眼/走路/表情动作…）按 idle。 */
+/** 手机端 3D 渲染器实时镜像：mirrored 集合（7 基础状态 + drink + 19 个表情动作）内的状态原样上报，其余按 idle。 */
 const MIRRORED_PET_STATE_SET: ReadonlySet<string> = new Set(SYNC_MIRRORED_PET_STATES);
 let lastReportedPetState = '';
-function reportPetStateToSync(stateId: string): void {
+let lastReportedPetDuration = -1;
+let lastReportedPetItem = '';
+function reportPetStateToSync(stateId: string, durationMs?: number, itemId?: string | null): void {
   const mirrored = MIRRORED_PET_STATE_SET.has(stateId) ? stateId : 'idle';
-  if (mirrored === lastReportedPetState) return;
+  const duration = mirrored === stateId && durationMs && durationMs > 0 ? Math.round(durationMs) : 0;
+  const item = mirrored === stateId && mirrored !== 'idle' && itemId ? itemId : '';
+  if (mirrored === lastReportedPetState && duration === lastReportedPetDuration && item === lastReportedPetItem) return;
   lastReportedPetState = mirrored;
-  void window.petAPI?.runtime.reportState(mirrored).catch(() => {});
+  lastReportedPetDuration = duration;
+  lastReportedPetItem = item;
+  void window.petAPI?.runtime.reportState(mirrored, duration || undefined, item || undefined).catch(() => {});
 }
 
 function animate(timestamp: number): void {
@@ -392,7 +414,7 @@ function animate(timestamp: number): void {
     const previous = lastStateLabel;
     lastStateLabel = snapshot.stateId;
     container.dataset.state = snapshot.stateId;
-    reportPetStateToSync(snapshot.stateId);
+    reportPetStateToSync(snapshot.stateId, undefined, activeVisualItem);
     // 一次性动作/眨眼到点后状态机会自己回落 idle（或被高优先级状态顶掉），但 3D 模型不会跟着走：
     // 手持物已经切回背包里的东西了，身体还停在吃东西/放方块的循环里。这里把模型同步切到新状态。
     // 持续型 visual（限时 visual、常驻 visualHold、工作动作、拖动、办公变形）各自管模型，不在这里抢。

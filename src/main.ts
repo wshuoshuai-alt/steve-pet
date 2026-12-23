@@ -109,10 +109,10 @@ import { SyncDiscovery } from './main/sync/discovery';
 import { lanHosts } from './main/sync/net';
 import { renderQrDataUrl } from './main/sync/qr';
 import type {
-  SyncCommand, SyncCommandResult, SyncMirroredPetState, SyncPairingPayload, SyncPetEntry, SyncPetLiveState,
-  SyncSnapshotData,
+  SyncCommand, SyncCommandResult, SyncMirroredPetState, SyncPairingPayload, SyncPetActionSpec, SyncPetEntry,
+  SyncPetLiveState, SyncSnapshotData,
 } from './shared/sync-protocol';
-import { SYNC_MIRRORED_PET_STATES } from './shared/sync-protocol';
+import { SYNC_MIRRORED_PET_STATES, isMirroredPetState } from './shared/sync-protocol';
 import {
   anniversaryAnchor,
   anniversaryDaysElapsed,
@@ -505,7 +505,17 @@ function buildSyncSnapshot(): SyncSnapshotData {
       .map((card) => ({ ...card })),
     clipboard: efficiencyState().clipboard,
     interactions: spec.experience.interactions,
+    actions: buildSyncPetActions(),
+    office: { mode: modeTracker.mode, active: officeModeActive },
   };
+}
+
+/** 桌面「动作」菜单全量条目 → 同步快照，手机端「动作」面板直接用这份清单。 */
+function buildSyncPetActions(): SyncPetActionSpec[] {
+  return (Object.keys(PET_ACTION_SPECS) as (keyof typeof PET_ACTION_SPECS)[]).map((id) => {
+    const action = PET_ACTION_SPECS[id];
+    return { id, label: action.label, group: action.group, durationMs: action.durationMs };
+  });
 }
 
 /** 手机发来的命令 → 转到桌面端现有业务函数，规则只在这里执行一份。 */
@@ -514,6 +524,27 @@ async function executeSyncCommand(cmd: SyncCommand): Promise<SyncCommandResult> 
     case 'interact': {
       const result = await triggerInteraction(cmd.id);
       return { ok: true, message: result.feedback };
+    }
+    case 'pet-action': {
+      if (officeModeActive) return { ok: false, message: '办公模式下史蒂夫只露出脑袋，先切回默认模式' };
+      const action = PET_ACTION_SPECS[cmd.id as keyof typeof PET_ACTION_SPECS];
+      if (!action) return { ok: false, message: '没有这个动作' };
+      await performPetAction(cmd.id as keyof typeof PET_ACTION_SPECS);
+      return { ok: true, message: action.feedback };
+    }
+    case 'office-mode': {
+      if (modeTracker.mode === 'game') {
+        return { ok: false, message: '游戏模式由电脑自动识别控制，退出游戏后会自动恢复' };
+      }
+      if (cmd.active) {
+        if (officeModeActive) return { ok: true, message: '已在办公模式' };
+        if (!settings.officeMode.enabled) return { ok: false, message: '电脑端设置里还没开启办公模式' };
+        toggleOfficeMode(true);
+        return officeModeActive ? { ok: true, message: '已进入办公模式' } : { ok: false, message: '进入办公模式失败' };
+      }
+      if (!officeModeActive) return { ok: true, message: '已是默认模式' };
+      toggleOfficeMode(false);
+      return !officeModeActive ? { ok: true, message: '已切回默认模式' } : { ok: false, message: '退出办公模式失败' };
     }
     case 'feed':
     case 'drink': {
@@ -1009,6 +1040,8 @@ function broadcastOfficeState(): void {
   for (const window of [dashboardWindow, reminderWindow, worldWindow, orbsWindow, dockWindow]) {
     if (window && !window.isDestroyed()) window.webContents.send('office:state', state);
   }
+  // 手机端需要第一时间看到默认/办公/游戏模式变化（模式开关 + 办公只留头渲染）。
+  notifySyncChanged();
 }
 
 function broadcastDoubaoMonitorState(): void {
@@ -3346,8 +3379,15 @@ function bucketCore(fluid: 'water' | 'lava' | 'empty', preferredIndex?: number):
   return { ok: true, message: fluid === 'water' ? '倒下一桶水，开始流动' : '倒下一桶岩浆，小心着火' };
 }
 
+// 动作时长（v2.1.14）：挖矿连挥 5 下（原版挥臂周期 300ms）；搭方块/放 TNT/倒水只挥 1 下（300ms + 40ms 收势）；
+// 进食 3 口、喝药 2 口，手机端与右键菜单共用同一套时长。
+const MINE_ANIM_MS = 1500;
+const PLACE_ANIM_MS = 340;
+const EAT_ANIM_MS = 1800;
+const DRINK_ANIM_MS = 1500;
+
 // 单次交互默认只演一次挥臂（原版 setupAttackAnimation 一个周期 300ms，留 40ms 收势就回 idle）。
-async function actionWithFeedback(action: ActionResult, visual: string, stateId: string, durationMs = 340, visualItem?: string): Promise<ActionResult> {
+async function actionWithFeedback(action: ActionResult, visual: string, stateId: string, durationMs = PLACE_ANIM_MS, visualItem?: string): Promise<ActionResult> {
   if (action.ok) sendActivity({ kind: 'action', stateId, visual, durationMs, visualItem, feedback: action.message });
   else sendActivity({ kind: 'feedback', stateId: 'idle', durationMs: 900, feedback: `⚠️ ${action.message}` });
   return { ...action, snapshot: inventory?.snapshot(), survival: survival?.snapshot() };
@@ -3356,12 +3396,12 @@ async function actionWithFeedback(action: ActionResult, visual: string, stateId:
 async function actionFeed(itemId?: string, slot?: SlotRef): Promise<ActionResult> {
   if (officeModeActive) return { ok: false, message: '办公模式下已关闭这个功能' };
   const foodId = itemId ?? (slot ? inventory?.snapshot().main[slot.index]?.id : firstFoodStack()?.stack.id);
-  return actionWithFeedback(feedCore(itemId, slot), 'eat', 'eat', 1000, foodId);
+  return actionWithFeedback(feedCore(itemId, slot), 'eat', 'eat', EAT_ANIM_MS, foodId);
 }
 
 async function actionDrink(itemId?: string, slot?: SlotRef): Promise<ActionResult> {
   const potionId = itemId ?? (slot ? inventory?.snapshot().main[slot.index]?.id : firstPotionStack()?.stack.id);
-  return actionWithFeedback(drinkCore(itemId, slot), 'drink', 'happy', 1000, potionId);
+  return actionWithFeedback(drinkCore(itemId, slot), 'drink', 'happy', DRINK_ANIM_MS, potionId);
 }
 
 async function actionPlaceBlock(blockId?: string): Promise<ActionResult> {
@@ -3375,11 +3415,11 @@ async function actionPlaceBlock(blockId?: string): Promise<ActionResult> {
   }
   const result = placeBlockCore(blockId);
   if (result.ok) companion?.unlock('first_place');
-  return actionWithFeedback(result, 'place', 'place', 340, inventory?.selectedStack()?.id);
+  return actionWithFeedback(result, 'place', 'place', PLACE_ANIM_MS, inventory?.selectedStack()?.id);
 }
 
 async function actionPlaceTnt(): Promise<ActionResult> {
-  return actionWithFeedback(placeTntCore(), 'place', 'place', 340, 'tnt');
+  return actionWithFeedback(placeTntCore(), 'place', 'place', PLACE_ANIM_MS, 'tnt');
 }
 
 async function actionSleep(): Promise<ActionResult> {
@@ -3391,7 +3431,7 @@ async function actionWake(): Promise<ActionResult> {
 }
 
 async function actionBucket(fluid: 'water' | 'lava' | 'empty', preferredIndex?: number): Promise<ActionResult> {
-  const result = await actionWithFeedback(bucketCore(fluid, preferredIndex), 'place', 'place', 340, fluid === 'empty' ? 'bucket' : `${fluid}_bucket`);
+  const result = await actionWithFeedback(bucketCore(fluid, preferredIndex), 'place', 'place', PLACE_ANIM_MS, fluid === 'empty' ? 'bucket' : `${fluid}_bucket`);
   if (result.ok && fluid === 'empty') companion?.unlock('first_fluid');
   return result;
 }
@@ -3415,7 +3455,7 @@ async function mineFromContext(id: string): Promise<ActionResult> {
     message: mined.kind === 'bed' ? '把床挖回背包了' : mined.kind === 'tnt' ? '把 TNT 挖回背包了' : `挖掉了${ITEM_CATALOG[mined.block ?? 'stone']?.name ?? '方块'}`,
   };
   companion?.unlock('first_mine');
-  return actionWithFeedback(action, 'mine', 'mine', 340);
+  return actionWithFeedback(action, 'mine', 'mine', MINE_ANIM_MS);
 }
 
 function pickupItemFromContext(id: string): ActionResult {
@@ -3549,7 +3589,7 @@ async function playMiningAction(feedback?: string): Promise<void> {
   if (officeModeActive) return;
   const action = await mineNearestWithApproach();
   if (action.ok) companion?.unlock('first_mine');
-  sendActivity({ kind: 'interaction', stateId: 'mine', durationMs: 340, feedback: action.ok ? action.message : feedback ?? action.message, visualItem: 'diamond_pickaxe' });
+  sendActivity({ kind: 'interaction', stateId: 'mine', durationMs: MINE_ANIM_MS, feedback: action.ok ? action.message : feedback ?? action.message, visualItem: 'diamond_pickaxe' });
 }
 
 async function triggerInteraction(id: string): Promise<InteractionResult> {
@@ -3585,10 +3625,14 @@ async function triggerInteraction(id: string): Promise<InteractionResult> {
 
   await persistStats();
   const result: InteractionResult = { interaction, feedback, stats: publicStats() };
+  // 搭方块只挥 1 下，挖矿连挥 5 下，进食 3 口——与右键菜单同一套时长。
+  const durationMs = interaction.stateId === 'place'
+    ? PLACE_ANIM_MS
+    : interaction.stateId === 'mine' ? MINE_ANIM_MS : interaction.stateId === 'eat' ? EAT_ANIM_MS : interaction.durationMs;
   sendActivity({
     kind: 'interaction',
     stateId: interaction.stateId,
-    durationMs: interaction.durationMs,
+    durationMs,
     feedback,
     visualItem: interaction.stateId === 'mine' ? 'diamond_pickaxe' : interaction.stateId === 'eat' ? 'apple' : undefined,
   });
@@ -5509,14 +5553,27 @@ function registerIpc(): void {
     assertRuntimeFailureReport(report);
     await fatalExit('renderer-runtime-failed', new Error(report.message), report as unknown as Record<string, unknown>);
   });
-  // 宠物渲染层上报当前动作（只上报手机端有帧的 7 种，其余按 idle）：写进同步快照并推给已连手机。
-  rpcHandle('runtime:pet-state', (event, stateId: unknown) => {
+  // 宠物渲染层上报当前动作（含 19 个表情动作与 drink，其余按 idle）：写进同步快照并推给已连手机。
+  // durationMs > 0 表示一次性/定长动作；缺省/0 表示循环动作（等下一次上报再切）。
+  rpcHandle('runtime:pet-state', (event, stateId: unknown, durationMs?: unknown, itemId?: unknown) => {
     assertSender(event, ['pet']);
-    if (typeof stateId !== 'string' || !(SYNC_MIRRORED_PET_STATES as readonly string[]).includes(stateId)) {
+    if (typeof stateId !== 'string' || !isMirroredPetState(stateId)) {
       throw new TypeError('Invalid pet state id');
     }
-    if (petLiveState.stateId === stateId) return;
-    petLiveState = { stateId: stateId as SyncMirroredPetState, updatedAt: Date.now() };
+    const duration = typeof durationMs === 'number' && Number.isFinite(durationMs) && durationMs > 0
+      ? Math.min(Math.round(durationMs), 10 * 60_000)
+      : 0;
+    const item = typeof itemId === 'string' && itemId.length > 0 && itemId.length <= 120 && stateId !== 'idle'
+      ? itemId
+      : '';
+    const prev = petLiveState;
+    if (prev.stateId === stateId && (prev.durationMs ?? 0) === duration && (prev.itemId ?? '') === item) return;
+    petLiveState = {
+      stateId: stateId as SyncMirroredPetState,
+      ...(duration > 0 ? { durationMs: duration } : {}),
+      ...(item ? { itemId: item } : {}),
+      updatedAt: Date.now(),
+    };
     notifySyncChanged();
   });
   rpcHandle('settings:get', (event) => { assertSender(event, ['pet', 'reminder', 'dashboard']); return settings; });

@@ -5,8 +5,8 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "0a5e2bc99bf3cbc0ec68dfcf24ffe3f5e61188e1bacb057ed06877e0631c98b6",
-    "src/preload.ts": "93d21db317754cd491f8a4c73c5df9ade66890dccca416ca466ec8a1e4f95eea",
+    "src/main.ts": "710a934a5310a4cb1817e2d98f610c22c63b2e091defbe748307998c9de69a00",
+    "src/preload.ts": "4e483894641595652d98ab847796322a4ea51028ced446a266f8d2fab386c26c",
     "src/main/data-validation.ts": "725dfc9322db300f3ce769b539d70a5b5a0f4315114919465616592f4a1e1d45",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
@@ -20,10 +20,10 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "f14139f661019f976109e5da7e2a821d8d67c44d5cbfe8adb0aec186100fb624",
-    "package-lock.json": "f56054a3467a21b843fff46df845a7a61921900ae8f00e775980d1c2fd500531",
-    "src/shared/contracts.ts": "91becda332f9fdfcc6f37b4ce5ea5363ab9707bdc36d598ec59b9225ffce6a40",
-    "src/renderer/pet/index.ts": "96980d8a29c33e4944277603869a58d52164e2b7c45322c07d66503c444310ae",
+    "package.json": "daaf5ba3b21b921ac743c4a8824153130068dd7bdf3be9a88254b8cef15239d2",
+    "package-lock.json": "a91a3f7cc7c6b8a8f6c62858f93f298655fe619851d881632f361aac8bd08376",
+    "src/shared/contracts.ts": "aefc0eef2a092328fa26401923e5a79cfac1a8466188e03c40eee5212d899c3f",
+    "src/renderer/pet/index.ts": "7e14f15bde5c6158e40464de7108d807d0aa49897a131d85d6746c7aa44f19c1",
     "tests/e2e/app.e2e.ts": "c49c961cc5e511f6e1a5fce19dba20d34bb6ed969615eca0eb376189a4378cc9",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
     "tools/vision-cutout.swift": "47cd7606dde925be36d2f053265c95070a4d75d0b63b516825a15bf0045a6cdf",
@@ -4818,6 +4818,48 @@
       "toSha256": "c49c961cc5e511f6e1a5fce19dba20d34bb6ed969615eca0eb376189a4378cc9",
       "reason": "修复多提醒确认幽灵卡片并补 E2E 回归（v2.1.13）",
       "recordedAt": "2026-12-23T11:40:18.310Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "0a5e2bc99bf3cbc0ec68dfcf24ffe3f5e61188e1bacb057ed06877e0631c98b6",
+      "toSha256": "710a934a5310a4cb1817e2d98f610c22c63b2e091defbe748307998c9de69a00",
+      "reason": "v2.1.14：动作时长对齐（挖矿1500/进食1800/喝药1500/搭方块340）、同步协议 pet-action 与 office-mode、快照 actions/office、pet-state 带时长与手持物",
+      "recordedAt": "2026-12-23T12:22:55.236Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "93d21db317754cd491f8a4c73c5df9ade66890dccca416ca466ec8a1e4f95eea",
+      "toSha256": "4e483894641595652d98ab847796322a4ea51028ced446a266f8d2fab386c26c",
+      "reason": "v2.1.14：reportState 三参贯通（stateId, durationMs, itemId）",
+      "recordedAt": "2026-12-23T12:22:55.236Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "91becda332f9fdfcc6f37b4ce5ea5363ab9707bdc36d598ec59b9225ffce6a40",
+      "toSha256": "aefc0eef2a092328fa26401923e5a79cfac1a8466188e03c40eee5212d899c3f",
+      "reason": "v2.1.14：reportState 契约扩展 durationMs/itemId",
+      "recordedAt": "2026-12-23T12:22:55.236Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "96980d8a29c33e4944277603869a58d52164e2b7c45322c07d66503c444310ae",
+      "toSha256": "7e14f15bde5c6158e40464de7108d807d0aa49897a131d85d6746c7aa44f19c1",
+      "reason": "v2.1.14：实时状态上报携带时长与手持物，外部清理后补报回落状态",
+      "recordedAt": "2026-12-23T12:22:55.236Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "f14139f661019f976109e5da7e2a821d8d67c44d5cbfe8adb0aec186100fb624",
+      "toSha256": "daaf5ba3b21b921ac743c4a8824153130068dd7bdf3be9a88254b8cef15239d2",
+      "reason": "v2.1.14 版本号升级",
+      "recordedAt": "2026-12-23T12:22:55.236Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "f56054a3467a21b843fff46df845a7a61921900ae8f00e775980d1c2fd500531",
+      "toSha256": "a91a3f7cc7c6b8a8f6c62858f93f298655fe619851d881632f361aac8bd08376",
+      "reason": "v2.1.14 版本号升级",
+      "recordedAt": "2026-12-23T12:22:55.236Z"
     }
   ]
 }

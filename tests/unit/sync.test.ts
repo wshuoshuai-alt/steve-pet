@@ -9,6 +9,9 @@ import { SyncHub } from '../../src/main/sync/hub';
 import { lanHosts } from '../../src/main/sync/net';
 import { renderQrDataUrl, renderQrSvg } from '../../src/main/sync/qr';
 import {
+  SYNC_MIRRORED_PET_STATES,
+  SYNC_PET_ACTION_IDS,
+  isMirroredPetState,
   parseSyncCommand,
   type SyncCommand,
   type SyncMirroredPetState,
@@ -38,6 +41,8 @@ function emptySnapshotData(): SyncSnapshotData {
     cards: [],
     clipboard: [],
     interactions: [],
+    actions: [],
+    office: { mode: 'default', active: false },
   };
 }
 
@@ -77,6 +82,20 @@ function openClient(url: string): Promise<{ socket: WebSocket; messages: SyncSer
   });
 }
 
+test('SYNC_MIRRORED_PET_STATES covers base states, drink and all 19 pet actions', () => {
+  for (const base of ['idle', 'eat', 'happy', 'mine', 'notify', 'peek', 'place', 'drink']) {
+    assert.ok(isMirroredPetState(base), base);
+  }
+  assert.equal(SYNC_PET_ACTION_IDS.length, 19);
+  for (const action of SYNC_PET_ACTION_IDS) {
+    assert.ok((SYNC_MIRRORED_PET_STATES as readonly string[]).includes(action), action);
+    assert.ok(isMirroredPetState(action), action);
+  }
+  assert.equal(isMirroredPetState('walk'), false);
+  assert.equal(isMirroredPetState('blink'), false);
+  assert.equal(isMirroredPetState(''), false);
+});
+
 test('parseSyncCommand accepts valid commands and rejects malformed ones', () => {
   assert.deepEqual(parseSyncCommand({ op: 'feed', itemId: 'apple' }), { op: 'feed', itemId: 'apple' });
   assert.deepEqual(parseSyncCommand({ op: 'inv-select', index: 3 }), { op: 'inv-select', index: 3 });
@@ -86,6 +105,14 @@ test('parseSyncCommand accepts valid commands and rejects malformed ones', () =>
   assert.throws(() => parseSyncCommand({ op: 'inv-move', from: { area: 'main', index: 0 }, to: { area: 'offhand', index: 1 } }));
   assert.throws(() => parseSyncCommand({ op: 'card-action', id: 'c1', action: 'snooze' }));
   assert.throws(() => parseSyncCommand({ op: 'feed', itemId: '' }));
+  // v2.1.14：手机端动作搬运 + 默认/办公模式切换命令。
+  assert.deepEqual(parseSyncCommand({ op: 'pet-action', id: 'clap' }), { op: 'pet-action', id: 'clap' });
+  assert.throws(() => parseSyncCommand({ op: 'pet-action', id: 'not-a-real-action' }));
+  assert.throws(() => parseSyncCommand({ op: 'pet-action' }));
+  assert.deepEqual(parseSyncCommand({ op: 'office-mode', active: true }), { op: 'office-mode', active: true });
+  assert.deepEqual(parseSyncCommand({ op: 'office-mode', active: false }), { op: 'office-mode', active: false });
+  assert.throws(() => parseSyncCommand({ op: 'office-mode', active: 'yes' }));
+  assert.throws(() => parseSyncCommand({ op: 'office-mode' }));
 });
 
 test('SyncPairingStore persists token, devices and rotation', async () => {

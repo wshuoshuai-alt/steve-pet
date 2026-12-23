@@ -493,16 +493,31 @@ const STATES: Record<string, { cycleMs: number; keys: Key[] }> = {
       { t: 1, pose: { itemOverride: null } },
     ],
   },
-  // 进食 / 喝药：原版第三人称没有专门的“举到嘴边”动作——PlayerRenderer.getArmPose 对 EAT/DRINK 一律回
-  // ArmPose.ITEM（手臂前抬 18°、摆臂减半），物品继续用 thirdperson_righthand 的平持矩阵跟着手走。
-  // 因此这里清空关键帧，交给 update() 里的原版持物基准（vanillaBase）与呼吸摆动。
+  // 进食：原版第三人称没有专门的“举到嘴边”动作（ArmPose.ITEM 只是平持在身前），
+  // 桌宠里看不到吃的感觉，所以自编「右手把食物举到嘴边 + 头部点头咬合」关键帧。
+  // 周期 600ms = 一口；进食总时长 1800ms 时正好循环 3 口（v2.1.14）。
   eat: {
-    cycleMs: 1400,
-    keys: [{ t: 0, pose: {} }],
+    cycleMs: 600,
+    keys: [
+      { t: 0, pose: { armRx: -52, armRz: 0, armRElbow: -70, headX: 4, headY: -4, bob: -0.1 } },
+      { t: 0.15, pose: { armRx: -54, armRz: -1, armRElbow: -76, headX: 8, headY: -5, bob: -0.22 } },
+      { t: 0.32, pose: { armRx: -56, armRz: -2, armRElbow: -80, headX: 16, headY: -6, bob: -0.4 } },
+      { t: 0.5, pose: { armRx: -54, armRz: -1, armRElbow: -76, headX: 8, headY: -5, bob: -0.2 } },
+      { t: 0.68, pose: { armRx: -53, armRz: 0, armRElbow: -73, headX: 5, headY: -4, bob: -0.12 } },
+      { t: 0.84, pose: { armRx: -52, armRz: 0, armRElbow: -70, headX: 3, headY: -4, bob: -0.08 } },
+      { t: 1, pose: { armRx: -52, armRz: 0, armRElbow: -70, headX: 4, headY: -4, bob: -0.1 } },
+    ],
   },
+  // 喝药：右手把药水举到嘴边、头略仰起吞咽；周期 750ms = 一口，1500ms 正好循环 2 口。
   drink: {
-    cycleMs: 1600,
-    keys: [{ t: 0, pose: {} }],
+    cycleMs: 750,
+    keys: [
+      { t: 0, pose: { armRx: -52, armRz: 0, armRElbow: -70, headX: -3, headY: -4, lean: -1 } },
+      { t: 0.22, pose: { armRx: -60, armRz: -2, armRElbow: -84, headX: -12, headY: -5, lean: -2.5, bob: 0.15 } },
+      { t: 0.5, pose: { armRx: -64, armRz: -3, armRElbow: -90, headX: -18, headY: -5, lean: -3.5, bob: 0.2 } },
+      { t: 0.72, pose: { armRx: -58, armRz: -1, armRElbow: -80, headX: -9, headY: -4, lean: -2, bob: 0.1 } },
+      { t: 1, pose: { armRx: -52, armRz: 0, armRElbow: -70, headX: -3, headY: -4, lean: -1 } },
+    ],
   },
   hurt: {
     cycleMs: 900,
@@ -1806,14 +1821,14 @@ export class PetModel {
     this.headPivot.rotation.x = THREE.MathUtils.degToRad(pose.headX);
     this.headPivot.rotation.y = THREE.MathUtils.degToRad(pose.headY);
     this.headPivot.rotation.z = THREE.MathUtils.degToRad(pose.headZ);
-    // 原版 HumanoidModel 待机细节（仅没有自定义手臂关键帧的状态生效：idle/walk/mine/place/eat/drink，且无互动 IK 覆盖）：
+    // 原版 HumanoidModel 待机细节（仅没有自定义手臂关键帧的状态生效：idle/walk/mine/place，且无互动 IK 覆盖）：
     // - 两臂随呼吸摆动（原版 AnimationUtils.bobModelPart）：zRot += ±(cos(age*0.09)*0.05+0.05)，xRot += ±sin(age*0.067)*0.05；
     // - 主/副手拿着物品时走 ArmPose.ITEM：整条手臂前抬 18°，摆臂幅度减半（xRot*0.5 - 18°）；
     // - mine/place 再叠加 setupAttackAnimation 算出的挥臂增量（见 update 开头的 swing* 变量）。
-    // 工作动作等自带手臂关键帧，不再叠加这层原版基准，也不再做任何“工具外展”补偿。
+    // eat/drink 已有自编举到嘴边的关键帧，不再叠加这层原版基准（v2.1.14）。
     const vanillaBase = !this.foregroundPet.isActive
       && (this.stateId === 'idle' || this.stateId === 'walk' || this.stateId === 'mine'
-        || this.stateId === 'place' || this.stateId === 'eat' || this.stateId === 'drink');
+        || this.stateId === 'place');
     const armSway = Math.cos((now / 50) * 0.09) * 0.05 + 0.05;
     const armSwayX = Math.sin((now / 50) * 0.067) * 0.05;
     const rightHoldsItem = Boolean(shownItem) && !shownShield;
