@@ -2,7 +2,7 @@
 
 一个运行在 Windows 桌面上的《我的世界》风格桌宠：Electron + three.js 渲染史蒂夫、狼、猫与方块世界，支持喂食、摸头、抱起、坐下、跟随、方块放置、背包/生存/提醒、效率工具与办公模式等玩法。
 
-当前版本：**v2.1.10**。完整功能说明见 [FEATURES.md](FEATURES.md)，更新日志见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本：**v2.1.11**。完整功能说明见 [FEATURES.md](FEATURES.md)，更新日志见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
@@ -33,7 +33,7 @@ npm run check        # 类型 + 契约 + IPC 奇偶 + 资产 + UI/体验 QA
 npm test             # 单测
 npm run test:e2e     # 打包版端到端（会先构建）
 npm run package:win  # 生成 release/StevePet-win32-x64-ready-to-run 并同步到本机安装目录
-npm run make:win     # 生成 release/StevePet-2.1.10-x64-Setup.exe 安装包
+npm run make:win     # 生成 release/StevePet-2.1.11-x64-Setup.exe 安装包
 ```
 
 手机端工程位于同级的 `../steve-pet-mobile`（Flutter）。桌面端素材有变动时先在桌面工程运行 `npx tsx tools/export-mobile-data.ts` 重新导出物品目录、2D 帧与像素图标，再在手机工程运行 `flutter build apk --release`。

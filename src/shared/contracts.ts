@@ -809,6 +809,8 @@ export interface PetAPI {
   runtime: {
     ready: (report: RuntimeReadyReport) => Promise<void>;
     fail: (report: RuntimeFailureReport) => Promise<void>;
+    /** 上报史蒂夫当前动作（手机端镜像播放动画用）。 */
+    reportState: (stateId: string) => Promise<void>;
   };
   sync: {
     state: () => Promise<SyncUiState>;

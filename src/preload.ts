@@ -225,6 +225,7 @@ const api: PetAPI = {
   runtime: {
     ready: (report: RuntimeReadyReport) => rpcInvoke('runtime:ready', report) as Promise<void>,
     fail: (report: RuntimeFailureReport) => rpcInvoke('runtime:fail', report) as Promise<void>,
+    reportState: (stateId: string) => rpcInvoke('runtime:pet-state', stateId) as Promise<void>,
   },
   sync: {
     state: () => rpcInvoke('sync:get-state') as Promise<SyncUiState>,

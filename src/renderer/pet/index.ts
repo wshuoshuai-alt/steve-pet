@@ -2,6 +2,7 @@ import spec from '../../../pet-spec.json';
 import type { EquipmentSnapshot, PetInteractionEvent, PetReaction, PetSpec, StateActivity, SurvivalSnapshot } from '../../shared/contracts';
 import { MC_GUI_TEXTURES, MC_SKINS } from '../../shared/mc-assets';
 import { exceedsDragThreshold } from '../../shared/drag';
+import { SYNC_MIRRORED_PET_STATES } from '../../shared/sync-protocol';
 import { PetStateMachine } from './state-machine';
 import { PetModel } from './model3d';
 import { greetingCategory, pickChatter, type ChatterCategory } from './chatter';
@@ -375,12 +376,23 @@ function syncViewport(): void {
 let lastModelRenderAt = 0;
 const IDLE_RENDER_INTERVAL_MS = 30;
 
+/** 手机端只有 7 组帧：只上报 mirrored 里的状态，其余（眨眼/走路/表情动作…）按 idle。 */
+const MIRRORED_PET_STATE_SET: ReadonlySet<string> = new Set(SYNC_MIRRORED_PET_STATES);
+let lastReportedPetState = '';
+function reportPetStateToSync(stateId: string): void {
+  const mirrored = MIRRORED_PET_STATE_SET.has(stateId) ? stateId : 'idle';
+  if (mirrored === lastReportedPetState) return;
+  lastReportedPetState = mirrored;
+  void window.petAPI?.runtime.reportState(mirrored).catch(() => {});
+}
+
 function animate(timestamp: number): void {
   const snapshot = stateMachine.tick(timestamp);
   if (snapshot.stateId !== lastStateLabel) {
     const previous = lastStateLabel;
     lastStateLabel = snapshot.stateId;
     container.dataset.state = snapshot.stateId;
+    reportPetStateToSync(snapshot.stateId);
     // 一次性动作/眨眼到点后状态机会自己回落 idle（或被高优先级状态顶掉），但 3D 模型不会跟着走：
     // 手持物已经切回背包里的东西了，身体还停在吃东西/放方块的循环里。这里把模型同步切到新状态。
     // 持续型 visual（限时 visual、常驻 visualHold、工作动作、拖动、办公变形）各自管模型，不在这里抢。

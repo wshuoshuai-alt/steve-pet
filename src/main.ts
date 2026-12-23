@@ -107,8 +107,10 @@ import { SyncDiscovery } from './main/sync/discovery';
 import { lanHosts } from './main/sync/net';
 import { renderQrDataUrl } from './main/sync/qr';
 import type {
-  SyncCommand, SyncCommandResult, SyncPairingPayload, SyncPetEntry, SyncSnapshotData,
+  SyncCommand, SyncCommandResult, SyncMirroredPetState, SyncPairingPayload, SyncPetEntry, SyncPetLiveState,
+  SyncSnapshotData,
 } from './shared/sync-protocol';
+import { SYNC_MIRRORED_PET_STATES } from './shared/sync-protocol';
 import {
   anniversaryAnchor,
   anniversaryDaysElapsed,
@@ -156,6 +158,8 @@ let alarmCenter: AlarmCenter | undefined;
 let syncPairing: SyncPairingStore | undefined;
 let syncHub: SyncHub | undefined;
 let syncDiscovery: SyncDiscovery | undefined;
+/** 史蒂夫当前动作（宠物渲染层上报，手机端镜像播放同名动画）。 */
+let petLiveState: SyncPetLiveState = { stateId: 'idle', updatedAt: Date.now() };
 let dockState: EfficiencyDockState = { mode: 'bar', visible: false };
 let dockView: EfficiencyPaletteView = 'results';
 let dockSaveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -483,6 +487,7 @@ function buildSyncSnapshot(): SyncSnapshotData {
     serverVersion: spec.app.version,
     profile: { ...profile, personality: [...profile.personality] },
     stats: publicStats(),
+    pet: { ...petLiveState },
     survival: survival?.snapshot() ?? null,
     inventory: inventory?.snapshot() ?? null,
     equipment: inventory?.equipment() ?? null,
@@ -5478,6 +5483,16 @@ function registerIpc(): void {
     assertSender(event, ['pet']);
     assertRuntimeFailureReport(report);
     await fatalExit('renderer-runtime-failed', new Error(report.message), report as unknown as Record<string, unknown>);
+  });
+  // 宠物渲染层上报当前动作（只上报手机端有帧的 7 种，其余按 idle）：写进同步快照并推给已连手机。
+  rpcHandle('runtime:pet-state', (event, stateId: unknown) => {
+    assertSender(event, ['pet']);
+    if (typeof stateId !== 'string' || !(SYNC_MIRRORED_PET_STATES as readonly string[]).includes(stateId)) {
+      throw new TypeError('Invalid pet state id');
+    }
+    if (petLiveState.stateId === stateId) return;
+    petLiveState = { stateId: stateId as SyncMirroredPetState, updatedAt: Date.now() };
+    notifySyncChanged();
   });
   rpcHandle('settings:get', (event) => { assertSender(event, ['pet', 'reminder', 'dashboard']); return settings; });
   rpcHandle('settings:update', async (event, patch: unknown) => {

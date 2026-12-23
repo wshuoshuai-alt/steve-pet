@@ -32,12 +32,26 @@ export interface SyncPetEntry {
   stored: boolean;
 }
 
+/**
+ * 桌面端史蒂夫当前动作（手机端拿它镜像播放同名动画）。
+ * stateId 只会是手机端有帧的 7 种之一：idle / eat / happy / mine / notify / peek / place；
+ * 桌面端其他状态（走路、坐、拖拽、睡觉、表情动作…）上报时按 idle 处理，手机端统一回落待机。
+ */
+export const SYNC_MIRRORED_PET_STATES = ['idle', 'eat', 'happy', 'mine', 'notify', 'peek', 'place'] as const;
+export type SyncMirroredPetState = typeof SYNC_MIRRORED_PET_STATES[number];
+
+export interface SyncPetLiveState {
+  stateId: SyncMirroredPetState;
+  updatedAt: number;
+}
+
 /** 同步快照的业务内容（rev / generatedAt / protocol 由 SyncHub 统一补充）。 */
 export interface SyncSnapshotData {
   serverName: string;
   serverVersion: string;
   profile: PetProfile;
   stats: PetStats;
+  pet: SyncPetLiveState;
   survival: SurvivalSnapshot | null;
   inventory: InventorySnapshot | null;
   equipment: EquipmentSnapshot | null;

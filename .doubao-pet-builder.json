@@ -5,8 +5,8 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "2b4908f300d714bf4ef7ebb547dda5660046b55a96e8ae5263ecfc4c6d34ae18",
-    "src/preload.ts": "305464d4b1561c5c82adfab6c98d015287aad828021d840aace7282889e9cdd8",
+    "src/main.ts": "f7cce45b90b6f5a93847c53402f1bfbbdab87f342afaedae4bfd1ab255d0344e",
+    "src/preload.ts": "3dd36d371eb77fe45c22b5ca9d66d61c8a2b8203befa5f6ccc8ba1fe8e6631fa",
     "src/main/data-validation.ts": "2ccf851bd5b16b24588ea667271d3736da4c4c5a8a6173ab0007ea9300e38128",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
@@ -20,10 +20,10 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "4af36927c2783ecae1f2610a4dcadc10925e65e7653c05803a7fa4b267d3b3f4",
-    "package-lock.json": "e7ac299287094733f8b62a8812abb050fe5481024524e86bcfa0283e7c104a80",
-    "src/shared/contracts.ts": "903d6f6dbb04f087cfc61a59f92d0a60b26baf2b0af83e83980a40e63cb3f160",
-    "src/renderer/pet/index.ts": "89f4d5a6688d7c41b2140ee9ff1596ac3ff8019bd3e1b9658ab6b8bf3fdd2849",
+    "package.json": "0a8cb3ed9d6a76423b2d1f7c43b1079ec07d673f89c35bd0f5638c3306dc45c2",
+    "package-lock.json": "165da51e4380efcaa87a1d6853d22616a64844f0822aae273dbb301c24cb6398",
+    "src/shared/contracts.ts": "2edcd559aa65ace2b3a1002105d23bee031612cd984c3dd08f1c30b76619c27d",
+    "src/renderer/pet/index.ts": "96980d8a29c33e4944277603869a58d52164e2b7c45322c07d66503c444310ae",
     "tests/e2e/app.e2e.ts": "d711123d2285bf1c061a82f81ac36f0ca6b847aa6329fbe14deb8159ae47c036",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
     "tools/vision-cutout.swift": "47cd7606dde925be36d2f053265c95070a4d75d0b63b516825a15bf0045a6cdf",
@@ -4646,6 +4646,48 @@
       "toSha256": "e7ac299287094733f8b62a8812abb050fe5481024524e86bcfa0283e7c104a80",
       "reason": "v2.1.10 升级版本号",
       "recordedAt": "2026-12-23T09:34:36.658Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "4af36927c2783ecae1f2610a4dcadc10925e65e7653c05803a7fa4b267d3b3f4",
+      "toSha256": "0a8cb3ed9d6a76423b2d1f7c43b1079ec07d673f89c35bd0f5638c3306dc45c2",
+      "reason": "v2.1.11 同步宠物实时状态 / 升级版本号",
+      "recordedAt": "2026-12-23T09:54:42.327Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "e7ac299287094733f8b62a8812abb050fe5481024524e86bcfa0283e7c104a80",
+      "toSha256": "165da51e4380efcaa87a1d6853d22616a64844f0822aae273dbb301c24cb6398",
+      "reason": "v2.1.11 同步宠物实时状态 / 升级版本号",
+      "recordedAt": "2026-12-23T09:54:42.327Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "2b4908f300d714bf4ef7ebb547dda5660046b55a96e8ae5263ecfc4c6d34ae18",
+      "toSha256": "f7cce45b90b6f5a93847c53402f1bfbbdab87f342afaedae4bfd1ab255d0344e",
+      "reason": "v2.1.11 同步宠物实时状态 / 升级版本号",
+      "recordedAt": "2026-12-23T09:54:42.327Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "305464d4b1561c5c82adfab6c98d015287aad828021d840aace7282889e9cdd8",
+      "toSha256": "3dd36d371eb77fe45c22b5ca9d66d61c8a2b8203befa5f6ccc8ba1fe8e6631fa",
+      "reason": "v2.1.11 同步宠物实时状态 / 升级版本号",
+      "recordedAt": "2026-12-23T09:54:42.327Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "903d6f6dbb04f087cfc61a59f92d0a60b26baf2b0af83e83980a40e63cb3f160",
+      "toSha256": "2edcd559aa65ace2b3a1002105d23bee031612cd984c3dd08f1c30b76619c27d",
+      "reason": "v2.1.11 同步宠物实时状态 / 升级版本号",
+      "recordedAt": "2026-12-23T09:54:42.327Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "89f4d5a6688d7c41b2140ee9ff1596ac3ff8019bd3e1b9658ab6b8bf3fdd2849",
+      "toSha256": "96980d8a29c33e4944277603869a58d52164e2b7c45322c07d66503c444310ae",
+      "reason": "v2.1.11 同步宠物实时状态 / 升级版本号",
+      "recordedAt": "2026-12-23T09:54:42.327Z"
     }
   ]
 }

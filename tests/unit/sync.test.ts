@@ -11,6 +11,7 @@ import { renderQrDataUrl, renderQrSvg } from '../../src/main/sync/qr';
 import {
   parseSyncCommand,
   type SyncCommand,
+  type SyncMirroredPetState,
   type SyncServerMessage,
   type SyncSnapshotData,
 } from '../../src/shared/sync-protocol';
@@ -25,6 +26,7 @@ function emptySnapshotData(): SyncSnapshotData {
       totalCompanionMs: 0, totalInteractions: 0, daysTogether: 1, lastInteractionDate: '',
       level: 1, experience: 0,
     } as unknown as SyncSnapshotData['stats'],
+    pet: { stateId: 'idle', updatedAt: 0 },
     survival: null,
     inventory: null,
     equipment: null,
@@ -134,6 +136,7 @@ test('SyncHub: auth, welcome, idempotent commands, broadcast and token rotation'
   await pairing.load();
   const executed: SyncCommand[] = [];
   let affection = 10;
+  let petState: SyncMirroredPetState = 'idle';
   const hub = new SyncHub({
     serverName: 'test-pc',
     serverVersion: '2.0.0',
@@ -142,6 +145,7 @@ test('SyncHub: auth, welcome, idempotent commands, broadcast and token rotation'
     getSnapshot: () => ({
       ...emptySnapshotData(),
       stats: { ...emptySnapshotData().stats, affection },
+      pet: { stateId: petState, updatedAt: Date.now() },
     }),
     execute: async (cmd) => {
       executed.push(cmd);
@@ -206,6 +210,13 @@ test('SyncHub: auth, welcome, idempotent commands, broadcast and token rotation'
     // 另一台设备收到广播的最新快照。
     const pushed = await tablet.waitFor((msg) => msg.type === 'snapshot' && msg.snapshot.stats.affection === 15);
     assert.equal(pushed.type, 'snapshot');
+
+    // 史蒂夫动作变化（渲染层上报 → 主进程写 petLiveState → scheduleBroadcast）也会推给手机。
+    assert.equal(pushed.type === 'snapshot' ? pushed.snapshot.pet.stateId : undefined, 'idle');
+    petState = 'eat';
+    hub.scheduleBroadcast(0);
+    const petPushed = await tablet.waitFor((msg) => msg.type === 'snapshot' && msg.snapshot.pet.stateId === 'eat');
+    assert.equal(petPushed.type === 'snapshot' ? petPushed.snapshot.pet.stateId : undefined, 'eat');
 
     // Ping → Pong。
     phone.socket.send(JSON.stringify({ type: 'ping', t: 123 }));

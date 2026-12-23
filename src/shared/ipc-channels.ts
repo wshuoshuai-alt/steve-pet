@@ -108,6 +108,7 @@ export const IPC_CHANNELS = [
   'runtime:e2e-quit',
   'runtime:e2e-snapshot',
   'runtime:fail',
+  'runtime:pet-state',
   'runtime:ready',
   'runtime:renderer-failed',
   'runtime:renderer-ready',
