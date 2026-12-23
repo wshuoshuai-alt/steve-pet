@@ -304,7 +304,14 @@ function buildNoticeCard(notice: PetNotice): HTMLElement {
   ack.className = 'mc-button primary';
   ack.textContent = '收到';
   ack.addEventListener('click', () => {
-    void window.petAPI?.notices.ack(notice.id).catch((error) => {
+    ack.disabled = true;
+    const pendingAck = window.petAPI?.notices.ack(notice.id) ?? Promise.resolve(false);
+    void pendingAck.then(() => {
+      // 确认成功后同步移除本地卡片，避免多条提醒排队时留下“幽灵卡片”。
+      notices = notices.filter((item) => item.id !== notice.id);
+      render();
+    }).catch((error) => {
+      ack.disabled = false;
       console.error('Failed to acknowledge notice:', error);
     });
   });

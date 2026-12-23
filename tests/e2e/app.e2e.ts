@@ -258,6 +258,43 @@ try {
   }
   await new Promise((resolve) => setTimeout(resolve, 400));
 
+  // 多条通知同时排队：确认较早的卡片后，界面必须同步移除该卡片，不能留下幽灵卡片。
+  await writeSignalAtomic(signalDir, 'e2e-queue-a.json', { kind: 'progress', title: 'E2E 队列 A', text: '第一条排队通知', percent: 20 });
+  await writeSignalAtomic(signalDir, 'e2e-queue-b.json', { kind: 'task-failed', title: 'E2E 队列 B', text: '第二条排队通知' });
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    pendingNotices = await windows.reminder.evaluate(() => window.petAPI!.notices.pending());
+    if (pendingNotices.length === 2) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.equal(pendingNotices.length, 2, 'two queued signals should enqueue two notices');
+  await windows.reminder.waitForFunction(
+    () => document.querySelectorAll('#notice-panel article.card').length === 2,
+    undefined,
+    { timeout: 5_000 },
+  );
+  await windows.reminder.locator('#notice-panel article.card', { hasText: 'E2E 队列 A' }).locator('button', { hasText: '收到' }).click();
+  await windows.reminder.waitForFunction(
+    () => {
+      const cards = Array.from(document.querySelectorAll('#notice-panel article.card'));
+      return cards.length === 1 && !cards.some((node) => (node.textContent ?? '').includes('E2E 队列 A'));
+    },
+    undefined,
+    { timeout: 5_000 },
+  );
+  const remainingNotice = await windows.reminder.evaluate(() => window.petAPI!.notices.pending());
+  assert.equal(remainingNotice.length, 1, 'acknowledging the older queued notice should remove it from the queue');
+  assert.equal(remainingNotice[0]?.taskTitle, 'E2E 队列 B');
+  await windows.reminder.locator('#notice-panel article.card', { hasText: 'E2E 队列 B' }).locator('button', { hasText: '收到' }).click();
+  await windows.reminder.waitForFunction(
+    async () => (await window.petAPI!.notices.pending()).length === 0,
+    undefined,
+    { timeout: 5_000 },
+  );
+  for (const card of await windows.reminder.evaluate(() => window.petAPI!.cards.list())) {
+    await windows.reminder.evaluate((id) => window.petAPI!.cards.complete(id), card.id);
+  }
+  await new Promise((resolve) => setTimeout(resolve, 400));
+
   await windows.pet.evaluate(async () => {
     await window.petAPI!.window.showDashboard();
     await window.petAPI!.window.hidePet();

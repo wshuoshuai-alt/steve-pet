@@ -8,6 +8,8 @@ body.bloom-ui .mc-window {
     radial-gradient(ellipse at 8% 0%, rgba(226, 193, 126, .20), transparent 38%),
     radial-gradient(ellipse at 92% 98%, rgba(143, 185, 178, .14), transparent 36%),
     var(--bloom-paper-mottle);
+  /* 基础样式里的 64px 平铺是给原版泥土贴图用的，Bloom 的纸张渐变不能被切成方块网格。 */
+  background-size: auto;
   border: 4px solid var(--bloom-wood-dark);
   box-shadow:
     inset 0 0 0 2px var(--bloom-wood-light),
