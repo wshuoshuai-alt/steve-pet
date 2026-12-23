@@ -40,6 +40,7 @@ const defaults: Settings = {
     },
     audio: { deviceAliases: {} },
     doubaoMonitor: { enabled: true },
+    mcMonitor: { enabled: true, repeatMinutes: 0 },
     companionLayout: defaultCompanionLayout(),
 };
 

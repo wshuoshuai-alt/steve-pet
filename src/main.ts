@@ -75,6 +75,8 @@ import { readValidatedJson } from './main/persistence';
 import { SIGNAL_PREFIX, SignalWatcher, signalDir, type SignalPayload } from './main/signals';
 import { noticeFromSignal, parseNotices } from './main/notices';
 import { applyDoubaoMonitorSignal, IDLE_DOUBAO_MONITOR_STATE } from './main/doubao-monitor';
+import { McMonitorService, type McMonitorAlert } from './main/mc-monitor';
+import { MC_MONITOR_HOST, MC_MONITOR_PORT, type McMonitorState } from './shared/mc-monitor';
 import {
   DEFAULT_REMINDER_PREFS,
   createCustomCard,
@@ -160,6 +162,7 @@ let alarmCenter: AlarmCenter | undefined;
 let syncPairing: SyncPairingStore | undefined;
 let syncHub: SyncHub | undefined;
 let syncDiscovery: SyncDiscovery | undefined;
+let mcMonitor: McMonitorService | undefined;
 /** 史蒂夫当前动作（宠物渲染层上报，手机端镜像播放同名动画）。 */
 let petLiveState: SyncPetLiveState = { stateId: 'idle', updatedAt: Date.now() };
 let dockState: EfficiencyDockState = { mode: 'bar', visible: false };
@@ -418,6 +421,7 @@ const defaultSettings: Settings = {
     },
   },
   doubaoMonitor: { enabled: true },
+  mcMonitor: { enabled: true, repeatMinutes: 0 },
   audio: { deviceAliases: {} },
   companionLayout: defaultCompanionLayout(),
 };
@@ -2687,6 +2691,8 @@ function requestQuit(): void {
   syncDiscovery?.stop();
   syncDiscovery = undefined;
   syncHub?.stop();
+  mcMonitor?.stop();
+  mcMonitor = undefined;
   typingListener?.stop();
   signalWatcher?.stop();
   companion?.dispose();
@@ -3776,6 +3782,67 @@ async function enqueueNotice(signal: Parameters<typeof noticeFromSignal>[0]): Pr
   void logger?.write('info', 'notice-received', { kind: notice.kind, percent: notice.percent });
 }
 
+/** 存档监控提醒：写入提醒队列、驱动桌宠反馈并弹出提醒卡（合并文本已由求值器生成）。 */
+async function enqueueMcMonitorNotice(alert: McMonitorAlert): Promise<void> {
+  if (!settings.mcMonitor.enabled) return;
+  const notice: PetNotice = {
+    id: randomUUID(),
+    kind: 'mc-monitor',
+    text: alert.text.slice(0, 80),
+    ...(alert.title ? { taskTitle: alert.title.slice(0, 40) } : {}),
+    createdAt: new Date().toISOString(),
+  };
+  notices = [...notices, notice].slice(-20);
+  await atomicWriteJson(userFile('notices.json'), notices);
+  const body = notice.text.length > 12 ? `${notice.text.slice(0, 12)}…` : notice.text;
+  const state = stateForTrigger('reminder:due');
+  sendActivity({ kind: 'notify', stateId: state?.id ?? 'notify', durationMs: 4000, feedback: `⛏️ ${body}` });
+  showNoticeWindow(notice);
+  void logger?.write('info', 'mc-monitor-notice', {
+    monitorId: alert.monitorId,
+    repeat: alert.kind === 'repeat',
+    world: alert.world,
+    text: notice.text,
+  });
+}
+
+function defaultMcMonitorState(): McMonitorState {
+  return {
+    enabled: settings.mcMonitor.enabled,
+    listening: false,
+    connected: false,
+    world: '',
+    player: '',
+    lastSnapshotAt: null,
+    repeatMinutes: settings.mcMonitor.repeatMinutes,
+    monitors: [],
+  };
+}
+
+function broadcastMcMonitorState(): void {
+  if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
+  dashboardWindow.webContents.send('mc-monitor:state', mcMonitor?.state() ?? defaultMcMonitorState());
+}
+
+function initMcMonitor(): void {
+  mcMonitor = new McMonitorService({
+    host: MC_MONITOR_HOST,
+    port: MC_MONITOR_PORT,
+    getRepeatMinutes: () => settings.mcMonitor.repeatMinutes,
+    onState: () => broadcastMcMonitorState(),
+    onAlert: (alert) => {
+      void enqueueMcMonitorNotice(alert).catch((error) => {
+        void logger?.write('error', 'mc-monitor-notice-failed', {
+          message: error instanceof Error ? error.message : String(error),
+        });
+      });
+    },
+    log: (message, data) => { void logger?.write('info', message, data); },
+  });
+  mcMonitor.setEnabled(settings.mcMonitor.enabled);
+  broadcastMcMonitorState();
+}
+
 async function ackNotice(id: string): Promise<boolean> {
   const before = notices.length;
   notices = notices.filter((notice) => notice.id !== id);
@@ -4515,6 +4582,11 @@ async function saveSettings(next: Settings): Promise<Settings> {
   pushActiveSkin();
   if (!remindersBefore && remindersAllowedNow()) scheduleSuppressedReminders();
   if (previous.doubaoMonitor.enabled !== settings.doubaoMonitor.enabled) broadcastDoubaoMonitorState();
+  if (previous.mcMonitor.enabled !== settings.mcMonitor.enabled) {
+    mcMonitor?.setEnabled(settings.mcMonitor.enabled);
+  } else if (previous.mcMonitor.repeatMinutes !== settings.mcMonitor.repeatMinutes) {
+    mcMonitor?.notifySettingsChanged();
+  }
   tickOfficeMode();
   return settings;
 }
@@ -5585,6 +5657,7 @@ function registerIpc(): void {
   });
   rpcHandle('office:state', (event) => { assertSender(event, ['pet', 'dashboard', 'world', 'reminder', 'orbs', 'dock']); return currentOfficeState(); });
   rpcHandle('doubao-monitor:state', (event) => { assertSender(event, ['dashboard']); return doubaoMonitorState; });
+  rpcHandle('mc-monitor:state', (event) => { assertSender(event, ['dashboard']); return mcMonitor?.state() ?? defaultMcMonitorState(); });
   rpcHandle('audio:state', async (event) => {
     assertSender(event, ['dashboard']);
     return audioBridge.snapshot(5000);
@@ -6843,6 +6916,11 @@ async function initialize(): Promise<void> {
     await initSyncHub();
   } catch (error) {
     await logger.write('warn', 'sync-init-failed', { message: error instanceof Error ? error.message : String(error) });
+  }
+  try {
+    initMcMonitor();
+  } catch (error) {
+    await logger.write('warn', 'mc-monitor-init-failed', { message: error instanceof Error ? error.message : String(error) });
   }
   restartTypingListener();
   if (dueCardList().length > 0) {

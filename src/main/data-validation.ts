@@ -1,5 +1,6 @@
-import type { AudioSettings, DoubaoMonitorSettings, GameModeFeatureSettings, GameModeSettings, OfficeModeSettings, Reminder, Settings } from '../shared/contracts';
+import type { AudioSettings, DoubaoMonitorSettings, GameModeFeatureSettings, GameModeSettings, McMonitorSettings, OfficeModeSettings, Reminder, Settings } from '../shared/contracts';
 import { assertSkinRecords } from '../shared/contracts';
+import { clampRepeatMinutes } from '../shared/mc-monitor';
 import { normalizeCompanionLayout } from '../shared/companion-layout';
 import {
   DEFAULT_ORB_FUNCTIONS, assertEfficiencyHotkeys, assertOrbFunctions, normalizeHotkey, normalizeOrbFunctions,
@@ -37,7 +38,7 @@ export function parseSettings(value: unknown): Settings {
     'edgeSnap', 'alwaysOnTop', 'typingReaction', 'clickThrough', 'captureHide', 'petScale', 'precisionPlacement',
     'showPlacementGrid',
     'pinyinFull', 'pinyinInitials', 'dockEnabled', 'dockAutoHideFullscreen', 'hotkeySearch', 'hotkeyCapture',
-    'orbEnabled', 'orbFunctions', 'hotkeys', 'theme', 'activeSkin', 'skins', 'officeMode', 'gameMode', 'doubaoMonitor', 'audio',
+    'orbEnabled', 'orbFunctions', 'hotkeys', 'theme', 'activeSkin', 'skins', 'officeMode', 'gameMode', 'doubaoMonitor', 'mcMonitor', 'audio',
     'companionLayout',
   ]);
   for (const key of Object.keys(obj)) if (!expected.has(key)) throw new TypeError(`Unknown settings field: ${key}`);
@@ -95,6 +96,7 @@ export function parseSettings(value: unknown): Settings {
   const officeMode = parseOfficeModeSettings(obj.officeMode);
   const gameMode = parseGameModeSettings(obj.gameMode, obj.officeMode);
   const doubaoMonitor = parseDoubaoMonitorSettings(obj.doubaoMonitor);
+  const mcMonitor = parseMcMonitorSettings(obj.mcMonitor);
   const audio = parseAudioSettings(obj.audio);
   const companionLayout = normalizeCompanionLayout(obj.companionLayout);
   return {
@@ -121,9 +123,28 @@ export function parseSettings(value: unknown): Settings {
     officeMode,
     gameMode,
     doubaoMonitor,
+    mcMonitor,
     audio,
     companionLayout,
   };
+}
+
+/** 存档监控设置：缺省为开启、仅提醒一次（repeatMinutes=0）。 */
+export function parseMcMonitorSettings(value: unknown): McMonitorSettings {
+  if (value === undefined) return { enabled: true, repeatMinutes: 0 };
+  const obj = record(value, 'mcMonitor');
+  const expected = new Set(['enabled', 'repeatMinutes']);
+  for (const key of Object.keys(obj)) if (!expected.has(key)) throw new TypeError(`Unknown mcMonitor field: ${key}`);
+  const enabled = obj.enabled === undefined ? true : obj.enabled;
+  if (typeof enabled !== 'boolean') throw new TypeError('Invalid mcMonitor field: enabled');
+  let repeatMinutes = 0;
+  if (obj.repeatMinutes !== undefined) {
+    if (typeof obj.repeatMinutes !== 'number' || !Number.isFinite(obj.repeatMinutes)) {
+      throw new TypeError('Invalid mcMonitor field: repeatMinutes');
+    }
+    repeatMinutes = clampRepeatMinutes(obj.repeatMinutes);
+  }
+  return { enabled, repeatMinutes };
 }
 
 /** 声音中心设置：只存设备备注，应用音量不持久化。 */

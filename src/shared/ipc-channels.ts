@@ -90,6 +90,7 @@ export const IPC_CHANNELS = [
   'inventory:select',
   'inventory:take',
   'doubao-monitor:state',
+  'mc-monitor:state',
   'notices:ack',
   'notices:pending',
   'office:state',

@@ -2,7 +2,7 @@
 
 一个运行在 Windows 桌面上的《我的世界》风格桌宠：Electron + three.js 渲染史蒂夫、狼、猫与方块世界，支持喂食、摸头、抱起、坐下、跟随、方块放置、背包/生存/提醒、效率工具与办公模式等玩法。
 
-当前版本：**v2.1.14**。完整功能说明见 [FEATURES.md](FEATURES.md)，更新日志见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本：**v2.1.15**。完整功能说明见 [FEATURES.md](FEATURES.md)，更新日志见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
@@ -18,6 +18,7 @@
 - **声音中心**：主音量、应用音量、输出/输入设备、设备别名与备注。
 - **3D 史蒂夫与持物**：身体、四肢比例、关节枢轴和皮肤各面贴图严格按 Java 原版 ModelBiped/HumanoidModel 对齐（肩枢轴在 (±5, 22)、上臂 4 + 前臂 6、腿枢轴 ±1.9）；手持物品时手臂按原版 ArmPose.ITEM 前抬 18°、摆臂减半，待机/行走有原版呼吸摆动（bobModelPart 的 zRot 与 xRot 两项）。主手持物按原版 Java 1.20.1 的 ItemInHandLayer + ItemTransform 调用顺序逐次矩阵相乘（JOML 实跑核对）并换算到肩枢轴系：工具/武器（handheld，rotation [0,-90,55]、scale 0.85）侧立朝前——平面法线朝 ±X、剑尖/镐头伸向前下方；苹果等食物（generated，[0,0,0]、0.55）图标平躺朝前；方块为原版 block/block 对角 6px 立方体（[75,45,0]、0.375），随肩+肘整条手臂摆动。挖矿/放置用原版 HumanoidModel.setupAttackAnimation 挥臂（6 tick = 300ms 一次），进食/喝药同原版为 ArmPose.ITEM 持物姿态（无额外抬到嘴边的动作）；盾牌、门沿用原有持法。
 - **手机同步**：小屋新增「手机同步」页签，生成二维码配对（局域网 WebSocket 直连，默认端口 39527 起）。手机 App（`steve-pet-mobile`，Flutter/Android）扫码后实时全量同步：小屋状态、喂食/药水、背包与装备、猫狗伙伴、陪伴（专注/倒计时/闹钟/纪念日/提醒卡/成就）、剪贴板；电脑端为唯一权威，手机断网看缓存、操作排队，电脑上线连上后按序补发。
+- **存档监控（Minecraft 1.20.1 Forge）**：搭配独立配套模组 `stevepet_monitor-1.20.1-1.0.0.jar`（不放进整合包，由玩家自行放到实例 `mods` 目录），游戏内用「史蒂夫监控器」点选物品/流体/能量目标并设置多于/低于阈值，放进容器、精妙背包、精致存储网络或右键绑定容器/控制器后，模组每秒通过本机 TCP `127.0.0.1:47800` 推送快照；桌宠小屋「存档监控」页签展示实时状态，跨阈值发出合并提醒，未恢复可按设置重复提醒，支持提示音与史蒂夫动作。
 - **右键与托盘**：挖方块、搭方块、吃东西、喝药水、19 个动作、打开小屋、搜索面板、添加提醒（办公模式）、办公模式、鼠标穿透、只留桌面/置顶显示、隐藏、托盘显隐与退出；右键菜单无弹出动画。
 - **多窗口**：pet / world / dashboard / reminder / dock / orbs / capture 七个角色窗，按窗口来源做 IPC 权限校验。
 
@@ -35,6 +36,12 @@
    node tools/pet-signal.mjs task-failed --title "整理周报" --text "接口超时"
    ```
 
+### Minecraft 存档监控使用
+
+1. 将配套模组 jar（工程 `steve-pet-monitor-mod/build/libs/stevepet_monitor-1.20.1-1.0.0.jar`）复制到你游玩的 1.20.1 Forge 47.x 实例的 `mods` 目录（本桌宠不会自动放进任何整合包）。
+2. 进入存档后，用创造物品栏 / 合成 / `/stevepetmonitor give @s monitor` 获得「史蒂夫监控器」，右键空气打开设置界面，点选要监控的物品、流体或能量并设置「多于/低于」阈值，选择「容器内生效」或「右键绑定生效」。
+3. 在桌宠小屋打开「存档监控」页签，保持桌宠运行；游戏内模组会每秒向 `127.0.0.1:47800` 推送快照，桌宠显示监控器与规则状态，并在触发时弹出提醒卡（可设置未恢复重复提醒间隔）。
+
 ## 开发
 
 要求：Node.js 20+、Windows 10/11。
@@ -46,7 +53,7 @@ npm run check        # 类型 + 契约 + IPC 奇偶 + 资产 + UI/体验 QA
 npm test             # 单测
 npm run test:e2e     # 打包版端到端（会先构建）
 npm run package:win  # 生成 release/StevePet-win32-x64-ready-to-run 并同步到本机安装目录
-npm run make:win     # 生成 release/StevePet-2.1.14-x64-Setup.exe 安装包
+npm run make:win     # 生成 release/StevePet-2.1.15-x64-Setup.exe 安装包
 ```
 
 手机端工程位于同级的 `../steve-pet-mobile`（Flutter）。桌面端素材有变动时先在桌面工程运行 `npx tsx tools/export-mobile-data.ts` 重新导出物品目录、2D 帧与像素图标，再在手机工程运行 `flutter build apk --release`。

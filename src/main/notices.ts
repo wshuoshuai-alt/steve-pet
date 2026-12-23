@@ -10,6 +10,7 @@ export const NOTICE_TITLE: Record<NoticeKind, string> = {
   'wait-reply': '等你回复',
   'need-auth': '等你授权',
   focus: '专注完成',
+  'mc-monitor': '存档监控',
 };
 
 export const NOTICE_EMOJI: Record<NoticeKind, string> = {
@@ -19,9 +20,10 @@ export const NOTICE_EMOJI: Record<NoticeKind, string> = {
   'wait-reply': '🙋',
   'need-auth': '🔐',
   focus: '⏱️',
+  'mc-monitor': '⛏️',
 };
 
-const KINDS: NoticeKind[] = ['task-done', 'task-failed', 'progress', 'wait-reply', 'need-auth', 'focus'];
+const KINDS: NoticeKind[] = ['task-done', 'task-failed', 'progress', 'wait-reply', 'need-auth', 'focus', 'mc-monitor'];
 
 /** 从 signals 目录读到的原始信号，变成一条待确认提醒。 */
 export function noticeFromSignal(signal: SignalPayload): PetNotice {

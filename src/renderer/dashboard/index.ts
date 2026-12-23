@@ -68,6 +68,8 @@ import './efficiency-bloom.css';
 import './serenity.css';
 import './sync.css';
 import { mountSyncPage, refreshSyncPage } from './sync';
+import './monitor.css';
+import { mountMonitorPage, refreshMonitorPage } from './monitor';
 import { mountEfficiencyPage, refreshEfficiencyPage } from './efficiency';
 import { applyCompanionSettings } from './companion-layout';
 import { applySearchSettings, bindSearchSettingsSync, bindSettingsActions, initSettingsUi } from './settings';
@@ -2598,6 +2600,7 @@ tabs.addEventListener('click', (event) => {
   if (tab === 'companion') void loadCompanion();
   if (tab === 'efficiency') void refreshEfficiencyPage();
   if (tab === 'sync') void refreshSyncPage();
+  if (tab === 'monitor') void refreshMonitorPage();
   if (tab === 'settings') void activateAudioTab(); else stopAudioPolling();
   const height = tab === 'inventory' ? 960 : tab === 'efficiency' ? 700 : tab === 'companion' ? 690 : tab === 'sync' ? 780 : 820;
   void api?.window.setDashboardHeight(height);
@@ -3080,6 +3083,7 @@ async function init(): Promise<void> {
   syncCountdownPicker();
   await mountEfficiencyPage();
   mountSyncPage();
+  mountMonitorPage();
     // 首次打开默认显示“状态”页；背包和创造栏按需加载，避免隐藏窗口启动时
   // 先构建几百个物品按钮、再在首次 show 时抢主线程。
   await Promise.all([loadProfile(), loadSettings(), loadAutoLaunch(), loadStats(), loadSurvival(), loadCompanion(), loadAlarms()]);

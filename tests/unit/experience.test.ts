@@ -43,6 +43,7 @@ test('settings accept only complete, finite, whitelisted values', () => {
     },
     audio: { deviceAliases: {} },
     doubaoMonitor: { enabled: true },
+    mcMonitor: { enabled: true, repeatMinutes: 0 },
     companionLayout: defaultCompanionLayout(),
   };
   assert.deepEqual(parseSettings(valid), valid);
@@ -64,6 +65,12 @@ test('settings accept only complete, finite, whitelisted values', () => {
   assert.deepEqual(parseSettings({ ...valid, doubaoMonitor: { enabled: false } }).doubaoMonitor, { enabled: false });
   assert.deepEqual(parseSettings({ ...valid, doubaoMonitor: undefined }).doubaoMonitor, { enabled: true });
   assert.throws(() => parseSettings({ ...valid, doubaoMonitor: { enabled: 'no' } }), /doubaoMonitor/);
+  assert.doesNotThrow(() => assertSettingsPatch({ mcMonitor: { enabled: false, repeatMinutes: 5 } }));
+  assert.deepEqual(parseSettings({ ...valid, mcMonitor: { enabled: false, repeatMinutes: 5 } }).mcMonitor, { enabled: false, repeatMinutes: 5 });
+  assert.deepEqual(parseSettings({ ...valid, mcMonitor: undefined }).mcMonitor, { enabled: true, repeatMinutes: 0 });
+  assert.throws(() => parseSettings({ ...valid, mcMonitor: { enabled: 'no', repeatMinutes: 0 } }), /mcMonitor/);
+  assert.throws(() => assertSettingsPatch({ mcMonitor: { enabled: true, repeatMinutes: -1 } }), /repeatMinutes/);
+  assert.throws(() => assertSettingsPatch({ mcMonitor: { enabled: true, repeatMinutes: 1.5 } }), /repeatMinutes/);
 });
 
 test('legacy office auto-detect settings migrate into the independent game mode', () => {
@@ -83,6 +90,7 @@ test('legacy office auto-detect settings migrate into the independent game mode'
     },
     audio: { deviceAliases: {} },
     doubaoMonitor: { enabled: true },
+    mcMonitor: { enabled: true, repeatMinutes: 0 },
     companionLayout: defaultCompanionLayout(),
   };
   const parsed = parseSettings(legacy);

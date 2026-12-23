@@ -1,7 +1,7 @@
 {
   "name": "com-doubao-pet-steve",
   "productName": "StevePet",
-  "version": "2.1.14",
+  "version": "2.1.15",
   "description": "Secure cross-platform Electron desktop pet",
   "main": ".webpack/main",
   "private": true,
@@ -9,7 +9,7 @@
     "dev": "node tools/run-dev.mjs",
     "start": "node tools/run-dev.mjs",
     "check": "tsc --noEmit && node tools/validate-dev-contract.mjs && node tools/validate-ipc-parity.mjs && node tools/validate-import-boundaries.mjs && node tools/validate-spec.mjs && node tools/validate-asset-links.mjs && node tools/qa-ui.mjs && node tools/qa-experience.mjs && node tools/qa-assets.mjs",
-    "test": "tsx --test tests/unit/state-machine.test.ts tests/unit/persistence.test.ts tests/unit/drag.test.ts tests/unit/typing-listener.test.ts tests/unit/experience.test.ts tests/unit/companion.test.ts tests/unit/countdown.test.ts tests/unit/farming.test.ts tests/unit/dev-ports.test.mjs tests/unit/geo-rig.test.ts tests/unit/pet-ai.test.ts tests/unit/pet-move2d.test.ts tests/unit/pet-follow.test.ts tests/unit/pet-affinity.test.ts tests/unit/pet-walk.test.ts tests/unit/pet-rig.test.ts tests/unit/pet-pose.test.ts tests/unit/pet-facing.test.ts tests/unit/pet-sit-geometry.test.ts tests/unit/pet-feed-batch.test.ts tests/unit/pet-interaction.test.ts tests/unit/window-sit.test.ts tests/unit/office-detect.test.ts tests/unit/reminder-center.test.ts tests/unit/companion-task.test.ts tests/unit/world-partition.test.ts tests/unit/logger.test.ts tests/unit/anniversary.test.ts tests/unit/batch2-calendar-alarms.test.ts tests/unit/efficiency.test.ts tests/unit/efficiency-import.test.ts tests/unit/cat-variant.test.ts tests/unit/sync.test.ts tests/unit/doubao-monitor.test.ts",
+    "test": "tsx --test tests/unit/state-machine.test.ts tests/unit/persistence.test.ts tests/unit/drag.test.ts tests/unit/typing-listener.test.ts tests/unit/experience.test.ts tests/unit/companion.test.ts tests/unit/countdown.test.ts tests/unit/farming.test.ts tests/unit/dev-ports.test.mjs tests/unit/geo-rig.test.ts tests/unit/pet-ai.test.ts tests/unit/pet-move2d.test.ts tests/unit/pet-follow.test.ts tests/unit/pet-affinity.test.ts tests/unit/pet-walk.test.ts tests/unit/pet-rig.test.ts tests/unit/pet-pose.test.ts tests/unit/pet-facing.test.ts tests/unit/pet-sit-geometry.test.ts tests/unit/pet-feed-batch.test.ts tests/unit/pet-interaction.test.ts tests/unit/window-sit.test.ts tests/unit/office-detect.test.ts tests/unit/reminder-center.test.ts tests/unit/companion-task.test.ts tests/unit/world-partition.test.ts tests/unit/logger.test.ts tests/unit/anniversary.test.ts tests/unit/batch2-calendar-alarms.test.ts tests/unit/efficiency.test.ts tests/unit/efficiency-import.test.ts tests/unit/cat-variant.test.ts tests/unit/sync.test.ts tests/unit/doubao-monitor.test.ts tests/unit/mc-monitor.test.ts",
     "pretest:e2e": "node tools/run-build.mjs package-host",
     "test:e2e": "tsx tests/e2e/app.e2e.ts",
     "pretest:soak": "node tools/run-build.mjs package-host",

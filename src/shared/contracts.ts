@@ -9,6 +9,9 @@ import type {
   OrbRenderState,
 } from './efficiency';
 import { assertEfficiencyHotkeys, assertOrbFunctions } from './efficiency';
+import type { McMonitorSettings, McMonitorState } from './mc-monitor';
+
+export type { McMonitorRuleOp, McMonitorRuleSnapshot, McMonitorRuleType, McMonitorSettings, McMonitorState, McMonitorEntry, McSnapshotPayload } from './mc-monitor';
 
 export type { EquipmentSnapshot, InventorySnapshot, ItemStack, StoredPet, SurvivalSnapshot, WorldEvent, WorldSnapshot, WorldSelection } from './mc-catalog';
 
@@ -251,6 +254,8 @@ export interface Settings {
   gameMode: GameModeSettings;
   /** 豆包工作监控：接收豆包主动上报的任务开始/等待回复/授权/完成/失败信号。 */
   doubaoMonitor: DoubaoMonitorSettings;
+  /** Minecraft 存档监控：接收配套模组推送的容器数量快照并提醒。 */
+  mcMonitor: McMonitorSettings;
   /** 声音中心：只持久化设备备注，应用音量不记忆。 */
   audio: AudioSettings;
   /** 陪伴页卡片排版：顺序、显隐、半宽/整行。 */
@@ -389,7 +394,7 @@ export interface PetProfile {
   personality: string[];
 }
 
-export type NoticeKind = 'task-done' | 'task-failed' | 'progress' | 'wait-reply' | 'need-auth' | 'focus';
+export type NoticeKind = 'task-done' | 'task-failed' | 'progress' | 'wait-reply' | 'need-auth' | 'focus' | 'mc-monitor';
 
 export interface PetNotice {
   id: string;
@@ -713,6 +718,9 @@ export interface PetAPI {
   doubaoMonitor: {
     state: () => Promise<DoubaoMonitorState>;
   };
+  mcMonitor: {
+    state: () => Promise<McMonitorState>;
+  };
   cards: {
     list: () => Promise<ReminderCard[]>;
     complete: (id: string) => Promise<boolean>;
@@ -849,6 +857,7 @@ export interface PetAPI {
     onNotice: (listener: (notice: PetNotice) => void) => () => void;
     onNoticeCleared: (listener: () => void) => () => void;
     onDoubaoMonitorState: (listener: (state: DoubaoMonitorState) => void) => () => void;
+    onMcMonitorState: (listener: (state: McMonitorState) => void) => () => void;
     /** 提醒卡队列变化（自定义提醒 / 专注卡）。 */
     onCards: (listener: (cards: ReminderCard[]) => void) => () => void;
     onStats: (listener: (stats: PetStats) => void) => () => void;
@@ -936,7 +945,7 @@ export function assertSettingsPatch(value: unknown): asserts value is Partial<Se
     'pinyinFull', 'pinyinInitials', 'dockEnabled', 'dockAutoHideFullscreen', 'orbEnabled',
   ]);
   const stringKeys = new Set(['hotkeySearch', 'hotkeyCapture', 'activeSkin']);
-  const allowedKeys = new Set([...booleanKeys, ...stringKeys, 'petScale', 'orbFunctions', 'hotkeys', 'theme', 'skins', 'officeMode', 'gameMode', 'doubaoMonitor', 'audio', 'companionLayout']);
+  const allowedKeys = new Set([...booleanKeys, ...stringKeys, 'petScale', 'orbFunctions', 'hotkeys', 'theme', 'skins', 'officeMode', 'gameMode', 'doubaoMonitor', 'mcMonitor', 'audio', 'companionLayout']);
   for (const [key, item] of Object.entries(obj)) {
     if (!allowedKeys.has(key)) throw new TypeError(`Unknown settings field: ${key}`);
     if (booleanKeys.has(key) && typeof item !== 'boolean') throw new TypeError(`Invalid settings field: ${key}`);
@@ -950,6 +959,14 @@ export function assertSettingsPatch(value: unknown): asserts value is Partial<Se
     }
     if (key === 'orbFunctions') assertOrbFunctions(item);
     if (key === 'hotkeys') assertEfficiencyHotkeys(item);
+    if (key === 'mcMonitor') {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new TypeError('Invalid settings field: mcMonitor');
+      const monitor = item as Record<string, unknown>;
+      if (typeof monitor.enabled !== 'boolean') throw new TypeError('Invalid settings field: mcMonitor.enabled');
+      if (typeof monitor.repeatMinutes !== 'number' || !Number.isInteger(monitor.repeatMinutes) || monitor.repeatMinutes < 0 || monitor.repeatMinutes > 1440) {
+        throw new TypeError('Invalid settings field: mcMonitor.repeatMinutes');
+      }
+    }
   }
 }
 

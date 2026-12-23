@@ -5,9 +5,9 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "710a934a5310a4cb1817e2d98f610c22c63b2e091defbe748307998c9de69a00",
-    "src/preload.ts": "4e483894641595652d98ab847796322a4ea51028ced446a266f8d2fab386c26c",
-    "src/main/data-validation.ts": "725dfc9322db300f3ce769b539d70a5b5a0f4315114919465616592f4a1e1d45",
+    "src/main.ts": "c7afbc63795638303b0d258736a888ae33dfe08f119b3dbddaeb86d794dd7de7",
+    "src/preload.ts": "71e4225c5d05d955e789303d2ea6d114e54e2a1fbfb9762028f14a869089c00b",
+    "src/main/data-validation.ts": "daee1056f1606a9dd2cab893ded26affd004c0ff55b4a629e42a8a4c38fc2eeb",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
     "tools/process-assets.mjs": "ba1f9c8c8abd0c4a230ebdaf99b1a3736e504b0e60df77da60c8a2a5f2fffbdc",
@@ -20,9 +20,9 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "daaf5ba3b21b921ac743c4a8824153130068dd7bdf3be9a88254b8cef15239d2",
-    "package-lock.json": "a91a3f7cc7c6b8a8f6c62858f93f298655fe619851d881632f361aac8bd08376",
-    "src/shared/contracts.ts": "aefc0eef2a092328fa26401923e5a79cfac1a8466188e03c40eee5212d899c3f",
+    "package.json": "48e9505b23c4420cf3af22821bb31d9f08a7fd8cdae86122145dd4c7d586e6ff",
+    "package-lock.json": "9451c2d8b1ef22e9d22eaf015466d009aa0d36b8ea729c4683b80bdd36421689",
+    "src/shared/contracts.ts": "2c49a4d20699999493942609dde3313a3d08a3599dddb74742cdfc195f3a0734",
     "src/renderer/pet/index.ts": "7e14f15bde5c6158e40464de7108d807d0aa49897a131d85d6746c7aa44f19c1",
     "tests/e2e/app.e2e.ts": "c49c961cc5e511f6e1a5fce19dba20d34bb6ed969615eca0eb376189a4378cc9",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
@@ -4860,6 +4860,48 @@
       "toSha256": "a91a3f7cc7c6b8a8f6c62858f93f298655fe619851d881632f361aac8bd08376",
       "reason": "v2.1.14 版本号升级",
       "recordedAt": "2026-12-23T12:22:55.236Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "710a934a5310a4cb1817e2d98f610c22c63b2e091defbe748307998c9de69a00",
+      "toSha256": "c7afbc63795638303b0d258736a888ae33dfe08f119b3dbddaeb86d794dd7de7",
+      "reason": "v2.1.15：新增存档监控服务接线、提醒入队、设置切换与 IPC",
+      "recordedAt": "2026-12-23T15:04:07.144Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "4e483894641595652d98ab847796322a4ea51028ced446a266f8d2fab386c26c",
+      "toSha256": "71e4225c5d05d955e789303d2ea6d114e54e2a1fbfb9762028f14a869089c00b",
+      "reason": "v2.1.15：暴露 mcMonitor.state 与 onMcMonitorState",
+      "recordedAt": "2026-12-23T15:04:07.144Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "725dfc9322db300f3ce769b539d70a5b5a0f4315114919465616592f4a1e1d45",
+      "toSha256": "daee1056f1606a9dd2cab893ded26affd004c0ff55b4a629e42a8a4c38fc2eeb",
+      "reason": "v2.1.15：settings 增加 mcMonitor 校验",
+      "recordedAt": "2026-12-23T15:04:07.144Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "aefc0eef2a092328fa26401923e5a79cfac1a8466188e03c40eee5212d899c3f",
+      "toSha256": "2c49a4d20699999493942609dde3313a3d08a3599dddb74742cdfc195f3a0734",
+      "reason": "v2.1.15：新增存档监控类型、mc-monitor 通知与设置契约",
+      "recordedAt": "2026-12-23T15:04:07.144Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "daaf5ba3b21b921ac743c4a8824153130068dd7bdf3be9a88254b8cef15239d2",
+      "toSha256": "48e9505b23c4420cf3af22821bb31d9f08a7fd8cdae86122145dd4c7d586e6ff",
+      "reason": "v2.1.15 版本号升级与 mc-monitor 单测脚本",
+      "recordedAt": "2026-12-23T15:04:07.144Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "a91a3f7cc7c6b8a8f6c62858f93f298655fe619851d881632f361aac8bd08376",
+      "toSha256": "9451c2d8b1ef22e9d22eaf015466d009aa0d36b8ea729c4683b80bdd36421689",
+      "reason": "v2.1.15 版本号升级",
+      "recordedAt": "2026-12-23T15:04:07.144Z"
     }
   ]
 }

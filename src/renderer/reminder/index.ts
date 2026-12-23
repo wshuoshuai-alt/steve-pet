@@ -20,6 +20,7 @@ const NOTICE_TITLES: Record<PetNotice['kind'], string> = {
   'wait-reply': '等你回复',
   'need-auth': '等你授权',
   focus: '专注完成',
+  'mc-monitor': '存档监控',
 };
 
 const NOTICE_EMOJI: Record<PetNotice['kind'], string> = {
@@ -29,6 +30,7 @@ const NOTICE_EMOJI: Record<PetNotice['kind'], string> = {
   'wait-reply': '🙋',
   'need-auth': '🔐',
   focus: '⏱️',
+  'mc-monitor': '⛏️',
 };
 
 const CARD_EMOJI: Record<ReminderCard['kind'], string> = {
@@ -101,6 +103,17 @@ function playRinging(card: ReminderCard): void {
   ringingCardId = card.id;
   void audio.play().catch((error) => {
     console.warn('Alarm ringtone was blocked:', error);
+  });
+}
+
+/** 存档监控提醒：短促播一遍提示音，不循环、不打断正在响的闹钟。 */
+function playMonitorChime(): void {
+  if (activeAudio) return;
+  const audio = new Audio(iphoneRadarUrl);
+  audio.loop = false;
+  audio.volume = 0.45;
+  void audio.play().catch((error) => {
+    console.warn('Monitor chime was blocked:', error);
   });
 }
 
@@ -416,6 +429,7 @@ window.petAPI?.events.onCards((next) => {
 window.petAPI?.events.onNotice((notice: PetNotice) => {
   notices = [...notices.filter((item) => item.id !== notice.id), notice].slice(-5);
   composeOpen = false;
+  if (notice.kind === 'mc-monitor') playMonitorChime();
   render();
 });
 

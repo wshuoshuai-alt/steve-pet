@@ -11,6 +11,7 @@ import type {
   HeavyProcess, OcrResult, OrbRenderState, SystemSnapshot,
 } from './shared/efficiency';
 import type { ItemStack } from './shared/mc-catalog';
+import type { McMonitorState } from './shared/mc-monitor';
 import type { IpcChannel } from './shared/ipc-channels';
 
 // 所有业务调用走唯一真通道 'rpc:call'，通道名由 IpcChannel 约束；
@@ -113,6 +114,9 @@ const api: PetAPI = {
   },
   doubaoMonitor: {
     state: () => rpcInvoke('doubao-monitor:state') as Promise<DoubaoMonitorState>,
+  },
+  mcMonitor: {
+    state: () => rpcInvoke('mc-monitor:state') as Promise<McMonitorState>,
   },
   cards: {
     list: () => rpcInvoke('cards:list') as Promise<ReminderCard[]>,
@@ -250,6 +254,7 @@ const api: PetAPI = {
     onOfficeMode: (listener) => subscribe<boolean>('pet:office-mode', listener),
     onOfficeState: (listener) => subscribe<OfficeModeState>('office:state', listener),
     onDoubaoMonitorState: (listener) => subscribe<DoubaoMonitorState>('doubao-monitor:state', listener),
+    onMcMonitorState: (listener) => subscribe<McMonitorState>('mc-monitor:state', listener),
     onDashboardTab: (listener) => subscribe<string>('dashboard:open-tab', listener),
     onSurvival: (listener) => subscribe<SurvivalSnapshot>('survival:changed', listener),
     onInventory: (listener) => subscribe<InventorySnapshot>('inventory:changed', listener),
