@@ -9,9 +9,9 @@ import type {
   OrbRenderState,
 } from './efficiency';
 import { assertEfficiencyHotkeys, assertOrbFunctions } from './efficiency';
-import type { McMonitorSettings, McMonitorState } from './mc-monitor';
+import type { McMonitorRuleInput, McMonitorSettings, McMonitorState } from './mc-monitor';
 
-export type { McMonitorRuleOp, McMonitorRuleSnapshot, McMonitorRuleType, McMonitorSettings, McMonitorState, McMonitorEntry, McSnapshotPayload } from './mc-monitor';
+export type { McMonitorCandidate, McMonitorRuleInput, McMonitorRuleOp, McMonitorRuleSnapshot, McMonitorRuleType, McMonitorSettings, McMonitorState, McMonitorEntry, McSnapshotPayload } from './mc-monitor';
 
 export type { EquipmentSnapshot, InventorySnapshot, ItemStack, StoredPet, SurvivalSnapshot, WorldEvent, WorldSnapshot, WorldSelection } from './mc-catalog';
 
@@ -616,6 +616,22 @@ export interface SyncDeviceInfo {
   lastSeenAt: string;
 }
 
+/**
+ * 电脑端记录的一条手机同步连接事件（连上/断开），用于「什么时候断的、为什么断的」追溯。
+ * reason 为机器码，界面按 code 映射中文说明。
+ */
+export interface SyncConnectionEvent {
+  at: string;
+  kind: 'connected' | 'disconnected' | 'note';
+  deviceId?: string;
+  deviceName?: string;
+  /** connected | client-closed | client-left | heartbeat-timeout | server-stop | token-rotated | device-removed | connection-error | system-resume | port-changed | close-<code> | note */
+  reason?: string;
+  detail?: string;
+  durationMs?: number;
+  closeCode?: number;
+}
+
 /** 「手机同步」页签用的状态汇总。 */
 export interface SyncUiState {
   enabled: boolean;
@@ -630,6 +646,8 @@ export interface SyncUiState {
   devices: SyncDeviceInfo[];
   connected: number;
   error?: string;
+  /** 最近 50 条连接事件（新的在后）。 */
+  history: SyncConnectionEvent[];
   updatedAt: string;
 }
 
@@ -747,6 +765,8 @@ export interface PetAPI {
   };
   mcMonitor: {
     state: () => Promise<McMonitorState>;
+    updateRules: (id: string, rules: McMonitorRuleInput[]) => Promise<{ ok: boolean; message?: string }>;
+    setMuted: (id: string, muted: boolean) => Promise<McMonitorState>;
   };
   extensions: {
     status: () => Promise<ExtensionsStatus>;
@@ -998,6 +1018,12 @@ export function assertSettingsPatch(value: unknown): asserts value is Partial<Se
       if (typeof monitor.enabled !== 'boolean') throw new TypeError('Invalid settings field: mcMonitor.enabled');
       if (typeof monitor.repeatMinutes !== 'number' || !Number.isInteger(monitor.repeatMinutes) || monitor.repeatMinutes < 0 || monitor.repeatMinutes > 1440) {
         throw new TypeError('Invalid settings field: mcMonitor.repeatMinutes');
+      }
+      if (monitor.muted !== undefined) {
+        if (!Array.isArray(monitor.muted) || monitor.muted.length > 64
+          || monitor.muted.some((id: unknown) => typeof id !== 'string' || id.length < 1 || id.length > 120)) {
+          throw new TypeError('Invalid settings field: mcMonitor.muted');
+        }
       }
     }
   }

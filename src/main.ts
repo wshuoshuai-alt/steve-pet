@@ -42,6 +42,7 @@ import type {
   SlotRef,
   StateActivity,
   SurvivalSnapshot,
+  SyncConnectionEvent,
   SyncUiState,
   TypingStatus,
   WorldEvent,
@@ -79,7 +80,9 @@ import {
   DOUBAO_MONITOR_PROMPT, doubaoUserSkillDir, downloadMonitorMod, extensionStatus, installDoubaoSkill, integrationsRoot,
 } from './main/extensions';
 import { McMonitorService, type McMonitorAlert } from './main/mc-monitor';
-import { MC_MONITOR_HOST, MC_MONITOR_PORT, type McMonitorState } from './shared/mc-monitor';
+import {
+  MC_MONITOR_HOST, MC_MONITOR_PORT, parseMcMonitorRuleInputs, type McMonitorRuleInput, type McMonitorState,
+} from './shared/mc-monitor';
 import {
   DEFAULT_REMINDER_PREFS,
   createCustomCard,
@@ -114,10 +117,10 @@ import { SyncDiscovery } from './main/sync/discovery';
 import { lanHosts } from './main/sync/net';
 import { renderQrDataUrl } from './main/sync/qr';
 import type {
-  SyncCommand, SyncCommandResult, SyncMirroredPetState, SyncPairingPayload, SyncPetActionSpec, SyncPetEntry,
-  SyncPetLiveState, SyncSnapshotData,
+  SyncCommand, SyncCommandResult, SyncMcMonitorState, SyncMirroredPetState, SyncPairingPayload, SyncPetActionSpec,
+  SyncPetEntry, SyncPetLiveState, SyncSnapshotData,
 } from './shared/sync-protocol';
-import { SYNC_MIRRORED_PET_STATES, isMirroredPetState } from './shared/sync-protocol';
+import { SYNC_MIRRORED_PET_STATES, SYNC_PHONE_EDITABLE_EFFICIENCY_CATEGORIES, isMirroredPetState } from './shared/sync-protocol';
 import {
   anniversaryAnchor,
   anniversaryDaysElapsed,
@@ -165,6 +168,10 @@ let alarmCenter: AlarmCenter | undefined;
 let syncPairing: SyncPairingStore | undefined;
 let syncHub: SyncHub | undefined;
 let syncDiscovery: SyncDiscovery | undefined;
+/** 本进程启动的唯一标识：手机端发现它变了就知道电脑重启过。 */
+const SERVER_BOOT_ID = randomUUID();
+/** 持久化的最近 50 条手机同步连接事件（同步服务尚未初始化时给面板兜底）。 */
+let syncHistory: SyncConnectionEvent[] = [];
 let mcMonitor: McMonitorService | undefined;
 /** 史蒂夫当前动作（宠物渲染层上报，手机端镜像播放同名动画）。 */
 let petLiveState: SyncPetLiveState = { stateId: 'idle', updatedAt: Date.now() };
@@ -425,7 +432,7 @@ const defaultSettings: Settings = {
     },
   },
   doubaoMonitor: { enabled: true },
-  mcMonitor: { enabled: true, repeatMinutes: 0 },
+  mcMonitor: { enabled: true, repeatMinutes: 0, muted: [] },
   audio: { deviceAliases: {} },
   companionLayout: defaultCompanionLayout(),
 };
@@ -497,6 +504,7 @@ function buildSyncSnapshot(): SyncSnapshotData {
   return {
     serverName: hostname(),
     serverVersion: spec.app.version,
+    serverBootId: SERVER_BOOT_ID,
     profile: { ...profile, personality: [...profile.personality] },
     stats: publicStats(),
     pet: { ...petLiveState },
@@ -513,9 +521,28 @@ function buildSyncSnapshot(): SyncSnapshotData {
       .map((card) => ({ ...card })),
     notices: notices.map((notice) => ({ ...notice })),
     clipboard: efficiencyState().clipboard,
+    efficiency: { items: efficiencyState().items },
     interactions: spec.experience.interactions,
     actions: buildSyncPetActions(),
     office: { mode: modeTracker.mode, active: officeModeActive },
+    mcMonitor: buildSyncMcMonitorState(),
+  };
+}
+
+/** 同步快照里的存档监控状态：与桌面面板同一份数据，去掉日志/内部字段即可。 */
+function buildSyncMcMonitorState(): SyncMcMonitorState {
+  const state = mcMonitor?.state() ?? defaultMcMonitorState();
+  return {
+    enabled: state.enabled,
+    listening: state.listening,
+    connected: state.connected,
+    world: state.world,
+    player: state.player,
+    lastSnapshotAt: state.lastSnapshotAt,
+    repeatMinutes: state.repeatMinutes,
+    monitors: state.monitors,
+    mutedIds: state.mutedIds,
+    ...(state.error ? { error: state.error } : {}),
   };
 }
 
@@ -756,6 +783,69 @@ async function executeSyncCommand(cmd: SyncCommand): Promise<SyncCommandResult> 
       broadcastEfficiency();
       return { ok: true, message: '已清空未固定的记录' };
     }
+    case 'mc-monitor-config': {
+      const next = { ...settings.mcMonitor };
+      if (cmd.enabled !== undefined) next.enabled = cmd.enabled;
+      if (cmd.repeatMinutes !== undefined) next.repeatMinutes = cmd.repeatMinutes;
+      await saveSettings({ ...settings, mcMonitor: next });
+      broadcastMcMonitorState();
+      return { ok: true, message: '存档监控设置已更新' };
+    }
+    case 'mc-monitor-rules': {
+      const result = await updateMcMonitorRules(cmd.id, cmd.rules);
+      if (result.ok) broadcastMcMonitorState();
+      return result;
+    }
+    case 'mc-monitor-mute': {
+      const muted = new Set(settings.mcMonitor.muted);
+      if (cmd.muted) muted.add(cmd.id);
+      else muted.delete(cmd.id);
+      await saveSettings({ ...settings, mcMonitor: { ...settings.mcMonitor, muted: [...muted] } });
+      broadcastMcMonitorState();
+      return { ok: true, message: cmd.muted ? '已静音该监控器' : '已取消静音' };
+    }
+    case 'eff-item-save': {
+      if (!efficiency) return { ok: false, message: '效率中心还没准备好' };
+      const allowed = SYNC_PHONE_EDITABLE_EFFICIENCY_CATEGORIES as readonly string[];
+      try {
+        if (cmd.id) {
+          const existing = efficiency.item(cmd.id);
+          if (!existing) return { ok: false, message: '这条快捷入口不存在，可能已在电脑上删除' };
+          if (!allowed.includes(existing.category)) return { ok: false, message: '手机端只能编辑文件与网页快捷入口' };
+          await efficiency.updateItem(cmd.id, cmd.input);
+          broadcastEfficiency();
+          return { ok: true, message: `已保存：${cmd.input.name.trim()}` };
+        }
+        await efficiency.addItem(cmd.input);
+        broadcastEfficiency();
+        return { ok: true, message: `已添加：${cmd.input.name.trim()}` };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : String(error) };
+      }
+    }
+    case 'eff-item-remove': {
+      if (!efficiency) return { ok: false, message: '效率中心还没准备好' };
+      const existing = efficiency.item(cmd.id);
+      if (!existing) return { ok: false, message: '这条快捷入口不存在，可能已在电脑上删除' };
+      if (!(SYNC_PHONE_EDITABLE_EFFICIENCY_CATEGORIES as readonly string[]).includes(existing.category)) {
+        return { ok: false, message: '手机端只能删除文件与网页快捷入口' };
+      }
+      await efficiency.removeItem(cmd.id);
+      broadcastEfficiency();
+      return { ok: true, message: `已删除：${existing.name}` };
+    }
+    case 'eff-item-open': {
+      const item = efficiency?.item(cmd.id);
+      if (!item) return { ok: false, message: '这条快捷入口不存在' };
+      if (item.category === 'web') return { ok: false, message: '快捷网页请在手机上用浏览器打开' };
+      if (item.category === 'mc-command' || item.category === 'mc-dir') return { ok: false, message: '这类条目请在手机上单独操作' };
+      const result = await runEfficiencyItem(cmd.id);
+      return { ok: result.ok, message: result.message };
+    }
+    case 'eff-command-copy': {
+      const result = await copyEfficiencyCommand(cmd.id, cmd.values);
+      return { ok: result.ok, message: result.message };
+    }
     default:
       return { ok: false, message: '不支持的命令' };
   }
@@ -785,6 +875,7 @@ function syncUiState(): SyncUiState {
     pairingText,
     devices: syncHub?.devices() ?? [],
     connected: syncHub?.connectedCount ?? 0,
+    history: syncHub?.historyEvents() ?? syncHistory,
     ...(syncHub?.lastError ? { error: syncHub.lastError } : {}),
     updatedAt: new Date().toISOString(),
   };
@@ -796,9 +887,35 @@ function broadcastSyncState(): void {
   }
 }
 
+function parseSyncHistory(raw: unknown): SyncConnectionEvent[] {
+  if (!Array.isArray(raw)) return [];
+  const list: SyncConnectionEvent[] = [];
+  for (const item of raw.slice(-50)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const obj = item as Record<string, unknown>;
+    if (typeof obj.at !== 'string' || (obj.kind !== 'connected' && obj.kind !== 'disconnected' && obj.kind !== 'note')) continue;
+    list.push({
+      at: obj.at,
+      kind: obj.kind,
+      ...(typeof obj.deviceId === 'string' ? { deviceId: obj.deviceId } : {}),
+      ...(typeof obj.deviceName === 'string' ? { deviceName: obj.deviceName } : {}),
+      ...(typeof obj.reason === 'string' ? { reason: obj.reason } : {}),
+      ...(typeof obj.detail === 'string' ? { detail: obj.detail } : {}),
+      ...(typeof obj.durationMs === 'number' && Number.isFinite(obj.durationMs) ? { durationMs: obj.durationMs } : {}),
+      ...(typeof obj.closeCode === 'number' && Number.isFinite(obj.closeCode) ? { closeCode: obj.closeCode } : {}),
+    });
+  }
+  return list;
+}
+
 async function initSyncHub(): Promise<void> {
   syncPairing = new SyncPairingStore(userFile('sync.json'));
   await syncPairing.load();
+  try {
+    syncHistory = parseSyncHistory(JSON.parse(await readFile(userFile('sync-history.json'), 'utf8')));
+  } catch {
+    syncHistory = [];
+  }
   syncHub = new SyncHub({
     serverName: hostname(),
     serverVersion: spec.app.version,
@@ -807,6 +924,11 @@ async function initSyncHub(): Promise<void> {
     execute: executeSyncCommand,
     log: (message, data) => { void logger?.write('info', message, data); },
     onChanged: () => broadcastSyncState(),
+    initialHistory: syncHistory,
+    onHistory: (events) => {
+      syncHistory = events;
+      void atomicWriteJson(userFile('sync-history.json'), events).catch(() => undefined);
+    },
   });
   await syncHub.start();
   // UDP 重新发现：手机连不上旧 IP 时广播请求，电脑回复当前端口和候选地址（电脑 IP 变了也能自动找回）。
@@ -818,7 +940,10 @@ async function initSyncHub(): Promise<void> {
   });
   syncDiscovery.start();
   // 电脑休眠唤醒后旧的 TCP/WebSocket 连接已失效：立刻做存活检查并补发快照，不等下一个 20 秒周期。
-  powerMonitor.on('resume', () => { syncHub?.kick(); });
+  powerMonitor.on('resume', () => {
+    syncHub?.note('system-resume', '电脑从休眠/锁屏恢复，检查手机连接');
+    syncHub?.kick();
+  });
 }
 
 function broadcastProfile(): void {
@@ -3848,12 +3973,27 @@ function defaultMcMonitorState(): McMonitorState {
     lastSnapshotAt: null,
     repeatMinutes: settings.mcMonitor.repeatMinutes,
     monitors: [],
+    mutedIds: [...settings.mcMonitor.muted],
   };
 }
 
+/** 桌面面板、手机同步与 IPC 共用的「写入监控规则」入口：校验后发给模组并记录日志。 */
+async function updateMcMonitorRules(id: string, rules: McMonitorRuleInput[]): Promise<{ ok: boolean; message?: string }> {
+  if (!mcMonitor) return { ok: false, message: '存档监控还没准备好' };
+  const result = await mcMonitor.updateRules(id, rules);
+  if (result.ok) {
+    await logger?.write('info', 'mc-monitor-rules-updated', { monitorId: id, ruleCount: rules.length });
+  } else {
+    await logger?.write('warn', 'mc-monitor-rules-update-failed', { monitorId: id, message: result.message ?? '' });
+  }
+  return result;
+}
+
 function broadcastMcMonitorState(): void {
-  if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
-  dashboardWindow.webContents.send('mc-monitor:state', mcMonitor?.state() ?? defaultMcMonitorState());
+  if (dashboardWindow && !dashboardWindow.isDestroyed()) {
+    dashboardWindow.webContents.send('mc-monitor:state', mcMonitor?.state() ?? defaultMcMonitorState());
+  }
+  notifySyncChanged();
 }
 
 function initMcMonitor(): void {
@@ -3872,6 +4012,7 @@ function initMcMonitor(): void {
     log: (message, data) => { void logger?.write('info', message, data); },
   });
   mcMonitor.setEnabled(settings.mcMonitor.enabled);
+  mcMonitor.setMuted(settings.mcMonitor.muted);
   broadcastMcMonitorState();
 }
 
@@ -4118,7 +4259,7 @@ function buildPetMenuItems(): WorldMenuItem[] {
       const result = runPetInteraction(held.id, 'putdown');
       if (!result.ok) sendActivity({ kind: 'feedback', stateId: 'idle', durationMs: 1000, feedback: `⚠️ ${result.message}` });
     });
-    items.push({ id: 'pet:held-hint', label: '💡 抱着宠物时无法俯身挖矿/搭方块', enabled: false });
+    items.push({ id: 'pet:held-hint', label: '💡 抱着宠物时无法俯身挖方块/搭方块', enabled: false });
   }
 
   const actionGroups = new Map<string, WorldMenuItem[]>();
@@ -4615,11 +4756,14 @@ async function saveSettings(next: Settings): Promise<Settings> {
   pushActiveSkin();
   if (!remindersBefore && remindersAllowedNow()) scheduleSuppressedReminders();
   if (previous.doubaoMonitor.enabled !== settings.doubaoMonitor.enabled) broadcastDoubaoMonitorState();
+  mcMonitor?.setMuted(settings.mcMonitor.muted);
+  const mutedChanged = previous.mcMonitor.muted.join('\n') !== settings.mcMonitor.muted.join('\n');
   if (previous.mcMonitor.enabled !== settings.mcMonitor.enabled) {
     mcMonitor?.setEnabled(settings.mcMonitor.enabled);
-  } else if (previous.mcMonitor.repeatMinutes !== settings.mcMonitor.repeatMinutes) {
+  } else if (previous.mcMonitor.repeatMinutes !== settings.mcMonitor.repeatMinutes || mutedChanged) {
     mcMonitor?.notifySettingsChanged();
   }
+  if (mutedChanged) broadcastMcMonitorState();
   tickOfficeMode();
   return settings;
 }
@@ -4983,6 +5127,39 @@ async function addEfficiencyItem(input: EfficiencyItemInput): Promise<Efficiency
   const state = efficiencyState();
   broadcastEfficiency();
   return state;
+}
+
+/** 按字段渲染 MC 指令并写入电脑剪贴板；桌面与手机（发到电脑剪贴板）共用。 */
+async function copyEfficiencyCommand(id: string, values?: Record<string, string>): Promise<EfficiencyRunResult> {
+  if (!efficiency) return { ok: false, message: '效率中心尚未初始化' };
+  const item = efficiency.item(id);
+  if (!item || item.category !== 'mc-command') return { ok: false, message: '找不到这条 MC 指令' };
+  const filled: Record<string, string> = {};
+  if (values !== undefined) {
+    for (const [key, raw] of Object.entries(values)) {
+      if (typeof raw !== 'string' || raw.length > 200) return { ok: false, message: '字段值过长' };
+      filled[key.slice(0, 24)] = raw;
+    }
+  }
+  // 数字超范围、下拉选了表外的值一律拦在门外，别让脏值写进剪贴板；隐藏字段不参与校验。
+  const merged = (item.fields ?? []).map((field) => (
+    filled[field.name] === undefined ? field : { ...field, value: filled[field.name] ?? '' }
+  ));
+  const issues = commandFieldIssues(merged);
+  if (issues.length) return { ok: false, message: `「${issues[0]!.name}」${issues[0]!.problem}` };
+  const command = renderCommandWithFields(item.target, merged);
+  clipboard.writeText(command);
+  lastClipboardText = command;
+  await efficiency.touchItem(item.id);
+  // 只记住这次真正显示并参与复制的字段值；被条件隐藏的字段保留上次记住的值。
+  const visibility = commandFieldVisibility(merged);
+  const remembered: Record<string, string> = {};
+  for (const [name, value] of Object.entries(filled)) {
+    if (visibility[name]) remembered[name] = value;
+  }
+  await efficiency.rememberFieldValues(item.id, remembered);
+  broadcastEfficiency();
+  return { ok: true, message: `已复制指令：${item.name}` };
 }
 
 async function runEfficiencyItem(id: string): Promise<EfficiencyRunResult> {
@@ -5696,6 +5873,25 @@ function registerIpc(): void {
     return doubaoMonitorState;
   });
   rpcHandle('mc-monitor:state', (event) => { assertSender(event, ['dashboard']); return mcMonitor?.state() ?? defaultMcMonitorState(); });
+  rpcHandle('mc-monitor:update-rules', async (event, id: unknown, rules: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (typeof id !== 'string' || id.length < 1 || id.length > 120) throw new TypeError('Invalid monitor id');
+    const parsed = parseMcMonitorRuleInputs(rules);
+    const result = await updateMcMonitorRules(id, parsed);
+    if (result.ok) broadcastMcMonitorState();
+    return result;
+  });
+  rpcHandle('mc-monitor:set-muted', async (event, id: unknown, muted: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (typeof id !== 'string' || id.length < 1 || id.length > 120) throw new TypeError('Invalid monitor id');
+    if (typeof muted !== 'boolean') throw new TypeError('Invalid muted flag');
+    const list = new Set(settings.mcMonitor.muted);
+    if (muted) list.add(id);
+    else list.delete(id);
+    await saveSettings({ ...settings, mcMonitor: { ...settings.mcMonitor, muted: [...list] } });
+    broadcastMcMonitorState();
+    return mcMonitor?.state() ?? defaultMcMonitorState();
+  });
   const extensionIntegrationsRoot = (): string => integrationsRoot(app.isPackaged, process.resourcesPath, app.getAppPath());
   rpcHandle('extensions:status', async (event) => {
     assertSender(event, ['dashboard']);
@@ -5810,36 +6006,10 @@ function registerIpc(): void {
   rpcHandle('efficiency:copy-command', async (event, id: unknown, values: unknown) => {
     assertSender(event, ['dock', 'dashboard']);
     if (typeof id !== 'string' || id.length > 80) throw new TypeError('Invalid efficiency item id');
-    if (!efficiency) throw new Error('效率中心尚未初始化');
-    const item = efficiency.item(id);
-    if (!item || item.category !== 'mc-command') return { ok: false, message: '找不到这条 MC 指令' };
-    const filled: Record<string, string> = {};
-    if (values !== undefined) {
-      if (!values || typeof values !== 'object' || Array.isArray(values)) throw new TypeError('Invalid command values');
-      for (const [key, raw] of Object.entries(values as Record<string, unknown>)) {
-        if (typeof raw !== 'string' || raw.length > 200) throw new TypeError('字段值过长');
-        filled[key.slice(0, 24)] = raw;
-      }
+    if (values !== undefined && (!values || typeof values !== 'object' || Array.isArray(values))) {
+      throw new TypeError('Invalid command values');
     }
-    // 数字超范围、下拉选了表外的值一律拦在门外，别让脏值写进剪贴板；隐藏字段不参与校验。
-    const merged = (item.fields ?? []).map((field) => (
-      filled[field.name] === undefined ? field : { ...field, value: filled[field.name] ?? '' }
-    ));
-    const issues = commandFieldIssues(merged);
-    if (issues.length) return { ok: false, message: `「${issues[0]!.name}」${issues[0]!.problem}` };
-    const command = renderCommandWithFields(item.target, merged);
-    clipboard.writeText(command);
-    lastClipboardText = command;
-    await efficiency.touchItem(item.id);
-    // 只记住这次真正显示并参与复制的字段值；被条件隐藏的字段保留上次记住的值。
-    const visibility = commandFieldVisibility(merged);
-    const remembered: Record<string, string> = {};
-    for (const [name, value] of Object.entries(filled)) {
-      if (visibility[name]) remembered[name] = value;
-    }
-    await efficiency.rememberFieldValues(item.id, remembered);
-    broadcastEfficiency();
-    return { ok: true, message: `已复制指令：${item.name}` };
+    return copyEfficiencyCommand(id, values as Record<string, string> | undefined);
   });
   rpcHandle('efficiency:reveal-item', (event, id: unknown) => {
     assertSender(event, ['dock', 'dashboard']);

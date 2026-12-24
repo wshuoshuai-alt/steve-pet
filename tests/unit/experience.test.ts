@@ -43,7 +43,7 @@ test('settings accept only complete, finite, whitelisted values', () => {
     },
     audio: { deviceAliases: {} },
     doubaoMonitor: { enabled: true },
-    mcMonitor: { enabled: true, repeatMinutes: 0 },
+    mcMonitor: { enabled: true, repeatMinutes: 0, muted: [] },
     companionLayout: defaultCompanionLayout(),
   };
   assert.deepEqual(parseSettings(valid), valid);
@@ -66,8 +66,13 @@ test('settings accept only complete, finite, whitelisted values', () => {
   assert.deepEqual(parseSettings({ ...valid, doubaoMonitor: undefined }).doubaoMonitor, { enabled: true });
   assert.throws(() => parseSettings({ ...valid, doubaoMonitor: { enabled: 'no' } }), /doubaoMonitor/);
   assert.doesNotThrow(() => assertSettingsPatch({ mcMonitor: { enabled: false, repeatMinutes: 5 } }));
-  assert.deepEqual(parseSettings({ ...valid, mcMonitor: { enabled: false, repeatMinutes: 5 } }).mcMonitor, { enabled: false, repeatMinutes: 5 });
-  assert.deepEqual(parseSettings({ ...valid, mcMonitor: undefined }).mcMonitor, { enabled: true, repeatMinutes: 0 });
+  assert.deepEqual(parseSettings({ ...valid, mcMonitor: { enabled: false, repeatMinutes: 5 } }).mcMonitor, { enabled: false, repeatMinutes: 5, muted: [] });
+  assert.deepEqual(parseSettings({ ...valid, mcMonitor: undefined }).mcMonitor, { enabled: true, repeatMinutes: 0, muted: [] });
+  assert.deepEqual(parseSettings({ ...valid, mcMonitor: { enabled: true, repeatMinutes: 0, muted: ['m1', 'm1', 'm2'] } }).mcMonitor.muted, ['m1', 'm2']);
+  assert.doesNotThrow(() => assertSettingsPatch({ mcMonitor: { enabled: true, repeatMinutes: 0, muted: ['m1'] } }));
+  // mcMonitor 在设置里是整体替换：残缺对象必须被拒绝，避免把已开启/重复提醒重置成默认值。
+  assert.throws(() => assertSettingsPatch({ mcMonitor: { muted: ['m1'] } }), /mcMonitor\.enabled/);
+  assert.throws(() => assertSettingsPatch({ mcMonitor: { enabled: true, repeatMinutes: 0, muted: 'm1' } }), /mcMonitor\.muted/);
   assert.throws(() => parseSettings({ ...valid, mcMonitor: { enabled: 'no', repeatMinutes: 0 } }), /mcMonitor/);
   assert.throws(() => assertSettingsPatch({ mcMonitor: { enabled: true, repeatMinutes: -1 } }), /repeatMinutes/);
   assert.throws(() => assertSettingsPatch({ mcMonitor: { enabled: true, repeatMinutes: 1.5 } }), /repeatMinutes/);

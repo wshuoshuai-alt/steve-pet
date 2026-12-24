@@ -3,7 +3,7 @@
 // 电脑端状态一变就 scheduleBroadcast 推最新快照。断线重连后手机重放队列，同一 cmd id 幂等。
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-import type { SyncDeviceInfo } from '../../shared/contracts';
+import type { SyncConnectionEvent, SyncDeviceInfo } from '../../shared/contracts';
 import {
   SYNC_DEFAULT_PORT,
   SYNC_MAX_CMD_ID,
@@ -23,9 +23,15 @@ interface ClientRecord {
   deviceId: string;
   deviceName: string;
   alive: boolean;
+  connectedAt: number;
+  /** pulse 判定心跳超时等场景先写入原因，close 回调据此归类。 */
+  pendingReason?: string;
+  pendingDetail?: string;
   /** 同一连接的消息按到达顺序串行处理：断线补发的队列命令不会并发乱序。 */
   chain: Promise<void>;
 }
+
+const SYNC_HISTORY_LIMIT = 50;
 
 interface RecentCommand {
   ok: boolean;
@@ -42,6 +48,9 @@ export interface SyncHubOptions {
   host?: string;
   log?: (message: string, data?: Record<string, unknown>) => void;
   onChanged?: () => void;
+  /** 历史连接事件（从磁盘恢复）与变更回写，用于让「什么时候断的、为什么断的」跨重启可查。 */
+  initialHistory?: SyncConnectionEvent[];
+  onHistory?: (events: SyncConnectionEvent[]) => void;
 }
 
 export class SyncHub {
@@ -58,8 +67,63 @@ export class SyncHub {
   private _running = false;
   private _port: number | null = null;
   private _error?: string;
+  private history: SyncConnectionEvent[] = [];
 
-  constructor(private readonly options: SyncHubOptions) {}
+  constructor(private readonly options: SyncHubOptions) {
+    this.history = [...(options.initialHistory ?? [])].slice(-SYNC_HISTORY_LIMIT);
+  }
+
+  /** 最近 50 条连接事件（新的在后）。 */
+  historyEvents(): SyncConnectionEvent[] {
+    return [...this.history];
+  }
+
+  /** 记录一条备注事件（电脑休眠恢复、端口变化等），不改变连接状态。 */
+  note(reason: string, detail?: string): void {
+    this.recordEvent({ at: new Date().toISOString(), kind: 'note', reason, ...(detail ? { detail } : {}) });
+    this.options.log?.('sync-note', { reason, ...(detail ? { detail } : {}) });
+  }
+
+  private recordEvent(event: SyncConnectionEvent): void {
+    this.history.push(event);
+    if (this.history.length > SYNC_HISTORY_LIMIT) this.history.splice(0, this.history.length - SYNC_HISTORY_LIMIT);
+    this.options.onHistory?.(this.historyEvents());
+    this.options.onChanged?.();
+  }
+
+  private finalizeClose(socket: WebSocket, reason: string, detail?: string, closeCode?: number): void {
+    const record = this.clients.get(socket);
+    if (!record) return;
+    this.clients.delete(socket);
+    const durationMs = Math.max(0, Date.now() - record.connectedAt);
+    const event: SyncConnectionEvent = {
+      at: new Date().toISOString(),
+      kind: 'disconnected',
+      deviceId: record.deviceId,
+      deviceName: record.deviceName,
+      reason,
+      durationMs,
+      ...(detail ? { detail } : {}),
+      ...(closeCode === undefined ? {} : { closeCode }),
+    };
+    this.recordEvent(event);
+    this.options.log?.('sync-client-disconnected', {
+      deviceId: record.deviceId,
+      name: record.deviceName,
+      reason,
+      durationMs,
+      ...(detail ? { detail } : {}),
+      ...(closeCode === undefined ? {} : { closeCode }),
+    });
+  }
+
+  private describeCloseCode(code: number, reasonText: string): string {
+    if (code === 1000) return 'client-closed';
+    if (code === 1001) return reasonText.includes('server stopping') ? 'server-stop' : 'client-left';
+    if (code === 4001) return 'token-rotated';
+    if (code === 1006) return 'connection-lost';
+    return `close-${code}`;
+  }
 
   get running(): boolean {
     return this._running;
@@ -158,13 +222,17 @@ export class SyncHub {
     this._error = undefined;
     this.pulseTimer = setInterval(() => this.pulse(), 20_000);
     this.options.log?.('sync-started', { port: this._port, host });
+    if (this._port !== basePort) {
+      this.note('port-changed', `默认端口 ${basePort} 被占用，已改用 ${this._port}；手机可能需要重新发现电脑`);
+    }
     this.options.onChanged?.();
   }
 
   stop(): void {
     if (this.broadcastTimer) { clearTimeout(this.broadcastTimer); this.broadcastTimer = undefined; }
     if (this.pulseTimer) { clearInterval(this.pulseTimer); this.pulseTimer = undefined; }
-    for (const socket of this.clients.keys()) {
+    for (const socket of [...this.clients.keys()]) {
+      this.finalizeClose(socket, 'server-stop', '电脑端退出或关闭了手机同步', 1001);
       try { socket.close(1001, 'server stopping'); } catch { /* ignore */ }
     }
     this.clients.clear();
@@ -185,6 +253,7 @@ export class SyncHub {
   async regenerateToken(): Promise<void> {
     await this.options.pairing.regenerateToken();
     for (const socket of [...this.clients.keys()]) {
+      this.finalizeClose(socket, 'token-rotated', '电脑端重新生成了配对码', 4001);
       try { socket.close(4001, 'token rotated'); } catch { /* ignore */ }
     }
     this.clients.clear();
@@ -196,8 +265,8 @@ export class SyncHub {
     await this.options.pairing.removeDevice(id);
     for (const [socket, record] of [...this.clients.entries()]) {
       if (record.deviceId !== id) continue;
+      this.finalizeClose(socket, 'device-removed', '电脑端解绑了这台设备', 4001);
       try { socket.close(4001, 'device removed'); } catch { /* ignore */ }
-      this.clients.delete(socket);
     }
     this.options.onChanged?.();
   }
@@ -219,10 +288,11 @@ export class SyncHub {
   }
 
   private pulse(): void {
-    for (const [socket, record] of this.clients.entries()) {
+    for (const [socket, record] of [...this.clients.entries()]) {
       if (!record.alive) {
-        socket.terminate();
-        this.clients.delete(socket);
+        // 40 秒没回 pong：手机大概率息屏/切后台被系统冻结或网络已断，记录原因后踢掉。
+        this.finalizeClose(socket, 'heartbeat-timeout', '40 秒未回应心跳（常见于手机息屏、切后台或 Wi-Fi 断开）', 1006);
+        try { socket.terminate(); } catch { /* ignore */ }
         continue;
       }
       record.alive = false;
@@ -266,7 +336,13 @@ export class SyncHub {
       try { socket.close(1011, 'server error'); } catch { /* ignore */ }
       return;
     }
-    const record: ClientRecord = { deviceId: device.id, deviceName: device.name, alive: true, chain: Promise.resolve() };
+    const record: ClientRecord = {
+      deviceId: device.id,
+      deviceName: device.name,
+      alive: true,
+      connectedAt: Date.now(),
+      chain: Promise.resolve(),
+    };
     this.clients.set(socket, record);
     socket.on('pong', () => { record.alive = true; });
     socket.on('message', (data) => {
@@ -274,14 +350,33 @@ export class SyncHub {
         .then(() => this.handleMessage(socket, data))
         .catch(() => { /* 单条消息失败不影响后续消息与连接 */ });
     });
-    socket.on('close', () => {
-      if (this.clients.delete(socket)) this.options.onChanged?.();
+    socket.on('close', (code, reasonBuf) => {
+      const reasonText = typeof reasonBuf?.toString === 'function' ? reasonBuf.toString() : '';
+      if (record.pendingReason) {
+        this.finalizeClose(socket, record.pendingReason, record.pendingDetail, code);
+        return;
+      }
+      // 1006 常见于网络中断/手机端进程被系统冻结，连接未经正常关闭就被判定丢失。
+      const reason = this.describeCloseCode(code, reasonText);
+      const detail = reasonText
+        || (reason === 'connection-lost' ? '连接异常中断（手机息屏/切后台、Wi-Fi 切换或电脑休眠后常见）' : undefined);
+      this.finalizeClose(socket, reason, detail, code);
     });
-    socket.on('error', () => { this.clients.delete(socket); });
+    socket.on('error', (error) => {
+      record.pendingReason = record.pendingReason ?? 'connection-error';
+      const message = error instanceof Error ? error.message : String(error);
+      record.pendingDetail = record.pendingDetail ?? `连接出错：${message}`;
+    });
     const snapshot = this.nextSnapshot();
     this.send(socket, { type: 'welcome', protocol: SYNC_PROTOCOL_VERSION, rev: snapshot.rev, snapshot });
     this.options.log?.('sync-client-connected', { deviceId: device.id, name: device.name });
-    this.options.onChanged?.();
+    this.recordEvent({
+      at: new Date().toISOString(),
+      kind: 'connected',
+      deviceId: device.id,
+      deviceName: device.name,
+      reason: 'connected',
+    });
   }
 
   private async handleMessage(socket: WebSocket, raw: unknown): Promise<void> {

@@ -1,5 +1,5 @@
-// 「手机同步」页签：局域网直连配对（二维码 / 配对文本 / 设备解绑 / 启停同步）。
-import type { SyncDeviceInfo, SyncUiState } from '../../shared/contracts';
+// 「手机同步」页签：局域网直连配对（二维码 / 配对文本 / 设备解绑 / 启停同步 / 断联记录追溯）。
+import type { SyncConnectionEvent, SyncDeviceInfo, SyncUiState } from '../../shared/contracts';
 import './sync.css';
 
 const api = window.petAPI;
@@ -22,6 +22,55 @@ function formatTime(iso: string): string {
   if (Number.isNaN(date.getTime())) return iso;
   const pad = (value: number): string => String(value).padStart(2, '0');
   return `${date.getMonth() + 1}月${date.getDate()}日 ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function formatTimeWithSeconds(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${date.getMonth() + 1}月${date.getDate()}日 ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function formatDuration(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000));
+  if (total < 60) return `${total} 秒`;
+  const minutes = Math.floor(total / 60);
+  if (minutes < 60) return `${minutes} 分 ${total % 60} 秒`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} 小时 ${minutes % 60} 分`;
+  return `${Math.floor(hours / 24)} 天 ${hours % 24} 小时`;
+}
+
+function disconnectReasonLabel(event: SyncConnectionEvent): string {
+  const reason = event.reason ?? '';
+  switch (reason) {
+    case 'client-closed': return '手机端主动关闭连接';
+    case 'client-left': return '手机端离开';
+    case 'heartbeat-timeout': return '心跳超时被电脑断开（常见于手机息屏、切后台或 Wi-Fi 断开）';
+    case 'connection-lost': return '连接异常中断（常见于手机息屏、切后台、Wi-Fi 切换或电脑休眠）';
+    case 'server-stop': return '电脑端退出或关闭了手机同步';
+    case 'token-rotated': return '电脑端重新生成了配对码';
+    case 'device-removed': return '电脑端解绑了这台设备';
+    case 'connection-error': return event.detail || '连接出错';
+    default:
+      if (reason.startsWith('close-')) return `连接被关闭（代码 ${reason.slice(6)}）`;
+      return event.detail || reason || '未知原因';
+  }
+}
+
+function describeHistoryEvent(event: SyncConnectionEvent, prev: SyncConnectionEvent | undefined): string {
+  if (event.kind === 'connected') {
+    const downgap = prev && prev.kind === 'disconnected' ? Date.parse(event.at) - Date.parse(prev.at) : NaN;
+    const gapText = Number.isFinite(downgap) && downgap > 0 ? `，断开 ${formatDuration(downgap)} 后重新连上` : '';
+    return `${event.deviceName || '手机'} 已连接${gapText}`;
+  }
+  if (event.kind === 'disconnected') {
+    const online = typeof event.durationMs === 'number' ? ` · 在线 ${formatDuration(event.durationMs)}` : '';
+    return `${event.deviceName || '手机'} 断开：${disconnectReasonLabel(event)}${online}`;
+  }
+  if (event.reason === 'system-resume') return event.detail || '电脑从休眠/锁屏恢复';
+  if (event.reason === 'port-changed') return event.detail || '同步端口发生变化';
+  return event.detail || event.reason || '事件';
 }
 
 async function copyText(text: string, button: HTMLButtonElement): Promise<void> {
@@ -212,6 +261,27 @@ function draw(): void {
     deviceCard.append(list);
   }
   page.append(deviceCard);
+
+  // ---- 最近连接记录（断联追溯） ----
+  const historyCard = el('section', 'mc-section sync-card');
+  historyCard.append(el('div', 'mc-section-title', '连接记录'));
+  historyCard.append(el('div', 'mc-hint', '最近 50 条手机连接/断开记录（时间、在线时长、原因），用来追溯什么时候断的、为什么断的。'));
+  const history = state.history ?? [];
+  if (history.length === 0) {
+    historyCard.append(el('div', 'mc-hint', '还没有连接记录。'));
+  } else {
+    const list = el('div', 'sync-history-list');
+    for (let index = history.length - 1; index >= 0 && history.length - 1 - index < 30; index -= 1) {
+      const event = history[index]!;
+      const prev = index > 0 ? history[index - 1] : undefined;
+      const row = el('div', `sync-history-row is-${event.kind}`);
+      row.append(el('div', 'sync-history-time', formatTimeWithSeconds(event.at)));
+      row.append(el('div', 'sync-history-text', describeHistoryEvent(event, prev)));
+      list.append(row);
+    }
+    historyCard.append(list);
+  }
+  page.append(historyCard);
 
   root.append(page);
 }

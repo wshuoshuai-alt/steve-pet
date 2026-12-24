@@ -5,7 +5,10 @@ import type {
   EquipmentSnapshot, InteractionSpec, InventorySnapshot, PetNotice, PetProfile, PetStats, Reminder, ReminderCard,
   SlotRef, SurvivalSnapshot,
 } from './contracts';
-import type { ClipboardEntry } from './efficiency';
+import type { ClipboardEntry, EfficiencyCategory, EfficiencyItem, EfficiencyItemInput } from './efficiency';
+import { isEfficiencyCategory } from './efficiency';
+import type { McMonitorEntry, McMonitorRuleInput } from './mc-monitor';
+import { parseMcMonitorRuleInputs } from './mc-monitor';
 import type { PetState } from './mc-catalog';
 
 export const SYNC_PROTOCOL_VERSION = 1;
@@ -76,10 +79,34 @@ export interface SyncPetLiveState {
   updatedAt: number;
 }
 
+/** 同步给手机端的存档监控状态（与桌面面板同一份数据，含可编辑候选与静音列表）。 */
+export interface SyncMcMonitorState {
+  enabled: boolean;
+  listening: boolean;
+  connected: boolean;
+  world: string;
+  player: string;
+  lastSnapshotAt: string | null;
+  repeatMinutes: number;
+  monitors: McMonitorEntry[];
+  mutedIds: string[];
+  error?: string;
+}
+
+/** 同步给手机端的效率模块条目（剪贴板仍走 clipboard 字段，避免快照重复）。 */
+export interface SyncEfficiencyState {
+  items: EfficiencyItem[];
+}
+
+/** 手机端允许新增/编辑/删除的快捷入口分类（MC 指令、MC 目录、快捷启动不在手机端改）。 */
+export const SYNC_PHONE_EDITABLE_EFFICIENCY_CATEGORIES: readonly EfficiencyCategory[] = ['file', 'folder', 'web', 'html'];
+
 /** 同步快照的业务内容（rev / generatedAt / protocol 由 SyncHub 统一补充）。 */
 export interface SyncSnapshotData {
   serverName: string;
   serverVersion: string;
+  /** 电脑端每次启动随机生成；手机端据此判断是否发生过电脑重启。 */
+  serverBootId: string;
   profile: PetProfile;
   stats: PetStats;
   pet: SyncPetLiveState;
@@ -95,11 +122,15 @@ export interface SyncSnapshotData {
   /** 桌面端外部提醒消息（豆包工作监控、存档监控等），手机端据此弹同步通知。 */
   notices: PetNotice[];
   clipboard: ClipboardEntry[];
+  /** 效率模块快捷入口与 MC 指令（手机端效率页使用）。 */
+  efficiency: SyncEfficiencyState;
   interactions: InteractionSpec[];
   /** 桌面「动作」菜单全量条目（19 个表情动作，按 group 分组展示）。 */
   actions: SyncPetActionSpec[];
   /** 桌面当前模式（默认 / 办公 / 游戏）。 */
   office: SyncOfficeState;
+  /** 存档监控（模组快照 + 开关/重复提醒/静音）。 */
+  mcMonitor: SyncMcMonitorState;
 }
 
 export interface SyncSnapshot extends SyncSnapshotData {
@@ -147,7 +178,14 @@ export type SyncCommand =
   | { op: 'clip-add'; text: string }
   | { op: 'clip-pin'; id: string }
   | { op: 'clip-remove'; id: string }
-  | { op: 'clip-clear' };
+  | { op: 'clip-clear' }
+  | { op: 'mc-monitor-config'; enabled?: boolean; repeatMinutes?: number }
+  | { op: 'mc-monitor-rules'; id: string; rules: McMonitorRuleInput[] }
+  | { op: 'mc-monitor-mute'; id: string; muted: boolean }
+  | { op: 'eff-item-save'; id?: string; input: EfficiencyItemInput }
+  | { op: 'eff-item-remove'; id: string }
+  | { op: 'eff-item-open'; id: string }
+  | { op: 'eff-command-copy'; id: string; values?: Record<string, string> };
 
 export interface SyncCommandResult {
   ok: boolean;
@@ -352,6 +390,73 @@ export function parseSyncCommand(value: unknown): SyncCommand {
     case 'clip-pin':
     case 'clip-remove':
       return { op, id: needString(value.id, 'clipboard id', 80) };
+    case 'mc-monitor-config': {
+      const enabled = value.enabled === undefined ? undefined : needBoolean(value.enabled, 'monitor enabled');
+      let repeatMinutes: number | undefined;
+      if (value.repeatMinutes !== undefined) {
+        if (typeof value.repeatMinutes !== 'number' || !Number.isInteger(value.repeatMinutes) || value.repeatMinutes < 0 || value.repeatMinutes > 1440) {
+          throw new TypeError('Invalid monitor repeatMinutes');
+        }
+        repeatMinutes = value.repeatMinutes;
+      }
+      if (enabled === undefined && repeatMinutes === undefined) throw new TypeError('Empty monitor config');
+      return {
+        op,
+        ...(enabled === undefined ? {} : { enabled }),
+        ...(repeatMinutes === undefined ? {} : { repeatMinutes }),
+      };
+    }
+    case 'mc-monitor-rules':
+      return {
+        op,
+        id: needString(value.id, 'monitor id', 120),
+        rules: parseMcMonitorRuleInputs(value.rules),
+      };
+    case 'mc-monitor-mute':
+      return { op, id: needString(value.id, 'monitor id', 120), muted: needBoolean(value.muted, 'muted') };
+    case 'eff-item-save': {
+      if (!isRecord(value.input)) throw new TypeError('Invalid efficiency item');
+      const input = value.input;
+      const category = input.category;
+      if (!isEfficiencyCategory(category) || !SYNC_PHONE_EDITABLE_EFFICIENCY_CATEGORIES.includes(category)) {
+        throw new TypeError('手机端只能编辑文件与网页快捷入口');
+      }
+      if (typeof input.name !== 'string' || input.name.trim().length < 1 || input.name.trim().length > 40) {
+        throw new TypeError('快捷项名称需要 1–40 个字符');
+      }
+      if (typeof input.target !== 'string' || input.target.trim().length < 1 || input.target.length > 4096) {
+        throw new TypeError('快捷项目标为空或过长');
+      }
+      if (input.note !== undefined && (typeof input.note !== 'string' || input.note.length > 200)) {
+        throw new TypeError('备注不能超过 200 个字符');
+      }
+      return {
+        op,
+        ...(value.id === undefined ? {} : { id: needString(value.id, 'efficiency item id', 80) }),
+        input: {
+          name: input.name,
+          category,
+          target: input.target,
+          ...(typeof input.note === 'string' ? { note: input.note } : {}),
+        },
+      };
+    }
+    case 'eff-item-remove':
+    case 'eff-item-open':
+      return { op, id: needString(value.id, 'efficiency item id', 80) };
+    case 'eff-command-copy': {
+      if (value.values === undefined) return { op, id: needString(value.id, 'efficiency item id', 80) };
+      if (!isRecord(value.values)) throw new TypeError('Invalid command values');
+      const values: Record<string, string> = {};
+      let count = 0;
+      for (const [key, raw] of Object.entries(value.values)) {
+        count += 1;
+        if (count > 32 || key.length < 1 || key.length > 24) throw new TypeError('Invalid command field name');
+        if (typeof raw !== 'string' || raw.length > 200) throw new TypeError('字段值过长');
+        values[key] = raw;
+      }
+      return { op, id: needString(value.id, 'efficiency item id', 80), values };
+    }
     default:
       throw new TypeError('Unknown sync command');
   }

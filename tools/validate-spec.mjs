@@ -8,6 +8,8 @@ const errors = [];
 const knownTriggers = new Set([
   'app:start', 'ambient:idle', 'ambient:blink', 'ambient:random', 'pointer:tap', 'window:drag', 'window:edge-snap',
   'reminder:due', 'typing:activity', 'file:drop', 'file:drop-success', 'file:drop-fail', 'movement:left', 'movement:right',
+  // 进食动画由喂食（喂食面板 / 手机喂食 / 食物道具）触发，不再挂「喂苹果」快捷互动。
+  'pet:fed',
 ]);
 if (spec.schemaVersion !== 5) errors.push('schemaVersion must equal 5');
 const mojibakePattern = /\ufffd|锛|鈥|灏忛噾|妗屽疇|鍠傚皬|鎽告懜/u;

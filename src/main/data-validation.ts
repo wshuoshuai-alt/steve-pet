@@ -129,11 +129,11 @@ export function parseSettings(value: unknown): Settings {
   };
 }
 
-/** 存档监控设置：缺省为开启、仅提醒一次（repeatMinutes=0）。 */
+/** 存档监控设置：缺省为开启、仅提醒一次（repeatMinutes=0）、无静音监控器。 */
 export function parseMcMonitorSettings(value: unknown): McMonitorSettings {
-  if (value === undefined) return { enabled: true, repeatMinutes: 0 };
+  if (value === undefined) return { enabled: true, repeatMinutes: 0, muted: [] };
   const obj = record(value, 'mcMonitor');
-  const expected = new Set(['enabled', 'repeatMinutes']);
+  const expected = new Set(['enabled', 'repeatMinutes', 'muted']);
   for (const key of Object.keys(obj)) if (!expected.has(key)) throw new TypeError(`Unknown mcMonitor field: ${key}`);
   const enabled = obj.enabled === undefined ? true : obj.enabled;
   if (typeof enabled !== 'boolean') throw new TypeError('Invalid mcMonitor field: enabled');
@@ -144,7 +144,15 @@ export function parseMcMonitorSettings(value: unknown): McMonitorSettings {
     }
     repeatMinutes = clampRepeatMinutes(obj.repeatMinutes);
   }
-  return { enabled, repeatMinutes };
+  const muted: string[] = [];
+  if (obj.muted !== undefined) {
+    if (!Array.isArray(obj.muted) || obj.muted.length > 64) throw new TypeError('Invalid mcMonitor field: muted');
+    for (const raw of obj.muted) {
+      if (typeof raw !== 'string' || raw.length < 1 || raw.length > 120) throw new TypeError('Invalid mcMonitor field: muted');
+      if (!muted.includes(raw)) muted.push(raw);
+    }
+  }
+  return { enabled, repeatMinutes, muted };
 }
 
 /** 声音中心设置：只存设备备注，应用音量不持久化。 */

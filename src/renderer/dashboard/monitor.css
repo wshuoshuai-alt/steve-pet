@@ -328,3 +328,154 @@ body.serenity-ui .settings-embed-group[data-settings-group="monitor"] {
   color: #6c6258;
   background: #ece6dd;
 }
+/* ---- 规则编辑（v2.1.21） ---- */
+.monitor-list-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.monitor-rule-hint {
+  color: var(--muted, #7b6852);
+}
+
+.monitor-rule:has(.monitor-rule-actions) {
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+}
+
+.monitor-rule-actions {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.monitor-mini-btn {
+  padding: 2px 8px;
+  border: 1.5px solid rgba(92, 68, 42, .35);
+  border-radius: 999px;
+  background: rgba(255, 251, 240, .9);
+  color: var(--ink, #3d2c1b);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.monitor-mini-btn:hover:not(:disabled) {
+  border-color: #3f86c9;
+  color: #1f5a92;
+  background: #eaf4ff;
+}
+
+.monitor-mini-btn:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.monitor-mini-btn.is-danger {
+  color: #9d2318;
+  border-color: #efb1aa;
+  background: #fdebe8;
+}
+
+.monitor-mini-btn.is-danger:hover:not(:disabled) {
+  border-color: #c0392b;
+  color: #7c1a11;
+  background: #fbd9d4;
+}
+
+.monitor-mute-btn.is-quiet {
+  color: var(--muted, #7b6852);
+}
+
+.monitor-card.is-muted {
+  border-color: rgba(140, 125, 105, .45);
+  background: rgba(246, 241, 232, .78);
+}
+
+.monitor-add-rule {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border: 1.5px dashed rgba(63, 134, 201, .55);
+  border-radius: 8px;
+  background: rgba(234, 244, 255, .6);
+  color: #1f5a92;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.monitor-add-rule:hover:not(:disabled) {
+  background: #eaf4ff;
+  border-style: solid;
+}
+
+.monitor-add-rule:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.monitor-rule-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1.5px solid rgba(63, 134, 201, .5);
+  border-radius: 8px;
+  background: rgba(234, 244, 255, .72);
+  font-size: 12px;
+}
+
+.monitor-editor-label {
+  font-weight: 700;
+  color: var(--ink, #3d2c1b);
+}
+
+.monitor-editor-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.monitor-editor-prefix,
+.monitor-editor-unit {
+  color: var(--muted, #7b6852);
+  font-size: 12px;
+}
+
+.monitor-editor-select,
+.monitor-editor-input {
+  padding: 4px 6px;
+  border: 1.5px solid #6b4f33;
+  border-radius: 6px;
+  background: #fffaf0;
+  color: #3d2c1b;
+  font: inherit;
+  font-size: 12px;
+}
+
+.monitor-editor-select {
+  max-width: 100%;
+}
+
+.monitor-editor-select.is-op {
+  width: 70px;
+}
+
+.monitor-editor-input {
+  width: 120px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.monitor-editor-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.monitor-editor-save {
+  padding: 3px 12px;
+}

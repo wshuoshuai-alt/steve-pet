@@ -244,3 +244,50 @@ body.serenity-ui .settings-embed-group[data-settings-group="sync"] {
 .sync-device-remove {
   flex: 0 0 auto;
 }
+/* ---- 连接记录（断联追溯，v2.1.21） ---- */
+.sync-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.sync-history-row {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(92, 68, 42, .06);
+  border-left: 3px solid #b9ad9c;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.sync-history-row.is-connected {
+  border-left-color: #46a583;
+  background: rgba(214, 243, 228, .5);
+}
+
+.sync-history-row.is-disconnected {
+  border-left-color: #d07a6f;
+  background: rgba(253, 224, 220, .5);
+}
+
+.sync-history-row.is-note {
+  border-left-color: #6fa3d6;
+  background: rgba(219, 234, 251, .5);
+}
+
+.sync-history-time {
+  color: var(--muted, #7b6852);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sync-history-text {
+  color: var(--ink, #3d2c1b);
+  word-break: break-word;
+}

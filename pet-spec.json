@@ -3,7 +3,7 @@
   "app": {
     "name": "StevePet",
     "appId": "com.doubao.pet.steve",
-    "version": "2.1.20",
+    "version": "2.1.21",
     "language": "zh-CN"
   },
   "targets": {
@@ -65,27 +65,14 @@
       {
         "id": "mine-block",
         "emoji": "⛏️",
-        "label": "挖矿",
+        "label": "挖方块",
         "stateId": "mine",
         "durationMs": 1800,
         "affectionGain": 5,
         "feedback": [
-          "镐子一响，黄金万两",
-          "这块石头有点硬",
-          "再敲几下就出货了"
-        ]
-      },
-      {
-        "id": "feed-apple",
-        "emoji": "🍎",
-        "label": "喂苹果",
-        "stateId": "eat",
-        "durationMs": 1800,
-        "affectionGain": 5,
-        "feedback": [
-          "咔嚓，真甜",
-          "满血复活了",
-          "留着下次挖矿再吃"
+          "镐子一响，方块登场",
+          "这块方块有点硬",
+          "再敲几下就挖开了"
         ]
       },
       {
@@ -281,7 +268,7 @@
     {
       "id": "eat",
       "triggers": [
-        "interaction:feed-apple"
+        "pet:fed"
       ],
       "frames": [
         "eat-01.png",

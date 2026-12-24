@@ -1,8 +1,12 @@
-// Minecraft 存档监控：本机 TCP 接收 Forge 模组推送的快照，评估阈值并产生合并提醒。
+// Minecraft 存档监控：本机 TCP 接收 Forge 模组推送的快照，评估阈值并产生合并提醒；支持把规则编辑指令回发给模组。
+import { randomUUID } from 'node:crypto';
 import net from 'node:net';
-import type { McMonitorEntry, McMonitorRuleSnapshot, McMonitorState, McSnapshotPayload } from '../shared/mc-monitor';
+import type {
+  McMonitorEntry, McMonitorRuleInput, McMonitorRuleSnapshot, McMonitorState, McSnapshotPayload,
+} from '../shared/mc-monitor';
 import {
-  MC_MONITOR_HOST, MC_MONITOR_MAX_LINE, MC_MONITOR_PORT, buildMonitorAlert, parseMcSnapshotPayload, ruleTriggered,
+  MC_MONITOR_CONTROL_TIMEOUT_MS, MC_MONITOR_HOST, MC_MONITOR_MAX_LINE, MC_MONITOR_PORT, buildMonitorAlert,
+  parseMcSnapshotPayload, ruleTriggered,
 } from '../shared/mc-monitor';
 
 export interface McMonitorAlert {
@@ -120,6 +124,8 @@ export class McMonitorService {
   private player = '';
   private lastSnapshotAt: number | null = null;
   private monitors: McMonitorEntry[] = [];
+  private muted = new Set<string>();
+  private pending = new Map<string, { resolve: (result: { ok: boolean; message?: string }) => void; timer: NodeJS.Timeout }>();
   private error: string | undefined;
 
   constructor(options: McMonitorServiceOptions = {}) {
@@ -147,9 +153,59 @@ export class McMonitorService {
       lastSnapshotAt: this.lastSnapshotAt === null ? null : new Date(this.lastSnapshotAt).toISOString(),
       repeatMinutes: this.getRepeatMinutes(),
       monitors: this.monitors,
+      mutedIds: [...this.muted],
     };
     if (this.error) state.error = this.error;
     return state;
+  }
+
+  /** 静音列表变化（只影响桌宠提醒；状态变化通过 emitState/notifySettingsChanged 刷新）。 */
+  setMuted(ids: string[]): void {
+    this.muted = new Set(ids);
+  }
+
+  /**
+   * 把修改后的整组规则发给模组写回存档中的监控器 NBT。
+   * 返回模组回执；未连接、超时或模组版本过旧都会给出明确原因。
+   */
+  async updateRules(id: string, rules: McMonitorRuleInput[]): Promise<{ ok: boolean; message?: string }> {
+    if (!this.enabled) return { ok: false, message: '存档监控未启用' };
+    if (!this.connected) return { ok: false, message: 'Minecraft 模组未连接，先进入存档' };
+    const socket = [...this.sockets].find((item) => !item.destroyed && item.writable);
+    if (!socket) return { ok: false, message: 'Minecraft 模组未连接，先进入存档' };
+    const requestId = randomUUID();
+    const line = `${JSON.stringify({ type: 'command', id: requestId, action: 'update-rules', monitorId: id, rules })}\n`;
+    return await new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(requestId);
+        resolve({ ok: false, message: '模组没有响应：请确认已安装 StevePet 监控模组 v1.1.0' });
+      }, MC_MONITOR_CONTROL_TIMEOUT_MS);
+      timer.unref?.();
+      this.pending.set(requestId, { resolve, timer });
+      try {
+        socket.write(line);
+      } catch {
+        clearTimeout(timer);
+        this.pending.delete(requestId);
+        resolve({ ok: false, message: '发送给模组失败，连接可能已断开' });
+      }
+    });
+  }
+
+  private resolvePending(id: string, result: { ok: boolean; message?: string }): void {
+    const entry = this.pending.get(id);
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    this.pending.delete(id);
+    entry.resolve(result);
+  }
+
+  private failPending(message: string): void {
+    for (const [id, entry] of this.pending) {
+      clearTimeout(entry.timer);
+      entry.resolve({ ok: false, message });
+      this.pending.delete(id);
+    }
   }
 
   setEnabled(enabled: boolean): void {
@@ -203,6 +259,7 @@ export class McMonitorService {
   }
 
   private shutdownRuntime(): void {
+    this.failPending('存档监控已停止');
     if (this.staleTimer) {
       clearInterval(this.staleTimer);
       this.staleTimer = null;
@@ -274,6 +331,7 @@ export class McMonitorService {
       this.buffers.delete(socket);
       if (this.sockets.size === 0 && this.connected) {
         this.connected = false;
+        this.failPending('与 Minecraft 模组的连接已断开');
         this.emitState();
       }
     };
@@ -282,6 +340,26 @@ export class McMonitorService {
   }
 
   private handleLine(line: string): void {
+    // 模组对编辑指令的回执与快照共用同一条 NDJSON 通道。
+    if (line.includes('"commandResult"')) {
+      try {
+        const parsed = JSON.parse(line) as Record<string, unknown>;
+        if (parsed.type === 'commandResult' && typeof parsed.id === 'string') {
+          this.resolvePending(parsed.id, {
+            ok: parsed.ok === true,
+            ...(typeof parsed.message === 'string' && parsed.message ? { message: parsed.message } : {}),
+          });
+          if (parsed.ok === true) {
+            // 规则刚写回：等下一秒快照刷新面板即可；若等待回执期间状态没变，这里轻微触发一次刷新。
+            this.log?.('mc-monitor-rules-updated', {});
+          }
+          return;
+        }
+      } catch {
+        return;
+      }
+      return;
+    }
     const payload = parseMcSnapshotPayload(line);
     if (!payload) return;
     const now = this.now();
@@ -293,6 +371,8 @@ export class McMonitorService {
     const alerts = this.evaluator.ingest(payload, now, this.getRepeatMinutes());
     this.emitState();
     for (const alert of alerts) {
+      // 静音的监控器：照常评估、更新重复计时，但不驱动桌宠和提醒卡。
+      if (this.muted.has(alert.monitorId)) continue;
       this.log?.('mc-monitor-alert', {
         monitorId: alert.monitorId,
         kind: alert.kind,

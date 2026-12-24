@@ -5,9 +5,9 @@
   "criticalFileHashes": {
     "forge.config.js": "d50286697db5b7e4b33add2ecabd4ca7120f0635f6f8e9125b3efef36f179895",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "e6b29cec0e3826df039e83b5df4b3cb41066215aabff8df9912bb817de22b110",
-    "src/preload.ts": "7a9389791c6812495d142ccae2de00050bb4fee1744fb9302c06b5e0d7ae8afb",
-    "src/main/data-validation.ts": "daee1056f1606a9dd2cab893ded26affd004c0ff55b4a629e42a8a4c38fc2eeb",
+    "src/main.ts": "a658834bebadd15c17c473de50a58057b06a2463acc3ee2bb7d14cbf1e2a7e1d",
+    "src/preload.ts": "15b0883b645de38562ff67c7ce15c59ebf8e3d6843e18eccb74e6ff96182bc43",
+    "src/main/data-validation.ts": "7a641220eb1fbb20d3991adb353f546992ef08c375fcb4eebb0f2a16e29890db",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
     "tools/process-assets.mjs": "ba1f9c8c8abd0c4a230ebdaf99b1a3736e504b0e60df77da60c8a2a5f2fffbdc",
@@ -20,14 +20,14 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "58319c1de16f894e7eff7250644da14740d6df53aa8559b6c8e05124919cc854",
-    "package-lock.json": "27db6cd3b508e1cc2dcd46aa17e96ed9025deac4ba8cbd7b8bd87312697112f5",
-    "src/shared/contracts.ts": "96b4e8ab90586bdd89d6740ac83fb0da47b08bffc29d130fe0a1ab9ef9e93b4e",
+    "package.json": "9961145bb4e89dc3f4491237fcc62f982a09c71ca30d0289c597ed92c020a115",
+    "package-lock.json": "f35d66031981aba05a60d441c3d12125fac53a309c91f96d0aa61b13ca81193c",
+    "src/shared/contracts.ts": "c59d1da3c05e5e04f909c5678e5874bdc758e9e9e3da950e37b1f8c0e8bda74d",
     "src/renderer/pet/index.ts": "7e14f15bde5c6158e40464de7108d807d0aa49897a131d85d6746c7aa44f19c1",
     "tests/e2e/app.e2e.ts": "c49c961cc5e511f6e1a5fce19dba20d34bb6ed969615eca0eb376189a4378cc9",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
     "tools/vision-cutout.swift": "47cd7606dde925be36d2f053265c95070a4d75d0b63b516825a15bf0045a6cdf",
-    "tools/validate-spec.mjs": "4d38bbf46c0f4ece77d26e1ca0834b6bc3406ab70babb3eae8477071ed8a1f4a",
+    "tools/validate-spec.mjs": "512bac373fa72281f895d9a2b320bef945dd431c5c64c026985b919351a3436a",
     "tools/validate-asset-links.mjs": "f4af80b3fb2ea9a5050b97cfbb71b83281d9685960c5d828bcda41f5128450c4",
     "tools/qa-ui.mjs": "2fc8417689023714595de148ba9fb8de73ea5b0648ef97c69efe55977995324f",
     "tools/qa-experience.mjs": "580d5f83aa4dac97cc568b3b340407f7cef426875be03f3dde596c4021a11300"
@@ -5028,6 +5028,55 @@
       "toSha256": "27db6cd3b508e1cc2dcd46aa17e96ed9025deac4ba8cbd7b8bd87312697112f5",
       "reason": "v2.1.20 豆包工作监控插件与关键节点本地兜底",
       "recordedAt": "2026-12-24T06:35:22.199Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "e6b29cec0e3826df039e83b5df4b3cb41066215aabff8df9912bb817de22b110",
+      "toSha256": "a658834bebadd15c17c473de50a58057b06a2463acc3ee2bb7d14cbf1e2a7e1d",
+      "reason": "v2.1.21 手机图标、快捷互动整理、存档监控双向编辑、手机效率页与断联追溯（手机 v1.5.0 / 模组 v1.1.0）",
+      "recordedAt": "2026-12-24T07:47:21.094Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "7a9389791c6812495d142ccae2de00050bb4fee1744fb9302c06b5e0d7ae8afb",
+      "toSha256": "15b0883b645de38562ff67c7ce15c59ebf8e3d6843e18eccb74e6ff96182bc43",
+      "reason": "v2.1.21 手机图标、快捷互动整理、存档监控双向编辑、手机效率页与断联追溯（手机 v1.5.0 / 模组 v1.1.0）",
+      "recordedAt": "2026-12-24T07:47:21.094Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "daee1056f1606a9dd2cab893ded26affd004c0ff55b4a629e42a8a4c38fc2eeb",
+      "toSha256": "7a641220eb1fbb20d3991adb353f546992ef08c375fcb4eebb0f2a16e29890db",
+      "reason": "v2.1.21 手机图标、快捷互动整理、存档监控双向编辑、手机效率页与断联追溯（手机 v1.5.0 / 模组 v1.1.0）",
+      "recordedAt": "2026-12-24T07:47:21.094Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "58319c1de16f894e7eff7250644da14740d6df53aa8559b6c8e05124919cc854",
+      "toSha256": "9961145bb4e89dc3f4491237fcc62f982a09c71ca30d0289c597ed92c020a115",
+      "reason": "v2.1.21 手机图标、快捷互动整理、存档监控双向编辑、手机效率页与断联追溯（手机 v1.5.0 / 模组 v1.1.0）",
+      "recordedAt": "2026-12-24T07:47:21.094Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "27db6cd3b508e1cc2dcd46aa17e96ed9025deac4ba8cbd7b8bd87312697112f5",
+      "toSha256": "f35d66031981aba05a60d441c3d12125fac53a309c91f96d0aa61b13ca81193c",
+      "reason": "v2.1.21 手机图标、快捷互动整理、存档监控双向编辑、手机效率页与断联追溯（手机 v1.5.0 / 模组 v1.1.0）",
+      "recordedAt": "2026-12-24T07:47:21.094Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "96b4e8ab90586bdd89d6740ac83fb0da47b08bffc29d130fe0a1ab9ef9e93b4e",
+      "toSha256": "c59d1da3c05e5e04f909c5678e5874bdc758e9e9e3da950e37b1f8c0e8bda74d",
+      "reason": "v2.1.21 手机图标、快捷互动整理、存档监控双向编辑、手机效率页与断联追溯（手机 v1.5.0 / 模组 v1.1.0）",
+      "recordedAt": "2026-12-24T07:47:21.094Z"
+    },
+    {
+      "file": "tools/validate-spec.mjs",
+      "fromSha256": "4d38bbf46c0f4ece77d26e1ca0834b6bc3406ab70babb3eae8477071ed8a1f4a",
+      "toSha256": "512bac373fa72281f895d9a2b320bef945dd431c5c64c026985b919351a3436a",
+      "reason": "v2.1.21 手机图标、快捷互动整理、存档监控双向编辑、手机效率页与断联追溯（手机 v1.5.0 / 模组 v1.1.0）",
+      "recordedAt": "2026-12-24T07:47:21.094Z"
     }
   ]
 }

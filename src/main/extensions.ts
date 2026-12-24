@@ -5,8 +5,8 @@ import type { ExtensionActionResult, ExtensionsStatus } from '../shared/contract
 
 export const DOUBAO_SKILL_ID = 'stevepet-doubao-monitor';
 export const DOUBAO_MONITOR_PROMPT = '开启桌宠监控';
-export const MONITOR_MOD_VERSION = '1.0.2';
-export const MONITOR_MOD_FILE = 'stevepet_monitor-1.20.1-1.0.2.jar';
+export const MONITOR_MOD_VERSION = '1.1.0';
+export const MONITOR_MOD_FILE = 'stevepet_monitor-1.20.1-1.1.0.jar';
 
 /** 打包后资源在 resources/integrations；开发时直接在仓库 integrations 下。 */
 export function integrationsRoot(isPackaged: boolean, resourcesPath: string, appPath: string): string {

@@ -117,6 +117,8 @@ const api: PetAPI = {
   },
   mcMonitor: {
     state: () => rpcInvoke('mc-monitor:state') as Promise<McMonitorState>,
+    updateRules: (id, rules) => rpcInvoke('mc-monitor:update-rules', id, rules) as Promise<{ ok: boolean; message?: string }>,
+    setMuted: (id, muted) => rpcInvoke('mc-monitor:set-muted', id, muted) as Promise<McMonitorState>,
   },
   extensions: {
     status: () => rpcInvoke('extensions:status') as Promise<ExtensionsStatus>,

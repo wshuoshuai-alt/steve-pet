@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import {
-  MC_MONITOR_TEXT_LIMIT, MC_MONITOR_TITLE_LIMIT, buildMonitorAlert, parseMcSnapshotPayload, ruleTriggered,
+  MC_MONITOR_TEXT_LIMIT, MC_MONITOR_TITLE_LIMIT, buildMonitorAlert, parseMcMonitorRuleInput, parseMcMonitorRuleInputs,
+  parseMcSnapshotPayload, ruleTriggered,
   type McMonitorRuleSnapshot, type McSnapshotPayload,
 } from '../../src/shared/mc-monitor';
 import { McMonitorEvaluator, McMonitorService, type McMonitorAlert } from '../../src/main/mc-monitor';
@@ -27,6 +28,7 @@ function baselineSnapshot(overrides: Partial<McSnapshotPayload> = {}): McSnapsho
         z: -3,
         available: true,
         conflict: false,
+        candidates: [],
         rules: [
           { type: 'item', id: 'minecraft:bone', label: '骨头', op: 'above', threshold: 64, unit: '', value: 10, applicable: true, triggered: false },
           { type: 'fluid', id: 'minecraft:lava', label: '熔岩', op: 'below', threshold: 1, unit: 'bucket', value: 2, applicable: true, triggered: false },
@@ -216,4 +218,47 @@ test('service receives NDJSON snapshots over TCP and emits merged alert', async 
   assert.equal(service.state().listening, false);
   assert.equal(service.state().connected, false);
   assert.equal(service.state().monitors.length, 0);
+});
+test('parseMcSnapshotPayload keeps sanitized candidates and parseMcMonitorRuleInputs validates edits', () => {
+  const payload = baselineSnapshot();
+  (payload.monitors[0] as unknown as Record<string, unknown>).candidates = [
+    { type: 'item', id: 'minecraft:apple', label: '苹果', value: 12, unit: '' },
+    { type: 'fluid', id: 'minecraft:water', label: '', value: 3, unit: 'bucket' },
+    { type: 'item', id: 'minecraft:apple', label: '重复', value: 12, unit: '' },
+    { type: 'bad', id: 'x', value: 1 },
+    { type: 'energy', id: 'fe', value: 'oops', unit: 'FE' },
+  ];
+  const parsed = parseMcSnapshotPayload(JSON.stringify(payload));
+  assert.ok(parsed);
+  assert.deepEqual(parsed!.monitors[0]!.candidates, [
+    { type: 'item', id: 'minecraft:apple', label: '苹果', value: 12, unit: '' },
+    { type: 'fluid', id: 'minecraft:water', label: 'minecraft:water', value: 3, unit: 'bucket' },
+    { type: 'energy', id: 'fe', label: 'fe', value: 0, unit: 'FE' },
+  ]);
+
+  assert.deepEqual(parseMcMonitorRuleInput({ type: 'item', id: ' minecraft:bone ', op: 'below', threshold: 64, unit: 'ignored' }), {
+    type: 'item', id: 'minecraft:bone', op: 'below', threshold: 64, unit: '',
+  });
+  assert.deepEqual(parseMcMonitorRuleInput({ type: 'fluid', id: 'minecraft:lava', op: 'above', threshold: 1, unit: 'bucket' }), {
+    type: 'fluid', id: 'minecraft:lava', op: 'above', threshold: 1, unit: 'bucket',
+  });
+  assert.deepEqual(parseMcMonitorRuleInput({ type: 'fluid', id: 'minecraft:water', op: 'below', threshold: 500 }), {
+    type: 'fluid', id: 'minecraft:water', op: 'below', threshold: 500, unit: 'mb',
+  });
+  assert.deepEqual(parseMcMonitorRuleInput({ type: 'energy', id: 'fe', op: 'below', threshold: -1 }), {
+    type: 'energy', id: 'fe', op: 'below', threshold: -1, unit: '',
+  });
+  assert.throws(() => parseMcMonitorRuleInput({ type: 'item', id: 'x', op: 'below', threshold: 1.5 }));
+  assert.throws(() => parseMcMonitorRuleInput({ type: 'item', id: 'x', op: 'below', threshold: 1e12 + 1 }));
+  assert.throws(() => parseMcMonitorRuleInput({ type: 'item', id: 'x', op: 'below', threshold: Number.NaN }));
+  // 物品/能量不接受自定义单位：传了也会被归一成空字符串。
+  assert.deepEqual(parseMcMonitorRuleInput({ type: 'item', id: 'x', op: 'below', threshold: 1, unit: 'bucket' }), {
+    type: 'item', id: 'x', op: 'below', threshold: 1, unit: '',
+  });
+  assert.throws(() => parseMcMonitorRuleInput({ type: 'fluid', id: 'x', op: 'below', threshold: 1, unit: 'FE' }));
+  assert.throws(() => parseMcMonitorRuleInput({ type: 'bad', id: 'x', op: 'below', threshold: 1 }));
+  assert.throws(() => parseMcMonitorRuleInput({ type: 'item', id: ' ', op: 'below', threshold: 1 }));
+  assert.throws(() => parseMcMonitorRuleInput({ type: 'item', id: 'x', op: 'equal', threshold: 1 }));
+  assert.deepEqual(parseMcMonitorRuleInputs([]), []);
+  assert.throws(() => parseMcMonitorRuleInputs(new Array(65).fill({ type: 'item', id: 'x', op: 'above', threshold: 1 })));
 });

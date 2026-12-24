@@ -91,6 +91,8 @@ export const IPC_CHANNELS = [
   'inventory:take',
   'doubao-monitor:state',
   'mc-monitor:state',
+  'mc-monitor:update-rules',
+  'mc-monitor:set-muted',
   'extensions:status',
   'extensions:install-skill',
   'extensions:copy-monitor-prompt',

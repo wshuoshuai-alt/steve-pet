@@ -23,6 +23,7 @@ function emptySnapshotData(): SyncSnapshotData {
   return {
     serverName: 'test-pc',
     serverVersion: '2.0.0',
+    serverBootId: 'boot-test',
     profile: { displayName: '史蒂夫', title: '方块世界居民', personality: [] },
     stats: {
       affection: 10, mood: 80, todayInteractions: 0, companionMinutes: 0,
@@ -41,9 +42,21 @@ function emptySnapshotData(): SyncSnapshotData {
     cards: [],
     notices: [],
     clipboard: [],
+    efficiency: { items: [] },
     interactions: [],
     actions: [],
     office: { mode: 'default', active: false },
+    mcMonitor: {
+      enabled: true,
+      listening: false,
+      connected: false,
+      world: '',
+      player: '',
+      lastSnapshotAt: null,
+      repeatMinutes: 0,
+      monitors: [],
+      mutedIds: [],
+    },
   };
 }
 
@@ -114,6 +127,77 @@ test('parseSyncCommand accepts valid commands and rejects malformed ones', () =>
   assert.deepEqual(parseSyncCommand({ op: 'office-mode', active: false }), { op: 'office-mode', active: false });
   assert.throws(() => parseSyncCommand({ op: 'office-mode', active: 'yes' }));
   assert.throws(() => parseSyncCommand({ op: 'office-mode' }));
+});
+
+test('parseSyncCommand: monitor editing and mobile efficiency commands', () => {
+  assert.deepEqual(parseSyncCommand({ op: 'mc-monitor-config', enabled: false }), { op: 'mc-monitor-config', enabled: false });
+  assert.deepEqual(parseSyncCommand({ op: 'mc-monitor-config', repeatMinutes: 15 }), { op: 'mc-monitor-config', repeatMinutes: 15 });
+  assert.throws(() => parseSyncCommand({ op: 'mc-monitor-config' }));
+  assert.throws(() => parseSyncCommand({ op: 'mc-monitor-config', repeatMinutes: 1.5 }));
+  assert.throws(() => parseSyncCommand({ op: 'mc-monitor-config', repeatMinutes: 1441 }));
+  assert.throws(() => parseSyncCommand({ op: 'mc-monitor-config', enabled: 'yes' }));
+
+  assert.deepEqual(
+    parseSyncCommand({
+      op: 'mc-monitor-rules',
+      id: 'm1',
+      rules: [
+        { type: 'item', id: 'minecraft:bone', op: 'below', threshold: 64, unit: '', extra: 'ignored' },
+        { type: 'fluid', id: 'minecraft:lava', op: 'above', threshold: 1, unit: 'bucket' },
+      ],
+    }),
+    {
+      op: 'mc-monitor-rules',
+      id: 'm1',
+      rules: [
+        { type: 'item', id: 'minecraft:bone', op: 'below', threshold: 64, unit: '' },
+        { type: 'fluid', id: 'minecraft:lava', op: 'above', threshold: 1, unit: 'bucket' },
+      ],
+    },
+  );
+  // 流体默认按毫桶（mb）计，不做桶/毫桶换算；能量/物品不接受单位。
+  const flowRule = parseSyncCommand({ op: 'mc-monitor-rules', id: 'm1', rules: [{ type: 'fluid', id: 'minecraft:water', op: 'below', threshold: 2 }] });
+  assert.equal(flowRule.op, 'mc-monitor-rules');
+  if (flowRule.op === 'mc-monitor-rules') {
+    assert.deepEqual(flowRule.rules, [{ type: 'fluid', id: 'minecraft:water', op: 'below', threshold: 2, unit: 'mb' }]);
+  }
+  // 只有流体保留单位（bucket/mb），且不做桶/毫桶换算；物品/能量即使传了单位也会被清空，流体传未知单位直接拒绝。
+  const energyRule = parseSyncCommand({ op: 'mc-monitor-rules', id: 'm1', rules: [{ type: 'energy', id: 'x', op: 'below', threshold: 1, unit: 'FE' }] });
+  assert.equal(energyRule.op, 'mc-monitor-rules');
+  if (energyRule.op === 'mc-monitor-rules') {
+    assert.deepEqual(energyRule.rules, [{ type: 'energy', id: 'x', op: 'below', threshold: 1, unit: '' }]);
+  }
+  assert.throws(() => parseSyncCommand({ op: 'mc-monitor-rules', id: 'm1', rules: [{ type: 'fluid', id: 'x', op: 'below', threshold: 1, unit: 'FE' }] }));
+  assert.throws(() => parseSyncCommand({ op: 'mc-monitor-rules', id: 'm1', rules: [{ type: 'item', id: 'x', op: 'below', threshold: 1.5 }] }));
+  assert.throws(() => parseSyncCommand({ op: 'mc-monitor-rules', id: 'm1', rules: [{ type: 'item', id: 'x', op: 'above', threshold: 1e12 + 1 }] }));
+  assert.throws(() => parseSyncCommand({ op: 'mc-monitor-rules', id: 'm1', rules: new Array(65).fill({ type: 'item', id: 'x', op: 'above', threshold: 1 }) }));
+
+  assert.deepEqual(parseSyncCommand({ op: 'mc-monitor-mute', id: 'm1', muted: true }), { op: 'mc-monitor-mute', id: 'm1', muted: true });
+  assert.deepEqual(parseSyncCommand({ op: 'mc-monitor-mute', id: 'm1', muted: false }), { op: 'mc-monitor-mute', id: 'm1', muted: false });
+  assert.throws(() => parseSyncCommand({ op: 'mc-monitor-mute', id: 'm1', muted: 'yes' }));
+
+  assert.deepEqual(
+    parseSyncCommand({ op: 'eff-item-save', id: 'e1', input: { name: '文档', category: 'file', target: 'D:/a.txt', note: '备注', hotkey: 'x' } }),
+    { op: 'eff-item-save', id: 'e1', input: { name: '文档', category: 'file', target: 'D:/a.txt', note: '备注' } },
+  );
+  assert.deepEqual(
+    parseSyncCommand({ op: 'eff-item-save', input: { name: '官网', category: 'web', target: 'https://example.com' } }),
+    { op: 'eff-item-save', input: { name: '官网', category: 'web', target: 'https://example.com' } },
+  );
+  // 手机端只能改文件/文件夹/网页入口；空名称、过长备注、MC 指令分类都要被拒绝。
+  assert.throws(() => parseSyncCommand({ op: 'eff-item-save', input: { name: 'x', category: 'mc-command', target: 'say hi' } }));
+  assert.throws(() => parseSyncCommand({ op: 'eff-item-save', input: { name: '  ', category: 'web', target: 'https://a.com' } }));
+  assert.throws(() => parseSyncCommand({ op: 'eff-item-save', input: { name: 'a', category: 'file', target: 'x', note: 'n'.repeat(201) } }));
+  assert.throws(() => parseSyncCommand({ op: 'eff-item-save', input: 'nope' }));
+
+  assert.deepEqual(parseSyncCommand({ op: 'eff-item-remove', id: 'e1' }), { op: 'eff-item-remove', id: 'e1' });
+  assert.deepEqual(parseSyncCommand({ op: 'eff-item-open', id: 'e1' }), { op: 'eff-item-open', id: 'e1' });
+  assert.throws(() => parseSyncCommand({ op: 'eff-item-remove', id: '' }));
+  assert.deepEqual(parseSyncCommand({ op: 'eff-command-copy', id: 'c1' }), { op: 'eff-command-copy', id: 'c1' });
+  assert.deepEqual(parseSyncCommand({ op: 'eff-command-copy', id: 'c1', values: { 模式: 'a' } }), { op: 'eff-command-copy', id: 'c1', values: { 模式: 'a' } });
+  assert.throws(() => parseSyncCommand({ op: 'eff-command-copy', id: 'c1', values: { 模式: 'x'.repeat(201) } }));
+  assert.throws(() => parseSyncCommand({ op: 'eff-command-copy', id: 'c1', values: 'nope' }));
+  assert.throws(() => parseSyncCommand({ op: 'eff-command-copy', id: 'c1', values: { ['k'.repeat(25)]: 'v' } }));
 });
 
 test('SyncPairingStore persists token, devices and rotation', async () => {
@@ -325,11 +409,11 @@ test('SyncHub: serializes commands per connection and dedupes in-flight resends'
     const phone = await openClient(`${base}?token=${pairing.token}&device=phone-seq&name=手机`);
     await phone.waitFor((msg) => msg.type === 'welcome');
     phone.socket.send(JSON.stringify({ type: 'cmd', id: 'seq-1', cmd: { op: 'interact', id: 'headpat' } }));
-    phone.socket.send(JSON.stringify({ type: 'cmd', id: 'seq-2', cmd: { op: 'interact', id: 'feed-apple' } }));
+    phone.socket.send(JSON.stringify({ type: 'cmd', id: 'seq-2', cmd: { op: 'interact', id: 'mine-block' } }));
     await phone.waitFor((msg) => msg.type === 'cmdResult' && msg.id === 'seq-2');
     assert.deepEqual(timeline, [
       'start:interact:headpat', 'end:interact:headpat',
-      'start:interact:feed-apple', 'end:interact:feed-apple',
+      'start:interact:mine-block', 'end:interact:mine-block',
     ]);
 
     // 同一条命令在执行期间从另一条连接重发：等待同一份结果，不重复执行。
@@ -351,6 +435,65 @@ test('SyncHub: serializes commands per connection and dedupes in-flight resends'
     first.socket.close();
     second.socket.close();
     phone.socket.close();
+  } finally {
+    hub.stop();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+test('SyncHub: records connection history with reasons for connect, token rotation and stop', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'steve-sync-history-'));
+  const pairing = new SyncPairingStore(path.join(dir, 'sync.json'));
+  await pairing.load();
+  const initialHistory = [{
+    at: '2026-12-01T00:00:00.000Z',
+    kind: 'disconnected' as const,
+    deviceId: 'old-phone',
+    deviceName: '旧手机',
+    reason: 'connection-lost',
+    durationMs: 1000,
+  }];
+  const saved: unknown[] = [];
+  const hub = new SyncHub({
+    serverName: 'test-pc',
+    serverVersion: '2.1.21',
+    pairing,
+    preferredPort: 39800 + Math.floor(Math.random() * 200),
+    getSnapshot: emptySnapshotData,
+    execute: async () => ({ ok: true }),
+    initialHistory,
+    onHistory: (events) => { saved.push(events); },
+  });
+  try {
+    await hub.start();
+    assert.equal(hub.historyEvents()[0]?.deviceId, 'old-phone');
+    const base = `ws://127.0.0.1:${hub.port}/ws`;
+    const phone = await openClient(`${base}?token=${pairing.token}&device=phone-h1&name=手机`);
+    await phone.waitFor((msg) => msg.type === 'welcome');
+    const connected = hub.historyEvents().filter((event) => event.kind === 'connected');
+    assert.equal(connected.length, 1);
+    assert.equal(connected[0]?.deviceId, 'phone-h1');
+    assert.equal(connected[0]?.deviceName, '手机');
+    assert.ok(saved.length > 0);
+
+    // 重新生成配对码踢掉旧手机：断开原因记为 token-rotated + 关闭码 4001。
+    await hub.regenerateToken();
+    await new Promise<void>((resolve) => setTimeout(resolve, 80));
+    const rotated = hub.historyEvents().filter((event) => event.kind === 'disconnected' && event.reason === 'token-rotated');
+    assert.equal(rotated.length, 1);
+    assert.equal(rotated[0]?.closeCode, 4001);
+    assert.equal(typeof rotated[0]?.durationMs, 'number');
+
+    // 停服时把剩余连接记为 server-stop，且随后触发的 close 事件不会重复记录。
+    const phone2 = await openClient(`${base}?token=${hub.token()}&device=phone-h2&name=手机2`);
+    await phone2.waitFor((msg) => msg.type === 'welcome');
+    hub.stop();
+    await new Promise<void>((resolve) => setTimeout(resolve, 80));
+    const stopped = hub.historyEvents().filter((event) => event.kind === 'disconnected' && event.reason === 'server-stop');
+    assert.equal(stopped.length, 1);
+    assert.equal(stopped[0]?.deviceId, 'phone-h2');
+    assert.equal(stopped[0]?.closeCode, 1001);
+    phone.socket.close();
+    phone2.socket.close();
   } finally {
     hub.stop();
     await rm(dir, { recursive: true, force: true });

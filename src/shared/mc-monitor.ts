@@ -16,6 +16,24 @@ export interface McMonitorRuleSnapshot {
   triggered: boolean;
 }
 
+/** 可写回模组的规则：与规则快照同构，但只含用户可编辑的字段（阈值按整数存 NBT long）。 */
+export interface McMonitorRuleInput {
+  type: McMonitorRuleType;
+  id: string;
+  op: McMonitorRuleOp;
+  threshold: number;
+  unit: string;
+}
+
+/** 容器里当前可被添加为规则的候选物品/流体/能量（由模组随快照下发）。 */
+export interface McMonitorCandidate {
+  type: McMonitorRuleType;
+  id: string;
+  label: string;
+  value: number;
+  unit: string;
+}
+
 export interface McMonitorEntry {
   id: string;
   mode: string;
@@ -30,6 +48,8 @@ export interface McMonitorEntry {
   conflict: boolean;
   conflictReason?: string;
   rules: McMonitorRuleSnapshot[];
+  /** 模组 v1.1.0 起随快照下发；旧模组没有这个字段时按空数组处理。 */
+  candidates: McMonitorCandidate[];
 }
 
 export interface McSnapshotPayload {
@@ -46,6 +66,8 @@ export interface McMonitorSettings {
   enabled: boolean;
   /** 规则未恢复时重复提醒间隔（分钟）；0 表示只提醒一次，恢复后重置。 */
   repeatMinutes: number;
+  /** 已静音的监控器 id（只影响桌宠提醒，不改动游戏内监控器规则）。 */
+  muted: string[];
 }
 
 export interface McMonitorState {
@@ -57,6 +79,8 @@ export interface McMonitorState {
   lastSnapshotAt: string | null;
   repeatMinutes: number;
   monitors: McMonitorEntry[];
+  /** 已静音的监控器 id（本地提醒开关，不写回游戏）。 */
+  mutedIds: string[];
   error?: string;
 }
 
@@ -65,6 +89,10 @@ export const MC_MONITOR_HOST = '127.0.0.1';
 export const MC_MONITOR_MAX_LINE = 262144;
 export const MC_MONITOR_TEXT_LIMIT = 80;
 export const MC_MONITOR_TITLE_LIMIT = 40;
+export const MC_MONITOR_RULE_LIMIT = 64;
+export const MC_MONITOR_CANDIDATE_LIMIT = 80;
+/** 桌宠发给模组的编辑指令等待回执的超时时间。 */
+export const MC_MONITOR_CONTROL_TIMEOUT_MS = 3000;
 
 function asString(value: unknown, limit: number): string {
   if (typeof value !== 'string') return '';
@@ -101,6 +129,37 @@ function parseRule(raw: unknown): McMonitorRuleSnapshot | null {
   };
 }
 
+function parseCandidate(raw: unknown): McMonitorCandidate | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const type = obj.type;
+  if (type !== 'item' && type !== 'fluid' && type !== 'energy') return null;
+  const id = asString(obj.id, 160);
+  if (!id) return null;
+  return {
+    type,
+    id,
+    label: asString(obj.label, 60) || id,
+    value: asFiniteNumber(obj.value),
+    unit: asString(obj.unit, 12),
+  };
+}
+
+function parseCandidates(raw: unknown): McMonitorCandidate[] {
+  if (!Array.isArray(raw)) return [];
+  const list: McMonitorCandidate[] = [];
+  const seen = new Set<string>();
+  for (const item of raw.slice(0, MC_MONITOR_CANDIDATE_LIMIT)) {
+    const candidate = parseCandidate(item);
+    if (!candidate) continue;
+    const key = `${candidate.type}|${candidate.id}|${candidate.unit}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push(candidate);
+  }
+  return list;
+}
+
 function parseMonitorEntry(raw: unknown): McMonitorEntry | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
@@ -108,7 +167,7 @@ function parseMonitorEntry(raw: unknown): McMonitorEntry | null {
   if (!id) return null;
   const rules: McMonitorRuleSnapshot[] = [];
   if (Array.isArray(obj.rules)) {
-    for (const item of obj.rules.slice(0, 64)) {
+    for (const item of obj.rules.slice(0, MC_MONITOR_RULE_LIMIT)) {
       const rule = parseRule(item);
       if (rule) rules.push(rule);
     }
@@ -123,6 +182,7 @@ function parseMonitorEntry(raw: unknown): McMonitorEntry | null {
     available: obj.available !== false,
     conflict: obj.conflict === true,
     rules,
+    candidates: parseCandidates(obj.candidates),
   };
   const reason = asString(obj.conflictReason, 80);
   if (reason) entry.conflictReason = reason;
@@ -130,6 +190,35 @@ function parseMonitorEntry(raw: unknown): McMonitorEntry | null {
   if (typeof obj.y === 'number' && Number.isFinite(obj.y)) entry.y = obj.y;
   if (typeof obj.z === 'number' && Number.isFinite(obj.z)) entry.z = obj.z;
   return entry;
+}
+
+/** 严格解析一条要写回模组的规则；手机/桌面 IPC 都先过这里，不合法直接抛 TypeError。 */
+export function parseMcMonitorRuleInput(raw: unknown): McMonitorRuleInput {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new TypeError('Invalid monitor rule');
+  const obj = raw as Record<string, unknown>;
+  const type = obj.type;
+  if (type !== 'item' && type !== 'fluid' && type !== 'energy') throw new TypeError('Invalid monitor rule type');
+  if (typeof obj.id !== 'string') throw new TypeError('Invalid monitor rule id');
+  const id = obj.id.trim();
+  if (!id || id.length > 160 || /[\u0000-\u001f\u007f]/.test(id)) throw new TypeError('Invalid monitor rule id');
+  const op = obj.op;
+  if (op !== 'above' && op !== 'below') throw new TypeError('Invalid monitor rule op');
+  const threshold = obj.threshold;
+  if (typeof threshold !== 'number' || !Number.isFinite(threshold) || !Number.isInteger(threshold) || Math.abs(threshold) > 1e12) {
+    throw new TypeError('Invalid monitor rule threshold');
+  }
+  let unit = '';
+  if (type === 'fluid') {
+    if (obj.unit !== undefined && obj.unit !== 'bucket' && obj.unit !== 'mb') throw new TypeError('Invalid monitor rule unit');
+    unit = obj.unit === 'bucket' ? 'bucket' : 'mb';
+  }
+  return { type, id, op, threshold, unit };
+}
+
+/** 解析整组规则（最多 64 条）。 */
+export function parseMcMonitorRuleInputs(value: unknown): McMonitorRuleInput[] {
+  if (!Array.isArray(value) || value.length > MC_MONITOR_RULE_LIMIT) throw new TypeError('Invalid monitor rules');
+  return value.map((item) => parseMcMonitorRuleInput(item));
 }
 
 /** 解析模组推送的一行快照 JSON；非法内容返回 null（不抛异常）。 */
