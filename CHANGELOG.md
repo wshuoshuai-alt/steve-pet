@@ -9,11 +9,12 @@
 - 清理不再使用的全屏压制判定（`foregroundBlocksTopmost` / `pickTopmostBlockWindow`）及对应单测；同步更新 FEATURES 说明。
 - 版本号升至 2.1.16（package.json / package-lock / pet-spec.json / README / FEATURES）。
 
-### 配套模组（StevePet Monitor 1.0.1）
+### 配套模组（StevePet Monitor 1.0.1 / 1.0.2）
 
 - 修复放入整合包后进入世界崩溃：`GuardedItemHandler` 不再只实现 `IItemHandler` 导致 Immersive Engineering 电锯等读取物品能力时强转 `IItemHandlerModifiable` 抛 `ClassCastException`。
 - 守卫 Mixin 从 `CapabilityDispatcher` 改挂 `CapabilityProvider`，只包装服务端真实方块实体容器（箱子、木桶、精妙背包方块、存储网络控制器等），跳过物品形态能力（工具 / 背包物品）与客户端读取，不再影响其他模组正常能力。
 - 包装器保留底层 `IItemHandlerModifiable` 类型并阻止自动化用 `setStackInSlot` 覆盖或清空已配置监控器；按原 `LazyOptional` 缓存包装结果，避免重复添加失效监听器造成泄漏。
+- 1.0.2 修复进入存档后卡死/主线程死锁：区块加载事件里不再直接调用其他模组的容器能力（例如机械动力传送带在 `ChunkEvent.Load` 中读取能力会阻塞等待当前区块加载），改为从下一 tick 开始每 tick 最多探测 32 个方块实体，确认可存物品后再加入候选容器列表。
 
 ## 未发布 · 2026-12-23 · Minecraft 存档监控（v2.1.15）
 
