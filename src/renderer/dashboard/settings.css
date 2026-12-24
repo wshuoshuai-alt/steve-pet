@@ -40,6 +40,26 @@
   scroll-margin-top: 64px;
 }
 
+/* 设置里的嵌入式分组（手机同步 / 存档监控）：沿用设置卡片，内部不再套大卡片。 */
+.settings-embed {
+  margin-top: 8px;
+}
+
+body.serenity-ui .settings-embed .sync-page,
+body.serenity-ui .settings-embed .monitor-page {
+  padding: 0;
+  gap: 10px;
+}
+
+body.serenity-ui .settings-embed .mc-section.sync-card,
+body.serenity-ui .settings-embed .mc-section.monitor-card-block {
+  padding: 10px 11px;
+  border: 1px solid rgba(126, 94, 60, .2);
+  border-radius: 8px;
+  background: rgba(255, 250, 238, .55);
+  box-shadow: none;
+}
+
 .settings-group .mc-section-title {
   display: flex;
   align-items: center;

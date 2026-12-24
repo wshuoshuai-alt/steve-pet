@@ -37,6 +37,16 @@ export const SETTINGS_SEARCH_GROUPS: readonly SettingsSearchGroup[] = [
     keywords: '豆包 工作 监控 任务 完成 失败 等待回复 等待授权 信号 进度 提醒 弹窗 状态',
   },
   {
+    id: 'sync',
+    title: '手机同步',
+    keywords: '手机同步 手机 同步 二维码 扫码 配对 局域网 wifi Wi-Fi 端口 设备 解绑 连接 远程 喂食 剪贴板 陪伴 背包 sync',
+  },
+  {
+    id: 'monitor',
+    title: '存档监控',
+    keywords: '存档监控 存档 监控 我的世界 minecraft 模组 容器 箱子 背包 精妙背包 精致存储 机械动力 储罐 流体 能量 提醒 阈值 mc monitor',
+  },
+  {
     id: 'pet',
     title: '桌宠外观',
     keywords: '桌宠 外观 大小 尺寸 缩放 迷你 标准',

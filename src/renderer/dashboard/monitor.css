@@ -1,25 +1,10 @@
-/* 存档监控页（第 7 个页签）：青蓝主色，沿用 serene 主题变量。 */
-body.serenity-ui[data-tab="monitor"] {
+/* 设置页 →「存档监控」分组：青蓝主色，沿用 serene 主题变量。 */
+body.serenity-ui .settings-embed-group[data-settings-group="monitor"] {
   --accent: #3f86c9;
   --accent-2: #7db6e6;
   --accent-soft: #dbeafb;
   --accent-ink: #1f5a92;
   --ring: rgba(63, 134, 201, .3);
-}
-
-/* 7 个页签在 400px 宽里排得下：略收窄间距与左右内边距。 */
-body.serenity-ui .mc-tabs {
-  gap: 4px;
-  padding-left: 8px;
-  padding-right: 8px;
-}
-
-body.serenity-ui .mc-tabs .mc-tab {
-  padding-left: 4px;
-  padding-right: 4px;
-  font-size: 12.5px;
-  white-space: nowrap;
-  text-align: center;
 }
 
 .monitor-page {

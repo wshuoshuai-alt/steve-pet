@@ -30,8 +30,6 @@
         <button class="mc-tab" data-tab="companion">陪伴</button>
         <button class="mc-tab" data-tab="inventory">背包</button>
         <button class="mc-tab" data-tab="efficiency">效率</button>
-        <button class="mc-tab" data-tab="sync">手机同步</button>
-        <button class="mc-tab" data-tab="monitor">存档监控</button>
         <button class="mc-tab" data-tab="settings">设置</button>
       </nav>
 
@@ -491,22 +489,12 @@
           <div id="efficiency-root"></div>
         </section>
 
-        <section class="mc-tab-page" id="tab-sync" hidden>
-          <div class="tab-scene" aria-hidden="true"></div>
-          <div id="sync-root"></div>
-        </section>
-
-        <section class="mc-tab-page" id="tab-monitor" hidden>
-          <div class="tab-scene" aria-hidden="true"></div>
-          <div id="monitor-root"></div>
-        </section>
-
         <section class="mc-tab-page" id="tab-settings" hidden>
           <div class="tab-scene" aria-hidden="true"></div>
           <div class="mc-page-head settings-page-head">
             <div>
               <div class="mc-section-title">设置</div>
-              <div class="mc-hint">按分组调整桌面、声音、外观和效率；搜索框固定在顶部，随时能找回任意开关。</div>
+              <div class="mc-hint">按分组调整桌面、声音、外观、手机同步、存档监控和效率；搜索框固定在顶部，随时能找回任意开关。</div>
             </div>
           </div>
           <div class="settings-search-bar">
@@ -705,6 +693,22 @@
                 </div>
               </div>
               <div class="mc-hint">游戏模式下是否弹提醒卡仍由「游戏模式 → 提醒弹窗」控制；关闭本开关后豆包上报的信号会被忽略。</div>
+            </section>
+
+            <section class="mc-section settings-group settings-embed-group" id="settings-sync" data-settings-group="sync" data-keywords="手机同步 手机 同步 二维码 扫码 配对 局域网 Wi-Fi wifi 端口 设备 解绑 连接 远程 sync">
+              <div class="mc-section-title">手机同步</div>
+              <div class="mc-hint">手机和电脑连同一个 Wi-Fi（或电脑开热点给手机连），扫码直连。电脑是唯一权威：手机上的喂食、背包、陪伴、剪贴板操作会立刻生效到电脑，电脑上的变化也会实时推回手机；电脑关机时手机操作会排队，开机连上后自动补发。</div>
+              <div class="settings-embed" data-setting-item data-keywords="手机同步 手机 同步 二维码 扫码 配对 局域网 Wi-Fi wifi 端口 设备 解绑 连接 远程 sync">
+                <div id="sync-root"></div>
+              </div>
+            </section>
+
+            <section class="mc-section settings-group settings-embed-group" id="settings-monitor" data-settings-group="monitor" data-keywords="存档监控 存档 监控 我的世界 minecraft 模组 容器 箱子 背包 精妙背包 精致存储 机械动力 储罐 流体 能量 提醒 阈值 mc monitor">
+              <div class="mc-section-title">存档监控</div>
+              <div class="mc-hint">配套模组会把当前存档里监控容器的物品、流体、能量数量每秒推送到桌宠；触发规则时史蒂夫会提醒你，同一监控器的多条触发规则会合并成一条，恢复后自动重置。</div>
+              <div class="settings-embed" data-setting-item data-keywords="存档监控 存档 监控 我的世界 minecraft 模组 容器 箱子 背包 精妙背包 精致存储 机械动力 储罐 流体 能量 提醒 阈值 mc monitor">
+                <div id="monitor-root"></div>
+              </div>
             </section>
 
             <section class="mc-section settings-group" data-settings-group="pet" data-keywords="桌宠 外观 大小 尺寸 缩放">

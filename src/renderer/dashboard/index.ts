@@ -2600,10 +2600,12 @@ tabs.addEventListener('click', (event) => {
   }
   if (tab === 'companion') void loadCompanion();
   if (tab === 'efficiency') void refreshEfficiencyPage();
-  if (tab === 'sync') void refreshSyncPage();
-  if (tab === 'monitor') void refreshMonitorPage();
-  if (tab === 'settings') void activateAudioTab(); else stopAudioPolling();
-  const height = tab === 'inventory' ? 960 : tab === 'efficiency' ? 700 : tab === 'companion' ? 690 : tab === 'sync' ? 780 : 820;
+  if (tab === 'settings') {
+    void refreshSyncPage();
+    void refreshMonitorPage();
+    void activateAudioTab();
+  } else stopAudioPolling();
+  const height = tab === 'inventory' ? 960 : tab === 'efficiency' ? 700 : tab === 'companion' ? 690 : 820;
   void api?.window.setDashboardHeight(height);
 });
 

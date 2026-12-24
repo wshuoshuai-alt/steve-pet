@@ -90,12 +90,15 @@ function draw(): void {
   root.textContent = '';
   const page = el('div', 'sync-page');
 
-  const head = el('div', 'mc-page-head sync-head');
-  const headText = el('div');
-  headText.append(el('div', 'mc-section-title', '手机同步'));
-  headText.append(el('div', 'mc-hint', '手机和电脑连同一个 Wi-Fi（或电脑开热点给手机连），扫码直连。电脑是唯一权威：手机上的喂食、背包、陪伴、剪贴板操作会立刻生效到电脑，电脑上的变化也会实时推回手机；电脑关机时手机操作会排队，开机连上后自动补发。'));
-  head.append(headText);
-  page.append(head);
+  const embedded = Boolean(root.closest('.settings-embed'));
+  if (!embedded) {
+    const head = el('div', 'mc-page-head sync-head');
+    const headText = el('div');
+    headText.append(el('div', 'mc-section-title', '手机同步'));
+    headText.append(el('div', 'mc-hint', '手机和电脑连同一个 Wi-Fi（或电脑开热点给手机连），扫码直连。电脑是唯一权威：手机上的喂食、背包、陪伴、剪贴板操作会立刻生效到电脑，电脑上的变化也会实时推回手机；电脑关机时手机操作会排队，开机连上后自动补发。'));
+    head.append(headText);
+    page.append(head);
+  }
 
   if (!current) {
     const loading = el('section', 'mc-section sync-card');

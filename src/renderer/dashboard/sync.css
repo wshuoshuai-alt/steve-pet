@@ -1,18 +1,10 @@
-/* 手机同步页（第 6 个页签）：与 serene 主题共用变量，主色取青绿。 */
-body.serenity-ui[data-tab="sync"] {
+/* 设置页 →「手机同步」分组：与 serene 主题共用变量，主色取青绿。 */
+body.serenity-ui .settings-embed-group[data-settings-group="sync"] {
   --accent: #2e9e8f;
   --accent-2: #66c0b2;
   --accent-soft: #d8f0ea;
   --accent-ink: #1c6a60;
   --ring: rgba(46, 158, 143, .3);
-}
-
-/* 6 个页签在 400px 宽里排得下：略收窄左右内边距，不换行。 */
-body.serenity-ui .mc-tabs .mc-tab {
-  padding-left: 6px;
-  padding-right: 6px;
-  white-space: nowrap;
-  text-align: center;
 }
 
 .sync-page {

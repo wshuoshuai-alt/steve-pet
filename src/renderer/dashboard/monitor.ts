@@ -204,12 +204,14 @@ function buildSkeleton(): void {
   if (!root || mounted) return;
   mounted = true;
   const page = el('div', 'monitor-page');
-  const head = el('div', 'mc-page-head');
-  const headText = el('div');
-  headText.append(el('div', 'mc-section-title', '存档监控'));
-  headText.append(el('div', 'mc-hint', '配套模组会把当前存档里监控容器的物品、流体、能量数量每秒推送到桌宠；触发规则时史蒂夫会提醒你，同一监控器的多条触发规则会合并成一条，恢复后自动重置。'));
-  head.append(headText);
-  page.append(head);
+  if (!root.closest('.settings-embed')) {
+    const head = el('div', 'mc-page-head');
+    const headText = el('div');
+    headText.append(el('div', 'mc-section-title', '存档监控'));
+    headText.append(el('div', 'mc-hint', '配套模组会把当前存档里监控容器的物品、流体、能量数量每秒推送到桌宠；触发规则时史蒂夫会提醒你，同一监控器的多条触发规则会合并成一条，恢复后自动重置。'));
+    head.append(headText);
+    page.append(head);
+  }
 
   // 连接状态卡
   const statusCard = el('section', 'mc-section monitor-card-block');
