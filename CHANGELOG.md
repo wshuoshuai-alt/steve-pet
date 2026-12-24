@@ -1,5 +1,16 @@
 # 更新日志
 
+## 未发布 · 2026-12-24 · 小屋新增扩展与工具入口（v2.1.17）
+
+### 桌面端
+
+- 小屋首页「状态」页底部新增「扩展与工具」区，集中放两个配套入口，不必再手动翻目录：
+  - **豆包工作监控技能**：显示是否已安装到本机豆包用户技能目录，一键安装 / 更新内置的 `stevepet-doubao-monitor` 技能，并可一键复制开启口令「开启桌宠监控」。
+  - **存档监控模组**：显示内置 StevePet Monitor v1.0.2 模组大小与版本，一键下载 `stevepet_monitor-1.20.1-1.0.2.jar` 到系统下载目录 `StevePet` 文件夹，下载完成后自动打开所在文件夹。
+- 技能与模组 jar 随桌宠打包到 `resources/integrations`（开发模式直接读取仓库 `integrations`），离线可用；新增 `extensions:status / install-skill / copy-monitor-prompt / download-mod` 四条 IPC 与对应 preload 接口。
+- 新增 `tests/unit/extensions.test.ts`（7 项）覆盖打包/开发路径切换、技能目录解析、状态检查、技能安装、模组下载与缺失文件报错。
+- 版本号升至 2.1.17（package.json / package-lock / pet-spec.json / README / FEATURES）。
+
 ## 未发布 · 2026-12-24 · 修复头模式置底/无法点击与监控模组进世界崩溃（v2.1.16）
 
 ### 桌面端

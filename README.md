@@ -2,7 +2,7 @@
 
 一个运行在 Windows 桌面上的《我的世界》风格桌宠：Electron + three.js 渲染史蒂夫、狼、猫与方块世界，支持喂食、摸头、抱起、坐下、跟随、方块放置、背包/生存/提醒、效率工具与办公模式等玩法。
 
-当前版本：**v2.1.16**。完整功能说明见 [FEATURES.md](FEATURES.md)，更新日志见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本：**v2.1.17**。完整功能说明见 [FEATURES.md](FEATURES.md)，更新日志见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
@@ -26,8 +26,8 @@
 
 ### 豆包工作监控使用
 
-1. 将 `integrations/stevepet-doubao-monitor` 整个目录复制到豆包用户技能目录（本机为 `%LOCALAPPDATA%\Doubao\User Data\Default\.doubao\agent_mode\workspace\.user_skills\stevepet-doubao-monitor`）。
-2. 在豆包工作模式对话里说「开启桌宠监控」；关键节点由技能调用 `scripts/pet-signal.mjs` 写入信号，桌宠读取后更新状态并提醒。说「关闭桌宠监控」停止本次上报。
+1. 打开史蒂夫的小屋 →「状态」页底部「扩展与工具」→ 点击「安装 / 更新技能」，桌宠会把内置技能写入豆包用户技能目录（本机为 `%LOCALAPPDATA%\Doubao\User Data\Default\.doubao\agent_mode\workspace\.user_skills\stevepet-doubao-monitor`）；也可以手动复制 `integrations/stevepet-doubao-monitor` 整个目录到该位置。
+2. 点击「复制开启口令」后，在豆包工作模式对话里粘贴发送「开启桌宠监控」；关键节点由技能调用 `scripts/pet-signal.mjs` 写入信号，桌宠读取后更新状态并提醒。说「关闭桌宠监控」停止本次上报。
 3. 也可手动运行仓库内同款 CLI：
    ```bash
    node tools/pet-signal.mjs progress --title "整理周报" --text "正在汇总数据" --percent 40
@@ -38,7 +38,7 @@
 
 ### Minecraft 存档监控使用
 
-1. 删除旧版后，将配套模组 jar（工程 `steve-pet-monitor-mod/build/libs/stevepet_monitor-1.20.1-1.0.2.jar`）复制到你游玩的 1.20.1 Forge 47.x 实例的 `mods` 目录（本桌宠不会自动放进任何整合包）。
+1. 打开史蒂夫的小屋 →「状态」页底部「扩展与工具」→ 点击「下载模组 (.jar)」，会保存到系统下载目录 `StevePet` 文件夹并自动打开；把下载的 `stevepet_monitor-1.20.1-1.0.2.jar` 复制到你游玩的 1.20.1 Forge 47.x 实例的 `mods` 目录（旧版先删掉，本桌宠不会自动放进任何整合包）。
 2. 进入存档后，用创造物品栏 / 合成 / `/stevepetmonitor give @s monitor` 获得「史蒂夫监控器」，右键空气打开设置界面，点选要监控的物品、流体或能量并设置「多于/低于」阈值，选择「容器内生效」或「右键绑定生效」。
 3. 在桌宠小屋打开「存档监控」页签，保持桌宠运行；游戏内模组会每秒向 `127.0.0.1:47800` 推送快照，桌宠显示监控器与规则状态，并在触发时弹出提醒卡（可设置未恢复重复提醒间隔）。
 

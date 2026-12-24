@@ -70,6 +70,7 @@ import './sync.css';
 import { mountSyncPage, refreshSyncPage } from './sync';
 import './monitor.css';
 import { mountMonitorPage, refreshMonitorPage } from './monitor';
+import { mountExtensionsSection } from './extensions';
 import { mountEfficiencyPage, refreshEfficiencyPage } from './efficiency';
 import { applyCompanionSettings } from './companion-layout';
 import { applySearchSettings, bindSearchSettingsSync, bindSettingsActions, initSettingsUi } from './settings';
@@ -3084,6 +3085,7 @@ async function init(): Promise<void> {
   await mountEfficiencyPage();
   mountSyncPage();
   mountMonitorPage();
+  mountExtensionsSection();
     // 首次打开默认显示“状态”页；背包和创造栏按需加载，避免隐藏窗口启动时
   // 先构建几百个物品按钮、再在首次 show 时抢主线程。
   await Promise.all([loadProfile(), loadSettings(), loadAutoLaunch(), loadStats(), loadSurvival(), loadCompanion(), loadAlarms()]);

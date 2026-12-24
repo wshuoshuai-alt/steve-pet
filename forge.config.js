@@ -49,6 +49,7 @@ module.exports = {
     name: spec.app.name,
     executableName: spec.app.name,
     icon: path.resolve(__dirname, 'assets', 'icons', 'steve-head.ico'),
+    extraResource: [path.resolve(__dirname, 'integrations')],
     osxSign: false,
     download: process.env.PET_VERIFIED_ELECTRON_CACHE === '1' ? {
       cacheRoot: process.env.PET_ELECTRON_CACHE_ROOT,

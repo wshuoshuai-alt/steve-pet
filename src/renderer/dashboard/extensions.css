@@ -1,0 +1,107 @@
+/* 状态页底部「扩展与工具」：豆包监控技能 + 存档监控模组下载。 */
+
+body.serenity-ui .extension-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+body.serenity-ui .extension-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  body.serenity-ui .extension-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+body.serenity-ui .extension-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid rgba(126, 94, 60, .28);
+  border-radius: 9px;
+  background: rgba(255, 250, 238, .72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
+}
+
+body.serenity-ui .extension-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+body.serenity-ui .extension-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink, #3d2c1b);
+  line-height: 1.35;
+}
+
+body.serenity-ui .extension-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+
+body.serenity-ui .extension-badge.is-ok {
+  color: #16624f;
+  background: #d6f3e4;
+  border-color: #a9dcc3;
+}
+
+body.serenity-ui .extension-badge.is-off {
+  color: #6c6258;
+  background: #ece6dd;
+  border-color: #d4c9ba;
+}
+
+body.serenity-ui .extension-card .mc-hint {
+  font-size: 11.5px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+body.serenity-ui .extension-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 1px;
+}
+
+body.serenity-ui .extension-actions .mc-button {
+  padding: 5px 10px;
+  font-size: 12px;
+  min-height: 28px;
+}
+
+body.serenity-ui .extension-hint {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted, #7b6852);
+  word-break: break-all;
+}
+
+body.serenity-ui .extension-hint.is-ok {
+  color: #16624f;
+  font-weight: 600;
+}
+
+body.serenity-ui .extension-hint.is-error {
+  color: #b3261e;
+  font-weight: 600;
+}

@@ -326,6 +326,29 @@ export interface DoubaoMonitorState {
   updatedAt: string | null;
 }
 
+export interface ExtensionActionResult {
+  ok: boolean;
+  message: string;
+  path?: string;
+}
+
+export interface ExtensionsStatus {
+  skill: {
+    id: string;
+    installed: boolean;
+    bundled: boolean;
+    path: string;
+  };
+  mod: {
+    version: string;
+    fileName: string;
+    available: boolean;
+    size: number;
+    path: string;
+  };
+  prompt: string;
+}
+
 export interface AudioDeviceState {
   id: string;
   name: string;
@@ -720,6 +743,12 @@ export interface PetAPI {
   };
   mcMonitor: {
     state: () => Promise<McMonitorState>;
+  };
+  extensions: {
+    status: () => Promise<ExtensionsStatus>;
+    installSkill: () => Promise<ExtensionActionResult>;
+    copyMonitorPrompt: () => Promise<ExtensionActionResult>;
+    downloadMod: () => Promise<ExtensionActionResult>;
   };
   cards: {
     list: () => Promise<ReminderCard[]>;

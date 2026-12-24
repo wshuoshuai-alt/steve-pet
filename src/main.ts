@@ -75,6 +75,9 @@ import { readValidatedJson } from './main/persistence';
 import { SIGNAL_PREFIX, SignalWatcher, signalDir, type SignalPayload } from './main/signals';
 import { noticeFromSignal, parseNotices } from './main/notices';
 import { applyDoubaoMonitorSignal, IDLE_DOUBAO_MONITOR_STATE } from './main/doubao-monitor';
+import {
+  DOUBAO_MONITOR_PROMPT, doubaoUserSkillDir, downloadMonitorMod, extensionStatus, installDoubaoSkill, integrationsRoot,
+} from './main/extensions';
 import { McMonitorService, type McMonitorAlert } from './main/mc-monitor';
 import { MC_MONITOR_HOST, MC_MONITOR_PORT, type McMonitorState } from './shared/mc-monitor';
 import {
@@ -5659,6 +5662,35 @@ function registerIpc(): void {
   rpcHandle('office:state', (event) => { assertSender(event, ['pet', 'dashboard', 'world', 'reminder', 'orbs', 'dock']); return currentOfficeState(); });
   rpcHandle('doubao-monitor:state', (event) => { assertSender(event, ['dashboard']); return doubaoMonitorState; });
   rpcHandle('mc-monitor:state', (event) => { assertSender(event, ['dashboard']); return mcMonitor?.state() ?? defaultMcMonitorState(); });
+  const extensionIntegrationsRoot = (): string => integrationsRoot(app.isPackaged, process.resourcesPath, app.getAppPath());
+  rpcHandle('extensions:status', async (event) => {
+    assertSender(event, ['dashboard']);
+    return extensionStatus(extensionIntegrationsRoot(), doubaoUserSkillDir());
+  });
+  rpcHandle('extensions:install-skill', async (event) => {
+    assertSender(event, ['dashboard']);
+    const result = await installDoubaoSkill(extensionIntegrationsRoot(), doubaoUserSkillDir());
+    if (result.ok) await logger?.write('info', 'doubao-skill-installed', { path: result.path });
+    else await logger?.write('warn', 'doubao-skill-install-failed', { message: result.message });
+    return result;
+  });
+  rpcHandle('extensions:copy-monitor-prompt', (event) => {
+    assertSender(event, ['dashboard']);
+    clipboard.writeText(DOUBAO_MONITOR_PROMPT);
+    return { ok: true, message: `已复制「${DOUBAO_MONITOR_PROMPT}」` };
+  });
+  rpcHandle('extensions:download-mod', async (event) => {
+    assertSender(event, ['dashboard']);
+    const result = await downloadMonitorMod(extensionIntegrationsRoot(), app.getPath('downloads'));
+    if (result.ok && result.path) {
+      shell.showItemInFolder(result.path);
+      result.message = `已下载到 ${result.path}，并打开所在文件夹`;
+      await logger?.write('info', 'monitor-mod-downloaded', { path: result.path });
+    } else {
+      await logger?.write('warn', 'monitor-mod-download-failed', { message: result.message });
+    }
+    return result;
+  });
   rpcHandle('audio:state', async (event) => {
     assertSender(event, ['dashboard']);
     return audioBridge.snapshot(5000);

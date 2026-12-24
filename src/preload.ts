@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type {
-  ActionResult, AlarmsSnapshot, Anniversary, AudioSnapshot, CompanionSnapshot, CursorDrop, DesktopMaskPayload, DoubaoMonitorState, EquipmentSnapshot, InventorySnapshot, InteractionResult, InteractionSpec, ItemDestroyResult, ItemDropResult, OfficeModeState, PetAPI, PetNotice,
+  ActionResult, AlarmsSnapshot, Anniversary, AudioSnapshot, CompanionSnapshot, CursorDrop, DesktopMaskPayload, DoubaoMonitorState, EquipmentSnapshot, ExtensionActionResult, ExtensionsStatus, InventorySnapshot, InteractionResult, InteractionSpec, ItemDestroyResult, ItemDropResult, OfficeModeState, PetAPI, PetNotice,
   PetInteractionEvent, PetProfile, PetReaction, PetStats, Reminder, ReminderCard, ReminderPrefs, RendererRole, RuntimeFailureReport, RuntimeReadyReport, Settings, SlotRef, StateActivity,
   SurvivalSnapshot, SyncUiState, TypingStatus, WorldEvent, WorldMenuPayload, WorldSnapshot,
 } from './shared/contracts';
@@ -117,6 +117,12 @@ const api: PetAPI = {
   },
   mcMonitor: {
     state: () => rpcInvoke('mc-monitor:state') as Promise<McMonitorState>,
+  },
+  extensions: {
+    status: () => rpcInvoke('extensions:status') as Promise<ExtensionsStatus>,
+    installSkill: () => rpcInvoke('extensions:install-skill') as Promise<ExtensionActionResult>,
+    copyMonitorPrompt: () => rpcInvoke('extensions:copy-monitor-prompt') as Promise<ExtensionActionResult>,
+    downloadMod: () => rpcInvoke('extensions:download-mod') as Promise<ExtensionActionResult>,
   },
   cards: {
     list: () => rpcInvoke('cards:list') as Promise<ReminderCard[]>,
