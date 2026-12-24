@@ -99,6 +99,7 @@ export const IPC_CHANNELS = [
   'extensions:copy-monitor-prompt',
   'extensions:download-mod',
   'notices:ack',
+  'notices:ack-all',
   'notices:pending',
   'office:state',
   'office:toggle',

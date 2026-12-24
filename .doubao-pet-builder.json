@@ -5,8 +5,8 @@
   "criticalFileHashes": {
     "forge.config.js": "d50286697db5b7e4b33add2ecabd4ca7120f0635f6f8e9125b3efef36f179895",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "4bb6964d4d68fab28a7a1be38ca19c0ed5e30e0a22981179fe70f4a194e42d4a",
-    "src/preload.ts": "9d1fcfc8cbb5dfd3c0874825de7150392956b8c224c045ff9fe8c62cba76845b",
+    "src/main.ts": "affe9cead61b10d2545607daca02b4e504354737df740f6f4daafee416a4edd5",
+    "src/preload.ts": "96fd22eac46f907057488076c1fd3e60b454e0a8640ba856a5acae2c2df47db8",
     "src/main/data-validation.ts": "7a641220eb1fbb20d3991adb353f546992ef08c375fcb4eebb0f2a16e29890db",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
@@ -20,11 +20,11 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "f680abc8997f248d20c0d5c464f065084d0dfcd3af508c32e88c4571d4d0d27f",
-    "package-lock.json": "6a8ba9f255705f243ec6f63dbbbd8882863499b13d603d2e409b8ebdb1679d29",
-    "src/shared/contracts.ts": "af24b493afacfa1e9374937cf4e564c26c947d9fc3d6b7682974f019a6d8480d",
+    "package.json": "43fba4f82560283b18331897446fd00a3dd98b827dd608a8b0d24b229fbae6da",
+    "package-lock.json": "6bd96ba8a05c07c1ea8b1382f18ff438aff503b76c69290087acdb9ef1350bdf",
+    "src/shared/contracts.ts": "025cd8e92f094de259cb48e8cfec5367a527c701117312d096854c1413aed3e3",
     "src/renderer/pet/index.ts": "4eb3b9150c84ad02c68d9ab0e7df1adcccbe6fd02b7bd35b0e5758a8d639c069",
-    "tests/e2e/app.e2e.ts": "c49c961cc5e511f6e1a5fce19dba20d34bb6ed969615eca0eb376189a4378cc9",
+    "tests/e2e/app.e2e.ts": "7c77d712371a9b07d8e6b93d78ac7b6620cae9c196f9b9281efb2f5fe40adca5",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
     "tools/vision-cutout.swift": "47cd7606dde925be36d2f053265c95070a4d75d0b63b516825a15bf0045a6cdf",
     "tools/validate-spec.mjs": "512bac373fa72281f895d9a2b320bef945dd431c5c64c026985b919351a3436a",
@@ -5161,6 +5161,55 @@
       "toSha256": "af24b493afacfa1e9374937cf4e564c26c947d9fc3d6b7682974f019a6d8480d",
       "reason": "v2.1.23 性能优化（方案 A）：轮询/同步降频、世界层空闲停刷、启动瘦身与贴图按需加载",
       "recordedAt": "2026-12-24T13:37:49.642Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "4bb6964d4d68fab28a7a1be38ca19c0ed5e30e0a22981179fe70f4a194e42d4a",
+      "toSha256": "affe9cead61b10d2545607daca02b4e504354737df740f6f4daafee416a4edd5",
+      "reason": "v2.1.24 修复切换模式重弹已关闭提醒与提醒窗无法关闭：仅在解除模式压制时补提示新提醒；关闭提醒窗一次性确认通知",
+      "recordedAt": "2026-12-24T14:13:36.787Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "9d1fcfc8cbb5dfd3c0874825de7150392956b8c224c045ff9fe8c62cba76845b",
+      "toSha256": "96fd22eac46f907057488076c1fd3e60b454e0a8640ba856a5acae2c2df47db8",
+      "reason": "v2.1.24 修复切换模式重弹已关闭提醒与提醒窗无法关闭：仅在解除模式压制时补提示新提醒；关闭提醒窗一次性确认通知",
+      "recordedAt": "2026-12-24T14:13:36.787Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "af24b493afacfa1e9374937cf4e564c26c947d9fc3d6b7682974f019a6d8480d",
+      "toSha256": "025cd8e92f094de259cb48e8cfec5367a527c701117312d096854c1413aed3e3",
+      "reason": "v2.1.24 修复切换模式重弹已关闭提醒与提醒窗无法关闭：仅在解除模式压制时补提示新提醒；关闭提醒窗一次性确认通知",
+      "recordedAt": "2026-12-24T14:13:36.787Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "f680abc8997f248d20c0d5c464f065084d0dfcd3af508c32e88c4571d4d0d27f",
+      "toSha256": "43fba4f82560283b18331897446fd00a3dd98b827dd608a8b0d24b229fbae6da",
+      "reason": "v2.1.24 修复切换模式重弹已关闭提醒与提醒窗无法关闭：仅在解除模式压制时补提示新提醒；关闭提醒窗一次性确认通知",
+      "recordedAt": "2026-12-24T14:13:36.787Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "6a8ba9f255705f243ec6f63dbbbd8882863499b13d603d2e409b8ebdb1679d29",
+      "toSha256": "6bd96ba8a05c07c1ea8b1382f18ff438aff503b76c69290087acdb9ef1350bdf",
+      "reason": "v2.1.24 修复切换模式重弹已关闭提醒与提醒窗无法关闭：仅在解除模式压制时补提示新提醒；关闭提醒窗一次性确认通知",
+      "recordedAt": "2026-12-24T14:13:36.787Z"
+    },
+    {
+      "file": "tests/e2e/app.e2e.ts",
+      "fromSha256": "c49c961cc5e511f6e1a5fce19dba20d34bb6ed969615eca0eb376189a4378cc9",
+      "toSha256": "efc8b0150615e3603696c3f085491389f570ac75d81cc94534ce7a023481b971",
+      "reason": "v2.1.24 修复切换模式重弹已关闭提醒与提醒窗无法关闭：仅在解除模式压制时补提示新提醒；关闭提醒窗一次性确认通知",
+      "recordedAt": "2026-12-24T14:13:36.787Z"
+    },
+    {
+      "file": "tests/e2e/app.e2e.ts",
+      "fromSha256": "efc8b0150615e3603696c3f085491389f570ac75d81cc94534ce7a023481b971",
+      "toSha256": "7c77d712371a9b07d8e6b93d78ac7b6620cae9c196f9b9281efb2f5fe40adca5",
+      "reason": "v2.1.24 补充 e2e：办公关闭弹窗时到点提醒仍被压住、退出办公回默认后补提示",
+      "recordedAt": "2026-12-24T14:15:50.085Z"
     }
   ]
 }

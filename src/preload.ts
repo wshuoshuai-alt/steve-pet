@@ -112,6 +112,7 @@ const api: PetAPI = {
   notices: {
     pending: () => rpcInvoke('notices:pending') as Promise<PetNotice[]>,
     ack: (id) => rpcInvoke('notices:ack', id) as Promise<boolean>,
+    ackAll: () => rpcInvoke('notices:ack-all') as Promise<boolean>,
   },
   doubaoMonitor: {
     state: () => rpcInvoke('doubao-monitor:state') as Promise<DoubaoMonitorState>,

@@ -379,9 +379,24 @@ async function init(): Promise<void> {
   render();
 }
 
-closeBtn.addEventListener('click', () => {
+/** 点标题栏 × 关闭：当前显示的是通知时顺手全部确认，避免 90 秒兜底/切模式把它又弹回来。 */
+function closeReminderWindow(): void {
   stopRinging();
-  void window.petAPI?.window.hideReminder().catch(() => {});
+  const api = window.petAPI;
+  if (!api) return;
+  const pendingDismiss = !composeOpen && notices.length > 0
+    ? api.notices.ackAll().catch((error) => {
+      console.error('Failed to acknowledge notices on close:', error);
+      return false;
+    })
+    : Promise.resolve(false);
+  void pendingDismiss.finally(() => {
+    void api.window.hideReminder().catch(() => {});
+  });
+}
+
+closeBtn.addEventListener('click', () => {
+  closeReminderWindow();
 });
 
 newBtn.addEventListener('click', () => openCompose());
@@ -408,10 +423,7 @@ composePanel.addEventListener('submit', async (event) => {
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     if (composeOpen) closeCompose();
-    else {
-      stopRinging();
-      void window.petAPI?.window.hideReminder().catch(() => {});
-    }
+    else closeReminderWindow();
   }
 });
 window.addEventListener('beforeunload', stopRinging);

@@ -275,6 +275,8 @@ let notices: PetNotice[] = [];
 let doubaoMonitorState: DoubaoMonitorState = { ...IDLE_DOUBAO_MONITOR_STATE };
 /** 提醒卡队列（自定义提醒 / 专注完成）；外部信号仍走 notices，在渲染层合并成同一叠卡片。 */
 let cards: ReminderCard[] = [];
+/** 进入不允许弹提醒的模式/关闭弹窗开关的时刻；只补提示这之后到点的提醒，切模式不重弹旧提醒。 */
+let remindersSuppressedSince: number | null = null;
 let reminderPrefs: ReminderPrefs = DEFAULT_REMINDER_PREFS;
 let quietTimer: ReturnType<typeof setTimeout> | undefined;
 let profile: PetProfile = {
@@ -1273,7 +1275,11 @@ function logModeChange(mode: PetMode, on: boolean, reason: string, extra: Record
 }
 
 function applyReminderWindowVisibility(): void {
-  if (!remindersAllowedNow() && reminderWindow && !reminderWindow.isDestroyed() && reminderWindow.isVisible()) {
+  if (remindersAllowedNow()) return;
+  // 记下被当前模式压住的起点：之后只补提示这段时间内新到点的卡/新来的通知，
+  // 已经露过面又被用户关掉的旧提醒不会因为切回允许模式再次弹出来。
+  if (remindersSuppressedSince === null) remindersSuppressedSince = Date.now();
+  if (reminderWindow && !reminderWindow.isDestroyed() && reminderWindow.isVisible()) {
     reminderWindow.hide();
   }
 }
@@ -1286,10 +1292,21 @@ function refreshModeFeatures(): void {
   refreshTrayMenu();
 }
 
-/** 被当前模式压住的提醒，回到允许弹窗的模式后补一次。 */
+function reminderCardDueAt(card: ReminderCard): number {
+  const at = card.status === 'snoozed' && card.snoozeUntil ? card.snoozeUntil : card.dueAt;
+  const parsed = Date.parse(at);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/** 回到允许弹提醒的模式后，只补提示在“被压住”期间到点/新来的提醒。 */
 function scheduleSuppressedReminders(): void {
   if (!remindersAllowedNow()) return;
-  if (dueCardList().length === 0 && notices.length === 0) return;
+  const since = remindersSuppressedSince;
+  remindersSuppressedSince = null;
+  if (since === null) return;
+  const hasSuppressedCard = dueCardList().some((card) => reminderCardDueAt(card) >= since);
+  const hasSuppressedNotice = notices.some((notice) => Date.parse(notice.createdAt) >= since);
+  if (!hasSuppressedCard && !hasSuppressedNotice) return;
   setTimeout(() => {
     if (!remindersAllowedNow()) return;
     if (dueCardList().length === 0 && notices.length === 0) return;
@@ -1365,7 +1382,6 @@ function enterHeadFromDefault(kind: 'office' | 'game', reason: string): void {
   enterHeadPresentation();
   refreshModeFeatures();
   broadcastOfficeState();
-  scheduleSuppressedReminders();
   logModeChange(kind, true, reason, { from: 'default' });
 }
 
@@ -1376,22 +1392,24 @@ function refreshHeadModeInPlace(kind: 'office' | 'game', reason: string, from: P
   closeWorldMenu();
   refreshModeFeatures();
   broadcastOfficeState();
-  scheduleSuppressedReminders();
   logModeChange(kind, true, reason, { from });
 }
 
 function applyEnterOffice(reason: string): void {
   if (modeTracker.mode !== 'default' || !settings.officeMode.enabled) return;
   if (!petWindow || petWindow.isDestroyed()) return;
+  const remindersBefore = remindersAllowedNow();
   setModeTracker({
     mode: 'office', preGameMode: 'default', activeGameHwnd: '', dismissedGameHwnd: null, gameReason: '',
   });
   officeReason = reason;
   enterHeadFromDefault('office', reason);
+  if (!remindersBefore && remindersAllowedNow()) scheduleSuppressedReminders();
 }
 
 function applyExitOffice(reason: string, nextTracker?: ModeTracker): void {
   if (modeTracker.mode !== 'office') return;
+  const remindersBefore = remindersAllowedNow();
   setModeTracker(nextTracker ?? {
     mode: 'default', preGameMode: 'default', activeGameHwnd: '', dismissedGameHwnd: modeTracker.dismissedGameHwnd, gameReason: '',
   });
@@ -1399,13 +1417,14 @@ function applyExitOffice(reason: string, nextTracker?: ModeTracker): void {
   exitHeadPresentation();
   refreshModeFeatures();
   broadcastOfficeState();
-  scheduleSuppressedReminders();
+  if (!remindersBefore && remindersAllowedNow()) scheduleSuppressedReminders();
   logModeChange('office', false, reason);
 }
 
 function applyEnterGame(nextTracker: ModeTracker, reason: string, fromMode: 'default' | 'office'): void {
   if (modeTracker.mode !== fromMode) return;
   if (!petWindow || petWindow.isDestroyed()) return;
+  const remindersBefore = remindersAllowedNow();
   setModeTracker(nextTracker);
   officeReason = reason;
   if (fromMode === 'default') {
@@ -1413,35 +1432,40 @@ function applyEnterGame(nextTracker: ModeTracker, reason: string, fromMode: 'def
   } else {
     refreshHeadModeInPlace('game', reason, 'office');
   }
+  if (!remindersBefore && remindersAllowedNow()) scheduleSuppressedReminders();
 }
 
 function applySwitchGameToOffice(nextTracker: ModeTracker, reason: string): void {
   if (modeTracker.mode !== 'game') return;
+  const remindersBefore = remindersAllowedNow();
   setModeTracker(nextTracker);
   officeReason = reason;
   refreshHeadModeInPlace('office', reason, 'game');
+  if (!remindersBefore && remindersAllowedNow()) scheduleSuppressedReminders();
 }
 
 function applyExitGameToDefault(nextTracker: ModeTracker, reason: string): void {
   if (modeTracker.mode !== 'game') return;
+  const remindersBefore = remindersAllowedNow();
   setModeTracker(nextTracker);
   officeReason = '';
   exitHeadPresentation();
   refreshModeFeatures();
   broadcastOfficeState();
-  scheduleSuppressedReminders();
+  if (!remindersBefore && remindersAllowedNow()) scheduleSuppressedReminders();
   logModeChange('game', false, reason);
 }
 
 function exitGameModeManually(reason: string): void {
   if (modeTracker.mode !== 'game') return;
   const trigger = gameTrigger();
+  const remindersBefore = remindersAllowedNow();
   setModeTracker(manualExitGameTracker(modeTracker, trigger.hwnd));
   officeReason = '';
   exitHeadPresentation();
   refreshModeFeatures();
   broadcastOfficeState();
-  scheduleSuppressedReminders();
+  if (!remindersBefore && remindersAllowedNow()) scheduleSuppressedReminders();
   logModeChange('game', false, reason, { manual: true });
 }
 
@@ -4117,6 +4141,21 @@ async function ackNotice(id: string): Promise<boolean> {
   return before !== notices.length;
 }
 
+/** 点提醒窗右上角 × 视为一次性确认当前所有通知，避免待确认通知把窗口反复弹回来。 */
+async function ackAllNotices(): Promise<boolean> {
+  if (notices.length === 0) {
+    hideReminderIfEmpty();
+    return false;
+  }
+  notices = [];
+  // 先同步清空界面和落盘前状态，再隐藏窗口；若还有未处理提醒卡，窗口由 hideReminderIfEmpty 决定去留。
+  reminderWindow?.webContents.send('notice:cleared');
+  hideReminderIfEmpty();
+  await atomicWriteJson(userFile('notices.json'), notices);
+  notifySyncChanged();
+  return true;
+}
+
 const PET_ACTION_SPECS: Record<PetActionId, { label: string; durationMs: number; feedback: string; group: string }> = {
   wave: { label: '👋 挥手打招呼', durationMs: 1400, feedback: '👋 史蒂夫抬手跟你打招呼。', group: '打招呼' },
   yes: { label: '🙆 点头', durationMs: 1100, feedback: '🙆 史蒂夫点了点头。', group: '打招呼' },
@@ -6384,6 +6423,10 @@ function registerIpc(): void {
     assertSender(event, ['reminder']);
     if (typeof id !== 'string' || id.length < 1 || id.length > 100) throw new TypeError('Invalid notice id');
     return ackNotice(id);
+  });
+  rpcHandle('notices:ack-all', async (event) => {
+    assertSender(event, ['reminder']);
+    return ackAllNotices();
   });
   rpcHandle('companion:get', (event) => {
     assertSender(event, ['dashboard']);

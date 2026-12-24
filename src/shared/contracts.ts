@@ -760,6 +760,7 @@ export interface PetAPI {
   notices: {
     pending: () => Promise<PetNotice[]>;
     ack: (id: string) => Promise<boolean>;
+    ackAll: () => Promise<boolean>;
   };
   doubaoMonitor: {
     state: () => Promise<DoubaoMonitorState>;

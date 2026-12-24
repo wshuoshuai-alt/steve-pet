@@ -295,6 +295,111 @@ try {
   }
   await new Promise((resolve) => setTimeout(resolve, 400));
 
+  // 点 × 关闭提醒窗也要真正确认通知，不能留到 90 秒兜底定时器把它又弹回来。
+  await writeSignalAtomic(signalDir, 'e2e-done-close.json', { kind: 'task-done', title: 'E2E 关闭测试', text: '点关闭后不应反复弹出' });
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    pendingNotices = await windows.reminder.evaluate(() => window.petAPI!.notices.pending());
+    if (pendingNotices.length > 0) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.equal(pendingNotices[0]?.kind, 'task-done');
+  await windows.reminder.waitForFunction(
+    () => document.querySelectorAll('#notice-panel article.card').length > 0,
+    undefined,
+    { timeout: 5_000 },
+  );
+  await windows.reminder.locator('#close-btn').click();
+  await windows.reminder.waitForFunction(
+    async () => (await window.petAPI!.notices.pending()).length === 0,
+    undefined,
+    { timeout: 5_000 },
+  );
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.equal(
+    (await snapshot(application)).roles.find((item) => item.role === 'reminder')?.visible,
+    false,
+    'clicking close should acknowledge notices and hide the reminder window',
+  );
+
+  // 到点的提醒卡点 × 关闭后，切换办公/默认模式不能把旧提醒重新弹出来。
+  await windows.dashboard.evaluate(() => window.petAPI!.reminders.save({
+    text: 'E2E 模式切换不重弹',
+    dueAt: new Date().toISOString(),
+  }));
+  await windows.reminder.waitForFunction(
+    () => document.querySelectorAll('#notice-panel article.card').length > 0,
+    undefined,
+    { timeout: 5_000 },
+  );
+  assert.equal(
+    (await snapshot(application)).roles.find((item) => item.role === 'reminder')?.visible,
+    true,
+    'a due reminder should show its card stack',
+  );
+  await windows.reminder.locator('#close-btn').click();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.equal(
+    (await snapshot(application)).roles.find((item) => item.role === 'reminder')?.visible,
+    false,
+    'clicking close should hide the reminder card stack',
+  );
+  const toggledOffice = await windows.dashboard.evaluate(() => window.petAPI!.office.toggle(true));
+  assert.equal(toggledOffice.mode, 'office');
+  const toggledDefault = await windows.dashboard.evaluate(() => window.petAPI!.office.toggle(false));
+  assert.equal(toggledDefault.mode, 'default');
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.equal(
+    (await snapshot(application)).roles.find((item) => item.role === 'reminder')?.visible,
+    false,
+    'switching office/default mode must not reopen a reminder that was already closed',
+  );
+  for (const card of await windows.reminder.evaluate(() => window.petAPI!.cards.list())) {
+    await windows.reminder.evaluate((id) => window.petAPI!.cards.dismiss(id), card.id);
+  }
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  // 办公模式关闭提醒弹窗时到点的提醒仍应先压住，退出办公回默认后再补提示。
+  await windows.dashboard.evaluate(async () => {
+    const current = await window.petAPI!.settings.get();
+    await window.petAPI!.settings.update({
+      officeMode: { ...current.officeMode, enabled: true, reminderInterrupt: false },
+    });
+  });
+  const suppressedOffice = await windows.dashboard.evaluate(() => window.petAPI!.office.toggle(true));
+  assert.equal(suppressedOffice.mode, 'office');
+  await windows.dashboard.evaluate(() => window.petAPI!.reminders.save({
+    text: 'E2E 办公后补提示',
+    dueAt: new Date().toISOString(),
+  }));
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.equal(
+    (await snapshot(application)).roles.find((item) => item.role === 'reminder')?.visible,
+    false,
+    'reminders due while office popup is disabled should stay hidden',
+  );
+  const backToDefault = await windows.dashboard.evaluate(() => window.petAPI!.office.toggle(false));
+  assert.equal(backToDefault.mode, 'default');
+  await windows.reminder.waitForFunction(
+    () => Array.from(document.querySelectorAll('#notice-panel article.card')).some((node) => (node.textContent ?? '').includes('E2E 办公后补提示')),
+    undefined,
+    { timeout: 5_000 },
+  );
+  assert.equal(
+    (await snapshot(application)).roles.find((item) => item.role === 'reminder')?.visible,
+    true,
+    'a reminder suppressed by office mode should surface after returning to default mode',
+  );
+  for (const card of await windows.reminder.evaluate(() => window.petAPI!.cards.list())) {
+    await windows.reminder.evaluate((id) => window.petAPI!.cards.dismiss(id), card.id);
+  }
+  await windows.dashboard.evaluate(async () => {
+    const current = await window.petAPI!.settings.get();
+    await window.petAPI!.settings.update({
+      officeMode: { ...current.officeMode, reminderInterrupt: true },
+    });
+  });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
   await windows.pet.evaluate(async () => {
     await window.petAPI!.window.showDashboard();
     await window.petAPI!.window.hidePet();
