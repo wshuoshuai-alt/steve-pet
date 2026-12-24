@@ -2,7 +2,7 @@ import './index.css';
 import '../theme/bloom.css';
 import './bloom.css';
 import type { EfficiencyAction, OrbRenderState } from '../../shared/efficiency';
-import { orbToastTop } from '../../shared/efficiency';
+import { orbToastPlacement } from '../../shared/efficiency';
 import safeBoostIcon from '../../assets/efficiency/orbs/safe-boost.png';
 import systemBoostIcon from '../../assets/efficiency/orbs/system-boost.png';
 import searchIcon from '../../assets/efficiency/orbs/search.png';
@@ -248,20 +248,21 @@ function showToast(message: string, error = false): void {
   toast.textContent = message;
   toast.classList.toggle('error', error);
   toast.hidden = false;
+  const duration = error ? 4200 : 3000;
   const balls = [...states.values()];
-  if (balls.length) {
-    const minX = Math.min(...balls.map((ball) => ball.x));
-    const maxX = Math.max(...balls.map((ball) => ball.x));
-    toast.style.left = `${Math.round((minX + maxX) / 2)}px`;
-    // 放在球簇上方：球层平时压在史蒂夫窗口下面，放下面会落进头/身体里被挡住。
-    toast.style.top = `${orbToastTop(balls, toast.offsetHeight || 44)}px`;
-    toast.style.transform = 'translateX(-50%)';
-  } else {
-    toast.style.left = '50%';
-    toast.style.top = '56%';
-    toast.style.transform = 'translateX(-50%) translateY(-50%)';
-  }
-  toastTimer = setTimeout(hideToast, error ? 4200 : 3000);
+  const width = toast.offsetWidth || 220;
+  const height = toast.offsetHeight || 44;
+  const spot = orbToastPlacement(balls, width, height, {
+    width: window.innerWidth,
+    height: window.innerHeight,
+  });
+  toast.style.left = `${spot.left}px`;
+  toast.style.top = `${spot.top}px`;
+  toast.style.transform = spot.placement === 'center' ? 'translateX(-50%) translateY(-50%)' : 'translateX(-50%)';
+  toast.style.zIndex = '50';
+  toastTimer = setTimeout(hideToast, duration);
+  // 让球层窗口在 toast 展示期间保持压在最上层，不会被宠物窗口/球簇挡住。
+  void api?.efficiency.raiseOrbToast?.(duration + 200).catch(() => undefined);
 }
 
 function hideToast(): void {

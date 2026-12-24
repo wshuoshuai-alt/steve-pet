@@ -5,8 +5,8 @@
   "criticalFileHashes": {
     "forge.config.js": "d50286697db5b7e4b33add2ecabd4ca7120f0635f6f8e9125b3efef36f179895",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "a658834bebadd15c17c473de50a58057b06a2463acc3ee2bb7d14cbf1e2a7e1d",
-    "src/preload.ts": "15b0883b645de38562ff67c7ce15c59ebf8e3d6843e18eccb74e6ff96182bc43",
+    "src/main.ts": "3d710b9712ca628aafae02168a7c19efb7d1c4ca4ac5ee2b4b74e8e3aee50c49",
+    "src/preload.ts": "d712fa3e3e91ed4bd923cde0084a1a88737eb4b321ee9004f9480c895e0c3fbe",
     "src/main/data-validation.ts": "7a641220eb1fbb20d3991adb353f546992ef08c375fcb4eebb0f2a16e29890db",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
@@ -20,10 +20,10 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "9961145bb4e89dc3f4491237fcc62f982a09c71ca30d0289c597ed92c020a115",
-    "package-lock.json": "f35d66031981aba05a60d441c3d12125fac53a309c91f96d0aa61b13ca81193c",
-    "src/shared/contracts.ts": "c59d1da3c05e5e04f909c5678e5874bdc758e9e9e3da950e37b1f8c0e8bda74d",
-    "src/renderer/pet/index.ts": "7e14f15bde5c6158e40464de7108d807d0aa49897a131d85d6746c7aa44f19c1",
+    "package.json": "305b1ad3c33170a7528d58ba8ef29784e08e024254a8ef40bd7e92d2023da60c",
+    "package-lock.json": "7f052ea6c72187fa9fe1116e0431588c5c0eb240f7bef686f9b5ab562425a3a8",
+    "src/shared/contracts.ts": "279be0c7cd0aa4b75720a55c5abda2e5b9dc5a6941e826b2d98ba04e8c28a899",
+    "src/renderer/pet/index.ts": "6c3dad540d73a9841f5267ec43e5c78ee1875faf06fb045903f14ed5de3eb266",
     "tests/e2e/app.e2e.ts": "c49c961cc5e511f6e1a5fce19dba20d34bb6ed969615eca0eb376189a4378cc9",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
     "tools/vision-cutout.swift": "47cd7606dde925be36d2f053265c95070a4d75d0b63b516825a15bf0045a6cdf",
@@ -5077,6 +5077,48 @@
       "toSha256": "512bac373fa72281f895d9a2b320bef945dd431c5c64c026985b919351a3436a",
       "reason": "v2.1.21 手机图标、快捷互动整理、存档监控双向编辑、手机效率页与断联追溯（手机 v1.5.0 / 模组 v1.1.0）",
       "recordedAt": "2026-12-24T07:47:21.094Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "a658834bebadd15c17c473de50a58057b06a2463acc3ee2bb7d14cbf1e2a7e1d",
+      "toSha256": "3d710b9712ca628aafae02168a7c19efb7d1c4ca4ac5ee2b4b74e8e3aee50c49",
+      "reason": "v2.1.22 驱魔人动作稳定、气泡/悬浮球避让与存档监控放冲突拦截（模组 v1.1.1）",
+      "recordedAt": "2026-12-24T09:03:00.488Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "15b0883b645de38562ff67c7ce15c59ebf8e3d6843e18eccb74e6ff96182bc43",
+      "toSha256": "d712fa3e3e91ed4bd923cde0084a1a88737eb4b321ee9004f9480c895e0c3fbe",
+      "reason": "v2.1.22 驱魔人动作稳定、气泡/悬浮球避让与存档监控放冲突拦截（模组 v1.1.1）",
+      "recordedAt": "2026-12-24T09:03:00.488Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "c59d1da3c05e5e04f909c5678e5874bdc758e9e9e3da950e37b1f8c0e8bda74d",
+      "toSha256": "279be0c7cd0aa4b75720a55c5abda2e5b9dc5a6941e826b2d98ba04e8c28a899",
+      "reason": "v2.1.22 驱魔人动作稳定、气泡/悬浮球避让与存档监控放冲突拦截（模组 v1.1.1）",
+      "recordedAt": "2026-12-24T09:03:00.488Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "7e14f15bde5c6158e40464de7108d807d0aa49897a131d85d6746c7aa44f19c1",
+      "toSha256": "6c3dad540d73a9841f5267ec43e5c78ee1875faf06fb045903f14ed5de3eb266",
+      "reason": "v2.1.22 驱魔人动作稳定、气泡/悬浮球避让与存档监控放冲突拦截（模组 v1.1.1）",
+      "recordedAt": "2026-12-24T09:03:00.488Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "9961145bb4e89dc3f4491237fcc62f982a09c71ca30d0289c597ed92c020a115",
+      "toSha256": "305b1ad3c33170a7528d58ba8ef29784e08e024254a8ef40bd7e92d2023da60c",
+      "reason": "v2.1.22 驱魔人动作稳定、气泡/悬浮球避让与存档监控放冲突拦截（模组 v1.1.1）",
+      "recordedAt": "2026-12-24T09:03:00.488Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "f35d66031981aba05a60d441c3d12125fac53a309c91f96d0aa61b13ca81193c",
+      "toSha256": "7f052ea6c72187fa9fe1116e0431588c5c0eb240f7bef686f9b5ab562425a3a8",
+      "reason": "v2.1.22 驱魔人动作稳定、气泡/悬浮球避让与存档监控放冲突拦截（模组 v1.1.1）",
+      "recordedAt": "2026-12-24T09:03:00.488Z"
     }
   ]
 }

@@ -175,6 +175,10 @@ if (window.petAPI?.events.onPetHover) {
   container.addEventListener('pointerenter', () => setHudHover(true));
   container.addEventListener('pointerleave', () => setHudHover(false));
 }
+// 悬浮球显示时由主进程通知：气泡与球簇在宠物窗口顶部重叠，球在的时候让气泡隐去。
+window.petAPI?.events.onOrbsVisible?.((visible) => {
+  container.classList.toggle('orbs-visible', visible);
+});
 
 function applyEquipment(equipment: EquipmentSnapshot): void {
   lastEquipment = equipment;
@@ -452,7 +456,11 @@ function scheduleIdleEvents(): void {
 
   const blinkDelay = 2200 + Math.random() * 4500;
   blinkTimer = setTimeout(() => {
-    if (!visualHold && stateMachine.currentStateId() === 'idle') {
+    // 眨眼只是待机环境状态：任何持续动作（限时 visual、常驻 visual、工作、拖拽）期间都不能触发。
+    // 否则 setState('blink') 会 clearVisual(true) 清掉 visualTimer，8 秒的驱魔人姿势被随机眨眼
+    // 截断并提前切回 idle，看起来就是“有时能转头、有时不能”。
+    const idleNow = !visualHold && visualTimer === undefined && !workVisualActive && !dragVisualActive;
+    if (idleNow && stateMachine.currentStateId() === 'idle') {
       setState('blink');
     }
     scheduleIdleEvents();
@@ -617,7 +625,9 @@ window.petAPI?.events.onStateActivity((activity: StateActivity) => {
   // 坐上/跳下窗口的动作紧跟在松手之后，会被"拖拽后 1.2 秒静默"吞掉，这里单独放行。
   const windowPosture = activity.visual === 'sit_edge' || activity.visual === 'fall' || activity.visual === 'land';
   // 用户主动点的互动（挖矿、搭方块、喂食……）同样要越过静默窗，否则拖完史蒂夫立刻点互动像卡死。
+  // 动作类指令的 stateId 可能是 idle（只带 visual 的表情动作，如驱魔人姿势），也要按 visual 放行。
   const userTriggered = activity.kind === 'interaction'
+    || (activity.kind === 'action' && Boolean(activity.visual))
     || (activity.kind === 'action' && Boolean(activity.stateId) && activity.stateId !== 'idle' && activity.stateId !== 'walk');
   if (dragVisualActive) return;
   if (!windowPosture && !userTriggered && performance.now() < dragSettleUntil) return;

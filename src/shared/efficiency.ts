@@ -898,6 +898,49 @@ export function orbToastTop(
   return Math.max(8, Math.round(topEdge - toastHeight - gap));
 }
 
+export interface OrbToastPlacement {
+  /** 以 toast 中心点为准的横坐标（配合 transform: translateX(-50%) 使用）。 */
+  left: number;
+  top: number;
+  placement: 'above' | 'below' | 'center';
+}
+
+/**
+ * 悬浮球操作结果 toast 的摆放：优先放在球簇上方（球簇贴屏幕顶时不和球重叠），
+ * 上方放不下就改放球簇下方，并保证只在窗口安全边距内，左右不越界。
+ */
+export function orbToastPlacement(
+  balls: readonly Pick<OrbBall, 'x' | 'y' | 'size'>[],
+  toastWidth: number,
+  toastHeight: number,
+  viewport: { width: number; height: number },
+  gap = 10,
+): OrbToastPlacement {
+  if (!balls.length) {
+    return { left: Math.round(viewport.width / 2), top: Math.round(viewport.height * 0.56), placement: 'center' };
+  }
+  const leftEdge = Math.min(...balls.map((ball) => ball.x - ball.size / 2));
+  const rightEdge = Math.max(...balls.map((ball) => ball.x + ball.size / 2));
+  const topEdge = Math.min(...balls.map((ball) => ball.y - ball.size / 2));
+  const bottomEdge = Math.max(...balls.map((ball) => ball.y + ball.size / 2));
+  const half = Math.max(0, toastWidth) / 2 + 8;
+  const minLeft = Math.min(half, viewport.width / 2);
+  const maxLeft = Math.max(viewport.width - half, viewport.width / 2);
+  const centerX = (leftEdge + rightEdge) / 2;
+  const left = Math.round(Math.min(maxLeft, Math.max(minLeft, centerX)));
+  let top = 8;
+  let placement: 'above' | 'below' = 'above';
+  if (topEdge - toastHeight - gap >= 8) {
+    top = topEdge - toastHeight - gap;
+  } else if (bottomEdge + gap + toastHeight <= viewport.height - 8) {
+    top = bottomEdge + gap;
+    placement = 'below';
+  }
+  const maxTop = Math.max(8, viewport.height - toastHeight - 8);
+  top = Math.round(Math.min(maxTop, Math.max(8, top)));
+  return { left, top, placement };
+}
+
 /**
  * 光标是否还在“史蒂夫 + 球簇”这块连续区域里。
  * 球在头顶外侧，光标从史蒂夫身上移向球时中间有一段空隙；把两者并成一个包围盒，

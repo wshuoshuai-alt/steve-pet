@@ -61,6 +61,7 @@ export const IPC_CHANNELS = [
   'efficiency:open-with-item',
   'efficiency:orb-action',
   'efficiency:orb-action-at-cursor',
+  'efficiency:orb-toast-raise',
   'efficiency:pick',
   'efficiency:remove-item',
   'efficiency:remove-minecraft-directory',

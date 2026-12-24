@@ -195,6 +195,8 @@ let orbLoaded = false;
 let orbPendingState: OrbRenderState | undefined;
 let orbPendingToast: string | undefined;
 let orbToastRestoreTimer: ReturnType<typeof setTimeout> | undefined;
+/** 悬浮球 toast（含错误提示）展示到什么时候；期间球层保持压在宠物窗口上方，避免 toast 被挡住。 */
+let orbToastUntil = 0;
 let orbHovered: EfficiencyAction | undefined;
 let orbPollTimer: ReturnType<typeof setTimeout> | undefined;
 let orbPolling = false;
@@ -1870,6 +1872,9 @@ function createWindows(): void {
   petWindow.setBackgroundColor('#00000000');
   applyCaptureHide();
   void petWindow.loadURL(PET_WINDOW_WEBPACK_ENTRY);
+  petWindow.webContents.on('did-finish-load', () => {
+    petWindow?.webContents.send('pet:orbs-visible', orbVisible);
+  });
   petWindow.once('ready-to-show', () => {
     applyPetSettings();
     const saved = visiblePetPosition();
@@ -2445,8 +2450,18 @@ function stopDragFollow(): void {
   dragLastCursor = undefined;
 }
 
+function isOrbToastActive(): boolean {
+  return Date.now() < orbToastUntil;
+}
+
+/** 把悬浮球当前是否显示同步给宠物窗口：球在时宠物气泡自行隐去，避免盖住球簇。 */
+function syncPetOrbsVisible(): void {
+  if (petWindow && !petWindow.isDestroyed()) petWindow.webContents.send('pet:orbs-visible', orbVisible);
+}
+
 function hideOrbs(reason = 'unknown'): void {
-  if (orbToastRestoreTimer) {
+  // toast 还在展示时不能清掉回压计时器、也不能把宠物窗口抬上来，否则 toast 会被宠物窗口盖住。
+  if (orbToastRestoreTimer && !isOrbToastActive()) {
     clearTimeout(orbToastRestoreTimer);
     orbToastRestoreTimer = undefined;
   }
@@ -2459,6 +2474,7 @@ function hideOrbs(reason = 'unknown'): void {
   hideOrbHitWindow();
   orbVisible = false;
   orbShownAt = 0;
+  if (wasVisible) syncPetOrbsVisible();
   if (!orbsWindow || orbsWindow.isDestroyed()) return;
   if (wasVisible) {
     // 先让渲染层把球收回起点（opacity 0），下次浮出才能完整播一遍入场，不会从半空中跳出来。
@@ -2466,7 +2482,7 @@ function hideOrbs(reason = 'unknown'): void {
     orbsWindow.setIgnoreMouseEvents(true);
     // 不立刻隐藏窗口：全屏透明窗重新 show 的首帧合成要几十毫秒，来回悬停会反复付这笔钱。
     // 空窗保持在最底层、且完全鼠标穿透，过几秒确定不再用才真正收回。
-    if (petWindow && !petWindow.isDestroyed()) petWindow.moveTop();
+    if (!isOrbToastActive() && petWindow && !petWindow.isDestroyed()) petWindow.moveTop();
     orbWindowWarm = true;
     scheduleOrbWindowSleep();
   }
@@ -2507,7 +2523,7 @@ function prewarmOrbsWindow(): void {
   orbsWindow.showInactive();
   orbsWindow.setAlwaysOnTop(true, 'screen-saver');
   // 预热期间球层压在史蒂夫下面（此时内容全透明），免得空窗盖在他脸上。
-  petWindow.moveTop();
+  if (!isOrbToastActive()) petWindow.moveTop();
   pushOrbState(true);
 }
 
@@ -2544,13 +2560,14 @@ function showOrbs(): void {
       orbsWindow.moveTop();
       // 球层抬到最上面之后再把史蒂夫压回来：入场动画的起点在他脑后，
       // 只有史蒂夫窗口盖在球层上，球才是“从脑袋后面绕出来”而不是糊在他脸上。
-      if (!orbToastRestoreTimer) petWindow.moveTop();
+      if (!isOrbToastActive()) petWindow.moveTop();
       orbWindowWarm = true;
     }
     // 预热过的窗口这里只剩“让内容浮出”，不再动任何原生 z 序/尺寸，入场动画不会被打断。
     orbVisible = true;
     orbShownAt = Date.now();
     orbsWindow.setIgnoreMouseEvents(true);
+    syncPetOrbsVisible();
     pushOrbState(true);
     void logger?.write('info', 'efficiency-orb-window', { visible: true, cursor: screen.getCursorScreenPoint() });
   }
@@ -2647,20 +2664,21 @@ function tickOrbs(prefetched?: { cursor: { x: number; y: number }; petBounds: El
       const nextHover = ballAction;
       if (orbHovered !== nextHover) {
         orbHovered = nextHover;
-        if (nextHover) {
-          // 球会压到史蒂夫窗口边缘，必须确保球层在宠物窗口之上。
-          // 但入场动画期间（球从脑后绕出）改 z 序会让动画卡一下：等它播完再抬，
-          // 而且抬一次之后 400ms 内不重复抬（tick 是 40ms 一轮，重复调用全是纯浪费）。
-          const settled = orbShownAt > 0 && Date.now() - orbShownAt > ORB_INTRO_MS;
-          if (settled && Date.now() - orbRaisedAt > 400) {
-            orbRaisedAt = Date.now();
-            orbsWindow.setAlwaysOnTop(true, 'screen-saver');
-            orbsWindow.moveTop();
-          }
-        }
         pushOrbState(true);
       } else {
         pushOrbState();
+      }
+      if (nextHover) {
+        // 球会压到史蒂夫窗口边缘，必须确保球层在宠物窗口之上。
+        // 但入场动画期间（球从脑后绕出）改 z 序会让动画卡一下：等它播完再抬。
+        // 不能只在 hover 变化那一次抬：入场期间就已经压到球上时当时还没 settled，
+        // 之后 toast 结束把宠物窗口压回来也会让 hover 中的球层落到后面，这里持续兜底。
+        const settled = orbShownAt > 0 && Date.now() - orbShownAt > ORB_INTRO_MS;
+        if (settled && !isOrbToastActive() && Date.now() - orbRaisedAt > 400) {
+          orbRaisedAt = Date.now();
+          orbsWindow.setAlwaysOnTop(true, 'screen-saver');
+          orbsWindow.moveTop();
+        }
       }
     }
     return;
@@ -2679,18 +2697,29 @@ function orbToast(message: string): void {
 
 /**
  * 球层平时为了让球从史蒂夫脑后钻出来，被压在宠物窗口下面。
- * 结果 toast 出现时临时把球层抬到宠物上面，等 toast 展示完再压回去。
+ * toast 出现时临时把球层抬到最上面，等 toast 展示完再恢复；
+ * 展示期间宠物窗口的置顶/气泡避让都以这里为准，避免 toast 被宠物窗口或球簇挡住。
  */
-function raiseOrbsForToast(): void {
-  if (!orbsWindow || orbsWindow.isDestroyed() || !orbVisible) return;
+function raiseOrbsForToast(durationMs = 3200): void {
+  if (!orbsWindow || orbsWindow.isDestroyed() || !orbsWindow.isVisible()) return;
+  const span = Math.min(8000, Math.max(600, durationMs));
+  orbToastUntil = Math.max(orbToastUntil, Date.now() + span);
   if (orbToastRestoreTimer) clearTimeout(orbToastRestoreTimer);
   orbsWindow.setAlwaysOnTop(true, 'screen-saver');
   orbsWindow.moveTop();
+  orbRaisedAt = Date.now();
+  const wait = Math.max(0, orbToastUntil - Date.now()) + 80;
   orbToastRestoreTimer = setTimeout(() => {
     orbToastRestoreTimer = undefined;
-    if (!orbVisible || !petWindow || petWindow.isDestroyed()) return;
-    petWindow.moveTop();
-  }, 4800);
+    if (Date.now() < orbToastUntil) {
+      raiseOrbsForToast(orbToastUntil - Date.now());
+      return;
+    }
+    orbToastUntil = 0;
+    if (!petWindow || petWindow.isDestroyed()) return;
+    const hoveringBall = orbVisible && Boolean(orbHovered) && orbShownAt > 0 && Date.now() - orbShownAt > ORB_INTRO_MS;
+    if (!hoveringBall) petWindow.moveTop();
+  }, wait);
 }
 
 async function performSafeBoost(): Promise<BoostResult> {
@@ -6040,6 +6069,12 @@ function registerIpc(): void {
     // 会重新打开，保证连续点击仍然生效。
     releaseOrbHitFocus();
     return handleOrbAction(action);
+  });
+  rpcHandle('efficiency:orb-toast-raise', (event, durationMs: unknown) => {
+    assertSender(event, ['orbs']);
+    // 球层里的 toast（安全加速结果、错误提示等）出现时，把球层窗口抬到宠物窗口之上并保持到 toast 结束。
+    const span = typeof durationMs === 'number' && Number.isFinite(durationMs) ? durationMs : 3200;
+    raiseOrbsForToast(span);
   });
   rpcHandle('efficiency:search', (event, query: unknown) => {
     assertSender(event, ['dock', 'dashboard']);

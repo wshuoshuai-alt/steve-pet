@@ -1,6 +1,6 @@
 # 史蒂夫的小屋 · 完整功能手册
 
-> 版本：**v2.1.21**（2026-12-24 更新，配套手机端 v1.5.0、存档监控模组 v1.1.0）
+> 版本：**v2.1.22**（2026-12-24 更新，配套手机端 v1.5.0、存档监控模组 v1.1.1）
 > 平台：Windows 10 / 11（x64）
 > 仓库：[wshuoshuai-alt/steve-pet](https://github.com/wshuoshuai-alt/steve-pet)
 > 本地发布产物：`release/StevePet-win32-x64-ready-to-run/StevePet.exe`（`release/` 不随仓库提交）
@@ -1092,17 +1092,18 @@
 
 桌宠本身不读取存档文件，而是接收独立配套模组 **StevePet Monitor** 的实时推送。模组只做 1.20.1 Forge 47.x 通用实现，不在任何整合包目录内预装，需由玩家自行把 jar 放入目标实例的 `mods` 目录。
 
-**下载入口**：小屋 → 状态 → 底部「扩展与工具」→「存档监控模组」卡片 →「下载模组 (.jar)」。桌宠内置 `stevepet_monitor-1.20.1-1.1.0.jar`（随安装包打包到 `resources/integrations/stevepet-monitor-mod`，离线可用），点击后保存到系统下载目录的 `StevePet` 文件夹并自动打开所在目录，再把 jar 复制到整合包 `mods` 文件夹即可。
+**下载入口**：小屋 → 状态 → 底部「扩展与工具」→「存档监控模组」卡片 →「下载模组 (.jar)」。桌宠内置 `stevepet_monitor-1.20.1-1.1.1.jar`（随安装包打包到 `resources/integrations/stevepet-monitor-mod`，离线可用），点击后保存到系统下载目录的 `StevePet` 文件夹并自动打开所在目录，再把 jar 复制到整合包 `mods` 文件夹即可。
 
 ### 模组侧
 
 - **物品**：`史蒂夫监控器`（右键空气打开配置界面；顶部选择「容器内生效」或「右键绑定生效」）、`监控器刮刀`（右键已绑定容器/控制器取下并返还原监控器，无耐久）。可通过创造物品栏、生存配方或 `/stevepetmonitor give <玩家> <monitor|scraper> [数量]`（需权限等级 2）获取。
 - **监控规则**：界面右侧像过滤升级一样点选物品、流体或能量加入列表；每条规则独立选择「多于 / 低于」阈值。流体可选择单位「桶（个）」或「体积（mB）」，两种单位严格不换算；能量单位为 FE。规则保存在监控器物品 NBT 中，随存档走。
 - **容器内生效**：把监控器放进容器即生效。支持玩家主背包 36 格（不含盔甲/副手）、箱子（大箱子两半合并计算）、木桶、精妙背包（身上或放置）、以及任意提供 `IItemHandler` / `IFluidHandler` / `IEnergyStorage` 的模组容器（如机械动力流体储罐）；未安装对应模组不影响加载。除玩家背包外，同一容器最多允许 1 个容器内生效监控器，且不能与右键绑定共存；玩家背包内的多个容器内生效监控器视为冲突。
+- **放冲突拦截（v1.1.1）**：同一方块容器、玩家主背包 36 格或精妙背包内已有“容器内生效”监控器时，玩家再放入第二台会被直接拒绝（覆盖原版槽位、Forge `SlotItemHandler`、`SlotItemHandler` 以外的精妙存储槽位与地面拾取 `Inventory#add`）；把第二台保存为“容器内生效”同样会被拒绝并提示；容器已被右键绑定占用时也不能放入“容器内生效”监控器。拒绝后服务端强制回滚客户端预测，监控器留在原位。
 - **右键绑定生效**：手持设为该模式的监控器右键目标方块/控制器 → 消耗该监控器并把规则写入存档级绑定记录，容器开始监控；目标已被占用时拒绝且不消耗。容器被挖掉时监控器直接掉落。
 - **精致存储（RS）**：以控制器（`refinedstorage:controller` 及变体）为唯一锚点，磁盘驱动器不受理；整个连接网络视为一个容器，监控网络内全部物品与流体；右键其他 RS 方块会在屏幕中央提示去右键控制器。刮刀右键控制器取下返还。
 - **防自动化转移**：带规则 NBT 的监控器不允许被漏斗、管道、RS 终端等非玩家手段取出或塞入其他容器（Mixin 包装 `CapabilityDispatcher#getCapability` 返回的 `IItemHandler` 拦截）；已配置监控器只能通过控制器绑定/安装，不进入 RS 库存。
-- **冲突提示**：冲突由模组每秒检测，统一在屏幕中央显示约 2 秒红字提示；监控器不丢失，冲突解除后恢复监控。
+- **冲突提示**：冲突由模组每秒检测，统一在屏幕中央显示约 2 秒红字提示；监控器不丢失，冲突解除后恢复监控。v1.1.1 起，玩家尝试放入冲突监控器被拒时（仅此时，打开界面不显示）在打开的容器/背包界面顶部居中显示红底横幅约 2.6 秒（渐入渐出，绘制在界面之上不会被挡住），同时弹出原版右上角 Toast；未打开界面时显示屏幕中央红字。
 - **推送**：每 20 tick 向本机 `127.0.0.1:47800` 发送一条 NDJSON 快照（玩家、存档、各监控器来源/类型/维度/坐标/规则当前值/可用与冲突状态，v1.1.0 起每个监控器附带最多 80 条 `candidates`：容器内当前可添加为规则的物品/流体/能量）；仅本机回环监听，不对外暴露。
 - **反向指令（v1.1.0）**：`TcpBridge` 读取桌宠发来的 `{type:"command", id, action:"update-rules", monitorId, rules}`，在服务器线程校验后写回监控器 NBT 并回复 `commandResult`（id / ok / message）；最多 64 条规则、阈值整数且 |t|≤1e12、流体单位只认 `bucket` / `mb` 且严格不换算。
 
@@ -1122,7 +1123,7 @@
 release\StevePet-win32-x64-ready-to-run\StevePet.exe
 ```
 
-当前 EXE 为未签名构建（`release/StevePet-win32-x64-ready-to-run/StevePet.exe`），Windows SmartScreen 可能提示“未知发布者”，这是未签名的正常现象；需要发布签名时再单独配置证书。安装包可用 `npm run make:win` 生成 `release/StevePet-2.1.21-x64-Setup.exe`（NSIS 安装向导：可选择安装范围、安装目录，以及是否创建桌面/开始菜单快捷方式，安装完成后可选择立即启动；卸载会移除程序与快捷方式，不删除用户数据）。
+当前 EXE 为未签名构建（`release/StevePet-win32-x64-ready-to-run/StevePet.exe`），Windows SmartScreen 可能提示“未知发布者”，这是未签名的正常现象；需要发布签名时再单独配置证书。安装包可用 `npm run make:win` 生成 `release/StevePet-2.1.22-x64-Setup.exe`（NSIS 安装向导：可选择安装范围、安装目录，以及是否创建桌面/开始菜单快捷方式，安装完成后可选择立即启动；卸载会移除程序与快捷方式，不删除用户数据）。
 
 ### 18.2 源码运行
 
@@ -1144,7 +1145,7 @@ npm run test:dev-smoke
 
 ```powershell
 npm run package:win   # 便携版目录：release/StevePet-win32-x64-ready-to-run
-npm run make:win      # 安装包：release/StevePet-2.1.21-x64-Setup.exe
+npm run make:win      # 安装包：release/StevePet-2.1.22-x64-Setup.exe
 ```
 
 产物在 `release/`，该目录不进入 Git 仓库，避免把数百 MB 的运行时塞进版本库。

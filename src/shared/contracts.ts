@@ -709,6 +709,7 @@ export interface PetAPI {
     runBuiltin: (tool: 'boost' | 'capture' | 'ocr' | 'color' | 'dashboard' | 'clipboard') => Promise<EfficiencyRunResult>;
     orbAction: (action: EfficiencyAction) => Promise<EfficiencyRunResult>;
     orbActionAtCursor: () => Promise<EfficiencyRunResult>;
+    raiseOrbToast: (durationMs: number) => Promise<void>;
     clipboardCopy: (id: string) => Promise<EfficiencyRunResult>;
     clipboardPin: (id: string) => Promise<EfficiencyState>;
     clipboardRemove: (id: string) => Promise<EfficiencyState>;
@@ -948,6 +949,7 @@ export interface PetAPI {
     onEfficiencyPalette: (listener: (view: EfficiencyPaletteView) => void) => () => void;
     onOrbsState: (listener: (state: OrbRenderState) => void) => () => void;
     onOrbsToast: (listener: (message: string) => void) => () => void;
+    onOrbsVisible: (listener: (visible: boolean) => void) => () => void;
     onSyncChanged: (listener: (state: SyncUiState) => void) => () => void;
   };
 }

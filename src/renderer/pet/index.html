@@ -114,6 +114,12 @@
       opacity: 1;
       transform: translateX(-50%) translateY(-10px) scale(var(--hud-scale, 1));
     }
+    /* 悬浮球显示时球簇贴在窗口顶部，气泡会盖住悬浮球；球在时隐藏，球收起后恢复。 */
+    #pet-container.orbs-visible #feedback-bubble {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      transition: none !important;
+    }
     #pet-hud {
       position: absolute;
       left: 50%;

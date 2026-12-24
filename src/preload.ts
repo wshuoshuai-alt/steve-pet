@@ -63,6 +63,7 @@ const api: PetAPI = {
     runBuiltin: (tool) => rpcInvoke('efficiency:run-builtin', tool) as Promise<EfficiencyRunResult>,
     orbAction: (action: EfficiencyAction) => rpcInvoke('efficiency:orb-action', action) as Promise<EfficiencyRunResult>,
     orbActionAtCursor: () => rpcInvoke('efficiency:orb-action-at-cursor') as Promise<EfficiencyRunResult>,
+    raiseOrbToast: (durationMs: number) => rpcInvoke('efficiency:orb-toast-raise', durationMs) as Promise<void>,
     clipboardCopy: (id) => rpcInvoke('efficiency:clipboard-copy', id) as Promise<EfficiencyRunResult>,
     clipboardPin: (id) => rpcInvoke('efficiency:clipboard-pin', id) as Promise<EfficiencyState>,
     clipboardRemove: (id) => rpcInvoke('efficiency:clipboard-remove', id) as Promise<EfficiencyState>,
@@ -285,6 +286,7 @@ const api: PetAPI = {
     onEfficiencyPalette: (listener) => subscribe<EfficiencyPaletteView>('efficiency:palette-open', listener),
     onOrbsState: (listener) => subscribe<OrbRenderState>('orbs:state', listener),
     onOrbsToast: (listener) => subscribe<string>('orbs:toast', listener),
+    onOrbsVisible: (listener) => subscribe<boolean>('pet:orbs-visible', listener),
     onSyncChanged: (listener) => subscribe<SyncUiState>('sync:changed', listener),
   },
 };

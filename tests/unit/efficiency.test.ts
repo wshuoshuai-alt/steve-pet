@@ -33,6 +33,7 @@ import {
   normalizeOrbFunctions,
   ORB_ACTIONS,
   orbHoverZone,
+  orbToastPlacement,
   orbToastTop,
   parseCommandFieldNames,
   renderCommandText,
@@ -243,6 +244,27 @@ test('悬浮球结果 toast 放在球簇上方，不落进史蒂夫窗口', () =
   assert.ok(top >= 8);
   assert.ok(top < pet.y, `toast top ${top} should sit above Steve top ${pet.y}`);
   assert.equal(orbToastTop([], 44), 8);
+});
+
+test('悬浮球 toast 不与球簇重叠：上方放得下放上方，贴屏幕顶时改放球簇下方且不越界', () => {
+  const area = { x: 0, y: 0, width: 1920, height: 1080 };
+  const pet = { x: 850, y: 400, width: 220, height: 220 };
+  const balls = computeOrbLayout(pet, DEFAULT_ORB_FUNCTIONS, area);
+  const above = orbToastPlacement(balls, 240, 44, { width: 1920, height: 1080 });
+  const topEdge = Math.min(...balls.map((ball) => ball.y - ball.size / 2));
+  assert.equal(above.placement, 'above');
+  assert.ok(above.top + 44 <= topEdge, `toast bottom ${above.top + 44} should clear ball top ${topEdge}`);
+  assert.ok(above.left - 120 >= 8 && above.left + 120 <= 1912);
+
+  const nearTop = computeOrbLayout({ x: 850, y: 0, width: 220, height: 220 }, DEFAULT_ORB_FUNCTIONS, area);
+  const below = orbToastPlacement(nearTop, 240, 44, { width: 1920, height: 1080 });
+  const bottomEdge = Math.max(...nearTop.map((ball) => ball.y + ball.size / 2));
+  assert.equal(below.placement, 'below');
+  assert.ok(below.top >= bottomEdge + 10, `toast top ${below.top} should sit below ball bottom ${bottomEdge}`);
+
+  const edge = orbToastPlacement(balls, 380, 44, { width: 500, height: 1080 });
+  assert.ok(edge.left - 190 >= 8, `toast left ${edge.left - 190} should stay inside viewport`);
+  assert.ok(edge.left + 190 <= 492, `toast right ${edge.left + 190} should stay inside viewport`);
 });
 
 test('MC 指令占位：解析、渲染与按占位整理字段', () => {

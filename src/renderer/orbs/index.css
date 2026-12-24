@@ -21,6 +21,7 @@ body {
 
 .orb {
   position: absolute;
+  z-index: 1;
   padding: 0;
   border-radius: 50%;
   border: 3px solid var(--mc-border);
@@ -134,11 +135,12 @@ body {
   font-size: 11px;
   line-height: 1.55;
   pointer-events: none;
-  z-index: 20;
+  z-index: 50;
   animation: toast-in .16s steps(2, end);
 }
 .orb-toast.error { background: rgba(55, 29, 22, .97); box-shadow: inset 0 0 0 1px #88503e, 0 6px 18px rgba(0, 0, 0, .5); color: #f0c7b8; }
-@keyframes toast-in { from { opacity: .3; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+/* 只动 opacity：不要在 keyframes 里写 transform，否则会覆盖内联的 translateX(-50%)，toast 横向跑偏。 */
+@keyframes toast-in { from { opacity: .25; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
   .orb, .orb:hover, .orb.hovered, .orb:active { transition: none; transform: translate(-50%, -50%); }
