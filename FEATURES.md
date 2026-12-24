@@ -1122,7 +1122,7 @@
 release\StevePet-win32-x64-ready-to-run\StevePet.exe
 ```
 
-当前 EXE 为未签名构建（`release/StevePet-win32-x64-ready-to-run/StevePet.exe`），Windows SmartScreen 可能提示“未知发布者”，这是未签名的正常现象；需要发布签名时再单独配置证书。安装包可用 `npm run make:win` 生成 `release/StevePet-2.0.0-x64-Setup.exe`（NSIS 安装向导：可选择安装范围、安装目录，以及是否创建桌面/开始菜单快捷方式，安装完成后可选择立即启动；卸载会移除程序与快捷方式，不删除用户数据）。
+当前 EXE 为未签名构建（`release/StevePet-win32-x64-ready-to-run/StevePet.exe`），Windows SmartScreen 可能提示“未知发布者”，这是未签名的正常现象；需要发布签名时再单独配置证书。安装包可用 `npm run make:win` 生成 `release/StevePet-2.1.21-x64-Setup.exe`（NSIS 安装向导：可选择安装范围、安装目录，以及是否创建桌面/开始菜单快捷方式，安装完成后可选择立即启动；卸载会移除程序与快捷方式，不删除用户数据）。
 
 ### 18.2 源码运行
 
@@ -1144,7 +1144,7 @@ npm run test:dev-smoke
 
 ```powershell
 npm run package:win   # 便携版目录：release/StevePet-win32-x64-ready-to-run
-npm run make:win      # 安装包：release/StevePet-2.0.0-x64-Setup.exe
+npm run make:win      # 安装包：release/StevePet-2.1.21-x64-Setup.exe
 ```
 
 产物在 `release/`，该目录不进入 Git 仓库，避免把数百 MB 的运行时塞进版本库。
