@@ -2334,9 +2334,19 @@ function renderDoubaoMonitorState(state: DoubaoMonitorState): void {
   if (!doubaoMonitorStatus || !doubaoMonitorDetail) return;
   const label = DOUBAO_STATUS_LABEL[state.status] ?? '空闲';
   const disabled = currentSettings && !currentSettings.doubaoMonitor.enabled;
-  doubaoMonitorStatus.textContent = `${label}${state.taskTitle ? ` · ${state.taskTitle}` : ''}${disabled ? '（监控已关闭）' : ''}`;
+  const channelNote = state.channelEnabled === true ? ' · 插件已开启' : '';
+  doubaoMonitorStatus.textContent = `${label}${state.taskTitle ? ` · ${state.taskTitle}` : ''}${channelNote}${disabled ? '（监控已关闭）' : ''}`;
   if (state.status === 'idle') {
-    doubaoMonitorDetail.textContent = '还没有收到豆包上报；在豆包工作模式对话里说「开启桌宠监控」后，关键节点会自动同步到这里';
+    if (state.channelEnabled === true) {
+      const last = state.channelLastSignalAt
+        ? ` · 最近上报 ${new Date(state.channelLastSignalAt).toLocaleTimeString('zh-CN', { hour12: false })}`
+        : '';
+      doubaoMonitorDetail.textContent = `监控通道已开启${last}；需要你回答、需要确认授权、任务完成时会同步到这里`;
+    } else if (state.channelEnabled === false) {
+      doubaoMonitorDetail.textContent = '监控通道已关闭；在豆包对话里选中「史蒂夫桌宠监控」插件即可重新开启';
+    } else {
+      doubaoMonitorDetail.textContent = '还没有收到豆包上报；在豆包对话里选中「史蒂夫桌宠监控」插件（或说「开启桌宠监控」），关键节点会自动同步到这里';
+    }
     return;
   }
   const time = state.updatedAt ? new Date(state.updatedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '';

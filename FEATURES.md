@@ -1,6 +1,6 @@
 # 史蒂夫的小屋 · 完整功能手册
 
-> 版本：**v2.1.19**（2026-12-24 更新）
+> 版本：**v2.1.20**（2026-12-24 更新）
 > 平台：Windows 10 / 11（x64）
 > 仓库：[wshuoshuai-alt/steve-pet](https://github.com/wshuoshuai-alt/steve-pet)
 > 本地发布产物：`release/StevePet-win32-x64-ready-to-run/StevePet.exe`（`release/` 不随仓库提交）
@@ -856,20 +856,21 @@
 
 ### 15.5 豆包工作监控
 
-**入口**：小屋 → 设置 →「豆包工作监控」；技能安装与开启口令入口在小屋 → 状态 →「扩展与工具」。
+**入口**：小屋 → 设置 →「豆包工作监控」；技能安装与开启口令入口在小屋 → 状态 →「扩展与工具」；推荐直接在豆包对话输入框的「技能·插件 / 插件」中使用个人插件「史蒂夫桌宠监控」。
 
-- **扩展与工具卡片**：显示豆包用户技能是否已安装；「安装 / 更新技能」把桌宠内置的 `stevepet-doubao-monitor`（SKILL.md 与 scripts/pet-signal.mjs）复制到 `%LOCALAPPDATA%\Doubao\User Data\Default\.doubao\agent_mode\workspace\.user_skills\stevepet-doubao-monitor`；「复制开启口令」把「开启桌宠监控」写入剪贴板。
+- **个人插件（推荐）**：插件「史蒂夫桌宠监控」选中即视为开启，只要求豆包在三个关键节点调用 `stevepet-monitor`：`ask`（需要你回答问题）、`auth`（需要你点击确认/授权）、`done`（任务完成）。不读取聊天内容，不刷进度。
+- **扩展与工具卡片**：显示豆包用户技能是否已安装；「安装 / 更新技能」把桌宠内置的 `stevepet-doubao-monitor`（SKILL.md 与 scripts/pet-signal.mjs）复制到 `%LOCALAPPDATA%\Doubao\User Data\Default\.doubao\agent_mode\workspace\.user_skills\stevepet-doubao-monitor`；「复制开启口令」把「开启桌宠监控」写入剪贴板（技能兜底入口）。
 
 | 设置项 | 默认 | 说明 |
 | --- | --- | --- |
-| 启用豆包工作监控 | 开 | 接收豆包主动上报的任务信号，更新当前任务状态并触发史蒂夫动作与提醒卡；关闭后信号直接忽略，不更新状态也不提醒 |
-| 当前任务 | 空闲 | 显示 `空闲 / 工作中 / 等待回复 / 等待授权 / 已完成 / 失败`、任务标题、最近说明、进度和更新时间 |
+| 启用豆包工作监控 | 开 | 接收豆包上报的关键节点信号，更新当前任务状态并触发史蒂夫动作与提醒卡；关闭后信号直接忽略，不更新状态也不提醒 |
+| 当前任务 | 空闲 | 显示 `空闲 / 工作中 / 等待回复 / 等待授权 / 已完成 / 失败`、任务标题、最近说明、进度和更新时间；插件/CLI 开启时追加「插件已开启」与最近上报时间 |
 
-- **上报方式**：豆包侧使用用户技能 `stevepet-doubao-monitor`，在用户说「开启桌宠监控」的当前对话里于关键节点运行 `scripts/pet-signal.mjs`，把 JSON 信号写入 `%APPDATA%\StevePet\signals\`；桌宠每 400ms 轮询并消费该目录。信号类型：`progress`（开始/进度）、`wait-reply`（等待回复）、`need-auth`（等待授权）、`task-done`（完成）、`task-failed`（失败）。
-- **触发范围**：只有用户在对话中手动开启才上报，不监听豆包客户端进程、不读取聊天内容；技能未加载或模型漏报节点时可能没有信号。
-- **提醒规则**：收到信号后按原有提醒系统入队并弹提醒卡（卡片副标题显示任务标题）；是否实际弹出仍受「办公模式下提醒仍然打扰我」「游戏模式 → 提醒弹窗」和夜间静默控制，被抑制时只留待办。
-- **离线与持久化**：桌宠没开时信号 JSON 留在 `signals\` 目录，下次启动被读到；当前任务状态仅保留在本次运行内存中，重启后回到「空闲」，提醒记录仍按原规则持久化在 `notices.json`。
-- **CLI**：仓库 `tools/pet-signal.mjs` 与技能内脚本同源，可用 `--dir` 或环境变量 `STEVE_PET_SIGNAL_DIR` 指定信号目录（测试用）；默认写入 `%APPDATA%\StevePet\signals`。
+- **上报方式**：插件或技能调用 `stevepet-monitor ask|auth|done`（仓库 `node tools/pet-signal.mjs` 同源），把 JSON 信号写入 `%APPDATA%\StevePet\signals\`，桌宠每 400ms 轮询并消费该目录；同时更新 `%APPDATA%\StevePet\monitor-state.json` 记录通道开关与最近上报。信号类型：`wait-reply`（等待回复）、`need-auth`（等待授权）、`task-done`（完成），旧命令 `progress` / `task-failed` 仍兼容。
+- **触发范围**：只在需要用户作答、需要用户确认/授权、任务完成三个节点上报；不监听豆包客户端进程、不读取聊天内容；模型仍可能漏报，桌宠端提供未确认提醒重弹和通道状态展示作为兜底。
+- **提醒规则**：收到信号后按原有提醒系统入队并弹提醒卡（卡片副标题显示任务标题）；未确认的等待回复/等待授权/任务完成提醒，在提醒窗被关闭或错过时每 90 秒重新弹出一次，直到用户确认；是否实际弹出仍受「办公模式下提醒仍然打扰我」「游戏模式 → 提醒弹窗」和夜间静默控制，被抑制时只留待办。
+- **离线与持久化**：桌宠没开时信号 JSON 留在 `signals\` 目录，下次启动被读到；通道状态保存在 `monitor-state.json`，当前任务状态保留在本次运行内存中，重启后回到「空闲」，提醒记录仍按原规则持久化在 `notices.json`。
+- **CLI**：`stevepet-monitor`（本地 npm 包 `stevepet-monitor-cli`，命令行支持 `ask/auth/done/enable/disable/status/--version`）；仓库 `tools/pet-signal.mjs` 与技能内脚本同源，可用 `--dir` / `--state` 或环境变量 `STEVE_PET_SIGNAL_DIR` / `STEVE_PET_MONITOR_STATE` 指定路径（测试用）。
 
 ### 15.5 桌宠外观
 

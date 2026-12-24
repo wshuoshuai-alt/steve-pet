@@ -7,6 +7,8 @@ test('全局搜索能按名称找到手机同步和存档监控设置分组', ()
   assert.equal(sync[0]?.id, 'sync');
   const monitor = searchSettingsGroups('存档监控');
   assert.equal(monitor[0]?.id, 'monitor');
+  assert.equal(searchSettingsGroups('史蒂夫桌宠监控')[0]?.id, 'doubao');
+  assert.equal(searchSettingsGroups('插件')[0]?.id, 'doubao');
 });
 
 test('手机同步和存档监控分组支持关键词与全拼检索', () => {

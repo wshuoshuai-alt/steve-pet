@@ -121,7 +121,7 @@
                   <div class="extension-card-title">🤖 豆包工作监控技能</div>
                   <span class="extension-badge is-off" id="extension-skill-badge">检查中</span>
                 </div>
-                <div class="mc-hint">在豆包工作模式对话里说「开启桌宠监控」，任务开始、等待回复、等待授权、完成、失败会实时同步给史蒂夫；不读取聊天内容。</div>
+                <div class="mc-hint">两种用法任选：在豆包对话的插件入口选中「史蒂夫桌宠监控」（选中即开启），或在对话里说「开启桌宠监控」使用内置技能。只在需要用户回答、需要确认授权、任务完成时提醒，不读取聊天内容。</div>
                 <div class="extension-actions">
                   <button class="mc-button" id="extension-install-skill" type="button">安装 / 更新技能</button>
                   <button class="mc-button mc-button-quiet" id="extension-copy-prompt" type="button">复制开启口令</button>
@@ -677,19 +677,19 @@
               <div class="mc-hint" id="office-status-line">当前：默认模式</div>
             </section>
 
-            <section class="mc-section settings-group" data-settings-group="doubao" data-keywords="豆包 工作 监控 任务 完成 失败 等待回复 等待授权 信号 进度 提醒 弹窗 状态">
+            <section class="mc-section settings-group" data-settings-group="doubao" data-keywords="豆包 工作 监控 插件 史蒂夫桌宠监控 任务 完成 失败 等待回复 等待授权 信号 进度 提醒 弹窗 状态">
               <div class="mc-section-title">豆包工作监控</div>
               <div class="mc-row" data-setting-item data-keywords="豆包 工作 监控 总开关">
                 <div class="mc-row-text">
                   <div class="mc-row-label">启用豆包工作监控</div>
-                  <div class="mc-row-desc">接收豆包在任务开始、进度、等待回复、等待授权、完成、失败时主动上报的信号，更新下面的状态并触发史蒂夫动作和提醒卡；不读取聊天内容，数据只存本机</div>
+                  <div class="mc-row-desc">接收豆包插件 / 技能上报的三个关键节点（需要你回答、需要确认授权、任务完成），更新下面的状态并触发史蒂夫动作和提醒卡；提醒错过或关掉后会定时重新弹出，直到确认。不读取聊天内容，数据只存本机</div>
                 </div>
                 <button class="mc-button mc-toggle active" id="doubao-toggle-enabled">开</button>
               </div>
               <div class="mc-row" data-setting-item data-keywords="豆包 工作 监控 状态 任务 进度">
                 <div class="mc-row-text">
                   <div class="mc-row-label">当前任务：<span id="doubao-monitor-status">空闲</span></div>
-                  <div class="mc-row-desc" id="doubao-monitor-detail">还没有收到豆包上报；在豆包工作模式对话里说「开启桌宠监控」后，关键节点会自动同步到这里</div>
+                  <div class="mc-row-desc" id="doubao-monitor-detail">还没有收到豆包上报；在豆包对话里选中「史蒂夫桌宠监控」插件（或说「开启桌宠监控」），关键节点会自动同步到这里</div>
                 </div>
               </div>
               <div class="mc-hint">游戏模式下是否弹提醒卡仍由「游戏模式 → 提醒弹窗」控制；关闭本开关后豆包上报的信号会被忽略。</div>

@@ -72,9 +72,9 @@ import { TypingListener } from './main/typing-listener';
 import { localDateKey, parsePersistedStats, parseReminders, parseSettings, type PersistedStats } from './main/data-validation';
 import { defaultCompanionLayout } from './shared/companion-layout';
 import { readValidatedJson } from './main/persistence';
-import { SIGNAL_PREFIX, SignalWatcher, signalDir, type SignalPayload } from './main/signals';
+import { monitorStatePath, readMonitorChannelState, SIGNAL_PREFIX, SignalWatcher, signalDir, type SignalPayload } from './main/signals';
 import { noticeFromSignal, parseNotices } from './main/notices';
-import { applyDoubaoMonitorSignal, IDLE_DOUBAO_MONITOR_STATE } from './main/doubao-monitor';
+import { applyDoubaoMonitorSignal, IDLE_DOUBAO_MONITOR_STATE, latestUnackCriticalNotice } from './main/doubao-monitor';
 import {
   DOUBAO_MONITOR_PROMPT, doubaoUserSkillDir, downloadMonitorMod, extensionStatus, installDoubaoSkill, integrationsRoot,
 } from './main/extensions';
@@ -257,6 +257,7 @@ let worldEngine: WorldEngine | undefined;
 let companion: CompanionStore | undefined;
 let anniversaries: AnniversaryStore | undefined;
 let signalWatcher: SignalWatcher | undefined;
+let criticalNoticeTimer: ReturnType<typeof setInterval> | undefined;
 let logger: JsonLogger | undefined;
 let settings: Settings;
 let reminders: Reminder[] = [];
@@ -3759,12 +3760,27 @@ function showNoticeWindow(notice: PetNotice): void {
   broadcastCards();
 }
 
+async function syncDoubaoChannelState(): Promise<void> {
+  const channel = await readMonitorChannelState(monitorStatePath(app.getPath('userData')));
+  if (!channel.exists) return;
+  doubaoMonitorState = {
+    ...doubaoMonitorState,
+    channelEnabled: channel.enabled,
+    channelLastSignalAt: channel.lastSignalAt ?? null,
+  };
+  broadcastDoubaoMonitorState();
+}
+
 async function handleDoubaoSignal(signal: SignalPayload): Promise<void> {
   if (!settings.doubaoMonitor.enabled) {
     void logger?.write('info', 'doubao-monitor-disabled-signal', { kind: signal.kind });
     return;
   }
-  doubaoMonitorState = applyDoubaoMonitorSignal(doubaoMonitorState, signal);
+  doubaoMonitorState = {
+    ...applyDoubaoMonitorSignal(doubaoMonitorState, signal),
+    channelEnabled: true,
+    channelLastSignalAt: new Date().toISOString(),
+  };
   broadcastDoubaoMonitorState();
   void logger?.write('info', 'doubao-monitor-signal', {
     kind: signal.kind,
@@ -3772,6 +3788,15 @@ async function handleDoubaoSignal(signal: SignalPayload): Promise<void> {
     percent: signal.percent,
   });
   await enqueueNotice(signal);
+}
+
+/** 本地兜底：未确认的关键节点提醒（等待回复/等待授权/任务完成）在提醒窗被关掉或错过时，隔一会儿再弹一次。 */
+function resurfaceCriticalNotice(): void {
+  if (!settings.doubaoMonitor.enabled) return;
+  const latest = latestUnackCriticalNotice(notices);
+  if (!latest) return;
+  if (reminderWindow && !reminderWindow.isDestroyed() && reminderWindow.isVisible()) return;
+  showNoticeWindow(latest);
 }
 
 async function enqueueNotice(signal: Parameters<typeof noticeFromSignal>[0]): Promise<void> {
@@ -5665,7 +5690,11 @@ function registerIpc(): void {
     return saveSettings(merged);
   });
   rpcHandle('office:state', (event) => { assertSender(event, ['pet', 'dashboard', 'world', 'reminder', 'orbs', 'dock']); return currentOfficeState(); });
-  rpcHandle('doubao-monitor:state', (event) => { assertSender(event, ['dashboard']); return doubaoMonitorState; });
+  rpcHandle('doubao-monitor:state', async (event) => {
+    assertSender(event, ['dashboard']);
+    await syncDoubaoChannelState();
+    return doubaoMonitorState;
+  });
   rpcHandle('mc-monitor:state', (event) => { assertSender(event, ['dashboard']); return mcMonitor?.state() ?? defaultMcMonitorState(); });
   const extensionIntegrationsRoot = (): string => integrationsRoot(app.isPackaged, process.resourcesPath, app.getAppPath());
   rpcHandle('extensions:status', async (event) => {
@@ -6943,6 +6972,9 @@ async function initialize(): Promise<void> {
     });
   });
   await signalWatcher.start();
+  await syncDoubaoChannelState();
+  criticalNoticeTimer = setInterval(resurfaceCriticalNotice, 90_000);
+  if (typeof criticalNoticeTimer.unref === 'function') criticalNoticeTimer.unref();
   for (const card of cards) {
     if (card.status === 'pending' || card.status === 'snoozed') scheduleCardTimer(card);
   }

@@ -1,5 +1,17 @@
 # 更新日志
 
+## 2026-12-24 · 豆包工作监控插件与关键节点本地兜底（v2.1.20）
+
+### 桌面端
+
+- 新增个人豆包插件「史蒂夫桌宠监控」v1.0.0（源码目录 `stevepet-monitor-plugin`）：选中插件即视为开启监控，只要求在**需要用户回答问题（ask）、需要用户点击确认/授权（auth）、任务完成（done）**三个节点上报，不再刷进度；不读取聊天内容。
+- 新增本地 CLI 包 `stevepet-monitor-cli`（命令 `stevepet-monitor`），提供 `ask / auth / done` 三个关键命令和 `enable / disable / status / --version` 管理命令；仓库内置技能的 `scripts/pet-signal.mjs` 同源升级，旧 `progress / task-failed` 命令保持兼容。
+- CLI 每次上报同步写 `%APPDATA%\StevePet\monitor-state.json`（开关、最近上报时间、最近类型与标题）；桌宠在「设置 → 豆包工作监控」展示「插件已开启」与最近上报时间，即使重启也能看到通道状态。
+- 本地兜底：未确认的等待回复 / 等待授权 / 任务完成提醒，在提醒窗被关闭或错过时每 90 秒重新弹出一次，直到用户确认；原有手机同步通知保持不变。
+- 扩展与工具卡片、设置页及全局搜索关键词加入「插件」「史蒂夫桌宠监控」，支持直接检索定位。
+- 单测新增关键命令/通道状态解析/关键提醒筛选与搜索定位用例，`npm run check` 全过、`npm test` 253 项全通过。
+- 版本号升至 2.1.20（package.json / package-lock / pet-spec.json / README / FEATURES）。
+
 ## 2026-12-24 · 手机端同步电脑提醒与通知权限（v2.1.19）
 
 ### 桌面端

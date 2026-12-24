@@ -4,9 +4,12 @@ import { spawnSync } from 'node:child_process';
 import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { applyDoubaoMonitorSignal, IDLE_DOUBAO_MONITOR_STATE } from '../../src/main/doubao-monitor';
+import { applyDoubaoMonitorSignal, IDLE_DOUBAO_MONITOR_STATE, latestUnackCriticalNotice } from '../../src/main/doubao-monitor';
 import { noticeFromSignal, parseNotices } from '../../src/main/notices';
-import { parseSignal, SignalWatcher, signalDir, type SignalPayload } from '../../src/main/signals';
+import {
+  monitorStatePath, parseMonitorChannelState, parseSignal, readMonitorChannelState, SignalWatcher, signalDir, type SignalPayload,
+} from '../../src/main/signals';
+import type { PetNotice } from '../../src/shared/contracts';
 
 test('doubao monitor state machine tracks title, progress, terminal and failed states', () => {
   const base = new Date('2026-12-23T12:00:00.000Z');
@@ -68,22 +71,80 @@ test('noticeFromSignal keeps task title and failed kind across persistence', () 
 
 test('pet-signal CLI writes a valid signal file and rejects unknown kinds', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'desktop-pet-cli-'));
+  const stateFile = path.join(dir, 'monitor-state.json');
   const cli = path.resolve('tools/pet-signal.mjs');
-  const ok = spawnSync(process.execPath, [cli, 'start', '--title', ' 写周报 ', '--text', ' 正在整理 ', '--percent', '42', '--dir', dir], { encoding: 'utf8' });
+  const ok = spawnSync(process.execPath, [cli, 'start', '--title', ' 写周报 ', '--text', ' 正在整理 ', '--percent', '42', '--dir', path.join(dir, 'signals'), '--state', stateFile], { encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
-  const files = (await readdir(dir)).filter((name) => name.endsWith('.json'));
+  const files = (await readdir(path.join(dir, 'signals'))).filter((name) => name.endsWith('.json'));
   assert.equal(files.length, 1);
-  const payload = JSON.parse(await readFile(path.join(dir, files[0]!), 'utf8'));
+  const payload = JSON.parse(await readFile(path.join(dir, 'signals', files[0]!), 'utf8'));
   assert.equal(payload.kind, 'progress');
   assert.equal(payload.title, '写周报');
   assert.equal(payload.text, '正在整理');
   assert.equal(payload.percent, 42);
   assert.equal(typeof payload.sentAt, 'string');
 
-  const bad = spawnSync(process.execPath, [cli, 'bogus', '--dir', dir], { encoding: 'utf8' });
+  const bad = spawnSync(process.execPath, [cli, 'bogus', '--dir', path.join(dir, 'signals'), '--state', stateFile], { encoding: 'utf8' });
   assert.equal(bad.status, 2);
-  assert.match(bad.stderr, /未知信号类型/);
-  assert.equal((await readdir(dir)).filter((name) => name.endsWith('.json')).length, 1);
+  assert.match(bad.stderr, /未知命令/);
+  assert.equal((await readdir(path.join(dir, 'signals'))).filter((name) => name.endsWith('.json')).length, 1);
+});
+
+test('pet-signal CLI supports the three critical aliases and enable/disable/status', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'desktop-pet-cli-critical-'));
+  const signals = path.join(dir, 'signals');
+  const stateFile = path.join(dir, 'monitor-state.json');
+  const cli = path.resolve('tools/pet-signal.mjs');
+  const runCli = (args: string[]) => spawnSync(process.execPath, [cli, ...args, '--dir', signals, '--state', stateFile], { encoding: 'utf8' });
+
+  const ask = runCli(['ask', '--title', '整理方案', '--text', '你选哪一个']);
+  assert.equal(ask.status, 0, ask.stderr);
+  const auth = runCli(['auth', '--title', '整理方案', '--text', '需要访问文件夹']);
+  assert.equal(auth.status, 0, auth.stderr);
+  const done = runCli(['done', '--title', '整理方案', '--text', '已经完成']);
+  assert.equal(done.status, 0, done.stderr);
+
+  const files = (await readdir(signals)).filter((name) => name.endsWith('.json')).sort();
+  assert.equal(files.length, 3);
+  const kinds = await Promise.all(files.map(async (name) => JSON.parse(await readFile(path.join(signals, name), 'utf8')).kind));
+  assert.deepEqual(kinds, ['wait-reply', 'need-auth', 'task-done']);
+
+  const channel = await readMonitorChannelState(stateFile);
+  assert.equal(channel.exists, true);
+  assert.equal(channel.enabled, true);
+  assert.equal(channel.lastKind, 'task-done');
+  assert.equal(channel.taskTitle, '整理方案');
+  assert.equal(monitorStatePath('C:/data').endsWith(path.join('data', 'monitor-state.json')), true);
+
+  const statusOn = runCli(['status']);
+  assert.equal(statusOn.status, 0);
+  assert.match(statusOn.stdout, /^enabled/);
+  assert.equal(runCli(['disable']).status, 0);
+  assert.match(runCli(['status']).stdout, /^disabled/);
+  assert.equal(runCli(['enable']).status, 0);
+  assert.match(runCli(['status']).stdout, /^enabled/);
+});
+
+test('monitor channel parsing ignores bad fields and accepts missing file', async () => {
+  assert.deepEqual(parseMonitorChannelState(null), { exists: false, enabled: false });
+  assert.deepEqual(parseMonitorChannelState({ enabled: 'yes', lastKind: 'bogus', updatedAt: 'x' }), { exists: true, enabled: false });
+  const parsed = parseMonitorChannelState({
+    enabled: true, updatedAt: '2026-12-24T00:00:00.000Z', lastSignalAt: '2026-12-24T00:01:00.000Z', lastKind: 'need-auth', taskTitle: ` ${'t'.repeat(60)} `,
+  });
+  assert.equal(parsed.enabled, true);
+  assert.equal(parsed.lastKind, 'need-auth');
+  assert.equal(parsed.taskTitle?.length, 40);
+  const missing = await readMonitorChannelState(path.join(os.tmpdir(), 'stevepet-missing-monitor-state.json'));
+  assert.deepEqual(missing, { exists: false, enabled: false });
+});
+
+test('latestUnackCriticalNotice only resurfaces the three critical kinds', () => {
+  const base = { createdAt: '2026-12-24T00:00:00.000Z' } as const;
+  const make = (id: string, kind: PetNotice['kind']): PetNotice => ({ id, kind, text: id, ...base });
+  assert.equal(latestUnackCriticalNotice([]), undefined);
+  assert.equal(latestUnackCriticalNotice([make('p', 'progress'), make('f', 'task-failed')]), undefined);
+  const critical = make('auth', 'need-auth');
+  assert.equal(latestUnackCriticalNotice([make('a', 'wait-reply'), critical, make('p', 'progress')]), critical);
 });
 
 test('signal watcher picks up JSON signals and removes consumed files', async () => {

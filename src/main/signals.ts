@@ -10,6 +10,16 @@ export interface SignalPayload {
   percent?: number;
 }
 
+/** 本地 CLI（插件）维护的通道状态，不等同于桌宠里的提醒记录。 */
+export interface MonitorChannelState {
+  exists: boolean;
+  enabled: boolean;
+  updatedAt?: string;
+  lastSignalAt?: string;
+  lastKind?: SignalKind;
+  taskTitle?: string;
+}
+
 const SIGNAL_KINDS: SignalKind[] = ['task-done', 'task-failed', 'progress', 'wait-reply', 'need-auth'];
 
 export const SIGNAL_DEFAULT_TEXT: Record<SignalKind, string> = {
@@ -48,6 +58,37 @@ export function parseSignal(value: unknown): SignalPayload | undefined {
 
 export function signalDir(userData: string): string {
   return path.join(userData, 'signals');
+}
+
+export function monitorStatePath(userData: string): string {
+  return path.join(userData, 'monitor-state.json');
+}
+
+export function parseMonitorChannelState(value: unknown): MonitorChannelState {
+  if (!value || typeof value !== 'object') return { exists: false, enabled: false };
+  const record = value as Record<string, unknown>;
+  const state: MonitorChannelState = { exists: true, enabled: record.enabled === true };
+  const iso = (key: string): string | undefined => {
+    const raw = record[key];
+    return typeof raw === 'string' && Number.isFinite(Date.parse(raw)) ? raw : undefined;
+  };
+  const updatedAt = iso('updatedAt');
+  const lastSignalAt = iso('lastSignalAt');
+  if (updatedAt) state.updatedAt = updatedAt;
+  if (lastSignalAt) state.lastSignalAt = lastSignalAt;
+  if (typeof record.lastKind === 'string' && SIGNAL_KINDS.includes(record.lastKind as SignalKind)) {
+    state.lastKind = record.lastKind as SignalKind;
+  }
+  if (typeof record.taskTitle === 'string' && record.taskTitle.trim()) state.taskTitle = record.taskTitle.trim().slice(0, 40);
+  return state;
+}
+
+export async function readMonitorChannelState(file: string): Promise<MonitorChannelState> {
+  try {
+    return parseMonitorChannelState(JSON.parse(await readFile(file, 'utf8')));
+  } catch {
+    return { exists: false, enabled: false };
+  }
 }
 
 /**

@@ -324,6 +324,10 @@ export interface DoubaoMonitorState {
   detail: string;
   percent?: number;
   updatedAt: string | null;
+  /** 本机 CLI / 插件是否开启监控通道；undefined 表示还没有写过状态文件。 */
+  channelEnabled?: boolean;
+  /** 本机通道最近一次上报时间（不等同于桌宠上次处理的信号时间）。 */
+  channelLastSignalAt?: string | null;
 }
 
 export interface ExtensionActionResult {

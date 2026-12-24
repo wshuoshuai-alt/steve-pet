@@ -1,5 +1,17 @@
-import type { DoubaoMonitorState } from '../shared/contracts';
+import type { DoubaoMonitorState, PetNotice } from '../shared/contracts';
 import type { SignalPayload } from './signals';
+
+/** 本地兜底只重复提示这三类关键节点，进度/失败不反复打扰。 */
+export const CRITICAL_NOTICE_KINDS: ReadonlySet<PetNotice['kind']> = new Set(['wait-reply', 'need-auth', 'task-done']);
+
+/** 在没有确认的提醒里找最新一条关键节点提醒；没有则返回 undefined。 */
+export function latestUnackCriticalNotice(notices: readonly PetNotice[]): PetNotice | undefined {
+  for (let index = notices.length - 1; index >= 0; index -= 1) {
+    const notice = notices[index];
+    if (notice && CRITICAL_NOTICE_KINDS.has(notice.kind)) return notice;
+  }
+  return undefined;
+}
 
 export const IDLE_DOUBAO_MONITOR_STATE: DoubaoMonitorState = {
   status: 'idle',

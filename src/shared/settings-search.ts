@@ -34,7 +34,7 @@ export const SETTINGS_SEARCH_GROUPS: readonly SettingsSearchGroup[] = [
   {
     id: 'doubao',
     title: '豆包工作监控',
-    keywords: '豆包 工作 监控 任务 完成 失败 等待回复 等待授权 信号 进度 提醒 弹窗 状态',
+    keywords: '豆包 工作 监控 插件 史蒂夫桌宠监控 任务 完成 失败 等待回复 等待授权 信号 进度 提醒 弹窗 状态',
   },
   {
     id: 'sync',

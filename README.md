@@ -2,7 +2,7 @@
 
 一个运行在 Windows 桌面上的《我的世界》风格桌宠：Electron + three.js 渲染史蒂夫、狼、猫与方块世界，支持喂食、摸头、抱起、坐下、跟随、方块放置、背包/生存/提醒、效率工具与办公模式等玩法。
 
-当前版本：**v2.1.19**。完整功能说明见 [FEATURES.md](FEATURES.md)，更新日志见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本：**v2.1.20**。完整功能说明见 [FEATURES.md](FEATURES.md)，更新日志见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 项目介绍
 
@@ -28,7 +28,7 @@ StevePet 是运行在 Windows 10/11（x64）上的《我的世界》风格桌面
 - **方块世界**：9×5 网格、建筑方块/楼梯/台阶/栅栏/门、耕地与四种作物、水/岩浆流速、TNT、床、8 种工作方块、营火（交叉木柴 + 8 帧动态火焰）。
 - **生存与背包**：生命/饥饿/氧气/状态效果、食物/药水、四格护甲/副手、36 格背包/9 格快捷栏、创造物品与需要拾取的掉落物；史蒂夫约 15 分钟掉 1 点饥饿。
 - **陪伴中心**：秒/分/小时倒计时、仅一次/每天/工作日/每周/每年（含农历）闹钟、自定义铃声、公历/农历纪念日与纪念照、8 个轻量成就、桌面提醒卡。
-- **豆包工作监控**：豆包工作模式通过用户技能 `stevepet-doubao-monitor`（源码在 `integrations/stevepet-doubao-monitor`）主动上报任务开始、进度、等待回复、等待授权、完成、失败；桌宠在小屋设置页展示当前任务与状态，触发史蒂夫动作和提醒卡。不读取聊天内容，只写本机 `%APPDATA%\StevePet\signals\`，未开桌宠时信号保留到下次启动；可在「设置 → 豆包工作监控」独立关闭。
+- **豆包工作监控**：支持个人豆包插件「史蒂夫桌宠监控」（选中插件即视为开启）与用户技能 `stevepet-doubao-monitor`（源码在 `integrations/stevepet-doubao-monitor`）两种入口，只上报三个关键节点：需要你回答问题（ask）、需要你确认授权（auth）、任务完成（done）。本地 CLI 同时写入 `%APPDATA%\StevePet\signals\` 与 `monitor-state.json`；桌宠在设置页显示插件通道状态，并对未确认的关键提醒每 90 秒重弹直到确认，手机同步通知不变。不读取聊天内容，可在「设置 → 豆包工作监控」独立关闭。
 - **效率中心**：悬浮球与搜索面板（快捷启动/文件/文件夹/网页/本地 HTML/MC 指令/启动器目录）、中文/全拼/可选首字母搜索、CPU/内存监控、安全加速与逐项确认的系统加速、剪贴板记录/固定片段、应用内截图标注、取色、OCR。
 - **MC 指令**：指令字段化（数字、下拉、开关、文本），每个字段和下拉每个选项都可写中文备注；文本字段默认空白并记住上次复制内容；字段可设置最多 8 条显示条件（支持全部满足/任一满足），不满足时隐藏且不参与复制；内置「属性调整」`/attribute`（愚者整合包 45 个玩家属性）；支持 Excel / CSV / TSV / JSON 批量导入，导入能力留给 agent 统一收编，界面不设导入入口。
 - **声音中心**：主音量、应用音量、输出/输入设备、设备别名与备注。
@@ -42,15 +42,26 @@ StevePet 是运行在 Windows 10/11（x64）上的《我的世界》风格桌面
 
 ### 豆包工作监控使用
 
+**方式一：插件（推荐）**
+
+1. 在豆包工作模式输入框下方点击「技能·插件」或「插件」，选择「史蒂夫桌宠监控」（或输入 `@` 查找）。选中插件即视为开启监控，不需要再说开启口令。
+2. 之后豆包只在三个关键节点提醒：向你提问需要作答（`ask`）、需要你点击确认/授权（`auth`）、任务完成（`done`）。中途不刷进度；不读取聊天内容。
+
+**方式二：内置技能（兜底）**
+
 1. 打开史蒂夫的小屋 →「状态」页底部「扩展与工具」→ 点击「安装 / 更新技能」，桌宠会把内置技能写入豆包用户技能目录（本机为 `%LOCALAPPDATA%\Doubao\User Data\Default\.doubao\agent_mode\workspace\.user_skills\stevepet-doubao-monitor`）；也可以手动复制 `integrations/stevepet-doubao-monitor` 整个目录到该位置。
 2. 点击「复制开启口令」后，在豆包工作模式对话里粘贴发送「开启桌宠监控」；关键节点由技能调用 `scripts/pet-signal.mjs` 写入信号，桌宠读取后更新状态并提醒。说「关闭桌宠监控」停止本次上报。
-3. 也可手动运行仓库内同款 CLI：
-   ```bash
-   node tools/pet-signal.mjs progress --title "整理周报" --text "正在汇总数据" --percent 40
-   node tools/pet-signal.mjs wait-reply --title "整理周报" --text "需要确认是否继续"
-   node tools/pet-signal.mjs task-done --title "整理周报" --text "已生成文档"
-   node tools/pet-signal.mjs task-failed --title "整理周报" --text "接口超时"
-   ```
+
+**手动 CLI**
+
+```bash
+stevepet-monitor ask  --title "整理周报" --text "需要你确认是否继续"
+stevepet-monitor auth --title "整理周报" --text "需要访问文件夹"
+stevepet-monitor done --title "整理周报" --text "已生成文档"
+stevepet-monitor status
+```
+
+仓库内 `node tools/pet-signal.mjs ...` 与技能内脚本同源，支持同样的 `ask / auth / done / enable / disable / status` 命令。
 
 ### Minecraft 存档监控使用
 
