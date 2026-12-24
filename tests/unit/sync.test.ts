@@ -380,6 +380,54 @@ test('SyncHub: falls back to next port when preferred port is occupied', async (
   }
 });
 
+test('SyncHub: coalesces rapid broadcasts and lets critical updates pull earlier timers forward', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'steve-sync-coalesce-'));
+  const pairing = new SyncPairingStore(path.join(dir, 'sync.json'));
+  await pairing.load();
+  const hub = new SyncHub({
+    serverName: 'test-pc',
+    serverVersion: '2.0.0',
+    pairing,
+    preferredPort: 39690,
+    getSnapshot: emptySnapshotData,
+    execute: async () => ({ ok: true, message: 'ok' }),
+  });
+  try {
+    await hub.start();
+    const port = hub.port;
+    assert.ok(typeof port === 'number');
+    // 没有手机连接时调度广播不应抛错或堆积定时器。
+    hub.scheduleBroadcast(5);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const phone = await openClient(`ws://127.0.0.1:${port}/ws?token=${pairing.token}&device=phone-coalesce&name=手机`);
+    await phone.waitFor((msg) => msg.type === 'welcome');
+    const snapshotCount = (): number => phone.messages.filter((msg) => msg.type === 'snapshot').length;
+
+    // 世界层 500ms 频道的多次变更合并成一次快照。
+    hub.scheduleBroadcast(60);
+    hub.scheduleBroadcast(60);
+    hub.scheduleBroadcast(60);
+    await new Promise((resolve) => setTimeout(resolve, 130));
+    assert.equal(snapshotCount(), 1);
+
+    // 非关键更新排了较晚的定时器后，关键更新应把它提前，而不是等满 300ms。
+    hub.scheduleBroadcast(300);
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    const startedAt = Date.now();
+    hub.scheduleBroadcast(20);
+    while (snapshotCount() < 2) {
+      if (Date.now() - startedAt > 800) throw new Error('Timed out waiting for promoted snapshot');
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.ok(Date.now() - startedAt < 220, 'critical update should be delivered before the 300ms world timer');
+    phone.socket.close();
+  } finally {
+    hub.stop();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('SyncHub: serializes commands per connection and dedupes in-flight resends', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'steve-sync-order-'));
   const pairing = new SyncPairingStore(path.join(dir, 'sync.json'));

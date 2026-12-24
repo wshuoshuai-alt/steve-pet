@@ -141,36 +141,79 @@ function drawAvatar(): void {
 drawAvatar();
 
 // ---------- 背包人物预览：直接复用桌面史蒂夫的原版 3D 模型 ----------
+// 只在“小屋可见 + 背包页”时才创建 WebGL 模型和渲染循环；启动、隐藏到后台
+// 或切到其他页签时零开销，等下次回到背包页再按需初始化。
 let portraitModel: PetModel | null = null;
 let portraitRaf = 0;
+// Electron 的 hide() 不会把 Page Visibility 切成 hidden（实测仍是 visible），
+// 所以由主进程在小屋显示/隐藏时显式推送，避免隐藏后空转 rAF。
+let dashboardWindowVisible = false;
 
-function ensurePortraitModel(): PetModel | null {
-  if (portraitModel) return portraitModel;
-  const canvas = document.getElementById('inv-portrait') as HTMLCanvasElement | null;
-  if (!canvas) return null;
-  try {
-    portraitModel = new PetModel(canvas);
-  } catch {
-    portraitModel = null;
-    return null;
-  }
-  portraitModel.resize(176, 352, 1);
-  portraitModel.setState('idle', performance.now());
+function portraitVisible(): boolean {
+  return dashboardWindowVisible && !document.hidden && document.body.dataset.tab === 'inventory';
+}
+
+function stopPortraitLoop(): void {
+  if (!portraitRaf) return;
+  cancelAnimationFrame(portraitRaf);
+  portraitRaf = 0;
+}
+
+function startPortraitLoop(): void {
+  if (portraitRaf || !portraitModel || !portraitVisible()) return;
   const tick = (now: number): void => {
-    portraitModel?.update(now);
+    portraitRaf = 0;
+    if (!portraitModel || !portraitVisible()) return;
+    portraitModel.update(now);
     portraitRaf = requestAnimationFrame(tick);
   };
   portraitRaf = requestAnimationFrame(tick);
+}
+
+function ensurePortraitModel(): PetModel | null {
+  if (!portraitVisible()) return null;
+  if (!portraitModel) {
+    const canvas = document.getElementById('inv-portrait') as HTMLCanvasElement | null;
+    if (!canvas) return null;
+    try {
+      portraitModel = new PetModel(canvas);
+    } catch {
+      portraitModel = null;
+      return null;
+    }
+    portraitModel.resize(176, 352, 1);
+    portraitModel.setState('idle', performance.now());
+  }
   return portraitModel;
 }
 
-/** 把当前皮肤和护甲同步给预览模型；模型只在背包页可见时才起渲染循环。 */
+/** 把当前皮肤和护甲同步给预览模型；不可见时只停循环，不创建 WebGL。 */
 function syncPortraitModel(): void {
+  if (!portraitVisible()) {
+    stopPortraitLoop();
+    return;
+  }
   const model = ensurePortraitModel();
   if (!model) return;
   model.setSkin(activeSkinUrl === ORIGINAL_SKIN ? '' : activeSkinUrl);
   model.setArmor(currentEquipment?.armor ?? []);
+  model.update(performance.now());
+  startPortraitLoop();
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || document.body.dataset.tab !== 'inventory') stopPortraitLoop();
+  else syncPortraitModel();
+});
+
+window.petAPI?.events.onDashboardVisibility((visible) => {
+  dashboardWindowVisible = visible;
+  if (visible) {
+    if (document.body.dataset.tab === 'inventory') syncPortraitModel();
+  } else {
+    stopPortraitLoop();
+  }
+});
 
 
 // ---------- 原版 HUD 图标 ----------
@@ -2604,9 +2647,12 @@ tabs.addEventListener('click', (event) => {
   }
   document.body.dataset.tab = tab;
   if (tab === 'inventory') {
+    syncPortraitModel();
     ensureCreativeGrid();
     void loadInventory();
     void loadPetRoster();
+  } else {
+    stopPortraitLoop();
   }
   if (tab === 'companion') void loadCompanion();
   if (tab === 'efficiency') void refreshEfficiencyPage();

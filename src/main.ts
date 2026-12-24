@@ -201,6 +201,8 @@ let orbHovered: EfficiencyAction | undefined;
 let orbPollTimer: ReturnType<typeof setTimeout> | undefined;
 let orbPolling = false;
 let orbLastSignature = '';
+let orbLayoutKey = '';
+let orbPollKick: (() => void) | undefined;
 let orbLastStatsAt = 0;
 let orbStats: { cpuLoad: number; memPercent: number } = { cpuLoad: 0, memPercent: 0 };
 let orbBalls: ReturnType<typeof computeOrbLayout> = [];
@@ -230,7 +232,6 @@ let captureClosing = false;
 let captureStarting = false;
 let lastClipboardText = '';
 let clipboardTimer: ReturnType<typeof setInterval> | undefined;
-let dockFullscreenTimer: ReturnType<typeof setInterval> | undefined;
 // ---- 三态模式：默认 / 办公（手动）/ 游戏（自动触发）----
 // officeModeActive 表示“只剩史蒂夫头”的头模式（办公或游戏共用表现）；modeTracker.mode 区分具体模式。
 let officeModeActive = false;
@@ -306,9 +307,9 @@ let bridgeReady = false;
 let desktopMaskSignature = '';
 /** 史蒂夫正坐在某条窗口上沿时记住它是谁。 */
 let sitSession: SitSession | undefined;
-/** 坐着跟别人窗口拖动时需要跟手：窗口桥采样从 250ms 提到 60ms，跳下来再降回去。 */
+/** 坐着跟别人窗口拖动时需要跟手：窗口桥采样从 400ms 提到 40ms，跳下来再降回去。 */
 const SIT_FOLLOW_RATE_MS = 40;
-const IDLE_FOLLOW_RATE_MS = 250;
+const IDLE_FOLLOW_RATE_MS = 400;
 /** 坐窗口的补间循环：16ms 一帧、每帧逼近目标点 55%，把 16Hz 的采样拉开成连续的。 */
 const SIT_FOLLOW_INTERVAL_MS = 16;
 const SIT_FOLLOW_EASE = 0.55;
@@ -491,8 +492,9 @@ async function persistProfile(): Promise<void> { await atomicWriteJson(userFile(
 // ---- 手机同步（局域网直连）：电脑端是唯一权威，手机发命令、收快照 ----
 
 /** 电脑端业务状态变了（喂食、背包、世界、伴侣、剪贴板、卡片…）→ 合并后推给已连手机。 */
-function notifySyncChanged(): void {
-  syncHub?.scheduleBroadcast();
+function notifySyncChanged(urgent = true): void {
+  // 世界层流体/宠物移动最高 20Hz 触发；降成 500ms 合并，关键状态仍走 150ms。
+  syncHub?.scheduleBroadcast(urgent ? 150 : 500);
 }
 
 function buildSyncSnapshot(): SyncSnapshotData {
@@ -503,6 +505,7 @@ function buildSyncSnapshot(): SyncSnapshotData {
     if (object.kind === 'pet' && object.pet) pets.push({ id: object.id, pet: object.pet, stored: false });
   }
   for (const stored of worldSnapshot?.storedPets ?? []) pets.push({ id: stored.id, pet: stored.pet, stored: true });
+  const efficiency = efficiencyState();
   return {
     serverName: hostname(),
     serverVersion: spec.app.version,
@@ -522,8 +525,8 @@ function buildSyncSnapshot(): SyncSnapshotData {
       .filter((card) => card.status === 'pending' || card.status === 'snoozed')
       .map((card) => ({ ...card })),
     notices: notices.map((notice) => ({ ...notice })),
-    clipboard: efficiencyState().clipboard,
-    efficiency: { items: efficiencyState().items },
+    clipboard: efficiency.clipboard,
+    efficiency: { items: efficiency.items },
     interactions: spec.experience.interactions,
     actions: buildSyncPetActions(),
     office: { mode: modeTracker.mode, active: officeModeActive },
@@ -1579,6 +1582,7 @@ function applyPetSettings(morphTarget?: Electron.Rectangle): void {
   orbLastSignature = '';
   applyWorldMouse();
   broadcastClickThrough();
+  orbPollKick?.();
   // 只有置顶时才抬到最上面；切"只留桌面"不能先 moveTop()，
   // 否则在窗口桥把窗口压回底层前的一小段时间里，他会浮在所有窗口之上还能被悬停出悬浮球。
   if (wantTop) petWindow.moveTop();
@@ -1882,7 +1886,7 @@ function createWindows(): void {
     else petWindow?.center();
     petPositionReady = true;
     // 系统级移动（多屏拖动、远程桌面改分辨率）不一定触发 moved，低频兜底读一次坐标即可。
-    windowStatePollTimer = setInterval(trackPetPosition, 750);
+    windowStatePollTimer = setInterval(trackPetPosition, 2000);
     petWindow?.moveTop();
     if (e2eMode) petWindow?.showInactive();
     else petWindow?.show();
@@ -1935,23 +1939,46 @@ function createWindows(): void {
     opacity: e2eMode ? 0 : 1,
   }, 'dashboard', DASHBOARD_WINDOW_PRELOAD_WEBPACK_ENTRY);
   void dashboardWindow.loadURL(DASHBOARD_WINDOW_WEBPACK_ENTRY);
+  dashboardWindow.webContents.on('did-finish-load', () => {
+    // 极端情况下用户在渲染进程脚本挂监听前就打开了小屋，补发一次真实可见状态。
+    if (dashboardWindow && !dashboardWindow.isDestroyed() && dashboardWindow.isVisible() && dashboardEverShown) {
+      setDashboardVisible(true);
+    }
+  });
   // 先把小屋在屏幕外完成一次真实映射/合成，再隐藏。这样用户第一次打开时
   // 不会看到 Chromium 首次 show() 时的白色空 surface。
+  // 延后到启动首屏稳定后再预热，避免和主窗口/宠物渲染抢主线程。
   dashboardWindow.once('ready-to-show', () => {
     if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
-    dashboardPrewarm = true;
-    dashboardWindow.setOpacity(0);
-    dashboardWindow.setPosition(-10000, -10000);
-    dashboardWindow.showInactive();
-    setTimeout(() => {
+    const prewarmTimer = setTimeout(() => {
       if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
-      dashboardWindow.hide();
-      dashboardWindow.setOpacity(1);
-      dashboardPrewarm = false;
-    }, 650);
+      if (dashboardEverShown || dashboardWindow.isVisible()) return;
+      dashboardPrewarm = true;
+      dashboardWindow.setOpacity(0);
+      dashboardWindow.setPosition(-10000, -10000);
+      dashboardWindow.showInactive();
+      setTimeout(() => {
+        if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
+        if (dashboardEverShown) {
+          // 预热期间用户主动打开了小屋：不要把它隐藏掉。
+          dashboardWindow.setOpacity(1);
+          dashboardPrewarm = false;
+          return;
+        }
+        dashboardWindow.hide();
+        setDashboardVisible(false);
+        dashboardWindow.setOpacity(1);
+        dashboardPrewarm = false;
+      }, 650);
+    }, 1600);
+    dashboardWindow.once('closed', () => clearTimeout(prewarmTimer));
   });
   dashboardWindow.on('close', (event) => {
-    if (!isQuitting) { event.preventDefault(); dashboardWindow?.hide(); }
+    if (!isQuitting) {
+      event.preventDefault();
+      setDashboardVisible(false);
+      dashboardWindow?.hide();
+    }
   });
   if (spec.features.dashboard) createDockWindow();
   createOrbsWindow();
@@ -2171,7 +2198,8 @@ function applyDockSettings(): void {
 }
 
 const ORB_POLL_NEAR_MS = 40;
-const ORB_POLL_FAR_MS = 100;
+const ORB_POLL_FAR_MS = 200;
+const ORB_POLL_IDLE_MS = 500;
 const ORB_POLL_NEAR_MARGIN = 24;
 function startOrbPolling(): void {
   if (orbPolling) return;
@@ -2183,23 +2211,31 @@ function startOrbPolling(): void {
   const tick = (): void => {
     orbPollTimer = undefined;
     if (!orbPolling) return;
-    let cursor = { x: 0, y: 0 };
-    let petBounds: Electron.Rectangle | undefined;
-    if (petWindow && !petWindow.isDestroyed()) {
-      // 每轮只读一次光标与窗口位置，避免 40ms 轮询里重复调系统 API。
-      petBounds = petWindow.getBounds();
-      cursor = screen.getCursorScreenPoint();
-      applyPetMouseState(cursor, petBounds);
+    if (!petWindow || petWindow.isDestroyed() || !petWindow.isVisible() || !settings || settings.clickThrough) {
+      // 宠物隐藏、鼠标穿透或设置未就绪：不读系统光标/窗口坐标，只留低频看门狗等待恢复。
+      if (settings && !settings.clickThrough) updatePetHover(false);
+      schedule(ORB_POLL_IDLE_MS);
+      return;
     }
-    tickOrbs(petBounds ? { cursor, petBounds } : undefined);
-    const near = Boolean(petBounds && settings && (
+    // 每轮只读一次光标与窗口位置，避免 40ms 轮询里重复调系统 API。
+    const petBounds = petWindow.getBounds();
+    const cursor = screen.getCursorScreenPoint();
+    applyPetMouseState(cursor, petBounds);
+    tickOrbs({ cursor, petBounds });
+    const orbEnabled = effectiveOrbEnabled();
+    const near = Boolean(orbEnabled && (
       orbVisible || dragSession || dropAnimating || petOrbMouseBypass
       || (cursor.x >= petBounds.x - ORB_POLL_NEAR_MARGIN
         && cursor.x <= petBounds.x + petBounds.width + ORB_POLL_NEAR_MARGIN
         && cursor.y >= petBounds.y - ORB_POLL_NEAR_MARGIN
         && cursor.y <= petBounds.y + petBounds.height + ORB_POLL_NEAR_MARGIN)
     ));
-    schedule(near || !petBounds ? ORB_POLL_NEAR_MS : ORB_POLL_FAR_MS);
+    schedule(near ? ORB_POLL_NEAR_MS : ORB_POLL_FAR_MS);
+  };
+  orbPollKick = () => {
+    if (!orbPolling) return;
+    if (orbPollTimer) clearTimeout(orbPollTimer);
+    orbPollTimer = setTimeout(tick, 0);
   };
   orbPollTimer = setTimeout(tick, 0);
 }
@@ -2382,10 +2418,21 @@ function orbHint(action: EfficiencyAction): string {
   }
 }
 
+function refreshOrbLayout(pet: Rect, area: Rect): boolean {
+  const functions = effectiveOrbFunctions();
+  const mode = officeModeActive ? 'head' : 'body';
+  const key = `${pet.x},${pet.y},${pet.width},${pet.height}|${area.x},${area.y},${area.width},${area.height}|${mode}|${functions.join(',')}`;
+  if (key === orbLayoutKey) return false;
+  orbLayoutKey = key;
+  orbBalls = computeOrbLayout(pet, functions, area, mode);
+  return true;
+}
+
 function orbRenderState(): OrbRenderState | undefined {
   if (!orbsWindow || orbsWindow.isDestroyed()) return undefined;
   if (!orbBalls.length && petWindow && !petWindow.isDestroyed() && effectiveOrbEnabled()) {
-    orbBalls = computeOrbLayout(petWindow.getBounds(), effectiveOrbFunctions(), screen.getDisplayMatching(petWindow.getBounds()).workArea, officeModeActive ? 'head' : 'body');
+    const pet = petWindow.getBounds();
+    refreshOrbLayout(pet, screen.getDisplayMatching(pet).workArea);
   }
   const bounds = orbsWindow.getBounds();
   const pet = petWindow && !petWindow.isDestroyed() ? petWindow.getBounds() : undefined;
@@ -2578,7 +2625,7 @@ function showOrbs(): void {
 
 function tickOrbs(prefetched?: { cursor: { x: number; y: number }; petBounds: Electron.Rectangle }): void {
   if (!settings || !orbsWindow || orbsWindow.isDestroyed()) return;
-  if (settings.orbEnabled && Date.now() - orbLastStatsAt > 3000) {
+  if (effectiveOrbEnabled() && Date.now() - orbLastStatsAt > 3000) {
     orbLastStatsAt = Date.now();
     void readSystemSnapshot().then((snapshot) => {
       orbStats = { cpuLoad: snapshot.cpuLoad, memPercent: snapshot.memPercent };
@@ -2608,7 +2655,7 @@ function tickOrbs(prefetched?: { cursor: { x: number; y: number }; petBounds: El
     return;
   }
   const area = screen.getDisplayMatching(pet).workArea;
-  orbBalls = computeOrbLayout(pet, effectiveOrbFunctions(), area, officeModeActive ? 'head' : 'body');
+  const layoutChanged = refreshOrbLayout(pet, area);
   const ballAction = hitOrbBall(cursor, orbBalls);
   if (e2eMode) {
     // Playwright 的鼠标事件不移动系统光标，E2E 下保留常显和可点，悬停逻辑由单测覆盖。
@@ -2621,7 +2668,7 @@ function tickOrbs(prefetched?: { cursor: { x: number; y: number }; petBounds: El
       if (orbHovered !== ballAction) {
         orbHovered = ballAction;
         pushOrbState(true);
-      } else {
+      } else if (layoutChanged) {
         pushOrbState();
       }
     }
@@ -2665,7 +2712,7 @@ function tickOrbs(prefetched?: { cursor: { x: number; y: number }; petBounds: El
       if (orbHovered !== nextHover) {
         orbHovered = nextHover;
         pushOrbState(true);
-      } else {
+      } else if (layoutChanged) {
         pushOrbState();
       }
       if (nextHover) {
@@ -2862,9 +2909,9 @@ function requestQuit(): void {
   if (survivalTimer) clearInterval(survivalTimer);
   if (anniversaryTimer) clearInterval(anniversaryTimer);
   if (clipboardTimer) { clearInterval(clipboardTimer); clipboardTimer = undefined; }
-  if (dockFullscreenTimer) { clearInterval(dockFullscreenTimer); dockFullscreenTimer = undefined; }
   if (officeDetectTimer) { clearInterval(officeDetectTimer); officeDetectTimer = undefined; }
   if (orbPolling) { orbPolling = false; }
+  orbPollKick = undefined;
   if (orbPollTimer) { clearTimeout(orbPollTimer); orbPollTimer = undefined; }
   if (dockSaveTimer) { clearTimeout(dockSaveTimer); dockSaveTimer = undefined; }
   if (app.isReady()) globalShortcut.unregisterAll();
@@ -2947,7 +2994,7 @@ function broadcastSurvival(): void {
 function broadcastWorld(): void {
   if (!worldEngine) return;
   broadcaster.schedule('world', ['world'], 'world:state', () => worldEngine?.snapshot());
-  notifySyncChanged();
+  notifySyncChanged(false);
 }
 
 function petBounds(): Rect | undefined {
@@ -3827,7 +3874,9 @@ function showPet(): void {
     if (petTopmostWanted()) petWindow.moveTop();
     applyPetZOrder();
     orbBalls = [];
+    orbLayoutKey = '';
     orbLastSignature = '';
+    orbPollKick?.();
     return;
   }
   petWindow.show();
@@ -3836,7 +3885,9 @@ function showPet(): void {
   if (petTopmostWanted()) petWindow.moveTop();
   applyPetZOrder();
   orbBalls = [];
+  orbLayoutKey = '';
   orbLastSignature = '';
+  orbPollKick?.();
 }
 
 function hidePet(): void {
@@ -3868,6 +3919,11 @@ async function handleFocusDue(data: { mode: 'focus' | 'break'; minutes: number; 
   broadcastCompanion();
 }
 
+function setDashboardVisible(visible: boolean): void {
+  if (!dashboardWindow || dashboardWindow.isDestroyed() || dashboardWindow.webContents.isDestroyed()) return;
+  dashboardWindow.webContents.send('window:dashboard-visible', visible);
+}
+
 function showDashboard(tab?: string): void {
   if (!spec.features.dashboard || !dashboardWindow || dashboardWindow.isDestroyed()) return;
   hideDock();
@@ -3890,6 +3946,7 @@ function showDashboard(tab?: string): void {
   } else {
     dashboardWindow.focus();
   }
+  setDashboardVisible(true);
   broadcastStats();
   if (tab) {
     // 声音中心已经并入设置页，不再单独开页签；带上锚点让小屋滚到声音分组。
@@ -5389,7 +5446,7 @@ function startClipboardWatcher(): void {
     lastClipboardText = text;
     const entry = efficiency.addClipboard(text);
     if (entry) broadcastEfficiency();
-  }, 1000);
+  }, 1500);
 }
 
 function stopClipboardWatcher(): void {
@@ -6955,7 +7012,11 @@ function registerIpc(): void {
     showDashboard(target);
   });
   rpcHandle('window:hide-reminder', (event) => { assertSender(event, ['reminder']); reminderWindow?.hide(); });
-  rpcHandle('window:hide-dashboard', (event) => { assertSender(event, ['dashboard']); dashboardWindow?.hide(); });
+  rpcHandle('window:hide-dashboard', (event) => {
+    assertSender(event, ['dashboard']);
+    dashboardWindow?.hide();
+    setDashboardVisible(false);
+  });
   rpcHandle('window:set-dashboard-height', (event, height: unknown) => {
     assertSender(event, ['dashboard']);
     if (typeof height !== 'number' || !Number.isFinite(height) || height < 560 || height > 1200) throw new TypeError('Invalid dashboard height');
@@ -7036,6 +7097,8 @@ function wireSurvivalAndWorld(): void {
   const initialBounds = petBounds();
   if (initialBounds) syncWorldSelection(initialBounds);
   worldTimer = setInterval(() => {
+    // 头模式（办公/游戏）只保留一颗头，世界层隐藏且生存已暂停；退出时下一拍自动恢复。
+    if (officeModeActive) return;
     const bounds = petBounds();
     if (bounds) {
       worldEngine?.setPetBounds(bounds);
@@ -7049,6 +7112,7 @@ function wireSurvivalAndWorld(): void {
     worldEngine?.tick();
   }, 50);
   survivalTimer = setInterval(() => {
+    if (officeModeActive) return;
     survival?.tick();
     const armor = inventory?.armorSummary();
     if (armor) survival?.setArmor(armor.points, armor.toughness);
@@ -7151,16 +7215,17 @@ async function initialize(): Promise<void> {
   startWindowBridge();
   syncClipboardWatcher();
   applyGlobalHotkeys();
-  dockFullscreenTimer = setInterval(maybeAutoHideDock, 1200);
-  officeDetectTimer = setInterval(tickOfficeMode, 1200);
-  // 屋子里的小窗会开关/拖动，遮罩按固定节拍补一次（内容没变就直接跳过）；
-  // 每 5 拍再强制重发一次，兜住"渲染层晚挂监听"或丢消息的极端情况。
+  officeDetectTimer = setInterval(() => {
+    maybeAutoHideDock();
+    tickOfficeMode();
+  }, 1000);
+  // 房屋小窗开关/拖动由窗口桥事件即时刷新；这里只做 1s 兜底补发（内容没变直接跳过），
+  // 每 5 拍强制重发一次，兜住“渲染层晚挂监听”或丢消息的极端情况。
   let maskTick = 0;
   maskTimer = setInterval(() => {
     maskTick += 1;
     broadcastDesktopMask(maskTick % 5 === 0);
-    followSitWindow();
-  }, 400);
+  }, 1000);
   await inventory?.restore();
   await survival?.restore();
   const restoredWorld = await worldEngine?.restore();

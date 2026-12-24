@@ -923,6 +923,8 @@ export interface PetAPI {
     onOfficeMode: (listener: (on: boolean) => void) => () => void;
     /** 主进程要求小屋切到指定页签（右键/托盘的「声音中心」用）。 */
     onDashboardTab: (listener: (tab: string) => void) => () => void;
+    /** 小屋窗口真实显示/隐藏：Electron 隐藏窗口时 Page Visibility 仍可能报 visible，用它精确门控渲染循环。 */
+    onDashboardVisibility: (listener: (visible: boolean) => void) => () => void;
     onOfficeState: (listener: (state: OfficeModeState) => void) => () => void;
     onSurvival: (listener: (snapshot: SurvivalSnapshot) => void) => () => void;
     onInventory: (listener: (snapshot: InventorySnapshot) => void) => () => void;

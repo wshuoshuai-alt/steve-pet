@@ -265,6 +265,7 @@ const api: PetAPI = {
     onDoubaoMonitorState: (listener) => subscribe<DoubaoMonitorState>('doubao-monitor:state', listener),
     onMcMonitorState: (listener) => subscribe<McMonitorState>('mc-monitor:state', listener),
     onDashboardTab: (listener) => subscribe<string>('dashboard:open-tab', listener),
+    onDashboardVisibility: (listener) => subscribe<boolean>('window:dashboard-visible', listener),
     onSurvival: (listener) => subscribe<SurvivalSnapshot>('survival:changed', listener),
     onInventory: (listener) => subscribe<InventorySnapshot>('inventory:changed', listener),
     onEquipment: (listener) => subscribe<EquipmentSnapshot>('equipment:changed', listener),

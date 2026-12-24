@@ -5,8 +5,8 @@
   "criticalFileHashes": {
     "forge.config.js": "d50286697db5b7e4b33add2ecabd4ca7120f0635f6f8e9125b3efef36f179895",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "3d710b9712ca628aafae02168a7c19efb7d1c4ca4ac5ee2b4b74e8e3aee50c49",
-    "src/preload.ts": "d712fa3e3e91ed4bd923cde0084a1a88737eb4b321ee9004f9480c895e0c3fbe",
+    "src/main.ts": "4bb6964d4d68fab28a7a1be38ca19c0ed5e30e0a22981179fe70f4a194e42d4a",
+    "src/preload.ts": "9d1fcfc8cbb5dfd3c0874825de7150392956b8c224c045ff9fe8c62cba76845b",
     "src/main/data-validation.ts": "7a641220eb1fbb20d3991adb353f546992ef08c375fcb4eebb0f2a16e29890db",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
@@ -20,10 +20,10 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "305b1ad3c33170a7528d58ba8ef29784e08e024254a8ef40bd7e92d2023da60c",
-    "package-lock.json": "7f052ea6c72187fa9fe1116e0431588c5c0eb240f7bef686f9b5ab562425a3a8",
-    "src/shared/contracts.ts": "279be0c7cd0aa4b75720a55c5abda2e5b9dc5a6941e826b2d98ba04e8c28a899",
-    "src/renderer/pet/index.ts": "6c3dad540d73a9841f5267ec43e5c78ee1875faf06fb045903f14ed5de3eb266",
+    "package.json": "f680abc8997f248d20c0d5c464f065084d0dfcd3af508c32e88c4571d4d0d27f",
+    "package-lock.json": "6a8ba9f255705f243ec6f63dbbbd8882863499b13d603d2e409b8ebdb1679d29",
+    "src/shared/contracts.ts": "af24b493afacfa1e9374937cf4e564c26c947d9fc3d6b7682974f019a6d8480d",
+    "src/renderer/pet/index.ts": "4eb3b9150c84ad02c68d9ab0e7df1adcccbe6fd02b7bd35b0e5758a8d639c069",
     "tests/e2e/app.e2e.ts": "c49c961cc5e511f6e1a5fce19dba20d34bb6ed969615eca0eb376189a4378cc9",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
     "tools/vision-cutout.swift": "47cd7606dde925be36d2f053265c95070a4d75d0b63b516825a15bf0045a6cdf",
@@ -5119,6 +5119,48 @@
       "toSha256": "7f052ea6c72187fa9fe1116e0431588c5c0eb240f7bef686f9b5ab562425a3a8",
       "reason": "v2.1.22 驱魔人动作稳定、气泡/悬浮球避让与存档监控放冲突拦截（模组 v1.1.1）",
       "recordedAt": "2026-12-24T09:03:00.488Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "3d710b9712ca628aafae02168a7c19efb7d1c4ca4ac5ee2b4b74e8e3aee50c49",
+      "toSha256": "4bb6964d4d68fab28a7a1be38ca19c0ed5e30e0a22981179fe70f4a194e42d4a",
+      "reason": "v2.1.23 性能优化（方案 A）：轮询/同步降频、世界层空闲停刷、启动瘦身与贴图按需加载",
+      "recordedAt": "2026-12-24T13:30:33.040Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "6c3dad540d73a9841f5267ec43e5c78ee1875faf06fb045903f14ed5de3eb266",
+      "toSha256": "4eb3b9150c84ad02c68d9ab0e7df1adcccbe6fd02b7bd35b0e5758a8d639c069",
+      "reason": "v2.1.23 性能优化（方案 A）：轮询/同步降频、世界层空闲停刷、启动瘦身与贴图按需加载",
+      "recordedAt": "2026-12-24T13:30:33.040Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "305b1ad3c33170a7528d58ba8ef29784e08e024254a8ef40bd7e92d2023da60c",
+      "toSha256": "f680abc8997f248d20c0d5c464f065084d0dfcd3af508c32e88c4571d4d0d27f",
+      "reason": "v2.1.23 性能优化（方案 A）：轮询/同步降频、世界层空闲停刷、启动瘦身与贴图按需加载",
+      "recordedAt": "2026-12-24T13:30:33.040Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "7f052ea6c72187fa9fe1116e0431588c5c0eb240f7bef686f9b5ab562425a3a8",
+      "toSha256": "6a8ba9f255705f243ec6f63dbbbd8882863499b13d603d2e409b8ebdb1679d29",
+      "reason": "v2.1.23 性能优化（方案 A）：轮询/同步降频、世界层空闲停刷、启动瘦身与贴图按需加载",
+      "recordedAt": "2026-12-24T13:30:33.040Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "d712fa3e3e91ed4bd923cde0084a1a88737eb4b321ee9004f9480c895e0c3fbe",
+      "toSha256": "9d1fcfc8cbb5dfd3c0874825de7150392956b8c224c045ff9fe8c62cba76845b",
+      "reason": "v2.1.23 性能优化（方案 A）：轮询/同步降频、世界层空闲停刷、启动瘦身与贴图按需加载",
+      "recordedAt": "2026-12-24T13:37:49.642Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "279be0c7cd0aa4b75720a55c5abda2e5b9dc5a6941e826b2d98ba04e8c28a899",
+      "toSha256": "af24b493afacfa1e9374937cf4e564c26c947d9fc3d6b7682974f019a6d8480d",
+      "reason": "v2.1.23 性能优化（方案 A）：轮询/同步降频、世界层空闲停刷、启动瘦身与贴图按需加载",
+      "recordedAt": "2026-12-24T13:37:49.642Z"
     }
   ]
 }

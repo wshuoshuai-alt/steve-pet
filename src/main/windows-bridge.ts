@@ -304,7 +304,7 @@ $reader = New-Object System.IO.StreamReader([Console]::OpenStandardInput())
 $pending = $reader.ReadLineAsync()
 $pins = @{}
 $tick = 0
-$sleepMs = 250
+$sleepMs = 400
 
 while ($true) {
   if ($pending.IsCompleted) {
@@ -377,7 +377,7 @@ export class WindowsBridge extends EventEmitter {
   private lastDataAt = 0;
   private watchdog: ReturnType<typeof setInterval> | undefined;
   private started = false;
-  private rateMs = 250;
+  private rateMs = 400;
   private readBuffer = '';
   private queuedSnapshot = '';
   private ingestTimer: ReturnType<typeof setTimeout> | undefined;
@@ -419,7 +419,7 @@ export class WindowsBridge extends EventEmitter {
       this.fail(error);
       return;
     }
-    this.rateMs = 250;
+    this.rateMs = 400;
     this.child.stdout.setEncoding('utf8');
     this.child.stdout.on('data', (chunk: string) => this.receive(chunk));
     this.child.stderr.setEncoding('utf8');
@@ -485,7 +485,7 @@ export class WindowsBridge extends EventEmitter {
     }
   }
 
-  /** 让窗口桥立刻吐一次快照；截图吸附用，避免拿到 250ms 前的旧坐标。 */
+  /** 让窗口桥立刻吐一次快照；截图吸附用，避免拿到 400ms 前的旧坐标。 */
   requestSnapshot(): boolean {
     if (!this.child || !this.available) return false;
     try {
@@ -498,7 +498,7 @@ export class WindowsBridge extends EventEmitter {
 
   /**
    * 临时改采样间隔（毫秒，40~1000）。
-   * 坐着跟窗口拖动时要跟手，调到 60ms 左右；跳下来再调回 250ms，平时别白烧 CPU。
+   * 坐着跟窗口拖动时要跟手，调到 40ms 左右；跳下来再调回 400ms，平时别白烧 CPU。
    */
   setRate(ms: number): void {
     const clamped = Math.min(1000, Math.max(40, Math.round(ms)));

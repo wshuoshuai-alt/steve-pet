@@ -61,6 +61,7 @@ export class SyncHub {
   /** 正在执行中的命令：手机在电脑执行期间断线重发同 id 时等待同一份结果，不重复执行。 */
   private readonly inflight = new Map<string, Promise<RecentCommand>>();
   private broadcastTimer?: ReturnType<typeof setTimeout>;
+  private broadcastDueAt = 0;
   private pulseTimer?: ReturnType<typeof setInterval>;
   private starting?: Promise<void>;
   private rev = 0;
@@ -230,6 +231,7 @@ export class SyncHub {
 
   stop(): void {
     if (this.broadcastTimer) { clearTimeout(this.broadcastTimer); this.broadcastTimer = undefined; }
+    this.broadcastDueAt = 0;
     if (this.pulseTimer) { clearInterval(this.pulseTimer); this.pulseTimer = undefined; }
     for (const socket of [...this.clients.keys()]) {
       this.finalizeClose(socket, 'server-stop', '电脑端退出或关闭了手机同步', 1001);
@@ -271,11 +273,20 @@ export class SyncHub {
     this.options.onChanged?.();
   }
 
-  /** 电脑端状态变化时调用：150ms 内合并成一次快照推送。 */
+  /** 电脑端状态变化时调用：默认 150ms 合并；世界层类高频变化传 500ms 降频。 */
   scheduleBroadcast(delayMs = 150): void {
-    if (!this._running || this.broadcastTimer) return;
+    if (!this._running || this.clients.size === 0) return;
+    const dueAt = Date.now() + delayMs;
+    if (this.broadcastTimer) {
+      // 已有更早的补发计划就不推迟；关键状态插入时把较晚的定时器提前。
+      if (dueAt >= this.broadcastDueAt) return;
+      clearTimeout(this.broadcastTimer);
+      this.broadcastTimer = undefined;
+    }
+    this.broadcastDueAt = dueAt;
     this.broadcastTimer = setTimeout(() => {
       this.broadcastTimer = undefined;
+      this.broadcastDueAt = 0;
       if (!this._running || this.clients.size === 0) return;
       this.broadcastSnapshot(this.nextSnapshot());
     }, delayMs);

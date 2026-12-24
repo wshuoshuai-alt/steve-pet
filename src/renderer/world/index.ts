@@ -69,19 +69,19 @@ void window.petAPI?.world.maskSnapshot?.().then((payload) => {
   markDirty();
 }).catch(() => {});
 
-async function loadTexture(key: string): Promise<HTMLImageElement | undefined> {
+async function loadTexture(key: string, wake = true): Promise<HTMLImageElement | undefined> {
   const normalized = key.endsWith('.png') ? key : `${key}.png`;
   if (images.has(normalized)) return images.get(normalized);
   const source = MC_BLOCK_TEXTURES[normalized] ?? MC_GUI_TEXTURES[normalized] ?? MC_ITEM_TEXTURES[normalized] ?? MC_SKINS[normalized];
   if (!source) return undefined;
   const image = new Image();
-  image.src = source;
   images.set(normalized, image);
   images.set(key, image);
   try {
     await new Promise<void>((resolve, reject) => {
       image.onload = () => resolve();
       image.onerror = () => reject(new Error(`Failed to load ${normalized}`));
+      image.src = source;
     });
   } catch {
     images.delete(normalized);
@@ -89,10 +89,13 @@ async function loadTexture(key: string): Promise<HTMLImageElement | undefined> {
     return undefined;
   }
   textureEpoch += 1;
+  // 后台预热不算“画面事件”：否则连续加载几百张贴图会把空闲的渲染器反复叫醒。
+  if (wake) markDirty();
   return image;
 }
 
-async function preload(): Promise<void> {
+/** 全量贴图清单：只用于首屏后的空闲分批预热，不再在启动时一次性解码。 */
+function allPreloadKeys(): Set<string> {
   const keys = new Set<string>();
   for (const block of Object.values(BLOCK_BY_ID)) {
     keys.add(block.top);
@@ -108,7 +111,66 @@ async function preload(): Promise<void> {
   for (const key of ['block/tnt_top', 'block/tnt_side', 'block/tnt_bottom', 'block/water_still', 'block/water_flow', 'block/lava_still', 'block/lava_flow', 'entity/bed/red.png']) keys.add(key);
   for (const key of ['block/farmland', 'block/farmland_moist', 'block/campfire_log', 'block/campfire_fire', 'particle/explosion_0', 'particle/flame', 'particle/lava', 'particle/bubble', 'particle/heart', 'particle/happy_villager']) keys.add(key);
   for (let index = 0; index < 16; index += 1) keys.add(`particle/explosion_${index}`);
-  await Promise.all([...keys].map((key) => loadTexture(key)));
+  return keys;
+}
+
+/** 当前存档真正要显示的方块/物品/作物/流体贴图：启动时只等这一小批。 */
+function snapshotTextureKeys(objects: WorldObject[]): Set<string> {
+  const keys = new Set<string>();
+  const add = (key?: string): void => { if (key) keys.add(key); };
+  for (const object of objects) {
+    if (object.kind === 'item' && object.item) add(itemTextureKey(object.item));
+    if (object.kind === 'tnt') {
+      add('block/tnt_top'); add('block/tnt_side'); add('block/tnt_bottom');
+    }
+    if (object.kind === 'bed') add('entity/bed/red.png');
+    if (object.kind === 'fluid') {
+      if (object.fluid === 'lava') { add('block/lava_still'); add('block/lava_flow'); }
+      else { add('block/water_still'); add('block/water_flow'); }
+    }
+    if (object.kind !== 'block' || !object.block) continue;
+    const def = BLOCK_BY_ID[object.block];
+    if (def) {
+      add(def.top); add(def.side); add(def.bottom);
+      add(def.doorTop); add(def.doorBottom);
+    }
+    if (object.crop) add(cropTexture(object.crop.kind, object.crop.stage));
+    if (object.block === 'campfire') { add('block/campfire_log'); add('block/campfire_fire'); }
+    if (object.block === 'farmland' || object.block === 'farmland_moist') {
+      add('block/farmland'); add('block/farmland_moist');
+    }
+  }
+  return keys;
+}
+
+let idlePreloadStarted = false;
+
+/** 首屏出图后再按浏览器空闲时间分批预热其余贴图，避免启动卡顿和持久解码峰值。 */
+function scheduleIdleTexturePreload(): void {
+  if (idlePreloadStarted) return;
+  idlePreloadStarted = true;
+  const pending = [...allPreloadKeys()].filter((key) => !images.has(key.endsWith('.png') ? key : `${key}.png`));
+  let index = 0;
+  function queue(): void {
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(run, { timeout: 1500 });
+    } else {
+      setTimeout(() => run(), 100);
+    }
+  }
+  function run(deadline?: { timeRemaining(): number }): void {
+    let batch = 0;
+    while (index < pending.length && batch < 8) {
+      if (deadline && batch > 0 && deadline.timeRemaining() < 2) break;
+      const key = pending[index];
+      if (!key) break;
+      void loadTexture(key, false);
+      index += 1;
+      batch += 1;
+    }
+    if (index < pending.length) queue();
+  }
+  queue();
 }
 
 const FLAT_TEXTURE_OVERRIDES: Record<string, string> = {
@@ -1303,20 +1365,20 @@ window.petAPI?.events.onWorldEvent((event: WorldEvent) => {
 });
 
 function preloadObjectTextures(objects: WorldObject[]): void {
-  for (const object of objects) {
-    if (object.kind !== 'item' || !object.item) continue;
-    const key = itemTextureKey(object.item);
-    if (key && !images.has(key)) void loadTexture(key);
+  // 新放入的方块/物品/作物按需补齐贴图；已加载或正在加载的不会重复请求。
+  for (const key of snapshotTextureKeys(objects)) {
+    const normalized = key.endsWith('.png') ? key : `${key}.png`;
+    if (!images.has(normalized)) void loadTexture(key);
   }
 }
 
 async function init(): Promise<void> {
   resize();
-  await preload();
   snapshot = (await window.petAPI?.world.get()) ?? null;
   if (snapshot) {
     (window as unknown as { __debugWorldSnapshot?: unknown }).__debugWorldSnapshot = snapshot;
-    preloadObjectTextures(snapshot.objects);
+    // 只等当前存档可见内容用到的贴图；其余方块/物品/粒子贴图在首屏稳定后空闲预热。
+    await Promise.all([...snapshotTextureKeys(snapshot.objects)].map((key) => loadTexture(key)));
   }
   if (legacyRender) {
     // 回退开关：localStorage.petWorldRender = 'legacy' 恢复成每帧都画的老行为，便于对比。
@@ -1327,9 +1389,11 @@ async function init(): Promise<void> {
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+    scheduleIdleTexturePreload();
     return;
   }
   syncWorldRunning();
+  scheduleIdleTexturePreload();
 }
 
 void init();

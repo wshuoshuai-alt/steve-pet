@@ -719,6 +719,42 @@ function textureFor(url: string | undefined): THREE.Texture | null {
   return texture;
 }
 
+let petTextureWarmupQueued = false;
+
+/**
+ * 首屏稳定后按空闲批次预热手持物品/方块贴图，避免第一次切换物品时闪白块，
+ * 同时不把几百张贴图的解码压在启动主线程上。
+ */
+export function preloadPetTexturesWhenIdle(): void {
+  if (petTextureWarmupQueued) return;
+  petTextureWarmupQueued = true;
+  const pending = [...new Set([
+    ...Object.values(MC_ITEM_TEXTURES),
+    ...Object.values(MC_BLOCK_TEXTURES),
+  ])];
+  let index = 0;
+  function queue(): void {
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(run, { timeout: 1200 });
+    } else {
+      setTimeout(() => run(), 80);
+    }
+  }
+  function run(deadline?: { timeRemaining(): number }): void {
+    let batch = 0;
+    while (index < pending.length && batch < 6) {
+      if (deadline && batch > 0 && deadline.timeRemaining() < 2) break;
+      const url = pending[index];
+      if (!url) break;
+      textureFor(url);
+      index += 1;
+      batch += 1;
+    }
+    if (index < pending.length) queue();
+  }
+  queue();
+}
+
 function itemTexture(id: string | null | undefined): THREE.Texture | null {
   if (!id) return null;
   const def = ITEM_CATALOG[id];
@@ -1166,9 +1202,8 @@ export class PetModel {
     key.position.set(4, 20, 14);
     this.scene.add(key);
 
-    // 预解码原版物品/方块贴图，避免第一次切手持物品时闪一下白块。
-    for (const url of Object.values(MC_ITEM_TEXTURES)) textureFor(url);
-    for (const url of Object.values(MC_BLOCK_TEXTURES)) textureFor(url);
+    // 物品/方块贴图不再在构造时同步全量预解码：首个皮肤按需加载，
+    // 其余贴图由 preloadPetTexturesWhenIdle() 在首屏后空闲分批预热。
   }
 
   private buildSitChair(): void {

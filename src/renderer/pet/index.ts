@@ -4,7 +4,7 @@ import { MC_GUI_TEXTURES, MC_SKINS } from '../../shared/mc-assets';
 import { exceedsDragThreshold } from '../../shared/drag';
 import { SYNC_MIRRORED_PET_STATES } from '../../shared/sync-protocol';
 import { PetStateMachine } from './state-machine';
-import { PetModel } from './model3d';
+import { PetModel, preloadPetTexturesWhenIdle } from './model3d';
 import { greetingCategory, pickChatter, type ChatterCategory } from './chatter';
 import './index.css';
 
@@ -803,23 +803,23 @@ async function loadSurvival(): Promise<void> {
 
 async function init(): Promise<void> {
   try {
-    const loadedAssets = await Promise.all(expectedAssetNames.map((name) => new Promise<HTMLImageElement>((resolve, reject) => {
-      const url = assetMap.get(name);
-      if (!url) {
-        reject(new Error(`Missing runtime asset: ${name}`));
-        return;
-      }
+    // 3D 模型已取代旧的逐帧贴图渲染：只解码一张核心素材作为运行时校验基准，
+    // 其余 39 张历史动作帧不再在启动阶段全量解码占内存/抢主线程，但仍检查资源存在。
+    const missingAsset = expectedAssetNames.find((name) => !assetMap.has(name));
+    if (missingAsset) throw new Error(`Missing runtime asset: ${missingAsset}`);
+    const coreName = petSpec.character.coreAsset;
+    const coreUrl = assetMap.get(coreName);
+    if (!coreUrl) throw new Error(`Missing runtime asset: ${coreName}`);
+    const reference = await new Promise<HTMLImageElement>((resolve, reject) => {
       const image = new Image();
       image.onload = () => {
-        if (image.naturalWidth <= 0 || image.naturalHeight <= 0) reject(new Error(`Runtime asset has invalid dimensions: ${name}`));
+        if (image.naturalWidth <= 0 || image.naturalHeight <= 0) reject(new Error(`Runtime asset has invalid dimensions: ${coreName}`));
         else resolve(image);
       };
-      image.onerror = () => reject(new Error(`Runtime asset failed to decode: ${name}`));
-      image.src = url;
-    })));
-    const reference = loadedAssets[0];
-    if (!reference) throw new Error('No runtime assets were loaded');
-    pinnedAssets.push(...loadedAssets);
+      image.onerror = () => reject(new Error(`Runtime asset failed to decode: ${coreName}`));
+      image.src = coreUrl;
+    });
+    pinnedAssets.push(reference);
 
     model = new PetModel(canvas);
   // 换肤：主进程把当前皮肤的 data URL 推过来，空串表示回到原版。
@@ -840,6 +840,7 @@ async function init(): Promise<void> {
     setTimeout(() => say(greetingCategory(new Date().getHours())), 1200);
     scheduleChatter(120_000 + Math.random() * 60_000);
     animationFrame = requestAnimationFrame(animate);
+    preloadPetTexturesWhenIdle();
 
     // 本地预览/排障用的钩子：只暴露切换动作，不碰任何用户数据。
     (window as unknown as { __petDebug?: {
@@ -879,7 +880,7 @@ async function init(): Promise<void> {
       status: 'ready',
       stateId: 'idle',
       frame: petSpec.states.find((state) => state.id === 'idle')?.frames[0] ?? '',
-      assetCount: loadedAssets.length,
+      assetCount: expectedAssetNames.length,
       expectedAssetCount: expectedAssetNames.length,
       naturalWidth: reference.naturalWidth,
       naturalHeight: reference.naturalHeight,
