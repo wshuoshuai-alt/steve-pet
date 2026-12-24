@@ -510,6 +510,7 @@ function buildSyncSnapshot(): SyncSnapshotData {
     cards: cards
       .filter((card) => card.status === 'pending' || card.status === 'snoozed')
       .map((card) => ({ ...card })),
+    notices: notices.map((notice) => ({ ...notice })),
     clipboard: efficiencyState().clipboard,
     interactions: spec.experience.interactions,
     actions: buildSyncPetActions(),
@@ -3783,6 +3784,7 @@ async function enqueueNotice(signal: Parameters<typeof noticeFromSignal>[0]): Pr
   const state = stateForTrigger('reminder:due');
   sendActivity({ kind: 'notify', stateId: state?.id ?? 'notify', durationMs: 4000, feedback: `${prefix}${text}` });
   showNoticeWindow(notice);
+  notifySyncChanged();
   void logger?.write('info', 'notice-received', { kind: notice.kind, percent: notice.percent });
 }
 
@@ -3802,6 +3804,7 @@ async function enqueueMcMonitorNotice(alert: McMonitorAlert): Promise<void> {
   const state = stateForTrigger('reminder:due');
   sendActivity({ kind: 'notify', stateId: state?.id ?? 'notify', durationMs: 4000, feedback: `⛏️ ${body}` });
   showNoticeWindow(notice);
+  notifySyncChanged();
   void logger?.write('info', 'mc-monitor-notice', {
     monitorId: alert.monitorId,
     repeat: alert.kind === 'repeat',
@@ -3858,6 +3861,7 @@ async function ackNotice(id: string): Promise<boolean> {
     showNoticeWindow(notices[notices.length - 1]!);
   }
   await atomicWriteJson(userFile('notices.json'), notices);
+  notifySyncChanged();
   return before !== notices.length;
 }
 
@@ -4727,6 +4731,7 @@ async function pushCard(card: ReminderCard, options: { force?: boolean } = {}): 
     const state = stateForTrigger('reminder:due');
     sendActivity({ kind: 'notify', stateId: state?.id ?? 'notify', durationMs: 2200, feedback: `${card.title}：${card.body.slice(0, 12)}` });
   }
+  notifySyncChanged();
   return card;
 }
 

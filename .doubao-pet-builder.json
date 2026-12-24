@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "d50286697db5b7e4b33add2ecabd4ca7120f0635f6f8e9125b3efef36f179895",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "d781640d548b80e66c1f8f1d4e9b5a492b07d3aae5803ed195305632b3019be9",
+    "src/main.ts": "ff3d9637aa716a1fe23317d70c78f8cfaa91b25285cc584734e7115e8a5e4b6d",
     "src/preload.ts": "7a9389791c6812495d142ccae2de00050bb4fee1744fb9302c06b5e0d7ae8afb",
     "src/main/data-validation.ts": "daee1056f1606a9dd2cab893ded26affd004c0ff55b4a629e42a8a4c38fc2eeb",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -20,8 +20,8 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "41c5d584a0c96fade543ebea938fa317516cd2f35cf8a5fee5e109ae22c50188",
-    "package-lock.json": "8046583cd29885c45940dfc76bf18fd0c86b9341de6e9d88008112eb32016be6",
+    "package.json": "2435461dc847b21da5bdbc78d70d8ab4b582d55ad303ce2b396c17e8243c3136",
+    "package-lock.json": "e00afa03dde2c31521a3142a3326bfc68e816792aec48895ea630f93e91a9825",
     "src/shared/contracts.ts": "0a4b4980e420cac25e7d7b0739c41f5e61ce556549ba52165838986b1c67f446",
     "src/renderer/pet/index.ts": "7e14f15bde5c6158e40464de7108d807d0aa49897a131d85d6746c7aa44f19c1",
     "tests/e2e/app.e2e.ts": "c49c961cc5e511f6e1a5fce19dba20d34bb6ed969615eca0eb376189a4378cc9",
@@ -4979,6 +4979,27 @@
       "toSha256": "8046583cd29885c45940dfc76bf18fd0c86b9341de6e9d88008112eb32016be6",
       "reason": "v2.1.18 手机同步与存档监控并入设置页并支持搜索定位",
       "recordedAt": "2026-12-24T05:48:05.069Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "d781640d548b80e66c1f8f1d4e9b5a492b07d3aae5803ed195305632b3019be9",
+      "toSha256": "ff3d9637aa716a1fe23317d70c78f8cfaa91b25285cc584734e7115e8a5e4b6d",
+      "reason": "v2.1.19 手机端同步电脑提醒与通知权限",
+      "recordedAt": "2026-12-24T06:16:51.956Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "41c5d584a0c96fade543ebea938fa317516cd2f35cf8a5fee5e109ae22c50188",
+      "toSha256": "2435461dc847b21da5bdbc78d70d8ab4b582d55ad303ce2b396c17e8243c3136",
+      "reason": "v2.1.19 手机端同步电脑提醒与通知权限",
+      "recordedAt": "2026-12-24T06:16:51.956Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "8046583cd29885c45940dfc76bf18fd0c86b9341de6e9d88008112eb32016be6",
+      "toSha256": "e00afa03dde2c31521a3142a3326bfc68e816792aec48895ea630f93e91a9825",
+      "reason": "v2.1.19 手机端同步电脑提醒与通知权限",
+      "recordedAt": "2026-12-24T06:16:51.956Z"
     }
   ]
 }

@@ -39,6 +39,7 @@ function emptySnapshotData(): SyncSnapshotData {
     anniversaries: [],
     reminders: [],
     cards: [],
+    notices: [],
     clipboard: [],
     interactions: [],
     actions: [],
@@ -173,6 +174,7 @@ test('SyncHub: auth, welcome, idempotent commands, broadcast and token rotation'
       ...emptySnapshotData(),
       stats: { ...emptySnapshotData().stats, affection },
       pet: { stateId: petState, updatedAt: Date.now() },
+      notices: [{ id: 'notice-1', kind: 'mc-monitor', text: '骨头 64 个', createdAt: new Date().toISOString() }],
     }),
     execute: async (cmd) => {
       executed.push(cmd);
@@ -202,6 +204,8 @@ test('SyncHub: auth, welcome, idempotent commands, broadcast and token rotation'
     if (welcome.type === 'welcome') {
       assert.equal(welcome.snapshot.protocol, 1);
       assert.equal(welcome.snapshot.stats.affection, 10);
+      assert.equal(welcome.snapshot.notices.length, 1);
+      assert.equal(welcome.snapshot.notices[0]?.text, '骨头 64 个');
     }
     assert.equal(hub.connectedCount, 1);
     assert.equal(pairing.listDevices()[0]?.name, '手机A');

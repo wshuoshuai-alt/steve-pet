@@ -1,6 +1,6 @@
 # 史蒂夫的小屋 · 完整功能手册
 
-> 版本：**v2.1.18**（2026-12-24 更新）
+> 版本：**v2.1.19**（2026-12-24 更新）
 > 平台：Windows 10 / 11（x64）
 > 仓库：[wshuoshuai-alt/steve-pet](https://github.com/wshuoshuai-alt/steve-pet)
 > 本地发布产物：`release/StevePet-win32-x64-ready-to-run/StevePet.exe`（`release/` 不随仓库提交）

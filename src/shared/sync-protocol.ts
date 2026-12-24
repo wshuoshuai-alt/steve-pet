@@ -2,7 +2,7 @@
 // 设计口径：电脑端是唯一权威端，手机发命令、收快照；规则只在电脑端执行一份。
 import type {
   AlarmInput, AlarmSoundConfig, AlarmsSnapshot, Anniversary, AnniversaryInput, CompanionSnapshot,
-  EquipmentSnapshot, InteractionSpec, InventorySnapshot, PetProfile, PetStats, Reminder, ReminderCard,
+  EquipmentSnapshot, InteractionSpec, InventorySnapshot, PetNotice, PetProfile, PetStats, Reminder, ReminderCard,
   SlotRef, SurvivalSnapshot,
 } from './contracts';
 import type { ClipboardEntry } from './efficiency';
@@ -92,6 +92,8 @@ export interface SyncSnapshotData {
   anniversaries: Anniversary[];
   reminders: Reminder[];
   cards: ReminderCard[];
+  /** 桌面端外部提醒消息（豆包工作监控、存档监控等），手机端据此弹同步通知。 */
+  notices: PetNotice[];
   clipboard: ClipboardEntry[];
   interactions: InteractionSpec[];
   /** 桌面「动作」菜单全量条目（19 个表情动作，按 group 分组展示）。 */
