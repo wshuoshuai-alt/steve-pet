@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { detectOfficeTrigger, foregroundBlocksTopmost, pickOfficeTriggerWindow, pickTopmostBlockWindow } from '../../src/main/office-detect';
+import { detectOfficeTrigger, pickOfficeTriggerWindow } from '../../src/main/office-detect';
 import { initialModeTracker, manualExitGameTracker, stepModeTracker } from '../../src/main/pet-mode';
 import type { ForeignWindow } from '../../src/main/windows-bridge';
 
@@ -43,8 +43,6 @@ test('办公模式检测：Windows 游戏记录动态补充的游戏进程也能
   assert.equal(detectOfficeTrigger(win({ process: 'tgp_daemon.exe' }), 'whitelist', extra).on, false);
   const picked = pickOfficeTriggerWindow(win({ process: 'notepad.exe' }), [win({ hwnd: 'D', process: 'newgame-win64-shipping.exe' })], 'whitelist', extra);
   assert.equal(picked?.hwnd, 'D');
-  assert.equal(foregroundBlocksTopmost(win({ process: 'newgame-win64-shipping.exe', maximized: true }), extra), true);
-  assert.equal(pickTopmostBlockWindow(null, [win({ hwnd: 'D', process: 'newgame-win64-shipping.exe', maximized: true })], extra)?.hwnd, 'D');
 });
 
 test('办公模式检测：普通窗口与非游戏进程不触发', () => {
@@ -69,20 +67,6 @@ test('办公模式检测：前台被桌宠抢走时仍能从窗口列表找到�
   assert.equal(pickOfficeTriggerWindow(win({ hwnd: 'B', process: 'chrome.exe' }), [game], 'whitelist')?.hwnd, 'G');
   assert.equal(pickOfficeTriggerWindow(null, [windowed], 'whitelist')?.hwnd, 'W');
   assert.equal(pickOfficeTriggerWindow(win({ hwnd: 'B', process: 'notepad.exe' }), [game], 'anyFullscreen'), null);
-});
-
-test('办公模式层级：全屏窗口和最大化的已知游戏会临时不置顶', () => {
-  assert.equal(foregroundBlocksTopmost(win({ process: 'notepad.exe', fullscreen: true })), true);
-  assert.equal(foregroundBlocksTopmost(win({ process: 'java.exe', maximized: true })), true);
-  assert.equal(foregroundBlocksTopmost(win({ process: 'notepad.exe', maximized: true })), false);
-  assert.equal(foregroundBlocksTopmost(win({ process: 'java.exe' })), false);
-  assert.equal(foregroundBlocksTopmost(null), false);
-  const windowed = win({ hwnd: 'W', process: 'java.exe' });
-  const maximized = win({ hwnd: 'M', process: 'java.exe', maximized: true });
-  assert.equal(pickTopmostBlockWindow(windowed, [windowed]), null);
-  assert.equal(pickTopmostBlockWindow(maximized, [maximized])?.hwnd, 'M');
-  assert.equal(pickTopmostBlockWindow(null, [maximized])?.hwnd, 'M');
-  assert.equal(pickTopmostBlockWindow(win({ hwnd: 'C', process: 'chrome.exe' }), [win({ hwnd: 'F', process: 'chrome.exe', fullscreen: true })]), null);
 });
 
 test('游戏模式状态机：默认启动游戏，关闭后回默认；关闭游戏模式开关立即退出', () => {

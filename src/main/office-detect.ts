@@ -78,23 +78,3 @@ export function pickOfficeTriggerWindow(
   if (mode !== 'whitelist') return null;
   return windows.find((win) => detectOfficeTrigger(win, mode, extraGames).on) ?? null;
 }
-
-/** 办公模式下遇到全屏窗口或最大化的已知游戏时临时不置顶，避免挡住游戏。 */
-export function foregroundBlocksTopmost(top: ForeignWindow | null | undefined, extraGames?: ReadonlySet<string>): boolean {
-  if (!top) return false;
-  if (top.fullscreen) return true;
-  return top.maximized && isKnownGameProcess(top.process, extraGames);
-}
-
-/**
- * 选出会让史蒂夫临时不置顶的窗口：前台全屏窗口，或窗口列表里仍存在全屏/最大化的
- * 已知游戏（前台被桌宠/启动器抢走时兜底）。窗口化的游戏不压制置顶显示。
- */
-export function pickTopmostBlockWindow(
-  foreground: ForeignWindow | null | undefined,
-  windows: readonly ForeignWindow[],
-  extraGames?: ReadonlySet<string>,
-): ForeignWindow | null {
-  if (foreground && foregroundBlocksTopmost(foreground, extraGames)) return foreground;
-  return windows.find((win) => (win.fullscreen || win.maximized) && isKnownGameProcess(win.process, extraGames)) ?? null;
-}

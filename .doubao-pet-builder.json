@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "93ab38930536061d5746e83f514e9bd79e37fda4f697fbcd0960e180dd0c264c",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "c7afbc63795638303b0d258736a888ae33dfe08f119b3dbddaeb86d794dd7de7",
+    "src/main.ts": "a0e6058ef9c7760236a1ba352d5a81686a3ba5fc31992a6774528db4eadb344f",
     "src/preload.ts": "71e4225c5d05d955e789303d2ea6d114e54e2a1fbfb9762028f14a869089c00b",
     "src/main/data-validation.ts": "daee1056f1606a9dd2cab893ded26affd004c0ff55b4a629e42a8a4c38fc2eeb",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -20,8 +20,8 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "48e9505b23c4420cf3af22821bb31d9f08a7fd8cdae86122145dd4c7d586e6ff",
-    "package-lock.json": "9451c2d8b1ef22e9d22eaf015466d009aa0d36b8ea729c4683b80bdd36421689",
+    "package.json": "4ff902dbeed355ef3e03cf9d4f53ef88b35422bfeaeab45fed3c6cfd10414fcc",
+    "package-lock.json": "99029c32c77b13878a3606d3fb8b70c64c90de8f42b40ba8507902d62814dd71",
     "src/shared/contracts.ts": "2c49a4d20699999493942609dde3313a3d08a3599dddb74742cdfc195f3a0734",
     "src/renderer/pet/index.ts": "7e14f15bde5c6158e40464de7108d807d0aa49897a131d85d6746c7aa44f19c1",
     "tests/e2e/app.e2e.ts": "c49c961cc5e511f6e1a5fce19dba20d34bb6ed969615eca0eb376189a4378cc9",
@@ -4902,6 +4902,27 @@
       "toSha256": "9451c2d8b1ef22e9d22eaf015466d009aa0d36b8ea729c4683b80bdd36421689",
       "reason": "v2.1.15 版本号升级",
       "recordedAt": "2026-12-23T15:04:07.144Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "c7afbc63795638303b0d258736a888ae33dfe08f119b3dbddaeb86d794dd7de7",
+      "toSha256": "a0e6058ef9c7760236a1ba352d5a81686a3ba5fc31992a6774528db4eadb344f",
+      "reason": "v2.1.16 修复头模式置底/无法点击并升级版本号",
+      "recordedAt": "2026-12-24T03:12:18.467Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "48e9505b23c4420cf3af22821bb31d9f08a7fd8cdae86122145dd4c7d586e6ff",
+      "toSha256": "4ff902dbeed355ef3e03cf9d4f53ef88b35422bfeaeab45fed3c6cfd10414fcc",
+      "reason": "v2.1.16 修复头模式置底/无法点击并升级版本号",
+      "recordedAt": "2026-12-24T03:12:18.467Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "9451c2d8b1ef22e9d22eaf015466d009aa0d36b8ea729c4683b80bdd36421689",
+      "toSha256": "99029c32c77b13878a3606d3fb8b70c64c90de8f42b40ba8507902d62814dd71",
+      "reason": "v2.1.16 修复头模式置底/无法点击并升级版本号",
+      "recordedAt": "2026-12-24T03:12:18.467Z"
     }
   ]
 }

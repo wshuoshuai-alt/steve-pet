@@ -1,5 +1,20 @@
 # 更新日志
 
+## 未发布 · 2026-12-24 · 修复头模式置底/无法点击与监控模组进世界崩溃（v2.1.16）
+
+### 桌面端
+
+- 修复进入办公模式或游戏模式后史蒂夫直接置底：取消头模式遇到全屏/最大化窗口时临时取消置顶的逻辑，默认模式、办公模式、游戏模式统一只服从「置顶显示」开关，切换模式不再改变层级。
+- 修复史蒂夫“看起来置顶但完全点不到”：置顶显示时不再把窗口桥快照里的其他置顶窗口一律当成遮挡而进入鼠标穿透；只有「只留桌面」层级才按普通窗口判断遮挡，且窗口桥会把史蒂夫持续钉回最上层。
+- 清理不再使用的全屏压制判定（`foregroundBlocksTopmost` / `pickTopmostBlockWindow`）及对应单测；同步更新 FEATURES 说明。
+- 版本号升至 2.1.16（package.json / package-lock / pet-spec.json / README / FEATURES）。
+
+### 配套模组（StevePet Monitor 1.0.1）
+
+- 修复放入整合包后进入世界崩溃：`GuardedItemHandler` 不再只实现 `IItemHandler` 导致 Immersive Engineering 电锯等读取物品能力时强转 `IItemHandlerModifiable` 抛 `ClassCastException`。
+- 守卫 Mixin 从 `CapabilityDispatcher` 改挂 `CapabilityProvider`，只包装服务端真实方块实体容器（箱子、木桶、精妙背包方块、存储网络控制器等），跳过物品形态能力（工具 / 背包物品）与客户端读取，不再影响其他模组正常能力。
+- 包装器保留底层 `IItemHandlerModifiable` 类型并阻止自动化用 `setStackInSlot` 覆盖或清空已配置监控器；按原 `LazyOptional` 缓存包装结果，避免重复添加失效监听器造成泄漏。
+
 ## 未发布 · 2026-12-23 · Minecraft 存档监控（v2.1.15）
 
 ### 桌面端

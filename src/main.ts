@@ -61,7 +61,7 @@ import { trayClickAction } from './main/tray-click';
 import {
   canAttemptWindowSit, describeSitMiss, fallTargetY, followBounds, pickSitTarget, sitTopY, shouldDropSit, type SitSession,
 } from './main/window-sit';
-import { detectOfficeTrigger, pickOfficeTriggerWindow, pickTopmostBlockWindow } from './main/office-detect';
+import { detectOfficeTrigger, pickOfficeTriggerWindow } from './main/office-detect';
 import { initialModeTracker, manualExitGameTracker, stepModeTracker, type ModeTracker, type PetMode } from './main/pet-mode';
 import { JsonLogger } from './main/logger';
 import { installRpcDispatcher, rpcHandle } from './main/ipc/rpc';
@@ -977,15 +977,16 @@ function applyPetMouseState(cursor?: { x: number; y: number }, petBounds?: Elect
  * 光标这一点是不是被别的窗口盖住了（史蒂夫不置顶时）：
  * 渲染层的贴身命中靠 setIgnoreMouseEvents(true, { forward: true }) 转发的鼠标移动，
  * 窗口压在别的窗口下面时转发照样会来，所以这里按窗口桥快照确认光标下面那层有没有窗口。
+ * 置顶显示时窗口桥会把史蒂夫持续钉回 TOPMOST 最上层，其他窗口（包括同样置顶的窗口）
+ * 都会被压在他下面，因此不能再因为快照里某个窗口写着 topmost 就把史蒂夫判成被遮挡，
+ * 否则会出现“明明显示在最上面却完全点不到”。只有“只留桌面”时才需要判断普通窗口遮挡。
  */
 function cursorBlockedFromPet(cursor: { x: number; y: number }): boolean {
   if (!windowBridge.ready) return false;
-  const petOnTop = petTopmostWanted();
-  return windowBridge.list.some((win) => {
-    if (cursor.x < win.x || cursor.x >= win.x + win.w || cursor.y < win.y || cursor.y >= win.y + win.h) return false;
-    // 史蒂夫置顶时只有同样置顶的窗口能盖住他；在桌面层时所有普通窗口都在他上面。
-    return win.topmost === true || !petOnTop;
-  });
+  if (petTopmostWanted()) return false;
+  return windowBridge.list.some((win) => (
+    cursor.x >= win.x && cursor.x < win.x + win.w && cursor.y >= win.y && cursor.y < win.y + win.h
+  ));
 }
 
 /**
@@ -1054,16 +1055,16 @@ function broadcastDoubaoMonitorState(): void {
 }
 
 /**
- * 显示层级：头模式和默认模式共用同一个开关 settings.alwaysOnTop，
- * 不会切模式就变。唯一例外是头模式碰到全屏窗口或全屏/最大化游戏时临时不置顶，避免挡住游戏。
+ * 显示层级：所有模式统一只看「置顶显示」开关 settings.alwaysOnTop。
+ * 不再因为头模式遇到全屏窗口/游戏窗口而临时取消置顶：以前那样会在进入办公/游戏模式或
+ * 关掉右键菜单的那一刻把史蒂夫钉到底层，而且窗口桥会持续重申置底层级，导致头模式
+ * 直接沉底、看得见却点不到、甚至再也回不到置顶层。
  */
 function petTopmostWanted(): boolean {
-  if (officeModeActive && windowBridge.ready
-    && pickTopmostBlockWindow(windowBridge.foreground, windowBridge.list, windowBridge.gameProcesses)) return false;
   return settings.alwaysOnTop;
 }
 
-/** 当前层级偏好（菜单文案和切换都用它；不受全屏游戏临时压制影响）。 */
+/** 当前层级偏好（菜单文案和切换都用它）。 */
 function petLayerPrefersTop(): boolean {
   return settings.alwaysOnTop;
 }
