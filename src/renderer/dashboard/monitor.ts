@@ -450,8 +450,39 @@ function syncControls(state: McMonitorState): void {
   }
 }
 
+function updateMonitorSummary(state: McMonitorState | null): void {
+  const node = document.getElementById('settings-monitor-summary');
+  if (!node) return;
+  if (!state) {
+    node.textContent = '正在读取存档监控状态…';
+    return;
+  }
+  const status = !state.enabled
+    ? '未启用'
+    : state.connected
+      ? '已连接'
+      : state.error
+        ? '监听失败'
+        : state.listening
+          ? '等待模组连接'
+          : '未监听';
+  const parts = [status];
+  if (state.enabled) {
+    parts.push(`监控器 ${state.monitors.length} 个`);
+    const triggered = state.monitors.reduce(
+      (total, entry) => total + entry.rules.filter((rule) => rule.applicable && rule.triggered).length,
+      0,
+    );
+    if (triggered > 0) parts.push(`${triggered} 条触发中`);
+    const conflicts = state.monitors.filter((entry) => entry.conflict).length;
+    if (conflicts > 0) parts.push(`${conflicts} 个冲突`);
+  }
+  node.textContent = parts.join(' · ');
+}
+
 function applyState(state: McMonitorState): void {
   current = state;
+  updateMonitorSummary(state);
   if (!root) return;
   // 编辑规则时暂停每秒重建列表，避免输入框被快照刷新打断；保存/取消后再同步最新状态。
   if (editor && !ruleBusy) {
@@ -613,6 +644,9 @@ export async function refreshMonitorPage(): Promise<void> {
     if (state) applyState(state);
   } catch (error) {
     setHint(error instanceof Error ? error.message : '读取存档监控状态失败', 'error');
+    updateMonitorSummary(null);
+    const summary = document.getElementById('settings-monitor-summary');
+    if (summary) summary.textContent = '读取存档监控状态失败';
   }
 }
 

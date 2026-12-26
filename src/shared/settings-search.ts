@@ -12,6 +12,21 @@ export interface SettingsSearchGroup {
  */
 export const SETTINGS_SEARCH_GROUPS: readonly SettingsSearchGroup[] = [
   {
+    id: 'pet',
+    title: '桌宠大小',
+    keywords: '桌宠 外观 大小 尺寸 缩放 迷你 标准 滑条',
+  },
+  {
+    id: 'skin',
+    title: '主题与皮肤',
+    keywords: '主题 皮肤 换肤 配色 外观 上传 下载 花园 樱花 海盐 森林',
+  },
+  {
+    id: 'behavior',
+    title: '行为与互动',
+    keywords: '行为 互动 方块 放置 网格 范围 显示 精准 床',
+  },
+  {
     id: 'window',
     title: '桌面与窗口',
     keywords: '桌面 窗口 置顶 层级 开机 自启动 鼠标穿透 透明 捕获 截图 隐身 边缘吸附 打字反应 全屏',
@@ -32,9 +47,14 @@ export const SETTINGS_SEARCH_GROUPS: readonly SettingsSearchGroup[] = [
     keywords: '游戏 模式 自动 检测 全屏 判定 进程 名单 快捷键 热键 截图 OCR 识字 取色 剪贴板 提醒 弹窗 悬浮球',
   },
   {
-    id: 'doubao',
-    title: '豆包工作监控',
-    keywords: '豆包 工作 监控 插件 史蒂夫桌宠监控 任务 完成 失败 等待回复 等待授权 信号 进度 提醒 弹窗 状态',
+    id: 'efficiency',
+    title: '悬浮球与功能球',
+    keywords: '效率与悬浮球 效率 悬浮球 功能球 排序 添加 删除 启用 悬停',
+  },
+  {
+    id: 'hotkeys',
+    title: '快捷键',
+    keywords: '快捷键 热键 组合键 键盘 办公模式 游戏模式 切换',
   },
   {
     id: 'sync',
@@ -47,34 +67,14 @@ export const SETTINGS_SEARCH_GROUPS: readonly SettingsSearchGroup[] = [
     keywords: '存档监控 存档 监控 我的世界 minecraft 模组 容器 箱子 背包 精妙背包 精致存储 机械动力 储罐 流体 能量 提醒 阈值 mc monitor',
   },
   {
-    id: 'pet',
-    title: '桌宠外观',
-    keywords: '桌宠 外观 大小 尺寸 缩放 迷你 标准',
-  },
-  {
-    id: 'skin',
-    title: '主题与皮肤',
-    keywords: '主题 皮肤 换肤 配色 外观 上传 下载 花园 樱花 海盐 森林',
-  },
-  {
-    id: 'behavior',
-    title: '行为与互动',
-    keywords: '行为 互动 方块 放置 网格 范围 显示 精准 床',
-  },
-  {
-    id: 'efficiency',
-    title: '效率与悬浮球',
-    keywords: '效率 悬浮球 功能球 排序 添加 删除 启用',
+    id: 'doubao',
+    title: '豆包工作监控',
+    keywords: '豆包 工作 监控 插件 史蒂夫桌宠监控 任务 完成 失败 等待回复 等待授权 信号 进度 提醒 弹窗 状态',
   },
   {
     id: 'search',
-    title: '搜索',
+    title: '搜索与拼音',
     keywords: '搜索 拼音 全拼 首字母 输入 关键词 中文 英文 匹配',
-  },
-  {
-    id: 'hotkeys',
-    title: '快捷键',
-    keywords: '快捷键 热键 组合键 键盘 办公模式 游戏模式 切换',
   },
   {
     id: 'about',

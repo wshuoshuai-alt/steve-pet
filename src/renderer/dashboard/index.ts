@@ -73,7 +73,14 @@ import { mountMonitorPage, refreshMonitorPage } from './monitor';
 import { mountExtensionsSection } from './extensions';
 import { mountEfficiencyPage, refreshEfficiencyPage } from './efficiency';
 import { applyCompanionSettings } from './companion-layout';
-import { applySearchSettings, bindSearchSettingsSync, bindSettingsActions, initSettingsUi } from './settings';
+import {
+  applySearchSettings,
+  bindSearchSettingsSync,
+  bindSettingsActions,
+  initSettingsUi,
+  isSettingsGroupExpanded,
+  revealSettingsGroup,
+} from './settings';
 
 // 桌宠运行帧仍属于工程素材契约的一部分，这里保留递归导入，确保打包后帧素材齐全。
 require.context('../../assets/pet', true, /\.png$/i);
@@ -2728,8 +2735,21 @@ function bindAudioPage(): void {
   }
 }
 
+function renderAudioSummary(state: AudioSnapshot | null): void {
+  const summary = document.getElementById('settings-audio-summary');
+  if (!summary) return;
+  if (!state) {
+    summary.textContent = '系统音量 — · 点击展开';
+    return;
+  }
+  const activeApps = state.sessions.filter((session) => session.state !== 0).length;
+  const mute = state.master.muted ? '（静音）' : '';
+  summary.textContent = `系统音量 ${audioPercent(state.master.volume)}${mute}${activeApps ? ` · ${activeApps} 个应用` : ' · 暂无应用出声'}`;
+}
+
 function renderAudioState(state: AudioSnapshot, preserveFocus = true): void {
   audioLast = state;
+  renderAudioSummary(state);
   const masterRange = document.getElementById('audio-master-range') as HTMLInputElement | null;
   const masterValue = document.getElementById('audio-master-value');
   const masterMute = document.getElementById('audio-master-mute') as HTMLButtonElement | null;
@@ -2907,6 +2927,8 @@ async function refreshAudio(): Promise<void> {
     audioMessage('已连接系统音频 · 调完即时生效');
   } catch (error) {
     const text = error instanceof Error ? error.message : String(error);
+    const summary = document.getElementById('settings-audio-summary');
+    if (summary && !audioLast) summary.textContent = /timeout|超时/i.test(text) ? '音频服务响应慢…' : '音频服务不可用';
     audioMessage(/timeout|超时/i.test(text) ? '音频服务响应慢，正在重试…' : '音频服务不可用，稍后会重试。', 'error');
   } finally {
     audioBusy = false;
@@ -2919,6 +2941,8 @@ async function activateAudioTab(): Promise<void> {
   if (audioTimer) window.clearInterval(audioTimer);
   audioTimer = window.setInterval(() => {
     if (document.body.dataset.tab !== 'settings' || document.hidden) return;
+    // 声音中心折叠为摘要行时不轮询，展开后再恢复每秒刷新。
+    if (!isSettingsGroupExpanded('audio')) return;
     void refreshAudio();
   }, 900);
 }
@@ -3113,7 +3137,7 @@ function focusPetRow(id: string): void {
 }
 
 function focusSettingsGroup(id: string): void {
-  const group = document.querySelector<HTMLElement>(`[data-settings-group="${id}"]`);
+  const group = revealSettingsGroup(id);
   if (!group) return;
   group.scrollIntoView({ block: 'start', behavior: 'smooth' });
   group.classList.add('is-focus-flash');
@@ -3137,6 +3161,13 @@ async function init(): Promise<void> {
   applyProfile(currentProfile);
   renderCreativeTabs();
   initSettingsUi();
+  const aboutVersion = document.getElementById('settings-about-version');
+  if (aboutVersion) aboutVersion.textContent = `v${petSpec.app.version}`;
+  // 声音模块展开时立刻刷新一次；收起期间由折叠状态停止轮询。
+  document.addEventListener('settings:group-toggle', (event) => {
+    const detail = (event as CustomEvent<{ groupId?: string; expanded?: boolean }>).detail;
+    if (detail?.groupId === 'audio' && detail.expanded) void refreshAudio();
+  });
   bindSearchSettingsSync((settings) => { currentSettings = settings; });
   bindSettingsActions();
   syncCountdownPicker();

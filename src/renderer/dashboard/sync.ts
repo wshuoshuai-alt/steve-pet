@@ -134,7 +134,29 @@ function renderDevice(device: SyncDeviceInfo): HTMLElement {
   return row;
 }
 
+function updateSyncSummary(state: SyncUiState | null): void {
+  const node = document.getElementById('settings-sync-summary');
+  if (!node) return;
+  if (!state) {
+    node.textContent = '正在读取同步状态…';
+    return;
+  }
+  if (!state.enabled) {
+    node.textContent = '同步已停用';
+    return;
+  }
+  if (state.error) {
+    node.textContent = `同步异常：${state.error}`;
+    return;
+  }
+  const parts = [state.connected > 0 ? `已连接 ${state.connected} 台手机` : '未连接手机'];
+  parts.push(`已配对 ${state.devices.length} 台`);
+  if (state.port) parts.push(`端口 ${state.port}`);
+  node.textContent = parts.join(' · ');
+}
+
 function draw(): void {
+  updateSyncSummary(current);
   if (!root) return;
   root.textContent = '';
   const page = el('div', 'sync-page');
@@ -289,13 +311,19 @@ function draw(): void {
 export async function refreshSyncPage(): Promise<void> {
   if (!api?.sync) return;
   draw();
+  let failed = false;
   try {
     current = await api.sync.state();
   } catch (error) {
     actionHint = error instanceof Error ? error.message : '读取同步状态失败';
     actionTone = 'error';
+    failed = true;
   }
   draw();
+  if (failed) {
+    const summary = document.getElementById('settings-sync-summary');
+    if (summary) summary.textContent = '读取同步状态失败';
+  }
 }
 
 export function mountSyncPage(): void {

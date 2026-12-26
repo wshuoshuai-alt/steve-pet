@@ -20,8 +20,8 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "43fba4f82560283b18331897446fd00a3dd98b827dd608a8b0d24b229fbae6da",
-    "package-lock.json": "6bd96ba8a05c07c1ea8b1382f18ff438aff503b76c69290087acdb9ef1350bdf",
+    "package.json": "04803288e6611f9de78948cdf9fc34da91cfa1a060decfe24653bfbb6c80a400",
+    "package-lock.json": "5638385d798cbe7ed39644b902327898f4dd6f409c057fdc9b68019980bd52b7",
     "src/shared/contracts.ts": "025cd8e92f094de259cb48e8cfec5367a527c701117312d096854c1413aed3e3",
     "src/renderer/pet/index.ts": "4eb3b9150c84ad02c68d9ab0e7df1adcccbe6fd02b7bd35b0e5758a8d639c069",
     "tests/e2e/app.e2e.ts": "7c77d712371a9b07d8e6b93d78ac7b6620cae9c196f9b9281efb2f5fe40adca5",
@@ -5210,6 +5210,20 @@
       "toSha256": "7c77d712371a9b07d8e6b93d78ac7b6620cae9c196f9b9281efb2f5fe40adca5",
       "reason": "v2.1.24 补充 e2e：办公关闭弹窗时到点提醒仍被压住、退出办公回默认后补提示",
       "recordedAt": "2026-12-24T14:15:50.085Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "43fba4f82560283b18331897446fd00a3dd98b827dd608a8b0d24b229fbae6da",
+      "toSha256": "04803288e6611f9de78948cdf9fc34da91cfa1a060decfe24653bfbb6c80a400",
+      "reason": "v2.1.25 设置页 6 大类归类、跨分类搜索与折叠摘要：版本号与单测清单更新",
+      "recordedAt": "2026-12-26T05:32:13.632Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "6bd96ba8a05c07c1ea8b1382f18ff438aff503b76c69290087acdb9ef1350bdf",
+      "toSha256": "5638385d798cbe7ed39644b902327898f4dd6f409c057fdc9b68019980bd52b7",
+      "reason": "v2.1.25 设置页 6 大类归类、跨分类搜索与折叠摘要：版本号与单测清单更新",
+      "recordedAt": "2026-12-26T05:32:13.632Z"
     }
   ]
 }

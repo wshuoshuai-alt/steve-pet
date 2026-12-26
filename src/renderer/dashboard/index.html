@@ -494,17 +494,20 @@
           <div class="mc-page-head settings-page-head">
             <div>
               <div class="mc-section-title">设置</div>
-              <div class="mc-hint">按分组调整桌面、声音、外观、手机同步、存档监控和效率；搜索框固定在顶部，随时能找回任意开关。</div>
+              <div class="mc-hint">按 6 大类整理；顶部固定分类导航和搜索，随时能找回任意开关。声音中心、手机同步、存档监控默认收起，点标题展开。</div>
             </div>
           </div>
-          <div class="settings-search-bar">
-            <input class="mc-input mc-search" id="settings-search" placeholder="搜索设置" spellcheck="false" autocomplete="off" aria-label="搜索设置">
-            <span class="mc-hint" id="settings-search-hint" hidden></span>
-          </div>
-          <div class="settings-groups" id="settings-groups">
+          <div class="settings-layout">
+            <nav class="settings-nav" id="settings-nav" aria-label="设置分类"></nav>
+            <div class="settings-main">
+              <div class="settings-search-bar">
+                <input class="mc-input mc-search" id="settings-search" placeholder="搜索全部设置（跨分类）" spellcheck="false" autocomplete="off" aria-label="搜索设置">
+                <span class="mc-hint" id="settings-search-hint" hidden></span>
+              </div>
+              <div class="settings-groups" id="settings-groups">
 
             <section class="mc-section settings-group" data-settings-group="search" data-keywords="搜索 拼音 全拼 首字母 输入 关键词 中文 英文 匹配">
-              <div class="mc-section-title">搜索</div>
+              <div class="mc-section-title">搜索与拼音</div>
               <div class="mc-row" data-setting-item data-keywords="拼音 全拼 搜索 输入">
                 <div class="mc-row-text">
                   <div class="mc-row-label">拼音全拼搜索</div>
@@ -552,9 +555,14 @@
               </div>
             </section>
 
-            <section class="mc-section settings-group audio-settings-group" data-settings-group="audio" data-keywords="声音 音量 静音 扬声器 麦克风 设备 应用 输出 输入 备注">
-              <div class="mc-section-title">声音中心</div>
-              <div class="audio-settings-body">
+            <section class="mc-section settings-group audio-settings-group settings-collapsible" data-settings-group="audio" data-collapse-key="audio" data-keywords="声音 音量 静音 扬声器 麦克风 设备 应用 输出 输入 备注">
+              <button class="settings-collapse-toggle" type="button" id="settings-audio-toggle" aria-expanded="false" aria-controls="settings-audio-body">
+                <span class="mc-section-title">声音中心</span>
+                <span class="settings-collapse-summary" id="settings-audio-summary">系统音量 — · 点击展开</span>
+                <span class="settings-collapse-state">展开</span>
+              </button>
+              <div class="settings-collapse-body" id="settings-audio-body" hidden>
+              <div class="audio-settings-body" data-setting-item data-keywords="声音 音量 静音 扬声器 麦克风 设备 应用 输出 输入 备注">
                 <div class="audio-subtitle">系统总音量</div>
                 <div class="audio-master-row">
                   <span class="audio-glyph" aria-hidden="true"><img id="audio-note-icon" alt=""></span>
@@ -580,10 +588,11 @@
                 </div>
                 <div class="mc-hint">只切换设备与备注，不做增益、降噪。</div>
               </div>
+              </div>
             </section>
 
             <section class="mc-section settings-group" data-settings-group="office" data-keywords="办公模式 手动 免打扰 提醒 切换">
-              <div class="mc-section-title">办公模式（手动）</div>
+              <div class="mc-section-title">办公模式</div>
               <div class="mc-row" data-setting-item data-keywords="办公模式 总开关 手动">
                 <div class="mc-row-text">
                   <div class="mc-row-label">启用办公模式</div>
@@ -598,16 +607,11 @@
                 </div>
                 <button class="mc-button mc-toggle active" id="office-toggle-reminder-interrupt">开</button>
               </div>
-              <div class="mc-row" data-setting-item data-keywords="办公模式 层级 置顶 显示">
-                <div class="mc-row-text">
-                  <div class="mc-row-label">显示层级与默认模式统一</div>
-                  <div class="mc-row-desc">和默认模式共用「设置 → 桌面与窗口 → 置顶显示」，全屏游戏一律不置顶</div>
-                </div>
-              </div>
+              <div class="mc-hint settings-inline-note">显示层级与默认模式统一：共用「桌面与系统 → 置顶显示」，全屏游戏一律不置顶。</div>
             </section>
 
             <section class="mc-section settings-group" data-settings-group="game" data-keywords="游戏模式 自动 游戏 进程 全屏 快捷键 截图 OCR 取色 剪贴板 提醒 悬浮球">
-              <div class="mc-section-title">游戏模式（自动）</div>
+              <div class="mc-section-title">游戏模式</div>
               <div class="mc-row" data-setting-item data-keywords="游戏模式 自动 检测 总开关">
                 <div class="mc-row-text">
                   <div class="mc-row-label">启用游戏模式</div>
@@ -695,24 +699,36 @@
               <div class="mc-hint">游戏模式下是否弹提醒卡仍由「游戏模式 → 提醒弹窗」控制；关闭本开关后豆包上报的信号会被忽略。</div>
             </section>
 
-            <section class="mc-section settings-group settings-embed-group" id="settings-sync" data-settings-group="sync" data-keywords="手机同步 手机 同步 二维码 扫码 配对 局域网 Wi-Fi wifi 端口 设备 解绑 连接 远程 sync">
-              <div class="mc-section-title">手机同步</div>
+            <section class="mc-section settings-group settings-embed-group settings-collapsible" id="settings-sync" data-settings-group="sync" data-collapse-key="sync" data-keywords="手机同步 手机 同步 二维码 扫码 配对 局域网 Wi-Fi wifi 端口 设备 解绑 连接 远程 sync">
+              <button class="settings-collapse-toggle" type="button" id="settings-sync-toggle" aria-expanded="false" aria-controls="settings-sync-body">
+                <span class="mc-section-title">手机同步</span>
+                <span class="settings-collapse-summary" id="settings-sync-summary">正在读取同步状态…</span>
+                <span class="settings-collapse-state">展开</span>
+              </button>
+              <div class="settings-collapse-body" id="settings-sync-body" hidden>
               <div class="mc-hint">手机和电脑连同一个 Wi-Fi（或电脑开热点给手机连），扫码直连。电脑是唯一权威：手机上的喂食、背包、陪伴、剪贴板操作会立刻生效到电脑，电脑上的变化也会实时推回手机；电脑关机时手机操作会排队，开机连上后自动补发。</div>
               <div class="settings-embed" data-setting-item data-keywords="手机同步 手机 同步 二维码 扫码 配对 局域网 Wi-Fi wifi 端口 设备 解绑 连接 远程 sync">
                 <div id="sync-root"></div>
               </div>
+              </div>
             </section>
 
-            <section class="mc-section settings-group settings-embed-group" id="settings-monitor" data-settings-group="monitor" data-keywords="存档监控 存档 监控 我的世界 minecraft 模组 容器 箱子 背包 精妙背包 精致存储 机械动力 储罐 流体 能量 提醒 阈值 mc monitor">
-              <div class="mc-section-title">存档监控</div>
+            <section class="mc-section settings-group settings-embed-group settings-collapsible" id="settings-monitor" data-settings-group="monitor" data-collapse-key="monitor" data-keywords="存档监控 存档 监控 我的世界 minecraft 模组 容器 箱子 背包 精妙背包 精致存储 机械动力 储罐 流体 能量 提醒 阈值 mc monitor">
+              <button class="settings-collapse-toggle" type="button" id="settings-monitor-toggle" aria-expanded="false" aria-controls="settings-monitor-body">
+                <span class="mc-section-title">存档监控</span>
+                <span class="settings-collapse-summary" id="settings-monitor-summary">正在读取存档监控状态…</span>
+                <span class="settings-collapse-state">展开</span>
+              </button>
+              <div class="settings-collapse-body" id="settings-monitor-body" hidden>
               <div class="mc-hint">配套模组会把当前存档里监控容器的物品、流体、能量数量每秒推送到桌宠；触发规则时史蒂夫会提醒你，同一监控器的多条触发规则会合并成一条，恢复后自动重置。</div>
               <div class="settings-embed" data-setting-item data-keywords="存档监控 存档 监控 我的世界 minecraft 模组 容器 箱子 背包 精妙背包 精致存储 机械动力 储罐 流体 能量 提醒 阈值 mc monitor">
                 <div id="monitor-root"></div>
               </div>
+              </div>
             </section>
 
             <section class="mc-section settings-group" data-settings-group="pet" data-keywords="桌宠 外观 大小 尺寸 缩放">
-              <div class="mc-section-title">桌宠外观</div>
+              <div class="mc-section-title">桌宠大小</div>
               <div class="mc-row mc-row-column" data-setting-item data-keywords="桌宠 大小 尺寸 缩放 滑条 迷你 标准">
                 <div class="mc-row-text">
                   <div class="mc-row-label">桌宠大小</div>
@@ -771,7 +787,7 @@
             </section>
 
             <section class="mc-section settings-group" data-settings-group="efficiency" data-keywords="效率 悬浮球 功能球 排序 添加 删除 启用">
-              <div class="mc-section-title">效率与悬浮球</div>
+              <div class="mc-section-title">悬浮球与功能球</div>
               <div class="mc-row" data-setting-item data-keywords="悬浮球 功能球 启用 悬停">
                 <div class="mc-row-text">
                   <div class="mc-row-label">启用悬浮球</div>
@@ -807,7 +823,7 @@
             </section>
 
             <section class="mc-section settings-group" data-settings-group="about" data-keywords="关于 数据 版本 配置 目录 日志">
-              <div class="mc-section-title">数据与关于 <span class="mc-hand">v1.0.0</span></div>
+              <div class="mc-section-title">数据与关于 <span class="mc-hand" id="settings-about-version">v—</span></div>
               <div class="mc-row" data-setting-item data-keywords="数据 目录 配置 存档 备份">
                 <div class="mc-row-text">
                   <div class="mc-row-label">数据目录</div>
@@ -826,6 +842,8 @@
               <button class="mc-button mc-toggle" id="empty-toggle-pinyin-initials" type="button">首字母 关</button>
             </div>
             <div class="mc-hint">改完会立刻重新过滤，不用先清空搜索框。</div>
+          </div>
+            </div>
           </div>
         </section>
       </div>

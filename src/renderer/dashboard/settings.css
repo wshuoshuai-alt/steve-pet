@@ -32,12 +32,251 @@
 .settings-groups {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 0;
   padding-bottom: 18px;
 }
 
+.settings-layout {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.settings-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.settings-nav {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 4px 2px 8px;
+  scrollbar-width: none;
+}
+
+.settings-nav::-webkit-scrollbar { display: none; }
+.settings-nav:empty { display: none; }
+
+.settings-nav-btn {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border: 1px solid rgba(126, 94, 60, .28);
+  border-radius: 999px;
+  background: rgba(255, 250, 238, .58);
+  color: #5a3a1f;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .1s ease;
+}
+
+.settings-nav-btn:hover {
+  border-color: #8a5f38;
+  background: #fff6e4;
+}
+
+.settings-nav-btn:active { transform: translateY(1px); }
+
+.settings-nav-btn:focus-visible {
+  outline: 2px solid var(--accent, #a97748);
+  outline-offset: 2px;
+}
+
+.settings-nav-btn.active {
+  border-color: var(--accent-ink, #5a3a1f);
+  background-image: linear-gradient(180deg, var(--accent-2, #c79c69), var(--accent, #a97748));
+  color: #fffaf2;
+  box-shadow: 0 2px 0 rgba(80, 54, 26, .18);
+}
+
+.settings-category {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.settings-category:last-child { margin-bottom: 0; }
+.settings-category[hidden] { display: none; }
+
+.settings-category-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 2px 4px 0;
+}
+
+.settings-category-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-ink, #4f3520);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .05em;
+}
+
+.settings-category-title::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 13px;
+  border-radius: 2px;
+  background: var(--accent, #a97748);
+  box-shadow: 1px 0 0 rgba(255, 250, 236, .5);
+}
+
+.settings-category-desc {
+  color: var(--ink-2, #6b5335);
+  font-size: 11px;
+  opacity: .82;
+}
+
+.settings-inline-note {
+  margin: 0 0 2px;
+  font-size: 12px;
+}
+
 .settings-group {
-  scroll-margin-top: 64px;
+  scroll-margin-top: 116px;
+}
+
+/* 大模块折叠为摘要行：标题 + 动态摘要 + 展开/收起。 */
+.settings-collapse-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 7px 10px;
+  border: 0;
+  border-bottom: 1px solid rgba(104, 74, 44, .22);
+  border-radius: 6px;
+  background-image: linear-gradient(90deg, var(--accent-soft, rgba(199, 156, 105, .35)), rgba(255, 250, 238, .32) 72%, rgba(255, 250, 238, 0));
+  color: var(--accent-ink, #4f3520);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-collapse-toggle:hover { filter: brightness(1.03); }
+
+.settings-collapse-toggle:focus-visible {
+  outline: 2px solid var(--accent, #a97748);
+  outline-offset: 2px;
+}
+
+.settings-collapse-toggle .mc-section-title {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 13px;
+}
+
+.settings-collapse-toggle .mc-section-title::before {
+  color: var(--accent, #a97748);
+}
+
+.settings-collapse-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--ink-2, #6b5335);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.settings-collapse-state {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-ink, #4f3520);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.settings-collapse-state::after {
+  content: "▾";
+  display: inline-block;
+  transition: transform .15s ease;
+}
+
+.settings-collapse-toggle[aria-expanded="true"] .settings-collapse-state::after {
+  transform: rotate(180deg);
+}
+
+.settings-collapse-body { padding-top: 10px; }
+.settings-collapse-body[hidden] { display: none; }
+
+@media (max-width: 899px) {
+  .settings-nav {
+    position: sticky;
+    top: 0;
+    z-index: 8;
+    margin: 0 -4px;
+    padding: 6px 4px 8px;
+    background: var(--paper, #e3cda6);
+    border-bottom: 1px solid rgba(104, 74, 44, .16);
+    box-shadow: 0 6px 12px -10px rgba(72, 48, 24, .35);
+  }
+
+  .settings-search-bar,
+  body.serenity-ui .settings-search-bar {
+    top: 46px;
+  }
+}
+
+@media (min-width: 900px) {
+  .settings-layout {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+
+  .settings-nav {
+    position: sticky;
+    top: 0;
+    z-index: 7;
+    flex-direction: column;
+    overflow: visible;
+    gap: 4px;
+    padding: 8px;
+    border: 1px solid var(--line, rgba(104, 74, 44, .3));
+    border-radius: 10px;
+    background: rgba(255, 250, 238, .46);
+    box-shadow: inset 0 1px 0 rgba(255, 250, 236, .65);
+  }
+
+  .settings-nav-btn {
+    width: 100%;
+    padding: 8px 10px;
+    border-color: transparent;
+    border-radius: 8px;
+    background: transparent;
+    text-align: left;
+  }
+
+  .settings-nav-btn.active {
+    border-color: var(--accent-ink, #5a3a1f);
+  }
+
+  .settings-group { scroll-margin-top: 76px; }
 }
 
 /* 设置里的嵌入式分组（手机同步 / 存档监控）：沿用设置卡片，内部不再套大卡片。 */
