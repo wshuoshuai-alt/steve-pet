@@ -5276,15 +5276,38 @@ async function openPocket(): Promise<void> {
 
 function autoLaunchEnabled(): boolean {
   try {
-    return app.getLoginItemSettings().openAtLogin;
+    if (process.platform !== 'win32') return app.getLoginItemSettings().openAtLogin;
+    const status = app.getLoginItemSettings({ path: process.execPath, args: [] });
+    // executableWillLaunchAtLogin 会忽略注册表值名与参数差异，只看当前 exe 是否真的会被登录启动。
+    return Boolean(status.openAtLogin || status.executableWillLaunchAtLogin);
   } catch {
     return false;
   }
 }
 
 function setAutoLaunch(enabled: boolean): boolean {
-  app.setLoginItemSettings({ openAtLogin: enabled });
-  return autoLaunchEnabled();
+  if (!app.isPackaged) {
+    // 开发模式运行的是 node_modules 里的 electron.exe，写系统启动项会污染用户开机项。
+    return false;
+  }
+  if (process.platform === 'win32') {
+    app.setLoginItemSettings({
+      openAtLogin: enabled,
+      enabled,
+      path: process.execPath,
+      args: [],
+      name: spec.app.appId,
+    });
+  } else {
+    app.setLoginItemSettings({ openAtLogin: enabled });
+  }
+  const actual = autoLaunchEnabled();
+  void logger?.write('info', 'auto-launch', {
+    requested: enabled,
+    actual,
+    exe: process.execPath,
+  });
+  return actual;
 }
 
 const ANNIVERSARY_PHOTO_MAX_BYTES = 4 * 1024 * 1024;
@@ -7426,6 +7449,11 @@ async function initialize(): Promise<void> {
   sessionStartedAt = Date.now();
   registerIpc();
   await logger.write('info', 'main-initializing', { platform: process.platform, arch: process.arch, version: spec.app.version, schemaVersion: spec.schemaVersion });
+  await logger.write('info', 'auto-launch-state', {
+    enabled: autoLaunchEnabled(),
+    packaged: app.isPackaged,
+    exe: process.execPath,
+  });
 
   const primary = screen.getPrimaryDisplay();
   worldBounds = { ...primary.workArea };

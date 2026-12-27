@@ -83,6 +83,9 @@
   .field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
   .field input[type="number"] { width: 100%; background: #120e0b; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font: 700 14px/1.2 Consolas, monospace; }
   .field input[type="number"]:focus { outline: none; border-color: var(--accent); }
+  .field select { width: 100%; background: #120e0b; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 7px; font: 600 13px/1.3 "Microsoft YaHei", sans-serif; }
+  .field select:focus { outline: none; border-color: var(--accent); }
+  .sym-row { margin-top: 8px; }
   .coord-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .nudge-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
   .nudge { display: grid; grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(2, 26px); gap: 4px; }
@@ -146,6 +149,7 @@
     <div class="card">
       <h2>当前数量 <span id="cur-count-title"></span></h2>
       <div class="list" id="ball-list"></div>
+      <p class="coord-hint" id="sym-summary"></p>
       <p class="coord-hint" id="partners-hint"></p>
     </div>
 
@@ -159,6 +163,10 @@
           <input type="number" id="coord-y" step="1" inputmode="numeric">
         </label>
       </div>
+      <label class="field sym-row">选中球的对称关系
+        <select id="sym-role"></select>
+      </label>
+      <p class="coord-hint">可指定该球与任意其他球左右对称，或设为中线、自由；被配对的球会自动绑定回来，改任意一边同步另一边。</p>
       <div class="coord-actions">
         <button id="btn-center-x">X 居中 (0)</button>
         <button id="btn-mirror-x">X 取反</button>
@@ -276,6 +284,75 @@
     }
     return out;
   }
+  function cloneSymmetrySpec(spec) {
+    return { axis: [...(spec?.axis ?? [])], pairs: (spec?.pairs ?? []).map(([a, b]) => [a, b]) };
+  }
+  function defaultSymmetryFor(count) {
+    return cloneSymmetrySpec(SYMMETRY[count] ?? { axis: [], pairs: [] });
+  }
+  function makeDefaultSymmetry() {
+    const out = { body: {}, head: {} };
+    for (const anchor of ['body', 'head']) {
+      for (let count = 1; count <= MAX_COUNT; count += 1) out[anchor][count] = defaultSymmetryFor(count);
+    }
+    return out;
+  }
+  function cloneSymmetryMap(map) {
+    const out = { body: {}, head: {} };
+    for (const anchor of ['body', 'head']) {
+      for (let count = 1; count <= MAX_COUNT; count += 1) {
+        out[anchor][count] = cloneSymmetrySpec(map?.[anchor]?.[count] ?? SYMMETRY[count]);
+      }
+    }
+    return out;
+  }
+  function normalizeSymmetrySpec(raw, count) {
+    if (!raw || typeof raw !== 'object') return defaultSymmetryFor(count);
+    const used = new Set();
+    const axis = [];
+    const pairs = [];
+    const rawAxis = Array.isArray(raw.axis) ? raw.axis : [];
+    for (const item of rawAxis) {
+      const index = Number(item);
+      if (Number.isInteger(index) && index >= 0 && index < count && !used.has(index)) {
+        axis.push(index);
+        used.add(index);
+      }
+    }
+    const rawPairs = Array.isArray(raw.pairs) ? raw.pairs : [];
+    for (const pair of rawPairs) {
+      if (!Array.isArray(pair) || pair.length < 2) continue;
+      let a = Number(pair[0]);
+      let b = Number(pair[1]);
+      if (!Number.isInteger(a) || !Number.isInteger(b) || a === b) continue;
+      if (a < 0 || a >= count || b < 0 || b >= count || used.has(a) || used.has(b)) continue;
+      if (a > b) [a, b] = [b, a];
+      used.add(a);
+      used.add(b);
+      pairs.push([a, b]);
+    }
+    axis.sort((a, b) => a - b);
+    pairs.sort((a, b) => a[0] - b[0]);
+    return { axis, pairs };
+  }
+  function normalizeSymmetryMap(raw) {
+    const out = { body: {}, head: {} };
+    for (const anchor of ['body', 'head']) {
+      for (let count = 1; count <= MAX_COUNT; count += 1) {
+        const source = raw?.[anchor]?.[count] ?? raw?.[anchor]?.[String(count)];
+        out[anchor][count] = source === undefined
+          ? defaultSymmetryFor(count)
+          : normalizeSymmetrySpec(source, count);
+      }
+    }
+    return out;
+  }
+  function symmetryEqual(a, b) {
+    return a.axis.length === b.axis.length
+      && a.axis.every((value, index) => value === b.axis[index])
+      && a.pairs.length === b.pairs.length
+      && a.pairs.every((pair, index) => pair[0] === b.pairs[index][0] && pair[1] === b.pairs[index][1]);
+  }
 
   const state = {
     anchor: 'body',
@@ -285,6 +362,7 @@
     showGrid: false,
     symLock: true,
     layouts: makeDefaultLayouts(),
+    symmetry: makeDefaultSymmetry(),
     undo: [],
     ballEls: [],
   };
@@ -307,6 +385,8 @@
     coordY: document.getElementById('coord-y'),
     selectedLabel: document.getElementById('selected-label'),
     partnersHint: document.getElementById('partners-hint'),
+    symSummary: document.getElementById('sym-summary'),
+    symRole: document.getElementById('sym-role'),
     dirtyBadge: document.getElementById('dirty-badge'),
     saveStatus: document.getElementById('save-status'),
     symLock: document.getElementById('sym-lock'),
@@ -327,6 +407,7 @@
   }
 
   function currentBalls() { return state.layouts[state.anchor][state.count]; }
+  function currentSymmetry() { return state.symmetry[state.anchor][state.count]; }
   function currentOrigin() { return petOrigin(state.anchor); }
   function clampOffset(anchor, count, offsetX, offsetY) {
     const o = currentOrigin();
@@ -340,25 +421,36 @@
     return Math.round(value / step) * step;
   }
   function partnerOf(index) {
-    const spec = SYMMETRY[state.count];
+    const spec = currentSymmetry();
     const pair = spec.pairs.find(([a, b]) => a === index || b === index);
     if (!pair) return undefined;
     return pair[0] === index ? pair[1] : pair[0];
   }
-  function isAxisSlot(index) { return SYMMETRY[state.count].axis.includes(index); }
+  function isAxisSlot(index) { return currentSymmetry().axis.includes(index); }
+  function symRoleValue(index) {
+    if (isAxisSlot(index)) return 'axis';
+    const partner = partnerOf(index);
+    return partner === undefined ? 'free' : `ball:${partner}`;
+  }
+  function cloneSnapshotState() {
+    return { layouts: cloneLayouts(state.layouts), symmetry: cloneSymmetryMap(state.symmetry) };
+  }
 
   function snapshot() {
-    state.undo.push(cloneLayouts(state.layouts));
+    state.undo.push(cloneSnapshotState());
     if (state.undo.length > 40) state.undo.shift();
     els.undoBtn.disabled = false;
     els.undoBtn.textContent = `撤销上一步 (${state.undo.length})`;
   }
   function restoreSnapshot() {
     if (!state.undo.length) return;
-    state.layouts = state.undo.pop();
+    const previous = state.undo.pop();
+    state.layouts = previous.layouts;
+    state.symmetry = previous.symmetry;
     els.undoBtn.disabled = state.undo.length === 0;
     els.undoBtn.textContent = state.undo.length ? `撤销上一步 (${state.undo.length})` : '撤销上一步';
     render();
+    persistDraft();
     toast('已撤销');
   }
 
@@ -367,8 +459,8 @@
     const count = state.count;
     const balls = currentBalls();
     const lock = state.symLock && !options.free;
-    let x = snapValue(offsetX);
-    let y = snapValue(offsetY);
+    let x = options.exact ? Math.round(offsetX) : snapValue(offsetX);
+    let y = options.exact ? Math.round(offsetY) : snapValue(offsetY);
     if (lock && isAxisSlot(index)) x = 0;
     const clamped = clampOffset(state.anchor, count, x, y);
     balls[index] = { ...balls[index], offsetX: clamped.offsetX, offsetY: clamped.offsetY };
@@ -377,6 +469,40 @@
       const mirrored = clampOffset(state.anchor, count, -clamped.offsetX, clamped.offsetY);
       balls[partner] = { ...balls[partner], offsetX: mirrored.offsetX, offsetY: mirrored.offsetY };
     }
+  }
+
+  /** 为选中球指定对称关系：自由 / 中线 / 与第 N 个球镜像。被选中的对方会自动解除原关系并绑定回来。 */
+  function setSymmetryRole(index, value) {
+    const count = state.count;
+    const spec = currentSymmetry();
+    const ball = currentBalls()[index];
+    if (!ball) return;
+    if (symRoleValue(index) === value) return;
+    snapshot();
+    spec.axis = spec.axis.filter((item) => item !== index);
+    spec.pairs = spec.pairs.filter(([a, b]) => a !== index && b !== index);
+    let partner = null;
+    if (value === 'axis') {
+      spec.axis.push(index);
+      spec.axis.sort((a, b) => a - b);
+    } else if (value.startsWith('ball:')) {
+      const target = Number(value.slice(5));
+      if (Number.isInteger(target) && target >= 0 && target < count && target !== index) {
+        partner = target;
+        spec.axis = spec.axis.filter((item) => item !== target);
+        spec.pairs = spec.pairs.filter(([a, b]) => a !== target && b !== target);
+        spec.pairs.push(index < target ? [index, target] : [target, index]);
+        spec.pairs.sort((a, b) => a[0] - b[0]);
+      }
+    }
+    state.symmetry[state.anchor][count] = spec;
+    if (value === 'axis') applyBall(index, 0, ball.offsetY, { exact: true });
+    else if (partner !== null) applyBall(index, ball.offsetX, ball.offsetY, { exact: true });
+    render();
+    persistDraft();
+    if (value === 'axis') toast(`第 ${index + 1} 个球已设为中线（X=0）`);
+    else if (partner !== null) toast(`第 ${index + 1} 个球 ↔ 第 ${partner + 1} 个球已设为左右对称`);
+    else toast(`第 ${index + 1} 个球已设为自由球`);
   }
 
   function buildExport() {
@@ -389,6 +515,7 @@
         body: { pet: { ...REF.body.pet }, origin: petOrigin('body') },
         head: { pet: { ...REF.head.pet }, origin: petOrigin('head') },
       },
+      symmetry: cloneSymmetryMap(state.symmetry),
       layouts: cloneLayouts(state.layouts),
     };
   }
@@ -400,7 +527,9 @@
       for (let count = 1; count <= MAX_COUNT; count += 1) {
         const a = state.layouts[anchor][count];
         const b = base[anchor][count];
-        if (a.some((ball, i) => ball.offsetX !== b[i].offsetX || ball.offsetY !== b[i].offsetY)) changed += 1;
+        const positionChanged = a.some((ball, i) => ball.offsetX !== b[i].offsetX || ball.offsetY !== b[i].offsetY);
+        const symmetryChanged = !symmetryEqual(state.symmetry[anchor][count], defaultSymmetryFor(count));
+        if (positionChanged || symmetryChanged) changed += 1;
       }
     }
     return changed;
@@ -422,6 +551,7 @@
       const data = JSON.parse(raw);
       if (data?.version === 2 && data?.coordinateSpace === 'offsetFromSteveBodyCenterPx' && data.layouts) {
         state.layouts = cloneLayouts(data.layouts);
+        state.symmetry = data.symmetry ? normalizeSymmetryMap(data.symmetry) : makeDefaultSymmetry();
         return true;
       }
     } catch { /* 损坏草稿直接忽略 */ }
@@ -553,7 +683,7 @@
           const dx = (ev.clientX - start.px) / scale;
           const dy = (ev.clientY - start.py) / scale;
           if (!moved && Math.hypot(dx, dy) < 1) return;
-          if (!moved) { moved = true; before = cloneLayouts(state.layouts); }
+          if (!moved) { moved = true; before = cloneSnapshotState(); }
           applyBall(index, start.ox + dx, start.oy + dy, { free: ev.altKey });
           updateDynamic(false);
         };
@@ -608,7 +738,42 @@
       });
       els.ballList.appendChild(row);
     });
+    renderSymmetrySummary();
     renderBallSelection();
+  }
+
+  function renderSymmetrySummary() {
+    const count = state.count;
+    const spec = currentSymmetry();
+    const paired = new Set();
+    const parts = [];
+    for (const [a, b] of spec.pairs) {
+      parts.push(`${a + 1} ↔ ${b + 1}`);
+      paired.add(a);
+      paired.add(b);
+    }
+    for (const index of spec.axis) {
+      parts.push(`${index + 1} 中线`);
+      paired.add(index);
+    }
+    const free = [];
+    for (let i = 0; i < count; i += 1) if (!paired.has(i)) free.push(i + 1);
+    if (free.length) parts.push(`${free.join('、')} 自由`);
+    els.symSummary.textContent = `当前配对：${parts.join('；') || '无'}。在右侧“选中球的对称关系”里可指定任意球与任意球对称，或设为中线/自由。`;
+  }
+
+  function renderSymRoleSelect() {
+    const count = state.count;
+    const options = [
+      '<option value="free">自由（不参与镜像）</option>',
+      '<option value="axis">中线（X 固定为 0）</option>',
+    ];
+    for (let i = 0; i < count; i += 1) {
+      if (i === state.selected) continue;
+      options.push(`<option value="ball:${i}">与第 ${i + 1} 个球左右对称</option>`);
+    }
+    els.symRole.innerHTML = options.join('');
+    els.symRole.value = symRoleValue(state.selected);
   }
 
   function formatCoord(ball) {
@@ -623,14 +788,14 @@
     els.selectedLabel.textContent = `第 ${state.selected + 1} 个 · ${ACTION_LABELS[ball.action]}`;
     els.coordX.value = String(ball.offsetX);
     els.coordY.value = String(ball.offsetY);
+    renderSymRoleSelect();
     const partner = partnerOf(state.selected);
-    const spec = SYMMETRY[state.count];
     if (isAxisSlot(state.selected)) {
-      els.partnersHint.textContent = `第 ${state.selected + 1} 个球位于中线槽位：开启镜像锁定时 X 固定为 0。`;
+      els.partnersHint.textContent = `第 ${state.selected + 1} 个球位于中线槽位：开启镜像锁定时 X 固定为 0。可在右侧改为自由或与其他球对称。`;
     } else if (partner !== undefined) {
       els.partnersHint.textContent = `对称关系：第 ${state.selected + 1} 个 ↔ 第 ${partner + 1} 个（X 相反、Y 相同）。开启锁定后改任意一个会同步另一个；按住 Alt 拖动可临时自由移动。`;
     } else {
-      els.partnersHint.textContent = spec.pairs.length ? '当前槽位没有配对；可关闭镜像锁定自由摆放。' : '当前数量没有左右对称约束。';
+      els.partnersHint.textContent = `第 ${state.selected + 1} 个球为自由球：不参与左右镜像。可在右侧指定它和任意其他球对称，或设为中线。`;
     }
   }
 
@@ -736,6 +901,7 @@
     updateDynamic();
   });
   els.undoBtn.addEventListener('click', restoreSnapshot);
+  els.symRole.addEventListener('change', () => setSymmetryRole(state.selected, els.symRole.value));
 
   els.anchorGroup.addEventListener('click', (event) => {
     const btn = event.target.closest('[data-anchor]');
@@ -758,16 +924,18 @@
   document.getElementById('btn-reset-count').addEventListener('click', () => {
     snapshot();
     state.layouts[state.anchor][state.count] = defaults(state.anchor, state.count);
+    state.symmetry[state.anchor][state.count] = defaultSymmetryFor(state.count);
     render();
     persistDraft();
-    toast('已重置当前模式的当前数量');
+    toast('已重置当前模式的当前数量和对称配对');
   });
   document.getElementById('btn-reset').addEventListener('click', () => {
     snapshot();
     state.layouts = makeDefaultLayouts();
+    state.symmetry = makeDefaultSymmetry();
     render();
     persistDraft();
-    toast('已恢复程序预设布局');
+    toast('已恢复程序预设布局与对称配对');
   });
   document.querySelectorAll('.nudge button').forEach((btn) => btn.addEventListener('click', () => {
     const ball = currentBalls()[state.selected];
@@ -864,9 +1032,10 @@
       }
       snapshot();
       state.layouts = converted;
+      state.symmetry = data.symmetry ? normalizeSymmetryMap(data.symmetry) : makeDefaultSymmetry();
       render();
       persistDraft();
-      toast(data.version === 1 ? '已导入旧版 JSON，并换算到身体正中坐标' : '已导入布局');
+      toast(data.version === 1 ? '已导入旧版 JSON，并换算到身体正中坐标' : '已导入布局与对称配对');
     } catch (error) {
       toast(`导入失败：${error.message || 'JSON 格式错误'}`);
     }
