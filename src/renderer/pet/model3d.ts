@@ -57,12 +57,7 @@ const VANILLA_HOLD_BLOCK: HoldBasis = {
   pos: [-1, -10, 4.5],
 };
 const VANILLA_HOLD_BLOCK_SCALE = 0.375;
-// 工作动作（work_*）里的木板/线团/方块沿用旧的贴手小平块显示（该分支深度测试关闭、摆在胸前），
-// 普通持握的方块走 VANILLA_HOLD_BLOCK。
-const HELD_BLOCK = {
-  workPos: [0, -0.64, 2.76] as const,
-  workScale: 0.37,
-} as const;
+// 工作动作的道具和普通持物一样跟随右手腕（不再固定在胸前，也不再关闭深度测试）。
 // 持物矩阵复用对象（避免每帧分配）。
 const HOLD_BASE = new THREE.Matrix4();
 const HOLD_ROLL = new THREE.Matrix4();
@@ -257,96 +252,103 @@ const STATES: Record<string, { cycleMs: number; keys: Key[] }> = {
       { t: 1, pose: { lean: 4, headX: 4, legLx: -22, legRx: 22, armLx: 16, armRx: -16, legKnee: 4, bob: 0 } },
     ],
   },
-  // 8 个工作方块的循环待机动作。正对镜头时把上臂向外展开、肘部折到 110° 以上，
-  // 前臂从肘部斜向上收，双手落在胸口而不是缩在腰侧；道具始终在脸下方可见。
+  // 8 个工作方块循环动作。工作动作的道具和普通持物一样跟随右手腕（正常深度测试），
+  // 因此手臂把道具托在胸腹高度、远离脸部，双手在身前完成敲打/锻造/附魔/翻书/酿造/织布/拨火。
   // 各状态首尾姿态保持一致，避免循环接缝跳变。
   work_crafting: {
     cycleMs: 1150,
     keys: [
-      { t: 0, pose: { lean: 6, headX: 15, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -4, armLz: 2, armLElbow: -5, armLElbowZ: 0, legKnee: 3, itemRot: 6 } },
-      { t: 0.2, pose: { lean: 9, headX: 18, armRx: -36, armRz: -10, armRElbow: -42, armRElbowZ: 8, armLx: -4, armLz: 2, armLElbow: -5, armLElbowZ: 0, bob: -0.5, itemRot: 18 } },
-      { t: 0.36, pose: { lean: 12, headX: 21, armRx: -33, armRz: -9, armRElbow: -38, armRElbowZ: 7, armLx: -4, armLz: 2, armLElbow: -5, armLElbowZ: 0, bob: -0.9, itemRot: 28, legKnee: 6 } },
-      { t: 0.52, pose: { lean: 7, headX: 16, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -4, armLz: 2, armLElbow: -5, armLElbowZ: 0, bob: 0.1, itemRot: 10, legKnee: 4 } },
-      { t: 0.74, pose: { lean: 5, headX: 13, armRx: -39, armRz: -10, armRElbow: -46, armRElbowZ: 8, armLx: -4, armLz: 2, armLElbow: -5, armLElbowZ: 0, bob: 0.2, itemRot: 4, legKnee: 3 } },
-      { t: 1, pose: { lean: 6, headX: 15, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -4, armLz: 2, armLElbow: -5, armLElbowZ: 0, legKnee: 3, itemRot: 6 } },
+      // 右手托住木板在胸腹之间，左手握拳上下敲打（木板随敲击轻微下沉）。
+      { t: 0, pose: { lean: 7, headX: 18, armRx: -14, armRz: 4, armRElbow: -30, armRElbowZ: 0, armLx: -22, armLz: 58, armLElbow: -46, armLElbowZ: -16, legKnee: 3, itemRot: 0 } },
+      { t: 0.2, pose: { lean: 11, headX: 22, armRx: -12, armRz: 4, armRElbow: -27, armRElbowZ: 0, armLx: -16, armLz: 54, armLElbow: -30, armLElbowZ: -10, bob: -0.5, legKnee: 6, itemRot: 0 } },
+      { t: 0.36, pose: { lean: 9, headX: 20, armRx: -13, armRz: 4, armRElbow: -28, armRElbowZ: 0, armLx: -19, armLz: 56, armLElbow: -38, armLElbowZ: -13, bob: -0.1, legKnee: 4, itemRot: 0 } },
+      { t: 0.52, pose: { lean: 7, headX: 18, armRx: -14, armRz: 4, armRElbow: -30, armRElbowZ: 0, armLx: -23, armLz: 58, armLElbow: -47, armLElbowZ: -16, bob: 0.2, legKnee: 3, itemRot: 0 } },
+      { t: 0.72, pose: { lean: 11, headX: 22, armRx: -12, armRz: 4, armRElbow: -27, armRElbowZ: 0, armLx: -16, armLz: 54, armLElbow: -30, armLElbowZ: -10, bob: -0.5, legKnee: 6, itemRot: 0 } },
+      { t: 0.88, pose: { lean: 9, headX: 20, armRx: -13, armRz: 4, armRElbow: -28, armRElbowZ: 0, armLx: -20, armLz: 56, armLElbow: -39, armLElbowZ: -13, legKnee: 4, itemRot: 0 } },
+      { t: 1, pose: { lean: 7, headX: 18, armRx: -14, armRz: 4, armRElbow: -30, armRElbowZ: 0, armLx: -22, armLz: 58, armLElbow: -46, armLElbowZ: -16, legKnee: 3, itemRot: 0 } },
     ],
   },
   work_furnace: {
     cycleMs: 1500,
     keys: [
-      { t: 0, pose: { lean: 12, headX: 18, legKnee: 10, armRx: -30, armRz: -14, armRElbow: -35, armRElbowZ: 5, armLx: -2, armLz: 2, armLElbow: -4, itemRot: 0 } },
-      { t: 0.2, pose: { lean: 17, headX: 23, legKnee: 14, armRx: -34, armRz: -13, armRElbow: -40, armRElbowZ: 5, armLx: -2, armLz: 2, armLElbow: -4, bob: -0.7, itemRot: 16 } },
-      { t: 0.4, pose: { lean: 10, headX: 16, legKnee: 9, armRx: -28, armRz: -14, armRElbow: -32, armRElbowZ: 5, armLx: -2, armLz: 2, armLElbow: -4, bob: -0.2, itemRot: 4 } },
-      { t: 0.62, pose: { lean: 16, headX: 22, legKnee: 13, armRx: -32, armRz: -14, armRElbow: -38, armRElbowZ: 5, armLx: -2, armLz: 2, armLElbow: -4, bob: -0.5, itemRot: 12 } },
-      { t: 0.82, pose: { lean: 13, headX: 19, legKnee: 11, armRx: -30, armRz: -14, armRElbow: -35, armRElbowZ: 5, armLx: -2, armLz: 2, armLElbow: -4, itemRot: 6 } },
-      { t: 1, pose: { lean: 12, headX: 18, legKnee: 10, armRx: -30, armRz: -14, armRElbow: -35, armRElbowZ: 5, armLx: -2, armLz: 2, armLElbow: -4, itemRot: 0 } },
+      // 右手把煤炭拿在胸侧，向前上方送进炉口；左手自然垂在身侧。
+      { t: 0, pose: { lean: 10, headX: 18, legKnee: 9, armRx: -18, armRz: 16, armRElbow: -26, armRElbowZ: 0, armLx: -12, armLz: -6, armLElbow: -22, itemRot: -6 } },
+      { t: 0.22, pose: { lean: 5, headX: 12, legKnee: 6, armRx: -46, armRz: 18, armRElbow: -14, armRElbowZ: 0, armLx: -10, armLz: -5, armLElbow: -18, bob: 0.5, itemRot: 8 } },
+      { t: 0.4, pose: { lean: 16, headX: 23, legKnee: 12, armRx: -34, armRz: 10, armRElbow: -2, armRElbowZ: 0, armLx: -12, armLz: -6, armLElbow: -22, bob: -0.8, itemRot: 20 } },
+      { t: 0.58, pose: { lean: 13, headX: 20, legKnee: 10, armRx: -26, armRz: 13, armRElbow: -14, armRElbowZ: 0, armLx: -12, armLz: -6, armLElbow: -22, bob: -0.3, itemRot: 6 } },
+      { t: 0.8, pose: { lean: 10, headX: 18, legKnee: 9, armRx: -18, armRz: 16, armRElbow: -24, armRElbowZ: 0, armLx: -12, armLz: -6, armLElbow: -22, itemRot: -4 } },
+      { t: 1, pose: { lean: 10, headX: 18, legKnee: 9, armRx: -18, armRz: 16, armRElbow: -26, armRElbowZ: 0, armLx: -12, armLz: -6, armLElbow: -22, itemRot: -6 } },
     ],
   },
   work_anvil: {
     cycleMs: 1050,
     keys: [
-      // 右手单手横向抡斧：斧头始终在身体左侧、腰到胸口高度，抬起和砸下都不会横过脸。
-      { t: 0, pose: { lean: 8, headX: 16, armRx: -34, armRz: -10, armRElbow: -22, armRElbowZ: 0, armLx: -5, armLz: 2, armLElbow: -6, legKnee: 5, itemRot: 72 } },
-      { t: 0.16, pose: { lean: 4, headX: 10, armRx: -55, armRz: -8, armRElbow: -30, armRElbowZ: 2, armLx: -5, armLz: 2, armLElbow: -6, bob: 0.3, itemRot: 82 } },
-      { t: 0.3, pose: { lean: 5, headX: 11, armRx: -50, armRz: -8, armRElbow: -28, armRElbowZ: 2, armLx: -5, armLz: 2, armLElbow: -6, bob: 0.2, itemRot: 78 } },
-      { t: 0.46, pose: { lean: 14, headX: 20, armRx: -26, armRz: -11, armRElbow: -16, armRElbowZ: 0, armLx: -5, armLz: 2, armLElbow: -6, bob: -0.8, legKnee: 8, itemRot: 65 } },
-      { t: 0.6, pose: { lean: 11, headX: 17, armRx: -29, armRz: -11, armRElbow: -18, armRElbowZ: 0, armLx: -5, armLz: 2, armLElbow: -6, bob: -0.3, itemRot: 68 } },
-      { t: 0.8, pose: { lean: 9, headX: 16, armRx: -32, armRz: -10, armRElbow: -20, armRElbowZ: 0, armLx: -5, armLz: 2, armLElbow: -6, itemRot: 70 } },
-      { t: 1, pose: { lean: 8, headX: 16, armRx: -34, armRz: -10, armRElbow: -22, armRElbowZ: 0, armLx: -5, armLz: 2, armLElbow: -6, legKnee: 5, itemRot: 72 } },
+      // 右手把斧头举到右肩外侧（不经过脸前）再向下劈到身前腰胸高度；左手在前方扶住待锻件。
+      { t: 0, pose: { lean: 8, headX: 14, armRx: -38, armRz: 22, armRElbow: -32, armRElbowZ: 0, armLx: -18, armLz: 10, armLElbow: -34, armLElbowZ: -8, legKnee: 5, itemRot: 0 } },
+      { t: 0.18, pose: { lean: 3, headX: 8, armRx: -116, armRz: 46, armRElbow: -56, armRElbowZ: 0, armLx: -18, armLz: 10, armLElbow: -34, armLElbowZ: -8, legKnee: 4, bob: 0.4, itemRot: 0 } },
+      { t: 0.32, pose: { lean: 1, headX: 6, armRx: -128, armRz: 50, armRElbow: -64, armRElbowZ: 0, armLx: -18, armLz: 10, armLElbow: -34, armLElbowZ: -8, legKnee: 4, bob: 0.5, itemRot: 0 } },
+      { t: 0.46, pose: { lean: 16, headX: 20, armRx: -52, armRz: 28, armRElbow: -12, armRElbowZ: 0, armLx: -18, armLz: 10, armLElbow: -34, armLElbowZ: -8, legKnee: 10, bob: -1.2, itemRot: 0 } },
+      { t: 0.58, pose: { lean: 13, headX: 17, armRx: -46, armRz: 25, armRElbow: -18, armRElbowZ: 0, armLx: -18, armLz: 10, armLElbow: -34, armLElbowZ: -8, legKnee: 8, bob: -0.6, itemRot: 0 } },
+      { t: 0.82, pose: { lean: 9, headX: 15, armRx: -40, armRz: 23, armRElbow: -28, armRElbowZ: 0, armLx: -18, armLz: 10, armLElbow: -34, armLElbowZ: -8, legKnee: 5, itemRot: 0 } },
+      { t: 1, pose: { lean: 8, headX: 14, armRx: -38, armRz: 22, armRElbow: -32, armRElbowZ: 0, armLx: -18, armLz: 10, armLElbow: -34, armLElbowZ: -8, legKnee: 5, itemRot: 0 } },
     ],
   },
   work_enchanting: {
     cycleMs: 1800,
     keys: [
-      { t: 0, pose: { headX: 10, lean: 2, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, itemRot: -8 } },
-      { t: 0.22, pose: { headX: 15, lean: 5, armRx: -36, armRz: -10, armRElbow: -42, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, bob: -0.3, itemRot: 4 } },
-      { t: 0.45, pose: { headX: 8, lean: 1, armRx: -40, armRz: -10, armRElbow: -47, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, bob: 0.2, itemRot: -4 } },
-      { t: 0.68, pose: { headX: 16, lean: 6, armRx: -37, armRz: -10, armRElbow: -43, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, bob: -0.4, itemRot: 6 } },
-      { t: 0.88, pose: { headX: 11, lean: 3, armRx: -39, armRz: -10, armRElbow: -46, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, itemRot: -2 } },
-      { t: 1, pose: { headX: 10, lean: 2, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, itemRot: -8 } },
+      // 右手把书托在胸腹之间，左手在书页上方缓缓划过；头随手指下看。
+      { t: 0, pose: { headX: 14, lean: 4, armRx: -24, armRz: 6, armRElbow: -38, armRElbowZ: 0, armLx: -30, armLz: 16, armLElbow: -52, armLElbowZ: -10, itemRot: -6 } },
+      { t: 0.22, pose: { headX: 18, lean: 8, armRx: -23, armRz: 6, armRElbow: -36, armRElbowZ: 0, armLx: -35, armLz: 15, armLElbow: -60, armLElbowZ: -8, bob: -0.3, itemRot: 2 } },
+      { t: 0.45, pose: { headX: 12, lean: 3, armRx: -25, armRz: 6, armRElbow: -39, armRElbowZ: 0, armLx: -25, armLz: 18, armLElbow: -45, armLElbowZ: -13, bob: 0.2, itemRot: 6 } },
+      { t: 0.68, pose: { headX: 19, lean: 9, armRx: -23, armRz: 6, armRElbow: -36, armRElbowZ: 0, armLx: -34, armLz: 14, armLElbow: -58, armLElbowZ: -7, bob: -0.4, itemRot: -2 } },
+      { t: 0.88, pose: { headX: 15, lean: 5, armRx: -24, armRz: 6, armRElbow: -37, armRElbowZ: 0, armLx: -28, armLz: 17, armLElbow: -49, armLElbowZ: -11, itemRot: -8 } },
+      { t: 1, pose: { headX: 14, lean: 4, armRx: -24, armRz: 6, armRElbow: -38, armRElbowZ: 0, armLx: -30, armLz: 16, armLElbow: -52, armLElbowZ: -10, itemRot: -6 } },
     ],
   },
   work_bookshelf: {
     cycleMs: 1600,
     keys: [
-      { t: 0, pose: { headX: 14, headY: -4, lean: 3, armRx: -40, armRz: -10, armRElbow: -48, armRElbowZ: 8, armLx: -16, armLz: 4, armLElbow: -20, armLElbowZ: 6, itemRot: -6 } },
-      { t: 0.26, pose: { headX: 18, headY: -6, lean: 6, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -18, armLz: 4, armLElbow: -22, armLElbowZ: 6, bob: 0.1, itemRot: 8 } },
-      { t: 0.5, pose: { headX: 11, headY: -2, lean: 2, armRx: -41, armRz: -10, armRElbow: -49, armRElbowZ: 8, armLx: -14, armLz: 4, armLElbow: -18, armLElbowZ: 6, bob: -0.1, itemRot: -10 } },
-      { t: 0.74, pose: { headX: 16, headY: -5, lean: 5, armRx: -39, armRz: -10, armRElbow: -46, armRElbowZ: 8, armLx: -17, armLz: 4, armLElbow: -21, armLElbowZ: 6, itemRot: 4 } },
-      { t: 1, pose: { headX: 14, headY: -4, lean: 3, armRx: -40, armRz: -10, armRElbow: -48, armRElbowZ: 8, armLx: -16, armLz: 4, armLElbow: -20, armLElbowZ: 6, itemRot: -6 } },
+      // 右手托书在胸前，左手翻页，头左右扫过书页。
+      { t: 0, pose: { headX: 14, headY: -6, lean: 4, armRx: -28, armRz: 6, armRElbow: -36, armRElbowZ: 0, armLx: -28, armLz: 14, armLElbow: -44, armLElbowZ: -8, itemRot: -4 } },
+      { t: 0.26, pose: { headX: 17, headY: 4, lean: 7, armRx: -27, armRz: 6, armRElbow: -34, armRElbowZ: 0, armLx: -22, armLz: 12, armLElbow: -34, armLElbowZ: -5, bob: 0.1, itemRot: 6 } },
+      { t: 0.5, pose: { headX: 12, headY: -2, lean: 3, armRx: -29, armRz: 6, armRElbow: -37, armRElbowZ: 0, armLx: -34, armLz: 16, armLElbow: -52, armLElbowZ: -11, bob: -0.1, itemRot: -8 } },
+      { t: 0.74, pose: { headX: 16, headY: 3, lean: 6, armRx: -28, armRz: 6, armRElbow: -35, armRElbowZ: 0, armLx: -24, armLz: 12, armLElbow: -37, armLElbowZ: -6, itemRot: 4 } },
+      { t: 1, pose: { headX: 14, headY: -6, lean: 4, armRx: -28, armRz: 6, armRElbow: -36, armRElbowZ: 0, armLx: -28, armLz: 14, armLElbow: -44, armLElbowZ: -8, itemRot: -4 } },
     ],
   },
   work_brewing: {
     cycleMs: 1400,
     keys: [
-      { t: 0, pose: { lean: 2, headX: 12, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, itemRot: -14 } },
-      { t: 0.2, pose: { lean: 3, headX: 15, armRx: -36, armRz: -10, armRElbow: -42, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, bob: 0.2, itemRot: 18 } },
-      { t: 0.42, pose: { lean: 1, headX: 9, armRx: -40, armRz: -10, armRElbow: -47, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, bob: -0.2, itemRot: -20 } },
-      { t: 0.64, pose: { lean: 3, headX: 16, armRx: -37, armRz: -10, armRElbow: -43, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, bob: 0.2, itemRot: 20 } },
-      { t: 0.84, pose: { lean: 2, headX: 13, armRx: -39, armRz: -10, armRElbow: -46, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, itemRot: -6 } },
-      { t: 1, pose: { lean: 2, headX: 12, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, itemRot: -14 } },
+      // 右手在胸侧端着药水轻轻打圈，左手在下方虚托；低头观察瓶内颜色，不举到嘴边。
+      { t: 0, pose: { lean: 4, headX: 15, armRx: -24, armRz: 16, armRElbow: -36, armRElbowZ: 0, armLx: -26, armLz: 12, armLElbow: -44, armLElbowZ: -10, itemRot: -8 } },
+      { t: 0.2, pose: { lean: 6, headX: 18, armRx: -27, armRz: 20, armRElbow: -40, armRElbowZ: 0, armLx: -26, armLz: 12, armLElbow: -44, armLElbowZ: -10, bob: 0.2, itemRot: 8 } },
+      { t: 0.42, pose: { lean: 3, headX: 13, armRx: -22, armRz: 13, armRElbow: -32, armRElbowZ: 0, armLx: -26, armLz: 12, armLElbow: -44, armLElbowZ: -10, bob: -0.2, itemRot: 14 } },
+      { t: 0.64, pose: { lean: 6, headX: 18, armRx: -27, armRz: 19, armRElbow: -40, armRElbowZ: 0, armLx: -26, armLz: 12, armLElbow: -44, armLElbowZ: -10, bob: 0.2, itemRot: -4 } },
+      { t: 0.84, pose: { lean: 4, headX: 15, armRx: -25, armRz: 16, armRElbow: -37, armRElbowZ: 0, armLx: -26, armLz: 12, armLElbow: -44, armLElbowZ: -10, itemRot: -10 } },
+      { t: 1, pose: { lean: 4, headX: 15, armRx: -24, armRz: 16, armRElbow: -36, armRElbowZ: 0, armLx: -26, armLz: 12, armLElbow: -44, armLElbowZ: -10, itemRot: -8 } },
     ],
   },
   work_loom: {
     cycleMs: 900,
     keys: [
-      // 线团始终举在胸前的右手外侧，左右推收时不会被手臂或裤腿挡住。
-      { t: 0, pose: { lean: 4, headX: 9, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, itemRot: -4 } },
-      { t: 0.22, pose: { lean: 8, headX: 13, armRx: -36, armRz: -10, armRElbow: -42, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, bob: -0.3, itemRot: 22 } },
-      { t: 0.5, pose: { lean: 4, headX: 9, armRx: -40, armRz: -10, armRElbow: -47, armRElbowZ: 8, armLx: -5, armLz: 2, armLElbow: -7, bob: 0.1, itemRot: -6 } },
-      { t: 0.72, pose: { lean: 8, headX: 13, armRx: -36, armRz: -10, armRElbow: -42, armRElbowZ: 8, armLx: -8, armLz: 2, armLElbow: -10, bob: -0.3, itemRot: -22 } },
-      { t: 1, pose: { lean: 4, headX: 9, armRx: -38, armRz: -10, armRElbow: -45, armRElbowZ: 8, armLx: -6, armLz: 2, armLElbow: -8, itemRot: -4 } },
+      // 双手在胸腹之间来回推送线团：右手持线向左递，左手接住再推回，头随线团左右看。
+      { t: 0, pose: { lean: 5, headX: 13, headY: -3, armRx: -24, armRz: -4, armRElbow: -40, armRElbowZ: 6, armLx: -24, armLz: 6, armLElbow: -40, armLElbowZ: -8, itemRot: -6 } },
+      { t: 0.24, pose: { lean: 8, headX: 16, headY: 3, armRx: -26, armRz: 10, armRElbow: -42, armRElbowZ: 4, armLx: -22, armLz: 14, armLElbow: -34, armLElbowZ: -12, bob: -0.3, itemRot: 10 } },
+      { t: 0.5, pose: { lean: 5, headX: 13, headY: -3, armRx: -22, armRz: -8, armRElbow: -36, armRElbowZ: 8, armLx: -26, armLz: 4, armLElbow: -44, armLElbowZ: -6, bob: 0.1, itemRot: -12 } },
+      { t: 0.74, pose: { lean: 8, headX: 16, headY: 3, armRx: -22, armRz: 8, armRElbow: -34, armRElbowZ: 4, armLx: -24, armLz: 12, armLElbow: -38, armLElbowZ: -10, bob: -0.3, itemRot: 8 } },
+      { t: 1, pose: { lean: 5, headX: 13, headY: -3, armRx: -24, armRz: -4, armRElbow: -40, armRElbowZ: 6, armLx: -24, armLz: 6, armLElbow: -40, armLElbowZ: -8, itemRot: -6 } },
     ],
   },
   work_campfire: {
     cycleMs: 1500,
     keys: [
-      { t: 0, pose: { lean: 18, headX: 24, legKnee: 8, legSpread: 4, armRx: -20, armRz: -12, armRElbow: -40, armRElbowZ: 5, armLx: -10, armLz: 2, armLElbow: -12, itemRot: 112 } },
-      { t: 0.24, pose: { lean: 23, headX: 29, legKnee: 11, legSpread: 4, armRx: -24, armRz: -12, armRElbow: -44, armRElbowZ: 5, armLx: -12, armLz: 2, armLElbow: -14, bob: -1.0, itemRot: 128 } },
-      { t: 0.46, pose: { lean: 16, headX: 22, legKnee: 7, legSpread: 4, armRx: -18, armRz: -12, armRElbow: -37, armRElbowZ: 5, armLx: -9, armLz: 2, armLElbow: -11, bob: -0.3, itemRot: 106 } },
-      { t: 0.68, pose: { lean: 21, headX: 27, legKnee: 10, legSpread: 4, armRx: -23, armRz: -12, armRElbow: -43, armRElbowZ: 5, armLx: -11, armLz: 2, armLElbow: -13, bob: -0.8, itemRot: 120 } },
-      { t: 0.86, pose: { lean: 19, headX: 25, legKnee: 8, legSpread: 4, armRx: -21, armRz: -12, armRElbow: -41, armRElbowZ: 5, armLx: -10, armLz: 2, armLElbow: -12, itemRot: 116 } },
-      { t: 1, pose: { lean: 18, headX: 24, legKnee: 8, legSpread: 4, armRx: -20, armRz: -12, armRElbow: -40, armRElbowZ: 5, armLx: -10, armLz: 2, armLElbow: -12, itemRot: 112 } },
+      // 微弯腰，右手握木棍在身侧前方戳火堆，左手扶在左膝上；木棍不挡身体也不消失。
+      { t: 0, pose: { lean: 14, headX: 20, legKnee: 8, legSpread: 4, armRx: -36, armRz: 20, armRElbow: -26, armRElbowZ: 0, armLx: -20, armLz: -8, armLElbow: -40, armLElbowZ: 4, itemRot: 62 } },
+      { t: 0.24, pose: { lean: 20, headX: 26, legKnee: 11, legSpread: 4, armRx: -48, armRz: 18, armRElbow: -8, armRElbowZ: 0, armLx: -20, armLz: -8, armLElbow: -40, armLElbowZ: 4, bob: -1.0, itemRot: 72 } },
+      { t: 0.46, pose: { lean: 15, headX: 21, legKnee: 8, legSpread: 4, armRx: -38, armRz: 20, armRElbow: -22, armRElbowZ: 0, armLx: -20, armLz: -8, armLElbow: -40, armLElbowZ: 4, bob: -0.3, itemRot: 58 } },
+      { t: 0.68, pose: { lean: 19, headX: 25, legKnee: 10, legSpread: 4, armRx: -45, armRz: 18, armRElbow: -12, armRElbowZ: 0, armLx: -20, armLz: -8, armLElbow: -40, armLElbowZ: 4, bob: -0.8, itemRot: 68 } },
+      { t: 0.86, pose: { lean: 15, headX: 21, legKnee: 8, legSpread: 4, armRx: -38, armRz: 20, armRElbow: -23, armRElbowZ: 0, armLx: -20, armLz: -8, armLElbow: -40, armLElbowZ: 4, itemRot: 64 } },
+      { t: 1, pose: { lean: 14, headX: 20, legKnee: 8, legSpread: 4, armRx: -36, armRz: 20, armRElbow: -26, armRElbowZ: 0, armLx: -20, armLz: -8, armLElbow: -40, armLElbowZ: 4, itemRot: 62 } },
     ],
   },
   // 待机：手臂保持原版完全伸直（肘部 0°），外展摆动与持物前抬 18° 由 update() 按原版 HumanoidModel 公式叠加。
@@ -586,13 +588,21 @@ const STATES: Record<string, { cycleMs: number; keys: Key[] }> = {
       { t: 1, pose: {} },
     ],
   },
+  // 游泳：站立前倾的自由泳划水 + 打腿。双臂交替做“前伸入水 → 抱水下拉 → 侧推 → 提肘回臂”，
+  // 左右相差半个周期；双腿交替前后打水，头部上半程向右换气、下半程回正偏左。
+  // 旧版 armLx/armRx 用了正值把双臂甩到身后，lean 也只剩 10°，看起来像背手站着。
   swim: {
     cycleMs: 1400,
     keys: [
-      { t: 0, pose: { lean: 28, headX: 6, armLx: 20, armRx: 20, armLz: 18, armRz: -18, legLx: 12 } },
-      { t: 0.33, pose: { lean: 30, armLx: 6, armRx: 34, armLz: 12, armRz: -26, legLx: -8 } },
-      { t: 0.66, pose: { lean: 28, armLx: 34, armRx: 6, armLz: 26, armRz: -12, legLx: 12 } },
-      { t: 1, pose: { lean: 28, headX: 6, armLx: 20, armRx: 20, armLz: 18, armRz: -18, legLx: 12 } },
+      { t: 0, pose: { lean: 48, headX: -18, headY: 7, roll: 3, bob: 0.3, armRx: -168, armRz: 14, armRElbow: -8, armLx: 30, armLz: -24, armLElbow: -18, legLx: -26, legRx: 22, legKnee: 6, legSpread: 3 } },
+      { t: 0.125, pose: { lean: 48, headX: -16, headY: 4, roll: 1, bob: 0.9, armRx: -128, armRz: 34, armRElbow: -32, armLx: -40, armLz: -42, armLElbow: -58, legLx: 20, legRx: -24, legKnee: 10, legSpread: 3 } },
+      { t: 0.25, pose: { lean: 50, headX: -18, headY: 0, roll: -1, bob: 0.6, armRx: -84, armRz: 44, armRElbow: -22, armLx: -106, armLz: -36, armLElbow: -72, legLx: -24, legRx: 18, legKnee: 6, legSpread: 3 } },
+      { t: 0.375, pose: { lean: 48, headX: -16, headY: -4, roll: -3, bob: 0.1, armRx: -8, armRz: 30, armRElbow: -12, armLx: -160, armLz: -16, armLElbow: -24, legLx: 20, legRx: -24, legKnee: 10, legSpread: 3 } },
+      { t: 0.5, pose: { lean: 48, headX: -18, headY: -7, roll: -3, bob: 0.3, armRx: 30, armRz: 24, armRElbow: -18, armLx: -168, armLz: -14, armLElbow: -8, legLx: 22, legRx: -26, legKnee: 6, legSpread: 3 } },
+      { t: 0.625, pose: { lean: 48, headX: -16, headY: -4, roll: -1, bob: 0.9, armRx: -40, armRz: 42, armRElbow: -58, armLx: -128, armLz: -34, armLElbow: -32, legLx: -24, legRx: 20, legKnee: 10, legSpread: 3 } },
+      { t: 0.75, pose: { lean: 50, headX: -18, headY: 0, roll: 1, bob: 0.6, armRx: -106, armRz: 36, armRElbow: -72, armLx: -84, armLz: -44, armLElbow: -22, legLx: 20, legRx: -24, legKnee: 6, legSpread: 3 } },
+      { t: 0.875, pose: { lean: 48, headX: -16, headY: 4, roll: 3, bob: 0.1, armRx: -160, armRz: 16, armRElbow: -24, armLx: -8, armLz: -30, armLElbow: -12, legLx: -24, legRx: 20, legKnee: 10, legSpread: 3 } },
+      { t: 1, pose: { lean: 48, headX: -18, headY: 7, roll: 3, bob: 0.3, armRx: -168, armRz: 14, armRElbow: -8, armLx: 30, armLz: -24, armLElbow: -18, legLx: -26, legRx: 22, legKnee: 6, legSpread: 3 } },
     ],
   },
   wave: {
@@ -991,7 +1001,6 @@ export class PetModel {
   private renderedPose: Pose = { ...ZERO };
   private transitionFrom: Pose | null = null;
   private transitionStartedAt = 0;
-  private renderedWorkState: boolean | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({
@@ -1893,38 +1902,22 @@ export class PetModel {
     this.bodyGroup.worldToLocal(HAND_POINT);
     this.offhandAnchor.position.copy(HAND_POINT);
 
-    if (workState) {
-      this.blockGroup.scale.setScalar(HELD_BLOCK.workScale);
-      this.blockGroup.position.set(HELD_BLOCK.workPos[0], HELD_BLOCK.workPos[1], HELD_BLOCK.workPos[2]);
-      this.blockGroup.rotation.set(0, 0, 0);
-    } else {
-      // 原版 block/block 第三人称显示：肩枢轴系里 Rx(75°)·Ry(45°) 的 6px 立方体（16×0.375），
-      // 随整条手臂（肩+肘）一起摆；blockGroup 挂在 itemAnchor（身体系腕点、无旋转）下，
-      // 这里把“腕点→肩枢轴”的姿态链整体乘进去再分解回局部 TRS。
-      HOLD_BLOCK_ARM.compose(this.armRightPivot.position, this.armRightPivot.quaternion, HOLD_ONE);
-      HOLD_BLOCK_ELBOW.compose(this.elbowRightPivot.position, this.elbowRightPivot.quaternion, HOLD_ONE);
-      HOLD_BLOCK_ANCHOR.makeTranslation(-this.itemAnchor.position.x, -this.itemAnchor.position.y, -this.itemAnchor.position.z);
-      holdBasisMatrix(VANILLA_HOLD_BLOCK, HOLD_BASE, VANILLA_HOLD_BLOCK_SCALE);
-      HOLD_LOCAL.copy(HOLD_BLOCK_ANCHOR)
-        .multiply(HOLD_BLOCK_ARM)
-        .multiply(HOLD_BLOCK_ELBOW)
-        .multiply(HOLD_BLOCK_HANDPOINT)
-        .multiply(HOLD_CARD_PIVOT_OFFSET)
-        .multiply(HOLD_BASE);
-      HOLD_LOCAL.decompose(this.blockGroup.position, this.blockGroup.quaternion, HOLD_SCALE);
-      this.blockGroup.scale.copy(HOLD_SCALE);
-    }
-    // 工作道具的前景层级只在进入/退出工作动作时变化，不必每帧遍历材质和整棵子树。
-    if (workState !== this.renderedWorkState) {
-      this.renderedWorkState = workState;
-      // 工作道具在前景里始终压在身体和手臂之上：手臂摆动幅度大时，
-      // 木板/线团/斧头不会被胸腹或前臂的深度缓冲吃掉。
-      for (const material of this.blockMaterials) material.depthTest = !workState;
-      this.cardMaterial.depthTest = !workState;
-      this.cardMesh.renderOrder = workState ? 31 : 20;
-      this.blockGroup.traverse((object) => { object.renderOrder = workState ? 31 : 0; });
-      for (const face of this.doorFaces) (face.material as THREE.MeshBasicMaterial).depthTest = !workState;
-    }
+    // 原版 block/block 第三人称显示：肩枢轴系里 Rx(75°)·Ry(45°) 的 6px 立方体（16×0.375），
+    // 随整条手臂（肩+肘）一起摆；工作动作的方块道具也走这条正常持物路径。
+    // blockGroup 挂在 itemAnchor（身体系腕点、无旋转）下，
+    // 这里把“腕点→肩枢轴”的姿态链整体乘进去再分解回局部 TRS。
+    HOLD_BLOCK_ARM.compose(this.armRightPivot.position, this.armRightPivot.quaternion, HOLD_ONE);
+    HOLD_BLOCK_ELBOW.compose(this.elbowRightPivot.position, this.elbowRightPivot.quaternion, HOLD_ONE);
+    HOLD_BLOCK_ANCHOR.makeTranslation(-this.itemAnchor.position.x, -this.itemAnchor.position.y, -this.itemAnchor.position.z);
+    holdBasisMatrix(VANILLA_HOLD_BLOCK, HOLD_BASE, VANILLA_HOLD_BLOCK_SCALE);
+    HOLD_LOCAL.copy(HOLD_BLOCK_ANCHOR)
+      .multiply(HOLD_BLOCK_ARM)
+      .multiply(HOLD_BLOCK_ELBOW)
+      .multiply(HOLD_BLOCK_HANDPOINT)
+      .multiply(HOLD_CARD_PIVOT_OFFSET)
+      .multiply(HOLD_BASE);
+    HOLD_LOCAL.decompose(this.blockGroup.position, this.blockGroup.quaternion, HOLD_SCALE);
+    this.blockGroup.scale.copy(HOLD_SCALE);
 
     if (this.cardGroup.visible) {
       const handheld = shownKind === 'tool' || shownKind === 'weapon';
@@ -1942,7 +1935,7 @@ export class PetModel {
     if (this.doorGroup.visible) {
       this.doorGroup.position.set(-0.3, -1.1, 2.15);
       this.doorGroup.rotation.set(0.04, -0.32, 0.12);
-      this.doorGroup.scale.setScalar(workState ? 0.66 : 0.76);
+      this.doorGroup.scale.setScalar(0.76);
     }
     this.offhandMesh.position.set(offhandShield ? -0.8 : -0.2, offhandShield ? -2.3 : -1.2, offhandShield ? 2.1 : 2.0);
     this.offhandMesh.rotation.set(0.02, offhandShield ? -0.55 : 0.12, 0.06);

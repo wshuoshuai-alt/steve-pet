@@ -20,8 +20,8 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "0b82d3017476d5d2779f2dd0ea5365a1e787bf9676c4c4459cced48a49b6f56b",
-    "package-lock.json": "41a16af3a37e90b6c3b53498cf28ba1eb23f309dd7b3cdbd0e752653e6ad177e",
+    "package.json": "2485c7ebd66405eafc450d09b6f3be3c83ef41d56206d7a528ffe7b8c153e94a",
+    "package-lock.json": "523e03169c4e2d31b2cfd9a66b9f6c2898ccc4f478a59566a9dd7cdbbaef5d65",
     "src/shared/contracts.ts": "9e198f1cb81afbf2cc849b43a1e51e236a754978577b723eaff09f6c78ebbc34",
     "src/renderer/pet/index.ts": "18fb235d4319c963b6ed7c6001bb5c2c930ffe9e8fa98a0d64cd92fc957154c1",
     "tests/e2e/app.e2e.ts": "7c77d712371a9b07d8e6b93d78ac7b6620cae9c196f9b9281efb2f5fe40adca5",
@@ -5364,6 +5364,20 @@
       "toSha256": "18fb235d4319c963b6ed7c6001bb5c2c930ffe9e8fa98a0d64cd92fc957154c1",
       "reason": "v2.1.29 3D 像素脸表情与真眨眼、32 动作与 6 分组、待机/点击反馈：受保护文件更新",
       "recordedAt": "2026-12-27T07:30:42.018Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "0b82d3017476d5d2779f2dd0ea5365a1e787bf9676c4c4459cced48a49b6f56b",
+      "toSha256": "2485c7ebd66405eafc450d09b6f3be3c83ef41d56206d7a528ffe7b8c153e94a",
+      "reason": "v3.0.0 版本号归位：受保护文件更新",
+      "recordedAt": "2026-12-27T08:00:48.910Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "41a16af3a37e90b6c3b53498cf28ba1eb23f309dd7b3cdbd0e752653e6ad177e",
+      "toSha256": "523e03169c4e2d31b2cfd9a66b9f6c2898ccc4f478a59566a9dd7cdbbaef5d65",
+      "reason": "v3.0.0 版本号归位：受保护文件更新",
+      "recordedAt": "2026-12-27T08:00:48.910Z"
     }
   ]
 }
