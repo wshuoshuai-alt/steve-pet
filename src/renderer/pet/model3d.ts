@@ -445,10 +445,11 @@ const STATES: Record<string, { cycleMs: number; keys: Key[] }> = {
     cycleMs: 1200,
     keys: [
       { t: 0, pose: {} },
-      { t: 0.16, pose: { bob: -1.4, armLz: 8, armRz: 35, armLElbow: -4, armRElbow: -8, legRz: 5, breathe: -1 } },
-      { t: 0.42, pose: { bob: 2.6, armLz: 8, armRz: 100, armLElbow: -4, armRElbow: -12, legRz: 15, headX: -7, breathe: 2 } },
-      { t: 0.62, pose: { bob: 2.2, armLz: 6, armRz: 110, armLElbow: -4, armRElbow: -6, legRz: 11, headX: -5, headY: 4 } },
-      { t: 0.82, pose: { bob: 0.2, armLz: 4, armRz: 40, armLElbow: -3, armRElbow: -4, legRz: 3 } },
+      // 右腿向外踢起用负 legRz（模型右腿在 -X，向外是 -z），正值会向内插进左腿。
+      { t: 0.16, pose: { bob: -1.4, armLz: 8, armRz: 35, armLElbow: -4, armRElbow: -8, legRz: -8, breathe: -1 } },
+      { t: 0.42, pose: { bob: 2.6, armLz: 8, armRz: 100, armLElbow: -4, armRElbow: -12, legRz: -22, headX: -7, breathe: 2 } },
+      { t: 0.62, pose: { bob: 2.2, armLz: 6, armRz: 110, armLElbow: -4, armRElbow: -6, legRz: -18, headX: -5, headY: 4 } },
+      { t: 0.82, pose: { bob: 0.2, armLz: 4, armRz: 40, armLElbow: -3, armRElbow: -4, legRz: -6 } },
       { t: 1, pose: {} },
     ],
   },

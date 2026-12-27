@@ -1532,6 +1532,13 @@ function tickOfficeMode(): void {
   }
 }
 
+/** 当前模式下的标准窗口尺寸：拖动/夹回时用它固定宽高，不能反复以 getBounds() 的取整结果为基准。 */
+function petWindowFrameSize(): { width: number; height: number } {
+  if (officeModeActive) return officeWindowSize();
+  const body = petSize();
+  return { width: body, height: body };
+}
+
 /** 缓入缓出：0→1 的过渡曲线，窗口和相机共用。 */
 function morphEase(t: number): number { return t * t * (3 - 2 * t); }
 
@@ -1939,9 +1946,10 @@ function createWindows(): void {
     if (saved && petWindow) {
       // 旧版本可能留下“只露一点边”的保存坐标，启动恢复时也按整个窗口夹回工作区。
       const bounds = petWindow.getBounds();
+      const size = petWindowFrameSize();
       const area = screen.getDisplayNearestPoint(saved).workArea;
-      const clamped = clampBoundsToWorkArea({ ...bounds, x: saved.x, y: saved.y }, area);
-      petWindow.setPosition(clamped.x, clamped.y, false);
+      const clamped = clampBoundsToWorkArea({ ...bounds, ...size, x: saved.x, y: saved.y }, area);
+      movePetWindow(clamped.x, clamped.y, size);
     } else petWindow?.center();
     petPositionReady = true;
     trackPetPosition();
@@ -2525,6 +2533,16 @@ function pushOrbState(force = false): void {
 }
 
 /**
+ * 移动桌宠窗口必须显式带上宽高用 setBounds，不能改用 setPosition：
+ * Electron 37.10.3 在 Windows 150% DPI 下对透明无边框、resizable=false 窗口反复 setPosition
+ * 会让宽高逐次累积膨胀（最小复现 120 次 208→284px，真实桌宠拖动可从 176 涨到 1756）。
+ */
+function movePetWindow(x: number, y: number, size: { width: number; height: number }): void {
+  if (!petWindow || petWindow.isDestroyed()) return;
+  petWindow.setBounds({ x, y, width: size.width, height: size.height }, false);
+}
+
+/**
  * 拖动跟随：不再只依赖渲染层的 pointermove（快甩时窗口被甩开、事件断开就停住），
  * 主进程在拖动期间按系统光标 10ms 跟一次，鼠标停在哪史蒂夫就贴到哪。
  */
@@ -2536,13 +2554,13 @@ function applyDragMove(): void {
   const raw = draggedBounds(dragSession.bounds, dragSession.cursor, cursor);
   const workArea = screen.getDisplayNearestPoint(cursor).workArea;
   const next = clampBoundsToWorkArea(raw, workArea);
-  // 拖动期间尺寸不变：setPosition 比每 10ms 传宽高做 setBounds 轻，减少多余窗口校验。
-  petWindow.setPosition(next.x, next.y, false);
+  // 拖动期间宽高固定取拖动开始时的尺寸，显式 setBounds 防止 Electron 累积放大窗口。
+  movePetWindow(next.x, next.y, dragSession.bounds);
 }
 
 function startDragFollow(): void {
   stopDragFollow();
-  // 渲染层不再逐帧发 updateDrag；主进程按系统光标 10ms 追一次，单一更新源避免重复 setPosition。
+  // 渲染层不再逐帧发 updateDrag；主进程按系统光标 10ms 追一次，单一更新源避免重复移动窗口。
   dragPollTimer = setInterval(applyDragMove, 10);
 }
 
@@ -2551,8 +2569,11 @@ function clampPetToCursorWorkArea(): void {
   const cursor = screen.getCursorScreenPoint();
   const workArea = screen.getDisplayNearestPoint(cursor).workArea;
   const bounds = petWindow.getBounds();
-  const next = clampBoundsToWorkArea(bounds, workArea);
-  if (next.x !== bounds.x || next.y !== bounds.y) petWindow.setPosition(next.x, next.y, false);
+  const size = petWindowFrameSize();
+  const next = clampBoundsToWorkArea({ ...bounds, ...size }, workArea);
+  if (next.x !== bounds.x || next.y !== bounds.y || bounds.width !== size.width || bounds.height !== size.height) {
+    movePetWindow(next.x, next.y, size);
+  }
 }
 
 function stopDragFollow(): void {
@@ -3121,7 +3142,7 @@ async function walkPetToCell(cell: { col: number; row: number }, token: number):
   if (sitSession) await dropFromWindow('walk');
   const window = petWindow;
   if (!window || window.isDestroyed() || token !== approachToken) return false;
-  const start = window.getBounds();
+  const start = { ...window.getBounds(), ...petWindowFrameSize() };
   const target = boundsForCell(cell, start);
   const distance = Math.hypot(target.x - start.x, target.y - start.y);
   if (distance < 2) return true;
@@ -3136,10 +3157,10 @@ async function walkPetToCell(cell: { col: number; row: number }, token: number):
       }
       const t = Math.min(1, (Date.now() - startedAt) / duration);
       const eased = t * t * (3 - 2 * t);
-      petWindow.setPosition(
+      movePetWindow(
         Math.round(start.x + (target.x - start.x) * eased),
         Math.round(start.y + (target.y - start.y) * eased),
-        false,
+        start,
       );
       if (t >= 1) {
         resolve();
@@ -3150,7 +3171,7 @@ async function walkPetToCell(cell: { col: number; row: number }, token: number):
     step();
   });
   if (token !== approachToken || !petWindow || petWindow.isDestroyed()) return false;
-  petWindow.setBounds(target, false);
+  movePetWindow(target.x, target.y, target);
   syncWorldSelection(target);
   return true;
 }
@@ -7042,7 +7063,14 @@ function registerIpc(): void {
     approachToken += 1;
     // 被拎起来的时候不再"坐在窗口上"，松手后按新位置重新判定。
     cancelSit();
-    dragSession = { bounds: petWindow.getBounds(), cursor: screen.getCursorScreenPoint() };
+    // 宽高固定取当前模式的标准尺寸，不能用 getBounds()：150% DPI 下取整可能多 1px，
+    // 下一次拖动再把它当基准传入 setBounds 就会像滚雪球一样越拖越大。
+    const currentBounds = petWindow.getBounds();
+    const size = petWindowFrameSize();
+    dragSession = {
+      bounds: { x: currentBounds.x, y: currentBounds.y, width: size.width, height: size.height },
+      cursor: screen.getCursorScreenPoint(),
+    };
     startDragFollow();
   });
   rpcHandle('window:drag-update', (event) => {
