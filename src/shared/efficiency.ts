@@ -1,6 +1,6 @@
 /** 效率中心共享契约：主进程、preload、小屋和效率坞共用。 */
 
-export type EfficiencyCategory = 'launch' | 'file' | 'folder' | 'web' | 'html' | 'mc-command' | 'mc-dir';
+export type EfficiencyCategory = 'launch' | 'file' | 'folder' | 'web' | 'mc-command' | 'mc-dir';
 
 /** 效率功能和悬浮球共用的动作 id。 */
 export const EFFICIENCY_ACTIONS = [
@@ -56,18 +56,49 @@ export interface OrbRenderState {
 }
 
 export const EFFICIENCY_CATEGORIES: readonly EfficiencyCategory[] = [
-  'launch', 'file', 'folder', 'web', 'html', 'mc-command', 'mc-dir',
+  'launch', 'file', 'folder', 'web', 'mc-command', 'mc-dir',
 ];
 
 export const EFFICIENCY_CATEGORY_LABELS: Record<EfficiencyCategory, string> = {
   launch: '快捷启动',
-  file: '文件直达',
+  file: '文件',
   folder: '文件夹',
-  web: '快捷网页',
-  html: '本地网页',
-  'mc-command': 'MC 指令',
+  web: '快捷网址',
+  'mc-command': '快捷复制',
   'mc-dir': 'MC 目录',
 };
+
+/** 读取旧数据时把已合并的本地网页类型迁移到文件分类。 */
+export function migrateEfficiencyCategory(value: unknown): unknown {
+  return value === 'html' ? 'file' : value;
+}
+
+export const MAX_EFFICIENCY_ICON_LENGTH = 180_000;
+const EFFICIENCY_ICON_IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+
+/** 自定义图标：允许 1 个表情/短符号（≤16 个 UTF-16 单元）或压缩后的图片 data URL。 */
+export function normalizeEfficiencyIcon(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const clean = value.trim();
+  return clean ? clean : undefined;
+}
+
+export function efficiencyIconProblem(value: unknown): string | null {
+  if (value === undefined) return null;
+  if (typeof value !== 'string') return '自定义图标格式无效';
+  const clean = value.trim();
+  if (!clean) return null;
+  if (clean.startsWith('data:')) {
+    if (clean.length > MAX_EFFICIENCY_ICON_LENGTH || !EFFICIENCY_ICON_IMAGE.test(clean)) {
+      return '自定义图片图标无效或超过大小限制（请用 PNG/JPG/WEBP，压缩到 100KB 内）';
+    }
+    return null;
+  }
+  if (clean.length > 16 || /[\r\n\t\u0000-\u001f]/.test(clean)) {
+    return '自定义图标请填 1 个表情/短符号，或选择本地图片';
+  }
+  return null;
+}
 
 /** MC 指令模板里可编辑字段的种类：数字（带范围/步长）、下拉、开关、文本。 */
 export type CommandFieldKind = 'number' | 'list' | 'toggle' | 'text';
@@ -146,6 +177,8 @@ export interface EfficiencyItemInput {
   target: string;
   args?: string[];
   note?: string;
+  /** 可选自定义图标：单个表情/短符号，或压缩后的图片 data URL；未设置时用分类默认图标。 */
+  icon?: string;
   /** 只有 MC 指令用：指令里 $(字段名) 的定义，顺序与占位出现顺序一致。 */
   fields?: CommandField[];
 }
@@ -192,6 +225,7 @@ export interface EfficiencySearchResult {
   name: string;
   category: EfficiencyCategory | 'tool' | 'settings';
   categoryLabel: string;
+  icon?: string;
   detail: string;
   keywords: string;
   lastUsedAt?: string;
@@ -590,6 +624,8 @@ export function assertEfficiencyItemInput(value: unknown): asserts value is Effi
   if (obj.note !== undefined && (typeof obj.note !== 'string' || obj.note.length > 200)) {
     throw new TypeError('备注不能超过 200 个字符');
   }
+  const iconProblem = efficiencyIconProblem(obj.icon);
+  if (iconProblem) throw new TypeError(iconProblem);
   if (obj.fields !== undefined) {
     if (!Array.isArray(obj.fields) || obj.fields.length > 24) throw new TypeError('可编辑字段最多 24 个');
     const names = new Set<string>();
@@ -734,6 +770,7 @@ export function normalizeEfficiencyItemInput(input: EfficiencyItemInput): Effici
     target,
     args: input.args?.map((arg) => arg.trim()).filter(Boolean),
     note: input.note?.trim() || undefined,
+    icon: normalizeEfficiencyIcon(input.icon),
     fields: fields.length ? fields : undefined,
   };
 }
@@ -801,87 +838,69 @@ export function assertEfficiencyHotkeys(value: unknown): asserts value is Effici
   }
 }
 
-/**
- * 4 个以上换行摆放，行数固定、间距固定：加球只改排列，不再重新算半径。
- * 数组是"从上到下"每行几个球，总宽度始终不超过 4 个球。
- */
-const ORB_GRID_ROWS: Record<number, number[]> = {
-  4: [2, 2],
-  5: [3, 2],
-  6: [3, 3],
-  7: [4, 3],
-  8: [4, 4],
-};
-/** 球与球之间的固定间隙（像素）。 */
+/** 球与球之间的最小间隙（像素）。 */
 const ORB_GAP = 10;
+/** 圆环与史蒂夫窗口边界之间的安全间隙（像素）。 */
+const ORB_RING_CLEARANCE = 6;
 
 export function orbDiameter(count: number): number {
   return count > 6 ? 42 : 48;
 }
 
+/**
+ * 悬浮球布局：
+ * - 1–2 个：头顶微弧排列，保持轻量；
+ * - 3 个及以上：以史蒂夫中心为圆心均匀环绕成圆（办公/游戏头模式以头为中心小圆），
+ *   半径按“不压住史蒂夫 + 相邻球不重叠”自适应，圆环整体平移 clamp 在工作区内。
+ */
 export function computeOrbLayout(
   pet: { x: number; y: number; width: number; height: number },
   functions: readonly EfficiencyAction[],
   workArea: { x: number; y: number; width: number; height: number },
-  /** body：全身史蒂夫，球贴窗口顶部；head：办公模式只剩头，球必须完全浮在头顶上方。 */
+  /** body：全身史蒂夫；head：办公/游戏模式只剩头，圆环围绕头部。 */
   anchor: 'body' | 'head' = 'body',
 ): OrbBall[] {
   const count = Math.min(8, Math.max(0, functions.length));
   if (!count) return [];
   const size = orbDiameter(count);
   const centerX = pet.x + pet.width / 2;
-  const pitch = size + ORB_GAP;
-  const margin = size / 2 + 6;
-  // 最下面一排贴着史蒂夫头顶；多排往屏幕上方叠，不往两侧铺。
-  // 办公模式窗口本身就是一颗头，不能再按“全身窗口顶部”的 +10 放，否则球压在脸上。
-  const bottomCenterY = anchor === 'head' ? pet.y - size / 2 - 4 : pet.y + 10;
-  const balls: OrbBall[] = [];
+  const centerY = pet.y + pet.height / 2;
+  const margin = size / 2 + ORB_RING_CLEARANCE;
   const clampX = (x: number) => Math.min(workArea.x + workArea.width - margin, Math.max(workArea.x + margin, x));
   const clampY = (y: number) => Math.min(workArea.y + workArea.height - margin, Math.max(workArea.y + margin, y));
 
-  if (count <= 3) {
-    // 1–3 个保持一条微弧：中间那个抬高，两侧略低。
+  if (count <= 2) {
+    // 1–2 个保持头顶微弧，不打扰史蒂夫身体两侧。
+    const bottomCenterY = anchor === 'head' ? pet.y - size / 2 - 4 : pet.y + 10;
     const gap = 6;
-    const pitchTight = size + gap;
-    const rowWidth = count * pitchTight - gap;
-    for (let index = 0; index < count; index += 1) {
-      const x = centerX - rowWidth / 2 + size / 2 + index * pitchTight;
-      const lift = count === 3 && index === 1 ? 30 : 0;
-      balls.push({
-        action: functions[index] as EfficiencyAction,
-        x: Math.round(clampX(x)),
-        y: Math.round(clampY(bottomCenterY - lift)),
-        size,
-      });
-    }
-    return balls;
+    const pitch = size + gap;
+    const rowWidth = count * pitch - gap;
+    return functions.slice(0, count).map((action, index) => ({
+      action,
+      x: Math.round(clampX(centerX - rowWidth / 2 + size / 2 + index * pitch)),
+      y: Math.round(clampY(bottomCenterY)),
+      size,
+    }));
   }
 
-  const rows = ORB_GRID_ROWS[count] ?? [count];
-  const clusterWidth = Math.max(...rows) * pitch - ORB_GAP;
-  const clusterHeight = rows.length * pitch - ORB_GAP;
-  let left = centerX - clusterWidth / 2;
-  let top = bottomCenterY - size / 2 - (clusterHeight - size);
-  if (top < workArea.y + margin) top = workArea.y + margin;
-  if (left < workArea.x + margin) left = workArea.x + margin;
-  if (left + clusterWidth > workArea.x + workArea.width - margin) {
-    left = workArea.x + workArea.width - margin - clusterWidth;
-  }
-  let index = 0;
-  rows.forEach((rowCount, rowIndex) => {
-    const rowWidth = rowCount * pitch - ORB_GAP;
-    const rowLeft = left + (clusterWidth - rowWidth) / 2;
-    for (let col = 0; col < rowCount; col += 1) {
-      balls.push({
-        action: functions[index] as EfficiencyAction,
-        x: Math.round(rowLeft + size / 2 + col * pitch),
-        y: Math.round(top + size / 2 + rowIndex * pitch),
-        size,
-      });
-      index += 1;
-    }
+  // 半径 1：圆环不能压进史蒂夫窗口（半对角线 + 球半径 + 间隙）。
+  const halfDiagonal = Math.hypot(pet.width, pet.height) / 2;
+  const clearRadius = halfDiagonal + size / 2 + ORB_RING_CLEARANCE;
+  // 半径 2：相邻球弦长 ≥ 球直径 + 间隙，避免球互相挤在一起。
+  const chordRadius = (size + ORB_GAP) / (2 * Math.sin(Math.PI / count));
+  const radius = Math.max(clearRadius, chordRadius);
+
+  return functions.slice(0, count).map((action, index) => {
+    // 第一颗在正上方，顺时针均匀分布，视觉上像一圈环绕史蒂夫的技能球；
+    // 贴屏幕边缘时只把越界的那几颗推回工作区，圆心仍尽量保持在史蒂夫身上。
+    const angle = -Math.PI / 2 + (index * Math.PI * 2) / count;
+    return {
+      action,
+      x: Math.round(clampX(centerX + Math.cos(angle) * radius)),
+      y: Math.round(clampY(centerY + Math.sin(angle) * radius)),
+      size,
+    };
   });
-  return balls;
 }
 
 /**
@@ -997,7 +1016,6 @@ export function resultActionsFor(
     case 'file': return ['open', 'reveal', 'open-with', 'edit'];
     case 'folder': return ['open', 'reveal', 'edit'];
     case 'web': return ['open', 'copy', 'edit'];
-    case 'html': return ['open', 'reveal', 'open-with', 'edit'];
     case 'mc-command': return ['copy', 'edit'];
     case 'mc-dir': return ['open', 'reveal', 'edit'];
     default: return ['open', 'edit'];

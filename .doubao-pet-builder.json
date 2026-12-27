@@ -5,9 +5,9 @@
   "criticalFileHashes": {
     "forge.config.js": "d50286697db5b7e4b33add2ecabd4ca7120f0635f6f8e9125b3efef36f179895",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "c1ee44a64c982dc8c39a97e05f07c3425190f313baa9a9701787c451ba08878a",
-    "src/preload.ts": "c2024c680b9e1b2230c3753bdb5c0eb73657ca101fd52eb91b59924a5b0a6911",
-    "src/main/data-validation.ts": "9fe54e79127302dbdcde5bde3788447a2edf4f61fc66f94ed59ff819f2b7402a",
+    "src/main.ts": "74b1ee62e42f7ae6d9a396079ae6561847ce512c9803392e708881b5291755f0",
+    "src/preload.ts": "d021d58b1bd8c649d52ebd7100772ec53694094a2d9926acf2aa7053b320318a",
+    "src/main/data-validation.ts": "a8ec56b69750ddb5ca1dcd49c39c8ab70db5973e15816dfff0f3c17c3938c2a2",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
     "tools/collect-release.mjs": "50d78bbd41b5a8d2435fc3bdf77359ee10a908379b5918ccb4b83dc27d0c78d7",
     "tools/process-assets.mjs": "ba1f9c8c8abd0c4a230ebdaf99b1a3736e504b0e60df77da60c8a2a5f2fffbdc",
@@ -20,10 +20,10 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "2485c7ebd66405eafc450d09b6f3be3c83ef41d56206d7a528ffe7b8c153e94a",
-    "package-lock.json": "523e03169c4e2d31b2cfd9a66b9f6c2898ccc4f478a59566a9dd7cdbbaef5d65",
-    "src/shared/contracts.ts": "9e198f1cb81afbf2cc849b43a1e51e236a754978577b723eaff09f6c78ebbc34",
-    "src/renderer/pet/index.ts": "18fb235d4319c963b6ed7c6001bb5c2c930ffe9e8fa98a0d64cd92fc957154c1",
+    "package.json": "eaed022dc29d8cdb7ea7a045ec641b8e7f9da3bf9ea9d67f0156efb099d7e5d3",
+    "package-lock.json": "fd5d34801b00a5d93a5b8a4cfbb7c56592b85920a40869d38bbe22da1104cab2",
+    "src/shared/contracts.ts": "f0669120592ef42e6750449f6d87f37f13a688527efaaeaf836092dada695691",
+    "src/renderer/pet/index.ts": "5dace8f8c9d46a4b026be09f76cc127f013161fa1484ded7afc15ca0f734f6f9",
     "tests/e2e/app.e2e.ts": "7c77d712371a9b07d8e6b93d78ac7b6620cae9c196f9b9281efb2f5fe40adca5",
     "tools/semantic-cutout.mjs": "4bec63f395adb94209e0d79f3f6f6fd7ad4050a77fffc3106ba56cbfb7177480",
     "tools/vision-cutout.swift": "47cd7606dde925be36d2f053265c95070a4d75d0b63b516825a15bf0045a6cdf",
@@ -5378,6 +5378,69 @@
       "toSha256": "523e03169c4e2d31b2cfd9a66b9f6c2898ccc4f478a59566a9dd7cdbbaef5d65",
       "reason": "v3.0.0 版本号归位：受保护文件更新",
       "recordedAt": "2026-12-27T08:00:48.910Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "c1ee44a64c982dc8c39a97e05f07c3425190f313baa9a9701787c451ba08878a",
+      "toSha256": "3a217c3665eec4d62aedca7e9dffa47a21dbc46afa7120cf886f8739b83fcaa2",
+      "reason": "v3.1.0 新功能与修复（陪伴布局/效率图标/悬浮球环绕/跨 Agent 监控/家畜与传送门/版本号）：受保护文件更新",
+      "recordedAt": "2026-12-27T09:46:31.714Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "c2024c680b9e1b2230c3753bdb5c0eb73657ca101fd52eb91b59924a5b0a6911",
+      "toSha256": "af1fe3b8dd2e574eefb3caa4d3f2a3186756b42bd5b5dcb8d9b027a69101d09e",
+      "reason": "v3.1.0 新功能与修复（陪伴布局/效率图标/悬浮球环绕/跨 Agent 监控/家畜与传送门/版本号）：受保护文件更新",
+      "recordedAt": "2026-12-27T09:46:31.714Z"
+    },
+    {
+      "file": "src/main/data-validation.ts",
+      "fromSha256": "9fe54e79127302dbdcde5bde3788447a2edf4f61fc66f94ed59ff819f2b7402a",
+      "toSha256": "a8ec56b69750ddb5ca1dcd49c39c8ab70db5973e15816dfff0f3c17c3938c2a2",
+      "reason": "v3.1.0 新功能与修复（陪伴布局/效率图标/悬浮球环绕/跨 Agent 监控/家畜与传送门/版本号）：受保护文件更新",
+      "recordedAt": "2026-12-27T09:46:31.714Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "2485c7ebd66405eafc450d09b6f3be3c83ef41d56206d7a528ffe7b8c153e94a",
+      "toSha256": "eaed022dc29d8cdb7ea7a045ec641b8e7f9da3bf9ea9d67f0156efb099d7e5d3",
+      "reason": "v3.1.0 新功能与修复（陪伴布局/效率图标/悬浮球环绕/跨 Agent 监控/家畜与传送门/版本号）：受保护文件更新",
+      "recordedAt": "2026-12-27T09:46:31.714Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "523e03169c4e2d31b2cfd9a66b9f6c2898ccc4f478a59566a9dd7cdbbaef5d65",
+      "toSha256": "fd5d34801b00a5d93a5b8a4cfbb7c56592b85920a40869d38bbe22da1104cab2",
+      "reason": "v3.1.0 新功能与修复（陪伴布局/效率图标/悬浮球环绕/跨 Agent 监控/家畜与传送门/版本号）：受保护文件更新",
+      "recordedAt": "2026-12-27T09:46:31.714Z"
+    },
+    {
+      "file": "src/shared/contracts.ts",
+      "fromSha256": "9e198f1cb81afbf2cc849b43a1e51e236a754978577b723eaff09f6c78ebbc34",
+      "toSha256": "f0669120592ef42e6750449f6d87f37f13a688527efaaeaf836092dada695691",
+      "reason": "v3.1.0 新功能与修复（陪伴布局/效率图标/悬浮球环绕/跨 Agent 监控/家畜与传送门/版本号）：受保护文件更新",
+      "recordedAt": "2026-12-27T09:46:31.714Z"
+    },
+    {
+      "file": "src/renderer/pet/index.ts",
+      "fromSha256": "18fb235d4319c963b6ed7c6001bb5c2c930ffe9e8fa98a0d64cd92fc957154c1",
+      "toSha256": "5dace8f8c9d46a4b026be09f76cc127f013161fa1484ded7afc15ca0f734f6f9",
+      "reason": "v3.1.0 新功能与修复（陪伴布局/效率图标/悬浮球环绕/跨 Agent 监控/家畜与传送门/版本号）：受保护文件更新",
+      "recordedAt": "2026-12-27T09:46:31.714Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "3a217c3665eec4d62aedca7e9dffa47a21dbc46afa7120cf886f8739b83fcaa2",
+      "toSha256": "74b1ee62e42f7ae6d9a396079ae6561847ce512c9803392e708881b5291755f0",
+      "reason": "v3.1.0 收尾：陪伴页默认宽屏 2×2 网格与 preload 家畜类型同步",
+      "recordedAt": "2026-12-27T09:54:07.199Z"
+    },
+    {
+      "file": "src/preload.ts",
+      "fromSha256": "af1fe3b8dd2e574eefb3caa4d3f2a3186756b42bd5b5dcb8d9b027a69101d09e",
+      "toSha256": "d021d58b1bd8c649d52ebd7100772ec53694094a2d9926acf2aa7053b320318a",
+      "reason": "v3.1.0 收尾：陪伴页默认宽屏 2×2 网格与 preload 家畜类型同步",
+      "recordedAt": "2026-12-27T09:54:07.199Z"
     }
   ]
 }

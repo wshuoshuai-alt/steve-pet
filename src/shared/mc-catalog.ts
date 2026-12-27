@@ -3,10 +3,21 @@
 
 export type ToolKind = 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'sword' | 'none';
 export type ArmorSlot = 'head' | 'chest' | 'legs' | 'feet';
-export type CreativeCategory = 'building' | 'nature' | 'decoration' | 'redstone' | 'tools' | 'combat' | 'food' | 'potions' | 'materials' | 'spawn_eggs';
+// 创造背包 10 个分类对齐 Java 原版顺序与命名；药水并入「食物与饮品」，工作方块归「功能方块」。
+export type CreativeCategory =
+  | 'building' | 'colored' | 'nature' | 'functional' | 'redstone'
+  | 'tools' | 'combat' | 'food' | 'ingredients' | 'spawn_eggs';
 export type BlockShape = 'stairs' | 'slab' | 'fence' | 'door';
 export type WorkBlockKind = 'crafting_table' | 'furnace' | 'anvil' | 'enchanting_table' | 'bookshelf' | 'brewing_stand' | 'loom' | 'campfire';
-export type PetSpecies = 'wolf' | 'cat';
+export type PetSpecies = 'wolf' | 'cat' | 'cow' | 'sheep' | 'chicken' | 'pig';
+export type LivestockSpecies = 'cow' | 'sheep' | 'chicken' | 'pig';
+export const LIVESTOCK_SPECIES: readonly LivestockSpecies[] = ['cow', 'sheep', 'chicken', 'pig'];
+export function isLivestockSpecies(species: PetSpecies): species is LivestockSpecies {
+  return species === 'cow' || species === 'sheep' || species === 'chicken' || species === 'pig';
+}
+export const PET_SPECIES_LABELS: Record<PetSpecies, string> = {
+  wolf: '狼', cat: '猫', cow: '牛', sheep: '羊', chicken: '鸡', pig: '猪',
+};
 export type PetMood = 'happy' | 'neutral' | 'hungry' | 'sleepy';
 
 /** Java 原版 11 种猫。all_black 和 black 是两套原版纹理，游戏里视觉也有区别。 */
@@ -60,7 +71,9 @@ export function randomCatVariant(random = Math.random): CatVariant {
 
 /** 宠物卡片/提示里用的短称呼；有自定义名字时优先用名字。 */
 export function petSpeciesLabel(species: PetSpecies, variant?: CatVariant): string {
-  return species === 'wolf' ? '狼' : catVariantLabel(variant);
+  if (species === 'wolf') return '狼';
+  if (species === 'cat') return catVariantLabel(variant);
+  return PET_SPECIES_LABELS[species];
 }
 
 /** 宠物完整状态。与 pet-ai.ts 的 PetBrain 字段一致，跨进程传输用这个结构。 */
@@ -92,6 +105,14 @@ export interface PetState {
   moveFromCol?: number;
   moveFromRow?: number;
   moveStartedAt?: number;
+  /** 牛/羊/鸡/猪的幼崽标记；成年后省略。幼崽体型更小，不能繁殖。 */
+  baby?: boolean;
+  /** 幼崽成年的时间戳（ms）。 */
+  growAt?: number;
+  /** 喂过繁殖饲料后的心动期截止时间（ms）：两只同种成年牲畜同时心动就生一只幼崽。 */
+  inLoveUntil?: number;
+  /** 繁殖冷却结束时间（ms）。 */
+  breedReadyAt?: number;
 }
 
 export interface BlockDef {
@@ -118,6 +139,8 @@ export interface BlockDef {
   work?: WorkBlockKind;
   /** 耕地：泥土/草方块用锄头开垦得到，不作为创造物品出现。 */
   farmland?: boolean;
+  /** 下界传送门方块：不可挖掘、不可放入背包，拆掉黑曜石框后自动熄灭。 */
+  portal?: boolean;
   hiddenFromCreative?: boolean;
 }
 
@@ -361,22 +384,22 @@ export const BLOCK_DEFS: BlockDef[] = [
   B('crimson_stem', '绯红菌柄', 'nature', 'crimson_stem_top', 'crimson_stem', 'crimson_stem_top', 2, 2, 'axe'),
   B('oak_leaves', '橡树树叶', 'nature', 'oak_leaves_tinted', 'oak_leaves_tinted', 'oak_leaves_tinted', 0.2, 0.2, 'none', { flammable: true, transparent: true }),
   B('birch_leaves', '白桦树叶', 'nature', 'birch_leaves_tinted', 'birch_leaves_tinted', 'birch_leaves_tinted', 0.2, 0.2, 'none', { flammable: true, transparent: true }),
-  B('bookshelf', '书架', 'decoration', 'oak_planks', 'bookshelf', 'oak_planks', 1.5, 1.5, 'axe', { flammable: true, work: 'bookshelf' }),
-  B('crafting_table', '工作台', 'decoration', 'crafting_table_top', 'crafting_table_side', 'oak_planks', 2.5, 2.5, 'axe', { flammable: true, work: 'crafting_table' }),
-  B('furnace', '熔炉', 'decoration', 'furnace_top', 'furnace_side', 'furnace_top', 3.5, 3.5, 'pickaxe', { work: 'furnace' }),
+  B('bookshelf', '书架', 'functional', 'oak_planks', 'bookshelf', 'oak_planks', 1.5, 1.5, 'axe', { flammable: true, work: 'bookshelf' }),
+  B('crafting_table', '工作台', 'functional', 'crafting_table_top', 'crafting_table_side', 'oak_planks', 2.5, 2.5, 'axe', { flammable: true, work: 'crafting_table' }),
+  B('furnace', '熔炉', 'functional', 'furnace_top', 'furnace_side', 'furnace_top', 3.5, 3.5, 'pickaxe', { work: 'furnace' }),
   B('glass', '玻璃', 'building', 'glass', 'glass', 'glass', 0.3, 0.3, 'none', { transparent: true }),
-  B('white_wool', '白色羊毛', 'decoration', 'white_wool', 'white_wool', 'white_wool', 0.8, 0.8, 'none', { flammable: true }),
-  B('red_wool', '红色羊毛', 'decoration', 'red_wool', 'red_wool', 'red_wool', 0.8, 0.8, 'none', { flammable: true }),
-  B('blue_wool', '蓝色羊毛', 'decoration', 'blue_wool', 'blue_wool', 'blue_wool', 0.8, 0.8, 'none', { flammable: true }),
-  B('green_wool', '绿色羊毛', 'decoration', 'green_wool', 'green_wool', 'green_wool', 0.8, 0.8, 'none', { flammable: true }),
-  B('black_wool', '黑色羊毛', 'decoration', 'black_wool', 'black_wool', 'black_wool', 0.8, 0.8, 'none', { flammable: true }),
-  B('hay_block', '干草捆', 'decoration', 'hay_block_top', 'hay_block_side', 'hay_block_top', 0.5, 0.5, 'none', { flammable: true }),
-  B('pumpkin', '南瓜', 'decoration', 'pumpkin_top', 'pumpkin_side', 'pumpkin_top', 1, 1, 'axe'),
-  B('melon', '西瓜', 'decoration', 'melon_top', 'melon_side', 'melon_top', 1, 1, 'axe'),
+  B('white_wool', '白色羊毛', 'functional', 'white_wool', 'white_wool', 'white_wool', 0.8, 0.8, 'none', { flammable: true }),
+  B('red_wool', '红色羊毛', 'functional', 'red_wool', 'red_wool', 'red_wool', 0.8, 0.8, 'none', { flammable: true }),
+  B('blue_wool', '蓝色羊毛', 'functional', 'blue_wool', 'blue_wool', 'blue_wool', 0.8, 0.8, 'none', { flammable: true }),
+  B('green_wool', '绿色羊毛', 'functional', 'green_wool', 'green_wool', 'green_wool', 0.8, 0.8, 'none', { flammable: true }),
+  B('black_wool', '黑色羊毛', 'functional', 'black_wool', 'black_wool', 'black_wool', 0.8, 0.8, 'none', { flammable: true }),
+  B('hay_block', '干草捆', 'functional', 'hay_block_top', 'hay_block_side', 'hay_block_top', 0.5, 0.5, 'none', { flammable: true }),
+  B('pumpkin', '南瓜', 'functional', 'pumpkin_top', 'pumpkin_side', 'pumpkin_top', 1, 1, 'axe'),
+  B('melon', '西瓜', 'functional', 'melon_top', 'melon_side', 'melon_top', 1, 1, 'axe'),
   B('netherrack', '下界岩', 'nature', 'netherrack', 'netherrack', 'netherrack', 0.4, 0.4, 'pickaxe'),
   B('nether_bricks', '下界砖块', 'building', 'nether_bricks', 'nether_bricks', 'nether_bricks', 2, 6, 'pickaxe'),
   B('soul_sand', '灵魂沙', 'nature', 'soul_sand', 'soul_sand', 'soul_sand', 0.5, 0.5, 'shovel'),
-  B('glowstone', '荧石', 'decoration', 'glowstone', 'glowstone', 'glowstone', 0.3, 0.3, 'pickaxe'),
+  B('glowstone', '荧石', 'functional', 'glowstone', 'glowstone', 'glowstone', 0.3, 0.3, 'pickaxe'),
   B('obsidian', '黑曜石', 'building', 'obsidian', 'obsidian', 'obsidian', 50, 6000, 'pickaxe'),
   B('bedrock', '基岩', 'building', 'bedrock', 'bedrock', 'bedrock', 999, 9999999, 'pickaxe'),
   B('tuff', '凝灰岩', 'building', 'tuff', 'tuff', 'tuff', 1.5, 6, 'pickaxe'),
@@ -406,8 +429,8 @@ export const BLOCK_DEFS: BlockDef[] = [
   B('clay', '黏土块', 'nature', 'clay', 'clay', 'clay', 0.6, 0.6, 'shovel'),
   B('terracotta', '陶瓦', 'building', 'terracotta', 'terracotta', 'terracotta', 1.25, 4.2, 'pickaxe'),
   B('prismarine', '海晶石', 'building', 'prismarine', 'prismarine', 'prismarine', 1.5, 6, 'pickaxe'),
-  B('sea_lantern', '海晶灯', 'decoration', 'sea_lantern', 'sea_lantern', 'sea_lantern', 0.3, 0.3, 'pickaxe'),
-  B('shroomlight', '菌光体', 'decoration', 'shroomlight', 'shroomlight', 'shroomlight', 1, 1, 'axe'),
+  B('sea_lantern', '海晶灯', 'functional', 'sea_lantern', 'sea_lantern', 'sea_lantern', 0.3, 0.3, 'pickaxe'),
+  B('shroomlight', '菌光体', 'functional', 'shroomlight', 'shroomlight', 'shroomlight', 1, 1, 'axe'),
   B('moss_block', '苔藓块', 'nature', 'moss_block', 'moss_block', 'moss_block', 0.1, 0.1, 'none'),
   B('mycelium', '菌丝体', 'nature', 'mycelium_top', 'mycelium_side', 'dirt', 0.6, 0.6, 'shovel'),
   B('podzol', '灰化土', 'nature', 'podzol_top', 'podzol_side', 'dirt', 0.5, 0.5, 'shovel'),
@@ -416,8 +439,8 @@ export const BLOCK_DEFS: BlockDef[] = [
   B('exposed_copper', '斑驳的铜块', 'building', 'exposed_copper', 'exposed_copper', 'exposed_copper', 3, 6, 'pickaxe'),
   B('weathered_copper', '锈蚀的铜块', 'building', 'weathered_copper', 'weathered_copper', 'weathered_copper', 3, 6, 'pickaxe'),
   B('oxidized_copper', '氧化的铜块', 'building', 'oxidized_copper', 'oxidized_copper', 'oxidized_copper', 3, 6, 'pickaxe'),
-  B('amethyst_block', '紫水晶块', 'decoration', 'amethyst_block', 'amethyst_block', 'amethyst_block', 1.5, 1.5, 'pickaxe'),
-  B('sculk', '幽匿块', 'decoration', 'sculk', 'sculk', 'sculk', 1.5, 1.5, 'pickaxe'),
+  B('amethyst_block', '紫水晶块', 'functional', 'amethyst_block', 'amethyst_block', 'amethyst_block', 1.5, 1.5, 'pickaxe'),
+  B('sculk', '幽匿块', 'functional', 'sculk', 'sculk', 'sculk', 1.5, 1.5, 'pickaxe'),
 ];
 
 // ---- 扩展建筑方块：全部来自 1.20.1 原版 block/ 贴图 ----
@@ -459,21 +482,93 @@ BLOCK_DEFS.push(
   B('cobblestone_slab', '圆石台阶', 'building', 'cobblestone', 'cobblestone', 'cobblestone', 2, 6, 'pickaxe', { shape: 'slab' }),
   B('stone_brick_slab', '石砖台阶', 'building', 'stone_bricks', 'stone_bricks', 'stone_bricks', 1.5, 6, 'pickaxe', { shape: 'slab' }),
   B('smooth_stone_slab', '平滑石头台阶', 'building', 'smooth_stone', 'smooth_stone', 'smooth_stone', 2, 6, 'pickaxe', { shape: 'slab' }),
-  B('oak_fence', '橡木栅栏', 'decoration', 'oak_planks', 'oak_planks', 'oak_planks', 2, 3, 'axe', { flammable: true, shape: 'fence' }),
-  B('spruce_fence', '云杉栅栏', 'decoration', 'spruce_planks', 'spruce_planks', 'spruce_planks', 2, 3, 'axe', { flammable: true, shape: 'fence' }),
-  B('birch_fence', '白桦栅栏', 'decoration', 'birch_planks', 'birch_planks', 'birch_planks', 2, 3, 'axe', { flammable: true, shape: 'fence' }),
-  B('oak_door', '橡木门', 'decoration', 'oak_door_top', 'oak_door_bottom', 'oak_door_bottom', 3, 3, 'axe', { flammable: true, shape: 'door', doorTop: 'block/oak_door_top', doorBottom: 'block/oak_door_bottom', heightCells: 2 }),
-  B('spruce_door', '云杉门', 'decoration', 'spruce_door_top', 'spruce_door_bottom', 'spruce_door_bottom', 3, 3, 'axe', { flammable: true, shape: 'door', doorTop: 'block/spruce_door_top', doorBottom: 'block/spruce_door_bottom', heightCells: 2 }),
-  B('iron_door', '铁门', 'decoration', 'iron_door_top', 'iron_door_bottom', 'iron_door_bottom', 5, 5, 'pickaxe', { shape: 'door', doorTop: 'block/iron_door_top', doorBottom: 'block/iron_door_bottom', heightCells: 2 }),
+  B('oak_fence', '橡木栅栏', 'functional', 'oak_planks', 'oak_planks', 'oak_planks', 2, 3, 'axe', { flammable: true, shape: 'fence' }),
+  B('spruce_fence', '云杉栅栏', 'functional', 'spruce_planks', 'spruce_planks', 'spruce_planks', 2, 3, 'axe', { flammable: true, shape: 'fence' }),
+  B('birch_fence', '白桦栅栏', 'functional', 'birch_planks', 'birch_planks', 'birch_planks', 2, 3, 'axe', { flammable: true, shape: 'fence' }),
+  B('oak_door', '橡木门', 'functional', 'oak_door_top', 'oak_door_bottom', 'oak_door_bottom', 3, 3, 'axe', { flammable: true, shape: 'door', doorTop: 'block/oak_door_top', doorBottom: 'block/oak_door_bottom', heightCells: 2 }),
+  B('spruce_door', '云杉门', 'functional', 'spruce_door_top', 'spruce_door_bottom', 'spruce_door_bottom', 3, 3, 'axe', { flammable: true, shape: 'door', doorTop: 'block/spruce_door_top', doorBottom: 'block/spruce_door_bottom', heightCells: 2 }),
+  B('iron_door', '铁门', 'functional', 'iron_door_top', 'iron_door_bottom', 'iron_door_bottom', 5, 5, 'pickaxe', { shape: 'door', doorTop: 'block/iron_door_top', doorBottom: 'block/iron_door_bottom', heightCells: 2 }),
 
   // 工作方块与耕地
-  B('anvil', '铁砧', 'decoration', 'anvil_top', 'anvil', 'anvil', 5, 5, 'pickaxe', { work: 'anvil' }),
-  B('enchanting_table', '附魔台', 'decoration', 'enchanting_table_top', 'enchanting_table_side', 'enchanting_table_bottom', 5, 5, 'pickaxe', { work: 'enchanting_table' }),
-  B('brewing_stand', '酿造台', 'decoration', 'brewing_stand', 'brewing_stand', 'brewing_stand_base', 0.5, 0.5, 'pickaxe', { work: 'brewing_stand' }),
-  B('loom', '织布机', 'decoration', 'loom_top', 'loom_side', 'loom_bottom', 2.5, 2.5, 'axe', { work: 'loom' }),
-  B('campfire', '营火', 'decoration', 'campfire_log', 'campfire_log_lit', 'campfire_log', 2, 2, 'axe', { work: 'campfire', shape: 'slab' }),
+  B('anvil', '铁砧', 'functional', 'anvil_top', 'anvil', 'anvil', 5, 5, 'pickaxe', { work: 'anvil' }),
+  B('enchanting_table', '附魔台', 'functional', 'enchanting_table_top', 'enchanting_table_side', 'enchanting_table_bottom', 5, 5, 'pickaxe', { work: 'enchanting_table' }),
+  B('brewing_stand', '酿造台', 'functional', 'brewing_stand', 'brewing_stand', 'brewing_stand_base', 0.5, 0.5, 'pickaxe', { work: 'brewing_stand' }),
+  B('loom', '织布机', 'functional', 'loom_top', 'loom_side', 'loom_bottom', 2.5, 2.5, 'axe', { work: 'loom' }),
+  B('campfire', '营火', 'functional', 'campfire_log', 'campfire_log_lit', 'campfire_log', 2, 2, 'axe', { work: 'campfire', shape: 'slab' }),
   B('farmland', '耕地', 'nature', 'farmland', 'farmland', 'dirt', 0.6, 0.6, 'shovel', { farmland: true, hiddenFromCreative: true }),
 );
+
+// ---- 扩充建筑与彩色方块（约 70 种），全部沿用 1.20.1 原版贴图 ----
+const DYE_COLORS: Array<[string, string]> = [
+  ['white', '白色'], ['orange', '橙色'], ['magenta', '品红色'], ['light_blue', '淡蓝色'],
+  ['yellow', '黄色'], ['lime', '黄绿色'], ['pink', '粉红色'], ['gray', '灰色'],
+  ['light_gray', '淡灰色'], ['cyan', '青色'], ['purple', '紫色'], ['blue', '蓝色'],
+  ['brown', '棕色'], ['green', '绿色'], ['red', '红色'], ['black', '黑色'],
+];
+const EXISTING_WOOL = new Set(['white_wool', 'red_wool', 'blue_wool', 'green_wool', 'black_wool']);
+for (const [color, label] of DYE_COLORS) {
+  const woolId = `${color}_wool`;
+  if (!EXISTING_WOOL.has(woolId)) {
+    BLOCK_DEFS.push(B(woolId, `${label}羊毛`, 'colored', woolId, woolId, woolId, 0.8, 0.8, 'none', { flammable: true }));
+  }
+  const glassId = `${color}_stained_glass`;
+  BLOCK_DEFS.push(B(glassId, `${label}染色玻璃`, 'colored', glassId, glassId, glassId, 0.3, 0.3, 'none', { transparent: true }));
+  const terraId = `${color}_terracotta`;
+  BLOCK_DEFS.push(B(terraId, `${label}陶瓦`, 'colored', terraId, terraId, terraId, 1.25, 4.2, 'pickaxe'));
+}
+const WOOD_TYPES: Array<[string, string]> = [
+  ['oak', '橡木'], ['spruce', '云杉木'], ['birch', '白桦木'], ['dark_oak', '深色橡木'],
+  ['mangrove', '红树木'], ['cherry', '樱花木'], ['bamboo', '竹'], ['crimson', '绯红木'], ['warped', '诡异木'],
+];
+for (const [wood, label] of WOOD_TYPES) {
+  const planks = `${wood}_planks`;
+  if (wood !== 'oak') {
+    BLOCK_DEFS.push(B(`${wood}_stairs`, `${label}楼梯`, 'building', planks, planks, planks, 2, 3, 'axe', {
+      flammable: wood !== 'crimson' && wood !== 'warped', shape: 'stairs',
+    }));
+    BLOCK_DEFS.push(B(`${wood}_slab`, `${label}台阶`, 'building', planks, planks, planks, 2, 3, 'axe', {
+      flammable: wood !== 'crimson' && wood !== 'warped', shape: 'slab',
+    }));
+  }
+  if (wood !== 'oak' && wood !== 'spruce' && wood !== 'birch') {
+    BLOCK_DEFS.push(B(`${wood}_fence`, `${label}栅栏`, 'building', planks, planks, planks, 2, 3, 'axe', {
+      flammable: wood !== 'crimson' && wood !== 'warped', shape: 'fence',
+    }));
+  }
+}
+BLOCK_DEFS.push(
+  B('andesite', '安山岩', 'building', 'andesite', 'andesite', 'andesite', 1.5, 6, 'pickaxe'),
+  B('diorite', '闪长岩', 'building', 'diorite', 'diorite', 'diorite', 1.5, 6, 'pickaxe'),
+  B('granite', '花岗岩', 'building', 'granite', 'granite', 'granite', 1.5, 6, 'pickaxe'),
+  B('stone_stairs', '石头楼梯', 'building', 'stone', 'stone', 'stone', 1.5, 6, 'pickaxe', { shape: 'stairs' }),
+  B('stone_slab', '石头台阶', 'building', 'stone', 'stone', 'stone', 1.5, 6, 'pickaxe', { shape: 'slab' }),
+  // 下界传送门：只由打火石点燃黑曜石框生成，不进创造背包，也不可挖取。
+  B('nether_portal', '下界传送门', 'functional', 'nether_portal_frame', 'nether_portal_frame', 'nether_portal_frame', 99, 9999999, 'none', {
+    transparent: true, portal: true, hiddenFromCreative: true,
+  }),
+);
+
+// 按原版创造分类标签重排旧方块：彩色方块 / 自然方块 / 功能方块 / 红石方块。
+const COLORED_PREFIX = /^(?:white|orange|magenta|light_blue|yellow|lime|pink|gray|light_gray|cyan|purple|blue|brown|green|red|black)_(?:wool|concrete|stained_glass|terracotta)$/;
+const NATURAL_BLOCK_IDS = new Set([
+  'grass_block', 'dirt', 'coarse_dirt', 'podzol', 'mycelium', 'sand', 'red_sand', 'gravel', 'clay',
+  'oak_log', 'birch_log', 'crimson_stem', 'oak_leaves', 'birch_leaves', 'hay_block', 'pumpkin', 'melon',
+  'netherrack', 'soul_sand', 'coal_ore', 'iron_ore', 'copper_ore', 'gold_ore', 'diamond_ore',
+  'emerald_ore', 'lapis_ore', 'redstone_ore', 'snow', 'ice', 'packed_ice', 'blue_ice', 'moss_block',
+  'amethyst_block', 'sculk', 'farmland', 'andesite', 'diorite', 'granite',
+  // 原版：石质楼梯/台阶归建筑方块，木/石栅栏归功能方块，木楼梯/台阶归建筑方块。
+]);
+const FUNCTIONAL_BLOCK_IDS = new Set([
+  'bookshelf', 'crafting_table', 'furnace', 'anvil', 'enchanting_table', 'brewing_stand', 'loom',
+  'campfire', 'glowstone', 'sea_lantern', 'shroomlight', 'nether_portal',
+]);
+const REDSTONE_BLOCK_IDS = new Set(['oak_door', 'spruce_door', 'iron_door']);
+for (const block of BLOCK_DEFS) {
+  if (block.category === 'colored' || COLORED_PREFIX.test(block.id) || block.id === 'terracotta') block.category = 'colored';
+  else if (FUNCTIONAL_BLOCK_IDS.has(block.id)) block.category = 'functional';
+  else if (NATURAL_BLOCK_IDS.has(block.id)) block.category = 'nature';
+  else if (REDSTONE_BLOCK_IDS.has(block.id)) block.category = 'redstone';
+}
 
 export const BLOCK_BY_ID: Record<string, BlockDef> = Object.fromEntries(BLOCK_DEFS.map((block) => [block.id, block]));
 
@@ -528,7 +623,7 @@ const potion = (
   // 原版药水由玻璃瓶底图 + 可染色的药水叠层组成；直接显示底图会全是同一种空瓶。
   const tint = color.replace('#', '').toLowerCase();
   const texture = `item/${splash ? 'splash_potion' : 'potion'}-${tint}`;
-  return item(id, name, 'potions', texture, 'potion', 1, {
+  return item(id, name, 'food', texture, 'potion', 1, {
     potion: { effects, color, splash },
   });
 };
@@ -566,27 +661,31 @@ const rawItems: ItemDef[] = [
   item('milk_bucket', '奶桶', 'food', 'item/milk_bucket', 'bucket', 1, { bucket: 'milk', clearEffects: true }),
   item('totem_of_undying', '不死图腾', 'combat', 'item/totem_of_undying', 'misc', 1),
   item('shield', '盾牌', 'combat', 'item/shield', 'misc', 1, { shield: true }),
-  item('experience_bottle', '附魔之瓶', 'materials', 'item/experience_bottle', 'misc', 64),
-  item('glass_bottle', '玻璃瓶', 'potions', 'item/glass_bottle', 'misc', 64),
+  item('experience_bottle', '附魔之瓶', 'ingredients', 'item/experience_bottle', 'misc', 64),
+  item('glass_bottle', '玻璃瓶', 'food', 'item/glass_bottle', 'misc', 64),
   item('tnt', 'TNT', 'redstone', 'block/tnt_side', 'tnt', 64),
-  item('red_bed', '红色床', 'decoration', 'item/red_bed', 'bed', 1),
+  item('red_bed', '红色床', 'functional', 'item/red_bed', 'bed', 1),
 
   // 农耕、驯服与工作道具
   item('wheat_seeds', '小麦种子', 'nature', 'item/wheat_seeds', 'misc', 64, { seed: 'wheat' }),
   item('beetroot_seeds', '甜菜种子', 'nature', 'item/beetroot_seeds', 'misc', 64, { seed: 'beetroots' }),
   item('pumpkin_seeds', '南瓜种子', 'nature', 'item/pumpkin_seeds_warm', 'misc', 64),
   item('melon_seeds', '西瓜种子', 'nature', 'item/melon_seeds', 'misc', 64),
-  item('wheat', '小麦', 'materials', 'item/wheat', 'misc', 64),
+  item('wheat', '小麦', 'ingredients', 'item/wheat', 'misc', 64),
   item('beetroot', '甜菜根', 'food', 'item/beetroot', 'food', 64, { food: { hunger: 1, saturation: 1.2 } }),
-  item('bone', '骨头', 'materials', 'item/bone', 'misc', 64),
-  item('bone_meal', '骨粉', 'materials', 'item/bone_meal', 'misc', 64),
-  item('book', '书', 'materials', 'item/book', 'misc', 64),
-  item('iron_ingot', '铁锭', 'materials', 'item/iron_ingot', 'misc', 64),
-  item('string', '线', 'materials', 'item/string', 'misc', 64),
-  item('stick', '木棍', 'materials', 'item/stick', 'misc', 64),
-  item('coal', '煤炭', 'materials', 'item/coal', 'misc', 64),
+  item('bone', '骨头', 'ingredients', 'item/bone', 'misc', 64),
+  item('bone_meal', '骨粉', 'ingredients', 'item/bone_meal', 'misc', 64),
+  item('book', '书', 'ingredients', 'item/book', 'misc', 64),
+  item('iron_ingot', '铁锭', 'ingredients', 'item/iron_ingot', 'misc', 64),
+  item('string', '线', 'ingredients', 'item/string', 'misc', 64),
+  item('stick', '木棍', 'ingredients', 'item/stick', 'misc', 64),
+  item('coal', '煤炭', 'ingredients', 'item/coal', 'misc', 64),
   item('wolf_spawn_egg', '狼生成蛋', 'spawn_eggs', 'item/wolf_spawn_egg', 'spawn_egg', 64, { spawnEgg: 'wolf' }),
   item('cat_spawn_egg', '猫生成蛋', 'spawn_eggs', 'item/cat_spawn_egg', 'spawn_egg', 64, { spawnEgg: 'cat' }),
+  item('cow_spawn_egg', '牛生成蛋', 'spawn_eggs', 'item/cow_spawn_egg', 'spawn_egg', 64, { spawnEgg: 'cow' }),
+  item('sheep_spawn_egg', '羊生成蛋', 'spawn_eggs', 'item/sheep_spawn_egg', 'spawn_egg', 64, { spawnEgg: 'sheep' }),
+  item('chicken_spawn_egg', '鸡生成蛋', 'spawn_eggs', 'item/chicken_spawn_egg', 'spawn_egg', 64, { spawnEgg: 'chicken' }),
+  item('pig_spawn_egg', '猪生成蛋', 'spawn_eggs', 'item/pig_spawn_egg', 'spawn_egg', 64, { spawnEgg: 'pig' }),
 
   // 食物
   item('apple', '苹果', 'food', 'item/apple', 'food', 64, { food: { hunger: 4, saturation: 2.4 } }),
@@ -718,15 +817,15 @@ export const ITEM_CATALOG: Record<string, ItemDef> = Object.fromEntries([...rawI
 export const ALL_ITEMS: ItemDef[] = Object.values(ITEM_CATALOG);
 export const CREATIVE_CATEGORIES: Array<{ id: CreativeCategory; name: string }> = [
   { id: 'building', name: '建筑方块' },
+  { id: 'colored', name: '彩色方块' },
   { id: 'nature', name: '自然方块' },
-  { id: 'decoration', name: '装饰方块' },
-  { id: 'redstone', name: '红石与功能' },
-  { id: 'tools', name: '工具与实用' },
-  { id: 'combat', name: '战斗与护甲' },
-  { id: 'food', name: '食物' },
-  { id: 'potions', name: '药水' },
-  { id: 'materials', name: '材料与杂项' },
-  { id: 'spawn_eggs', name: '生物蛋' },
+  { id: 'functional', name: '功能方块' },
+  { id: 'redstone', name: '红石方块' },
+  { id: 'tools', name: '工具与实用物品' },
+  { id: 'combat', name: '战斗用品' },
+  { id: 'food', name: '食物与饮品' },
+  { id: 'ingredients', name: '原材料' },
+  { id: 'spawn_eggs', name: '生成蛋' },
 ];
 
 export const ARMOR_SLOTS: ArmorSlot[] = ['head', 'chest', 'legs', 'feet'];

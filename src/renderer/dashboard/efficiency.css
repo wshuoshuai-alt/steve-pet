@@ -49,8 +49,13 @@
 .eff-item-icon {
   width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center;
   background: #32261a; border: 1px solid #0f0b07; box-shadow: inset 0 0 0 1px #6e5337;
-  color: #e8cf9f; font-size: 15px;
+  color: #e8cf9f; font-size: 15px; overflow: hidden;
 }
+.eff-item-icon img { width: 100%; height: 100%; object-fit: contain; image-rendering: auto; display: block; }
+.eff-icon-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.eff-icon-row .mc-input { flex: 1 1 150px; min-width: 110px; }
+.eff-icon-preview { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 4px; }
+.eff-icon-preview.has-image { background: #1f1811; padding: 2px; }
 .eff-item-main { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; }
 .eff-item-name { display: flex; align-items: center; gap: 6px; min-width: 0; color: #f1e2c8; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eff-item-tag { flex: 0 0 auto; padding: 1px 4px; border: 1px solid #5a452e; background: #32271b; color: #b49f80; font-size: 9px; font-weight: 400; }

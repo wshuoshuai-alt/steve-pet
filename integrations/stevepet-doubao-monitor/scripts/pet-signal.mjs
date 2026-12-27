@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // StevePet 本地信号 CLI：把一条状态信号写进桌宠的 signals 目录，并把监控通道状态写到 monitor-state.json。
 // 不联网、不读聊天内容；桌宠读取 signals 下的 JSON 后会自动删除。
+// v2：支持 --agent / --session，供豆包、Claude Code、Codex、WorkBuddy、DeepSeek Harness 等任意 AI Agent 共用。
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const CLI_VERSION = '1.0.0';
+export const CLI_VERSION = '2.0.0';
 const KINDS = new Set(['progress', 'wait-reply', 'need-auth', 'task-done', 'task-failed']);
 const ALIASES = new Map([
   ['start', 'progress'],
@@ -29,6 +30,15 @@ const ALIASES = new Map([
 ]);
 const COMMANDS = new Set(['enable', 'disable', 'status', 'version']);
 
+export function normalizeAgent(raw) {
+  const value = String(raw ?? '').trim().toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
+  return value.slice(0, 24) || 'doubao';
+}
+
+export function normalizeSession(raw) {
+  return String(raw ?? '').trim().replace(/[\u0000-\u001f]/g, '').slice(0, 120);
+}
+
 export function defaultSignalDir(env = process.env, platform = process.platform) {
   if (env.STEVE_PET_SIGNAL_DIR) return path.resolve(env.STEVE_PET_SIGNAL_DIR);
   if (platform === 'win32') {
@@ -46,7 +56,7 @@ export function defaultMonitorStatePath(env = process.env, platform = process.pl
 
 export function usage() {
   return [
-    '用法：stevepet-monitor <ask|auth|done> [--title 任务标题] [--text 说明]',
+    '用法：stevepet-monitor <ask|auth|done> [--title 任务标题] [--text 说明] [--agent 来源] [--session 会话]',
     '      stevepet-monitor <enable|disable|status>',
     '',
     '关键节点（推荐）：',
@@ -57,6 +67,8 @@ export function usage() {
     '兼容命令：progress（进行中）、fail（任务失败）',
     '管理命令：enable 开启监控 / disable 关闭监控 / status 查看状态 / --version 查看版本',
     '可选参数：--title 任务标题（40 字内）、--text 说明（80 字内）、--percent 0-100',
+    '         --agent 来源 Agent（默认环境变量 STEVE_PET_AGENT 或 doubao）',
+    '         --session 会话/轮次标识（仅用于区分来源，不读取聊天内容）',
     '         --dir 信号目录、--state 状态文件路径',
     '默认目录：%APPDATA%\\StevePet\\signals（Windows）；状态文件：%APPDATA%\\StevePet\\monitor-state.json',
     '也可用环境变量 STEVE_PET_SIGNAL_DIR / STEVE_PET_MONITOR_STATE 覆盖。',
@@ -69,8 +81,11 @@ function takeValue(argv, index, flag) {
   return next;
 }
 
-export function parseArgs(argv) {
-  const options = { action: '', kind: '', title: '', text: '', percent: undefined, dir: '', state: '' };
+export function parseArgs(argv, env = process.env) {
+  const options = {
+    action: '', kind: '', title: '', text: '', percent: undefined, dir: '', state: '',
+    agent: env.STEVE_PET_AGENT || 'doubao', session: env.STEVE_PET_SESSION || '',
+  };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--help' || arg === '-h') return { help: true };
@@ -79,6 +94,8 @@ export function parseArgs(argv) {
     if (arg === '--text') { options.text = takeValue(argv, index, '--text'); index += 1; continue; }
     if (arg === '--dir') { options.dir = takeValue(argv, index, '--dir'); index += 1; continue; }
     if (arg === '--state') { options.state = takeValue(argv, index, '--state'); index += 1; continue; }
+    if (arg === '--agent') { options.agent = takeValue(argv, index, '--agent'); index += 1; continue; }
+    if (arg === '--session') { options.session = takeValue(argv, index, '--session'); index += 1; continue; }
     if (arg === '--percent') {
       const raw = takeValue(argv, index, '--percent');
       const value = Number(raw);
@@ -91,6 +108,8 @@ export function parseArgs(argv) {
     if (!options.action) { options.action = arg.toLowerCase(); continue; }
     throw new Error(`多余参数：${arg}`);
   }
+  options.agent = normalizeAgent(options.agent);
+  options.session = normalizeSession(options.session);
   if (!options.action) throw new Error('缺少命令（ask / auth / done / enable / disable / status）');
   if (COMMANDS.has(options.action)) {
     options.kind = options.action;
@@ -112,6 +131,7 @@ export function parseMonitorState(value) {
   if (typeof record.lastSignalAt === 'string' && Number.isFinite(Date.parse(record.lastSignalAt))) state.lastSignalAt = record.lastSignalAt;
   if (typeof record.lastKind === 'string' && KINDS.has(record.lastKind)) state.lastKind = record.lastKind;
   if (typeof record.taskTitle === 'string' && record.taskTitle.trim()) state.taskTitle = record.taskTitle.trim().slice(0, 40);
+  if (typeof record.lastAgent === 'string' && record.lastAgent.trim()) state.lastAgent = normalizeAgent(record.lastAgent);
   return state;
 }
 
@@ -140,7 +160,7 @@ async function writeMonitorState(file, patch) {
 export async function run(argv = process.argv.slice(2), env = process.env) {
   let options;
   try {
-    options = parseArgs(argv);
+    options = parseArgs(argv, env);
   } catch (error) {
     console.error(`错误：${error instanceof Error ? error.message : String(error)}\n\n${usage()}`);
     return 2;
@@ -154,6 +174,7 @@ export async function run(argv = process.argv.slice(2), env = process.env) {
   if (options.kind === 'status') {
     const state = await readMonitorState(stateFile);
     console.log(state.enabled ? 'enabled' : 'disabled');
+    if (state.lastAgent) console.log(`lastAgent=${state.lastAgent}`);
     if (state.lastSignalAt) {
       const title = state.taskTitle ? ` · ${state.taskTitle}` : '';
       console.log(`lastSignalAt=${state.lastSignalAt}${state.lastKind ? ` kind=${state.lastKind}` : ''}${title}`);
@@ -170,7 +191,8 @@ export async function run(argv = process.argv.slice(2), env = process.env) {
 
   await mkdir(directory, { recursive: true });
   const now = new Date().toISOString();
-  const payload = { kind: options.kind };
+  const payload = { kind: options.kind, agent: options.agent };
+  if (options.session) payload.session = options.session;
   if (options.title) payload.title = options.title;
   if (options.text) payload.text = options.text;
   if (options.percent !== undefined) payload.percent = options.percent;
@@ -183,6 +205,7 @@ export async function run(argv = process.argv.slice(2), env = process.env) {
     updatedAt: now,
     lastSignalAt: now,
     lastKind: options.kind,
+    lastAgent: options.agent,
     ...(options.title ? { taskTitle: options.title } : {}),
   });
   console.log(`已发送 ${payload.kind}${payload.title ? ` · ${payload.title}` : ''} → ${directory}`);

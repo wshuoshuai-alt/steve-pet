@@ -8,6 +8,10 @@ export interface SignalPayload {
   text?: string;
   title?: string;
   percent?: number;
+  /** 来源 Agent（doubao / claude-code / codex / workbuddy / dsh / generic）；旧信号缺省按 doubao。 */
+  agent?: string;
+  /** 宿主会话或轮次标识，仅用于区分来源。 */
+  session?: string;
 }
 
 /** 本地 CLI（插件）维护的通道状态，不等同于桌宠里的提醒记录。 */
@@ -18,6 +22,7 @@ export interface MonitorChannelState {
   lastSignalAt?: string;
   lastKind?: SignalKind;
   taskTitle?: string;
+  lastAgent?: string;
 }
 
 const SIGNAL_KINDS: SignalKind[] = ['task-done', 'task-failed', 'progress', 'wait-reply', 'need-auth'];
@@ -48,11 +53,16 @@ export function parseSignal(value: unknown): SignalPayload | undefined {
   const percent = typeof rawPercent === 'number' && Number.isFinite(rawPercent)
     ? Math.max(0, Math.min(100, Math.round(rawPercent)))
     : undefined;
+  const rawAgent = typeof record.agent === 'string' ? record.agent.trim().toLowerCase() : '';
+  const agent = /^[a-z0-9._-]{1,24}$/.test(rawAgent) ? rawAgent : undefined;
+  const session = typeof record.session === 'string' ? record.session.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 120) : '';
   return {
     kind: record.kind as SignalKind,
     text: text || undefined,
     title: title || undefined,
     percent,
+    ...(agent ? { agent } : {}),
+    ...(session ? { session } : {}),
   };
 }
 
@@ -80,6 +90,9 @@ export function parseMonitorChannelState(value: unknown): MonitorChannelState {
     state.lastKind = record.lastKind as SignalKind;
   }
   if (typeof record.taskTitle === 'string' && record.taskTitle.trim()) state.taskTitle = record.taskTitle.trim().slice(0, 40);
+  if (typeof record.lastAgent === 'string' && /^[a-z0-9._-]{1,24}$/.test(record.lastAgent.trim().toLowerCase())) {
+    state.lastAgent = record.lastAgent.trim().toLowerCase();
+  }
   return state;
 }
 

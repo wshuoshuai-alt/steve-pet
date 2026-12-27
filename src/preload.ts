@@ -127,6 +127,7 @@ const api: PetAPI = {
     installSkill: () => rpcInvoke('extensions:install-skill') as Promise<ExtensionActionResult>,
     copyMonitorPrompt: () => rpcInvoke('extensions:copy-monitor-prompt') as Promise<ExtensionActionResult>,
     downloadMod: () => rpcInvoke('extensions:download-mod') as Promise<ExtensionActionResult>,
+    downloadPack: (packId) => rpcInvoke('extensions:download-pack', packId) as Promise<ExtensionActionResult>,
   },
   cards: {
     list: () => rpcInvoke('cards:list') as Promise<ReminderCard[]>,
@@ -190,7 +191,7 @@ const api: PetAPI = {
     stopWork: () => rpcInvoke('world:stop-work') as Promise<ActionResult>,
     moveObject: (id: string, cell: { col: number; row: number }) => rpcInvoke('world:move-object', id, cell) as Promise<ActionResult>,
     deleteObject: (id: string) => rpcInvoke('world:delete-object', id) as Promise<ActionResult>,
-    spawnPet: (species: 'wolf' | 'cat', cell?: { col: number; row: number }) => rpcInvoke('world:spawn-pet', species, cell) as Promise<ActionResult>,
+    spawnPet: (species: 'wolf' | 'cat' | 'cow' | 'sheep' | 'chicken' | 'pig', cell?: { col: number; row: number }) => rpcInvoke('world:spawn-pet', species, cell) as Promise<ActionResult>,
     feedPet: (id: string, itemId: string) => rpcInvoke('world:feed-pet', id, itemId) as Promise<ActionResult>,
     sitPet: (id: string, sitting: boolean) => rpcInvoke('world:sit-pet', id, sitting) as Promise<ActionResult>,
     followPet: (id: string, follow: boolean) => rpcInvoke('world:pet-follow', id, follow) as Promise<ActionResult>,

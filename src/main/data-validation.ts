@@ -211,6 +211,7 @@ export function parseOfficeModeSettings(value: unknown): OfficeModeSettings {
   ] as const) {
     if (typeof item !== 'boolean') throw new TypeError(`Invalid officeMode field: ${key}`);
   }
+  // 旧配置可能残留任何全屏模式，统一迁移为只按游戏进程识别。
   const legacyDetect = obj.detectMode === undefined ? 'whitelist' : obj.detectMode;
   if (legacyDetect !== 'whitelist' && legacyDetect !== 'anyFullscreen') {
     throw new TypeError('Invalid officeMode field: detectMode');
@@ -233,7 +234,8 @@ export function parseGameModeSettings(value: unknown, legacyOffice?: unknown): G
       const legacy = legacyOffice as Record<string, unknown>;
       if (typeof legacy.enabled === 'boolean') legacyEnabled = legacy.enabled;
       if (typeof legacy.autoDetect === 'boolean') legacyAutoDetect = legacy.autoDetect;
-      if (legacy.detectMode === 'whitelist' || legacy.detectMode === 'anyFullscreen') legacyDetectMode = legacy.detectMode;
+      // 任何全屏已废弃，旧设置统一回到游戏进程识别。
+      legacyDetectMode = 'whitelist';
     }
     return {
       enabled: legacyEnabled && legacyAutoDetect,
@@ -246,10 +248,11 @@ export function parseGameModeSettings(value: unknown, legacyOffice?: unknown): G
   for (const key of Object.keys(obj)) if (!expected.has(key)) throw new TypeError(`Unknown gameMode field: ${key}`);
   const enabled = obj.enabled === undefined ? true : obj.enabled;
   if (typeof enabled !== 'boolean') throw new TypeError('Invalid gameMode field: enabled');
-  const detectMode = obj.detectMode === undefined ? 'whitelist' : obj.detectMode;
-  if (detectMode !== 'whitelist' && detectMode !== 'anyFullscreen') {
+  const rawDetectMode = obj.detectMode === undefined ? 'whitelist' : obj.detectMode;
+  if (rawDetectMode !== 'whitelist' && rawDetectMode !== 'anyFullscreen') {
     throw new TypeError('Invalid gameMode field: detectMode');
   }
+  const detectMode: GameModeSettings['detectMode'] = 'whitelist';
   const features: GameModeFeatureSettings = { ...DEFAULT_GAME_FEATURES };
   if (obj.features !== undefined) {
     const raw = record(obj.features, 'gameMode.features');
@@ -260,6 +263,11 @@ export function parseGameModeSettings(value: unknown, legacyOffice?: unknown): G
       if (typeof item !== 'boolean') throw new TypeError(`Invalid gameMode feature: ${key}`);
       features[key] = item;
     }
+  }
+  // 截图是 OCR 与取色的前提：截图关闭时两者强制关闭，旧配置同样自动修正。
+  if (!features.screenshot) {
+    features.ocr = false;
+    features.colorPick = false;
   }
   return { enabled, detectMode, features };
 }

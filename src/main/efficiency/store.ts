@@ -27,17 +27,19 @@ function parseItems(value: unknown): EfficiencyItem[] {
   for (const entry of value.slice(0, 400)) {
     if (!isRecord(entry)) continue;
     try {
-      assertEfficiencyItemInput(entry);
-      const id = entry.id;
+      // 旧的“本地网页”分类已并入“文件”，读档时迁移，路径保持不变。
+      const migrated = entry.category === 'html' ? { ...entry, category: 'file' } : entry;
+      assertEfficiencyItemInput(migrated);
+      const id = migrated.id;
       if (typeof id !== 'string' || !/^[a-f0-9-]{20,40}$/i.test(id)) continue;
       items.push({
-        ...normalizeEfficiencyItemInput(entry),
+        ...normalizeEfficiencyItemInput(migrated),
         id,
-        createdAt: validIso(entry.createdAt) ? entry.createdAt : new Date().toISOString(),
-        updatedAt: validIso(entry.updatedAt) ? entry.updatedAt : new Date().toISOString(),
-        lastUsedAt: validIso(entry.lastUsedAt) ? entry.lastUsedAt : undefined,
-        useCount: typeof entry.useCount === 'number' && Number.isFinite(entry.useCount) && entry.useCount >= 0
-          ? Math.floor(entry.useCount) : 0,
+        createdAt: validIso(migrated.createdAt) ? migrated.createdAt : new Date().toISOString(),
+        updatedAt: validIso(migrated.updatedAt) ? migrated.updatedAt : new Date().toISOString(),
+        lastUsedAt: validIso(migrated.lastUsedAt) ? migrated.lastUsedAt : undefined,
+        useCount: typeof migrated.useCount === 'number' && Number.isFinite(migrated.useCount) && migrated.useCount >= 0
+          ? Math.floor(migrated.useCount) : 0,
       });
     } catch { /* 单条损坏不拖垮整份清单 */ }
   }
@@ -202,7 +204,7 @@ export class EfficiencyStore {
     await copyFile(sourcePath, destination);
     return this.addItem({
       name: name?.trim() || path.basename(sourcePath, path.extname(sourcePath)),
-      category: 'html',
+      category: 'file',
       target: destination,
       note: `本地 HTML：${path.basename(sourcePath)}`,
     });

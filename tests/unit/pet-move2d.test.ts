@@ -1,4 +1,4 @@
-// 宠物二维移动：上下左右 + 四个斜向，跟随朝史蒂夫的平面位置走，撞墙/撞东西会拆单轴或停顿。
+// 宠物水平移动（1.20.1 原版地面生物只走水平）：跟随/游荡只改列，不改行；撞墙/撞栅栏/撞东西就停顿。
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { newBrain, stepBrain, PET_AI } from '../../src/main/pet-ai';
@@ -14,9 +14,9 @@ type Ctx2D = {
 const ctx2d = (
   feetCol: number,
   feetRow: number,
-  options: { minRow?: number; maxRow?: number; occupied?: (c: number, r: number) => boolean } = {},
+  options: { minCol?: number; maxCol?: number; minRow?: number; maxRow?: number; occupied?: (c: number, r: number) => boolean } = {},
 ): Ctx2D => ({
-  feetCol, minCol: 0, maxCol: 20,
+  feetCol, minCol: options.minCol ?? 0, maxCol: options.maxCol ?? 20,
   feetRow, minRow: options.minRow ?? 0, maxRow: options.maxRow ?? 12,
   occupied: options.occupied ?? (() => false),
 });
@@ -31,58 +31,61 @@ function walkBrain(col: number, row: number): ReturnType<typeof newBrain> {
   return brain;
 }
 
-test('跟随：史蒂夫在正上方时向上走一格，横向不动', () => {
+test('跟随：史蒂夫正上方时不往上走，只保持所在行', () => {
   const brain = walkBrain(4, 6);
   stepBrain(brain, 1_000, ctx2d(4, 2), () => 0.9);
   assert.equal(brain.col, 4);
-  assert.equal(brain.row, 5);
-  assert.equal(brain.moveFromRow, 6, '纵向也要记起点，供渲染层补间');
-  assert.equal(brain.facing, 1, '纯上下走不改朝向');
+  assert.equal(brain.row, 6, '动物只能水平移动');
+  assert.equal(brain.moveFromCol, 4, '已对齐同一列就不再多走');
+  assert.equal(brain.pauseUntil, 0, '安静待在原行');
 });
 
-test('跟随：两轴都差就斜着走，一步时长按 √2 放大', () => {
+test('跟随：斜上方只水平走一格，不做斜向步', () => {
   const brain = walkBrain(4, 6);
   stepBrain(brain, 1_000, ctx2d(7, 3), () => 0.9);
   assert.equal(brain.col, 5);
-  assert.equal(brain.row, 5);
+  assert.equal(brain.row, 6);
   assert.equal(brain.moveFromCol, 4);
-  assert.equal(brain.moveFromRow, 6);
-  const expected = 1_000 + PET_STEP_MS.wolf * PET_DIAG_FACTOR;
-  assert.ok(Math.abs(brain.nextStepAt - expected) < 1.5, `斜步应更慢：${brain.nextStepAt} vs ${expected}`);
-  assert.equal(PET_AI.diagFactor, PET_DIAG_FACTOR);
+  assert.equal(brain.moveFromRow, 6, '行未变化，补间纵向位移为 0');
+  const expected = 1_000 + PET_STEP_MS.wolf;
+  assert.ok(Math.abs(brain.nextStepAt - expected) < 1.5, `水平步应走标准步长：${brain.nextStepAt} vs ${expected}`);
+  assert.equal(PET_AI.diagFactor, PET_DIAG_FACTOR, '斜步系数仅为兼容旧字段保留，不再用于移动');
 });
 
-test('漫步补间：斜步在同样时刻还没走完', () => {
+test('漫步补间：斜步补间函数保留，但水平步按标准时长走完', () => {
   const straight = walkProgress(0, 'wolf', 300, false);
-  const diagonal = walkProgress(0, 'wolf', 300, true);
   assert.equal(straight, 1, '直步 300ms 正好走完');
-  assert.ok(diagonal > 0.7 && diagonal < 0.95, `斜步应慢一些：${diagonal}`);
 });
 
-test('边界：贴着下边界时不会再往下走', () => {
-  const brain = walkBrain(4, 12);
-  stepBrain(brain, 1_000, ctx2d(4, 16, { maxRow: 12 }), () => 0.9);
-  assert.equal(brain.row, 12, '不能越界');
-  assert.equal(brain.col, 4);
+test('边界：贴着右边界时不会再往右走', () => {
+  const brain = walkBrain(20, 6);
+  stepBrain(brain, 1_000, ctx2d(24, 6, { maxCol: 20 }), () => 0.9);
+  assert.equal(brain.col, 20, '不能越界');
+  assert.equal(brain.row, 6);
   assert.ok(brain.pauseUntil > 1_000, '被边界挡住应该先停一下');
 });
 
-test('碰撞：目标格有东西就不进去', () => {
+test('碰撞：目标格有东西（方块/栅栏）就不进去', () => {
   const brain = walkBrain(4, 6);
-  stepBrain(brain, 1_000, ctx2d(4, 2, { occupied: (_c, r) => r === 5 }), () => 0.9);
+  stepBrain(brain, 1_000, ctx2d(8, 6, { occupied: (_c, r) => r === 6 && false }), () => 0.9);
+  // 先验证空路能走，再验证栅栏同格挡住。
+  assert.equal(brain.col, 5);
+  const fenced = walkBrain(4, 6);
+  stepBrain(fenced, 1_000, ctx2d(8, 6, { occupied: (c, r) => c === 5 && r === 6 }), () => 0.9);
+  assert.equal(fenced.col, 4);
+  assert.equal(fenced.row, 6);
+  assert.ok(fenced.pauseUntil > 1_000);
+});
+
+test('前方被挡：不偷换行绕过去，直接停住', () => {
+  const brain = walkBrain(4, 6);
+  stepBrain(brain, 1_000, ctx2d(8, 3, { occupied: (c, r) => c === 5 && r === 6 }), () => 0.9);
+  assert.equal(brain.col, 4);
   assert.equal(brain.row, 6);
   assert.ok(brain.pauseUntil > 1_000);
 });
 
-test('斜向被挡：拆成单轴绕过去，不整体卡住', () => {
-  const brain = walkBrain(4, 6);
-  // (5,5) 被占，但 (5,6) 空着：应该只横向走一步。
-  stepBrain(brain, 1_000, ctx2d(7, 3, { occupied: (c, r) => c === 5 && r === 5 }), () => 0.9);
-  assert.equal(brain.col, 5);
-  assert.equal(brain.row, 6);
-});
-
-test('游荡：八个方向都能出现（上下左右 + 四个斜向）', () => {
+test('游荡：只在左右两个方向出现', () => {
   const seen = new Set<string>();
   for (let index = 0; index < 8; index += 1) {
     const brain = newBrain('cat', 6, 6, 0);
@@ -90,24 +93,20 @@ test('游荡：八个方向都能出现（上下左右 + 四个斜向）', () =>
     brain.nextStepAt = 0;
     brain.nextIdleAt = 1e12;
     brain.stepsLeft = 0;
-    let calls = 0;
-    const rng = (): number => {
-      calls += 1;
-      // 第一次给方向（8 选 1），后面给步数和停顿都返回中间值。
-      return calls === 1 ? (index + 0.5) / 8 : 0.5;
-    };
+    const rng = (): number => (index + 0.5) / 8;
     stepBrain(brain, 1_000, ctx2d(6, 6), rng);
     seen.add(`${brain.col - 6},${brain.row - 6}`);
   }
-  assert.deepEqual([...seen].sort(), ['-1,-1', '-1,0', '-1,1', '0,-1', '0,1', '1,-1', '1,0', '1,1']);
+  assert.deepEqual([...seen].sort(), ['-1,0', '1,0']);
 });
 
-test('不跟随 + 二维：贴在人身边也会上下溜达', () => {
+test('不跟随：只沿当前行水平溜达，不往家的行爬', () => {
   const brain = walkBrain(6, 6);
   brain.followEnabled = false;
-  brain.homeRow = 1; // 家在上方（超过 4 格），诱使它往上走
+  brain.homeRow = 1;
   brain.homeCol = 6;
   brain.stepsLeft = 0;
   stepBrain(brain, 1_000, ctx2d(6, 6), () => 0.4);
-  assert.equal(brain.row, 5, '关掉跟随应该朝家走（向上），而不是贴着人站着');
+  assert.equal(brain.row, 6, '不会上下溜达');
+  assert.notEqual(brain.col, 6, '会在同一行横向走');
 });

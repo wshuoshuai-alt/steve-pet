@@ -1,8 +1,11 @@
-// 由 docs/mc-model-refs 的官方 bedrock geo.json 生成，勿手改。
+// 狼/猫来自官方 bedrock geo.json；牛/羊/鸡/猪按 1.20.1 Java 模型（CowModel/PigModel/SheepModel/ChickenModel）
+// 的 PartPose 与 CubeListBuilder 精确换算（yUp = 24 - Java y，脚底 y=0，-Z 为正面），羊毛外层取自 SheepFurModel。
 export interface GeoCube { origin: [number, number, number]; size: [number, number, number]; uv: [number, number]; }
 export interface GeoBone { name: string; parent?: string; pivot: [number, number, number]; cubes: GeoCube[]; }
-export interface GeoModelData { identifier: string; textureWidth: number; textureHeight: number; bones: GeoBone[]; }
-export const PET_GEOMETRY: Record<"wolf" | "cat", GeoModelData> = {
+export interface GeoOverlay { textureKey: string; bones: GeoBone[]; }
+export interface GeoModelData { identifier: string; textureWidth: number; textureHeight: number; bones: GeoBone[]; overlay?: GeoOverlay; }
+export type PetGeometrySpecies = 'wolf' | 'cat' | 'cow' | 'sheep' | 'chicken' | 'pig';
+const BASE_PET_GEOMETRY: Record<'wolf' | 'cat', GeoModelData> = {
   "wolf": {
     "identifier": "geometry.wolf",
     "textureWidth": 64,
@@ -537,3 +540,99 @@ export const PET_GEOMETRY: Record<"wolf" | "cat", GeoModelData> = {
     ]
   }
 };
+
+const LEG_NAMES = ['right_hind_leg', 'left_hind_leg', 'right_front_leg', 'left_front_leg'] as const;
+
+const COW: GeoModelData = {
+  identifier: 'geometry.cow',
+  textureWidth: 64,
+  textureHeight: 32,
+  bones: [
+    {
+      name: 'head', pivot: [0, 20, -8],
+      cubes: [
+        { origin: [-4, 16, -14], size: [8, 8, 6], uv: [0, 0] },
+        { origin: [-5, 22, -12], size: [1, 3, 1], uv: [22, 0] },
+        { origin: [4, 22, -12], size: [1, 3, 1], uv: [22, 0] },
+      ],
+    },
+    {
+      name: 'body', pivot: [0, 17, 1],
+      cubes: [{ origin: [-6, 12, -8], size: [12, 10, 18], uv: [18, 4] }],
+    },
+    { name: LEG_NAMES[0], pivot: [-4, 12, 7], cubes: [{ origin: [-6, 0, 5], size: [4, 12, 4], uv: [0, 16] }] },
+    { name: LEG_NAMES[1], pivot: [4, 12, 7], cubes: [{ origin: [2, 0, 5], size: [4, 12, 4], uv: [0, 16] }] },
+    { name: LEG_NAMES[2], pivot: [-4, 12, -6], cubes: [{ origin: [-6, 0, -8], size: [4, 12, 4], uv: [0, 16] }] },
+    { name: LEG_NAMES[3], pivot: [4, 12, -6], cubes: [{ origin: [2, 0, -8], size: [4, 12, 4], uv: [0, 16] }] },
+  ],
+};
+
+const SHEEP: GeoModelData = {
+  identifier: 'geometry.sheep',
+  textureWidth: 64,
+  textureHeight: 32,
+  bones: [
+    { name: 'head', pivot: [0, 18, -8], cubes: [{ origin: [-3, 16, -14], size: [6, 6, 8], uv: [0, 0] }] },
+    { name: 'body', pivot: [0, 15.5, 0], cubes: [{ origin: [-4, 12.5, -8], size: [8, 6, 16], uv: [28, 8] }] },
+    { name: LEG_NAMES[0], pivot: [-3, 12, 7], cubes: [{ origin: [-5, 0, 5], size: [4, 12, 4], uv: [0, 16] }] },
+    { name: LEG_NAMES[1], pivot: [3, 12, 7], cubes: [{ origin: [1, 0, 5], size: [4, 12, 4], uv: [0, 16] }] },
+    { name: LEG_NAMES[2], pivot: [-3, 12, -5], cubes: [{ origin: [-5, 0, -7], size: [4, 12, 4], uv: [0, 16] }] },
+    { name: LEG_NAMES[3], pivot: [3, 12, -5], cubes: [{ origin: [1, 0, -7], size: [4, 12, 4], uv: [0, 16] }] },
+  ],
+  overlay: {
+    textureKey: 'entity/sheep/sheep_fur.png',
+    bones: [
+      { name: 'head', pivot: [0, 18, -8], cubes: [{ origin: [-3.6, 15.4, -12.6], size: [7.2, 7.2, 7.2], uv: [0, 0] }] },
+      { name: 'body', pivot: [0, 15.5, 0], cubes: [{ origin: [-5.75, 10.25, -9.75], size: [11.5, 9.5, 19.5], uv: [28, 8] }] },
+      { name: LEG_NAMES[0], pivot: [-3, 12, 7], cubes: [{ origin: [-5.5, 5.5, 4.5], size: [5, 7, 5], uv: [0, 16] }] },
+      { name: LEG_NAMES[1], pivot: [3, 12, 7], cubes: [{ origin: [0.5, 5.5, 4.5], size: [5, 7, 5], uv: [0, 16] }] },
+      { name: LEG_NAMES[2], pivot: [-3, 12, -5], cubes: [{ origin: [-5.5, 5.5, -7.5], size: [5, 7, 5], uv: [0, 16] }] },
+      { name: LEG_NAMES[3], pivot: [3, 12, -5], cubes: [{ origin: [0.5, 5.5, -7.5], size: [5, 7, 5], uv: [0, 16] }] },
+    ],
+  },
+};
+
+const PIG: GeoModelData = {
+  identifier: 'geometry.pig',
+  textureWidth: 64,
+  textureHeight: 32,
+  bones: [
+    {
+      name: 'head', pivot: [0, 12, -6],
+      cubes: [
+        { origin: [-4, 8, -14], size: [8, 8, 8], uv: [0, 0] },
+        { origin: [-2, 9, -15], size: [4, 3, 1], uv: [16, 16] },
+      ],
+    },
+    { name: 'body', pivot: [0, 10, 0], cubes: [{ origin: [-5, 6, -8], size: [10, 8, 16], uv: [28, 8] }] },
+    { name: LEG_NAMES[0], pivot: [-3, 6, 7], cubes: [{ origin: [-5, 0, 5], size: [4, 6, 4], uv: [0, 16] }] },
+    { name: LEG_NAMES[1], pivot: [3, 6, 7], cubes: [{ origin: [1, 0, 5], size: [4, 6, 4], uv: [0, 16] }] },
+    { name: LEG_NAMES[2], pivot: [-3, 6, -5], cubes: [{ origin: [-5, 0, -7], size: [4, 6, 4], uv: [0, 16] }] },
+    { name: LEG_NAMES[3], pivot: [3, 6, -5], cubes: [{ origin: [1, 0, -7], size: [4, 6, 4], uv: [0, 16] }] },
+  ],
+};
+
+const CHICKEN: GeoModelData = {
+  identifier: 'geometry.chicken',
+  textureWidth: 64,
+  textureHeight: 32,
+  bones: [
+    { name: 'head', pivot: [0, 9, -4], cubes: [{ origin: [-2, 9, -6], size: [4, 6, 3], uv: [0, 0] }] },
+    { name: 'beak', pivot: [0, 9, -4], cubes: [{ origin: [-2, 11, -8], size: [4, 2, 2], uv: [14, 0] }] },
+    { name: 'red_thing', pivot: [0, 9, -4], cubes: [{ origin: [-1, 9, -7], size: [2, 2, 2], uv: [14, 4] }] },
+    { name: 'body', pivot: [0, 8, 0], cubes: [{ origin: [-3, 5, -4], size: [6, 6, 8], uv: [0, 9] }] },
+    { name: 'right_leg', pivot: [-2, 5, 1], cubes: [{ origin: [-3, 0, -2], size: [3, 5, 3], uv: [26, 0] }] },
+    { name: 'left_leg', pivot: [2, 5, 1], cubes: [{ origin: [1, 0, -2], size: [3, 5, 3], uv: [26, 0] }] },
+    { name: 'right_wing', pivot: [-4, 11, 0], cubes: [{ origin: [-4, 7, -3], size: [1, 4, 6], uv: [24, 13] }] },
+    { name: 'left_wing', pivot: [4, 11, 0], cubes: [{ origin: [3, 7, -3], size: [1, 4, 6], uv: [24, 13] }] },
+  ],
+};
+
+export const PET_GEOMETRY: Record<PetGeometrySpecies, GeoModelData> = {
+  ...BASE_PET_GEOMETRY,
+  cow: COW,
+  sheep: SHEEP,
+  chicken: CHICKEN,
+  pig: PIG,
+};
+export const LIVESTOCK_LEG_NAMES = LEG_NAMES;

@@ -121,10 +121,11 @@ function applyCubes(species: TunedSpecies, boneName: string, group: THREE.Group,
   const meshX = d && !d.bone ? (d.x ?? 0) : 0;
   const meshY = d && !d.bone ? (d.y ?? 0) : 0;
   const meshZ = d && !d.bone ? (d.z ?? 0) : 0;
-  group.children.forEach((child, i) => {
+  // 只驱动恢复表里的基础皮肤 cube；羊毛外层等附加 mesh（isWool）不参与逐块摆位，只跟随骨骼整体旋转。
+  for (let i = 0; i < bone.cubes.length; i += 1) {
     const c = bone.cubes[i];
-    const mesh = child as THREE.Mesh;
-    if (!c) { mesh.visible = false; return; }
+    const mesh = group.children[i] as THREE.Mesh | undefined;
+    if (!mesh || !c) continue;
     const base = cubeBase(species, boneName, i);
     mesh.position.set(
       base[0] + c.off[0] + (d?.dx ?? 0),
@@ -134,7 +135,7 @@ function applyCubes(species: TunedSpecies, boneName: string, group: THREE.Group,
     mesh.rotation.set(c.rot[0] * D + meshX, c.rot[1] * D + meshY, c.rot[2] * D + meshZ);
     mesh.scale.set(c.scale[0], c.scale[1], c.scale[2]);
     mesh.visible = !bone.hidden && !c.hidden && !d?.hidden;
-  });
+  }
 }
 
 /** 逐帧复现固化姿态 + 叠加动画增量。

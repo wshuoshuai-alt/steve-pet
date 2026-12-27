@@ -315,8 +315,8 @@ export interface GameModeFeatureSettings {
 export interface GameModeSettings {
   /** 检测到游戏运行时自动进入游戏模式。 */
   enabled: boolean;
-  /** 自动检测范围：只认游戏名单（窗口化、最大化、全屏都可以）/ 任何全屏（排除浏览器播放器等）。 */
-  detectMode: 'whitelist' | 'anyFullscreen';
+  /** 自动检测范围：只按游戏进程识别（窗口化、最大化、全屏都算），不再支持“任何全屏”。 */
+  detectMode: 'whitelist';
   features: GameModeFeatureSettings;
 }
 
@@ -335,6 +335,8 @@ export interface DoubaoMonitorState {
   detail: string;
   percent?: number;
   updatedAt: string | null;
+  /** 最近一次信号的来源 Agent（doubao / claude-code / codex / workbuddy / dsh / generic）。 */
+  sourceAgent?: string;
   /** 本机 CLI / 插件是否开启监控通道；undefined 表示还没有写过状态文件。 */
   channelEnabled?: boolean;
   /** 本机通道最近一次上报时间（不等同于桌宠上次处理的信号时间）。 */
@@ -347,6 +349,19 @@ export interface ExtensionActionResult {
   path?: string;
 }
 
+export interface MonitorPackInfo {
+  id: string;
+  name: string;
+  badge: string;
+  description: string;
+  fileName: string;
+  size: number;
+  /** 通用安装目录模板（不含真实用户名/绝对本机路径）。 */
+  installPath: string;
+  installPathNote: string;
+  hookNote: string;
+}
+
 export interface ExtensionsStatus {
   skill: {
     id: string;
@@ -354,6 +369,8 @@ export interface ExtensionsStatus {
     bundled: boolean;
     path: string;
   };
+  /** 可下载的跨 AI Agent 监控技能包（可交给对应 Agent 自行安装）。 */
+  packs: MonitorPackInfo[];
   mod: {
     version: string;
     fileName: string;
@@ -687,7 +704,7 @@ export interface PetAPI {
     /** 菜单/悬浮球的全局搜索：提效项 + 设置分组。 */
     searchAll: (query: string) => Promise<EfficiencySearchResult[]>;
     defaultResults: () => Promise<EfficiencySearchResult[]>;
-    pick: (kind: 'app' | 'file' | 'folder' | 'html') => Promise<EfficiencyPickResult>;
+    pick: (kind: 'app' | 'file' | 'folder') => Promise<EfficiencyPickResult>;
     addMinecraftDirectory: (kind: 'game' | 'launcher') => Promise<EfficiencyPickResult>;
     removeMinecraftDirectory: (id: string) => Promise<EfficiencyState>;
     openMinecraftDirectory: (id: string) => Promise<EfficiencyRunResult>;
@@ -765,6 +782,7 @@ export interface PetAPI {
     installSkill: () => Promise<ExtensionActionResult>;
     copyMonitorPrompt: () => Promise<ExtensionActionResult>;
     downloadMod: () => Promise<ExtensionActionResult>;
+    downloadPack: (packId: string) => Promise<ExtensionActionResult>;
   };
   cards: {
     list: () => Promise<ReminderCard[]>;

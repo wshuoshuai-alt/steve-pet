@@ -10,9 +10,9 @@
 import * as THREE from 'three';
 import { MC_SKINS } from '../../shared/mc-assets';
 import type { CatVariant, PetState } from '../../shared/mc-catalog';
-import { catVariantTexture } from '../../shared/mc-catalog';
-import { PET_STEP_MS } from '../../shared/pet-stats';
-import { buildPetRig, type PetRig, type PetSpecies } from '../pet/geo-rig';
+import { catVariantTexture, isLivestockSpecies } from '../../shared/mc-catalog';
+import { LIVESTOCK_BABY_SCALE, PET_STEP_MS } from '../../shared/pet-stats';
+import { buildPetRig, resetRigRest, type PetRig, type PetSpecies } from '../pet/geo-rig';
 import { blendPose, cycleMsFor, type PetActivity, type RigPose } from '../pet/pet-pose';
 import { applyTunedPose, tunedPose, type TunedSlot } from '../pet/tuned-poses';
 
@@ -25,6 +25,10 @@ const SIZE = 128;
 const SPRITE_SCALE: Record<PetSpecies, Record<'stand' | 'sit', number>> = {
   wolf: { stand: 0.52, sit: 0.68 },
   cat: { stand: 0.61, sit: 0.64 },
+  cow: { stand: 0.44, sit: 0.44 },
+  sheep: { stand: 0.48, sit: 0.48 },
+  chicken: { stand: 0.58, sit: 0.58 },
+  pig: { stand: 0.50, sit: 0.50 },
 };
 
 /** 一步走完切成 16 个相位：狼 300ms/步 → 18.75ms 一帧，和 60fps 世界层同拍。 */
@@ -46,6 +50,7 @@ interface Entry {
   /** 过渡帧和"贴图还没加载好"的实时帧落在这张画布上。 */
   canvas: HTMLCanvasElement;
   texture: THREE.Texture;
+  woolTexture?: THREE.Texture;
   /** 按姿态键缓存的 2D 帧。 */
   frames: Map<string, HTMLCanvasElement>;
   /** 量命中框用的 2D 画布（像素读回要 willReadFrequently）。 */
@@ -100,18 +105,23 @@ const entries = new Map<string, Entry>();
 const spriteStats = { cacheHits: 0, renders: 0 };
 (window as unknown as { __petSpriteStats?: typeof spriteStats }).__petSpriteStats = spriteStats;
 
-function makeTexture(species: PetSpecies, state: PetState): THREE.Texture {
-  const key = species === 'wolf'
-    ? (state.tame ? 'entity/wolf/wolf_tame.png' : 'entity/wolf/wolf.png')
-    : catVariantTexture(state.variant);
-  const source = MC_SKINS[key] ?? '';
-  const texture = new THREE.TextureLoader().load(source);
+function loadPixelTexture(key: string): THREE.Texture {
+  const texture = new THREE.TextureLoader().load(MC_SKINS[key] ?? '');
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestFilter;
   texture.wrapS = THREE.ClampToEdgeWrapping;
   texture.wrapT = THREE.ClampToEdgeWrapping;
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
+}
+
+function makeTexture(species: PetSpecies, state: PetState): THREE.Texture {
+  if (species === 'wolf') return loadPixelTexture(state.tame ? 'entity/wolf/wolf_tame.png' : 'entity/wolf/wolf.png');
+  if (species === 'cat') return loadPixelTexture(catVariantTexture(state.variant));
+  if (species === 'cow') return loadPixelTexture('entity/cow/cow.png');
+  if (species === 'sheep') return loadPixelTexture('entity/sheep/sheep.png');
+  if (species === 'chicken') return loadPixelTexture('entity/chicken.png');
+  return loadPixelTexture('entity/pig/pig.png');
 }
 
 function makeCanvas(): HTMLCanvasElement {
@@ -131,13 +141,15 @@ function ensureEntry(id: string, state: PetState): Entry | undefined {
   const cameras = { left: makeCamera(-44), right: makeCamera(44) };
   scene.add(new THREE.AmbientLight(0xffffff, 2.2));
   const texture = makeTexture(state.species, state);
-  const rig = buildPetRig(state.species, texture);
+  const woolTexture = state.species === 'sheep' ? loadPixelTexture('entity/sheep/sheep_fur.png') : undefined;
+  const rig = buildPetRig(state.species, texture, woolTexture);
   scene.add(rig.root);
   const scanCanvas = makeCanvas();
   const entry: Entry = {
     rig, scene, cameras,
     canvas: makeCanvas(),
     texture,
+    woolTexture,
     frames: new Map(),
     scanCanvas,
     scanContext: scanCanvas.getContext('2d', { willReadFrequently: true }),
@@ -213,6 +225,73 @@ interface PoseFrameInfo {
   blending: boolean;
 }
 
+// 牛/羊/鸡/猪使用原版 Java 骨架的简单姿态：站姿归零，走路摆腿，待机呼吸/张望/抖毛。
+// 没有逐块固化姿态表（狼/猫的 tuned-poses 是用户手工导出的，家畜保持原版造型不额外捏角度）。
+function applyLivestockPose(
+  entry: Entry,
+  species: PetSpecies,
+  activity: PetActivity,
+  progress: number,
+  stepProgress: number | undefined,
+): void {
+  const D = Math.PI / 180;
+  resetRigRest(entry.rig, species);
+  const setRot = (name: string, x = 0, y = 0, z = 0): void => {
+    const group = entry.rig.bones.get(name);
+    if (group) group.rotation.set(x, y, z);
+  };
+  const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));
+  const envelope = Math.sin(clamp01(progress) * Math.PI);
+  const isChicken = species === 'chicken';
+  const legs = isChicken
+    ? ['right_leg', 'left_leg']
+    : ['right_hind_leg', 'left_hind_leg', 'right_front_leg', 'left_front_leg'];
+  if (activity === 'walk') {
+    const step = stepProgress ?? progress;
+    const swingDeg = (isChicken ? 28 : 21) * Math.sin(step * Math.PI * 2);
+    legs.forEach((name, index) => {
+      // 四足对角步态：右后 + 左前同相；两条腿的鸡左右交替。
+      const samePhase = isChicken ? index === 0 : index === 0 || index === 3;
+      setRot(name, (samePhase ? swingDeg : -swingDeg) * D, 0, 0);
+    });
+    setRot('head', Math.sin(step * Math.PI * 4) * 3 * D, 0, 0);
+    if (isChicken) {
+      setRot('right_wing', 0, 0, -5 * D);
+      setRot('left_wing', 0, 0, 5 * D);
+    }
+    return;
+  }
+  if (activity === 'happy') {
+    // 开心/进食：低头点头，鸡还会扑一下翅膀。
+    const nod = Math.sin(progress * Math.PI * 2);
+    setRot('head', (6 + nod * 10) * D, 0, 0);
+    if (isChicken) {
+      setRot('right_wing', 0, 0, (-18 - 8 * nod) * D);
+      setRot('left_wing', 0, 0, (18 + 8 * nod) * D);
+    }
+    return;
+  }
+  if (activity === 'shake') {
+    const s = Math.sin(progress * Math.PI * 6) * 9 * D * envelope;
+    setRot('body', 0, 0, s);
+    setRot('head', 0, 0, -s * 1.5);
+    return;
+  }
+  if (activity === 'look') {
+    setRot('head', 0, Math.sin(progress * Math.PI * 2) * 42 * D * envelope, 0);
+    return;
+  }
+  // 待机：轻微呼吸/点头；鸡的脖子前后点动，牛/羊/猪缓慢摆头。
+  const breath = Math.sin(progress * Math.PI * 2);
+  if (isChicken) {
+    setRot('head', breath * 4 * D, 0, 0);
+    setRot('body', breath * 1.5 * D, 0, 0);
+  } else {
+    setRot('head', breath * 2.5 * D, Math.sin(progress * Math.PI * 2) * 4 * D, 0);
+    setRot('body', breath * 1.2 * D, 0, 0);
+  }
+}
+
 /** 每帧按固化姿态 + 动画增量摆骨骼；活动切换时 ease 过渡。静态摆位逐字来自用户四份文件。 */
 function applyPose(entry: Entry, state: PetState, now: number, moving: boolean): PoseFrameInfo {
   // 待机小动作只在站立、且 AI 说还在演的时候生效；坐姿继续用坐姿呼吸。
@@ -237,6 +316,14 @@ function applyPose(entry: Entry, state: PetState, now: number, moving: boolean):
   const stepProgress = state.moveStartedAt === undefined
     ? undefined
     : Math.max(0, Math.min(1, (Date.now() - state.moveStartedAt) / stepMs));
+  if (isLivestockSpecies(state.species)) {
+    applyLivestockPose(entry, state.species, activity, progress, activity === 'walk' ? stepProgress : undefined);
+    const stepDriven = activity === 'walk' && stepProgress !== undefined;
+    const phase = stepDriven
+      ? Math.min(WALK_PHASES - 1, Math.floor(stepProgress * WALK_PHASES))
+      : Math.min(ANIM_PHASES - 1, Math.floor(progress * ANIM_PHASES));
+    return { activity, phase, stepDriven, blending: false };
+  }
   let delta = animationDelta(state.species, activity, progress, activity === 'walk' ? stepProgress : undefined);
   let blending = false;
   if (anim.fromPose) {
@@ -288,10 +375,11 @@ export function renderPetSprite(id: string, state: PetState, now: number, pos: {
     camera.left = -half; camera.right = half; camera.top = half; camera.bottom = -half;
     camera.updateProjectionMatrix();
   }
-  // 整体缩放：用户在「宠物尺寸调节器」里定的四档（站/坐 × 狼/猫）。
-  entry.rig.root.scale.setScalar(SPRITE_SCALE[state.species][state.sitting ? 'sit' : 'stand']);
+  // 整体缩放：狼/猫沿用原档位；家畜按原版模型尺寸换算，幼崽再乘原版幼体比例。
+  const babyScale = state.baby ? LIVESTOCK_BABY_SCALE : 1;
+  entry.rig.root.scale.setScalar(SPRITE_SCALE[state.species][state.sitting ? 'sit' : 'stand'] * babyScale);
 
-  const key = `${state.species}|${state.tame ? 1 : 0}|${state.sitting ? 'sit' : 'stand'}`
+  const key = `${state.species}|${state.tame ? 1 : 0}|${state.sitting ? 'sit' : 'stand'}|${state.baby ? 'baby' : 'adult'}`
     + `|${state.facing ?? 1}|${pose.activity}|${pose.stepDriven ? 1 : 0}|${pose.phase}`;
   if (frameCacheEnabled && !pose.blending) {
     const cached = entry.frames.get(key);
@@ -338,7 +426,7 @@ export function petSpriteHitBox(id: string): SpriteHitBox | undefined {
 
 /** 返回这一帧里是否真的有像素（贴图未加载时是空帧）。 */
 function refreshHitBox(entry: Entry, state: PetState, source: HTMLCanvasElement): boolean {
-  const signature = `${state.species}|${state.tame}|${state.sitting ? 'sit' : 'stand'}`;
+  const signature = `${state.species}|${state.tame}|${state.sitting ? 'sit' : 'stand'}|${state.baby ? 'baby' : 'adult'}`;
   if (entry.hitSignature === signature && entry.hit) return true;
   const context = entry.scanContext;
   if (!context) return false;
@@ -374,6 +462,7 @@ export function disposePetSprite(id: string): void {
   const entry = entries.get(id);
   if (!entry) return;
   entry.texture.dispose();
+  entry.woolTexture?.dispose();
   entry.frames.clear();
   entries.delete(id);
 }

@@ -1116,16 +1116,45 @@ body.serenity-ui .eff-dialog-form {
 }
 body.serenity-ui .eff-dialog-form .mc-section-title { color: var(--ink); }
 
-/* —— 陪伴页：双栏卡片板，用户可在排版编辑台里排序、显隐和改宽度 —— */
+/* —— 陪伴页：固定 2×2 等高 Bento，窄窗自动单列 —— */
+body.serenity-ui .mc-button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+  filter: grayscale(.35);
+}
 body.serenity-ui .companion-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
+  align-items: stretch;
   gap: 12px;
 }
-body.serenity-ui .companion-grid > .mc-section { margin-bottom: 0; }
-body.serenity-ui .companion-card[data-companion-width="full"] { grid-column: 1 / -1; }
+body.serenity-ui .companion-grid > .mc-section { margin-bottom: 0; height: 100%; }
+body.serenity-ui .companion-card[data-companion-width="full"] { grid-column: auto; }
 body.serenity-ui .companion-card[hidden] { display: none !important; }
+body.serenity-ui .companion-card.alarm-card,
+body.serenity-ui .companion-card.anniversary-showcase,
+body.serenity-ui .companion-card.achievement-card {
+  flex-direction: column;
+  min-height: 0;
+}
+body.serenity-ui .companion-card.alarm-card .alarm-list { flex: 1 1 auto; min-height: 0; max-height: 230px; }
+body.serenity-ui .companion-card.anniversary-showcase .anniversary-window {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 250px;
+  overflow-y: auto;
+}
+body.serenity-ui .companion-card.achievement-card .achievement-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 250px;
+  overflow-y: auto;
+  align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+@media (max-width: 680px) {
+  body.serenity-ui .companion-grid { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* 倒计时卡在半宽时改成“左时钟 / 右选择器”，避免一根长条把闹钟顶出首屏 */
 body.serenity-ui .countdown-card {

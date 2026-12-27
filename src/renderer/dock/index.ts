@@ -45,7 +45,7 @@ let confirmAction: (() => Promise<void>) | undefined;
 let editingItemId: string | undefined;
 
 const ICONS: Record<string, string> = {
-  launch: '⚡', file: '▤', folder: '▣', web: '◎', html: '▧', 'mc-command': '⌨', 'mc-dir': '⛏', tool: '✦', settings: '⚙',
+  launch: '⚡', file: '▤', folder: '▣', web: '◎', 'mc-command': '⌨', 'mc-dir': '⛏', tool: '✦', settings: '⚙',
 };
 const ACTION_LABELS: Record<EfficiencyResultAction, string> = {
   open: '打开', reveal: '定位', 'open-with': '打开方式', edit: '编辑', copy: '复制', run: '执行',
@@ -631,6 +631,7 @@ function inlineEditor(result: EfficiencySearchResult): HTMLDivElement {
         category: item.category,
         target: nextTarget,
         args: item.args,
+        icon: item.icon,
         note: note.value.trim() || undefined,
         // 字段定义按编辑后的来，缺了它只改名字会把 $(字段) 一起丢掉。
         fields: nextFields,
@@ -661,7 +662,15 @@ function resultRow(result: EfficiencySearchResult, index: number): HTMLElement {
   row.tabIndex = -1;
   const icon = document.createElement('span');
   icon.className = 'result-icon';
-  icon.textContent = ICONS[result.category] ?? '▪';
+  if (result.icon?.startsWith('data:image/')) {
+    const img = document.createElement('img');
+    img.src = result.icon;
+    img.alt = '';
+    img.draggable = false;
+    icon.append(img);
+  } else {
+    icon.textContent = result.icon || ICONS[result.category] || '▪';
+  }
   const main = document.createElement('span');
   main.className = 'result-main';
   const name = document.createElement('span');
@@ -726,7 +735,7 @@ function renderResults(): void {
     const empty = document.createElement('div');
     empty.className = 'result-empty';
     if (!state.items.length) {
-      empty.innerHTML = '还没有快捷项。<br><b>去史蒂夫的小屋 → 效率</b> 添加软件、文件、网页或 MC 指令。';
+      empty.innerHTML = '还没有快捷项。<br><b>去史蒂夫的小屋 → 效率</b> 添加快捷启动、文件、文件夹、快捷网址或快捷复制。';
     } else {
       empty.textContent = '没有匹配的内容，换个中文、全拼或更短的关键词试试。';
     }

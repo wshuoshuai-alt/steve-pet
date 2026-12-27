@@ -1,8 +1,8 @@
 // 原版 bedrock geo.json → Three.js 骨架。几何/UV/pivot 全部来自数据，禁止手捏盒子。
 import * as THREE from 'three';
-import { PET_GEOMETRY, type GeoBone, type GeoCube, type GeoModelData } from '../../shared/pet-geo';
+import { PET_GEOMETRY, type GeoBone, type GeoCube, type GeoModelData, type PetGeometrySpecies } from '../../shared/pet-geo';
 
-export type PetSpecies = 'wolf' | 'cat';
+export type PetSpecies = PetGeometrySpecies;
 type Vec3 = [number, number, number];
 export interface Rect { x: number; y: number; w: number; h: number }
 
@@ -94,18 +94,23 @@ export interface PetRig {
   bones: Map<string, THREE.Group>;
 }
 
-/** 从原版数据搭骨架。贴图由调用方提供（base64 data URI），离线可用。 */
-export function buildPetRig(species: PetSpecies, texture: THREE.Texture): PetRig {
-  const data: GeoModelData = PET_GEOMETRY[species];
-  const bones = new Map<string, THREE.Group>();
-  const groups = new Map<string, THREE.Group>();
-  const material = new THREE.MeshLambertMaterial({
+function makeMaterial(texture: THREE.Texture): THREE.MeshLambertMaterial {
+  return new THREE.MeshLambertMaterial({
     map: texture,
     transparent: true,
     alphaTest: 0.08,
     side: THREE.DoubleSide,
     vertexColors: true,
   });
+}
+
+/** 从原版数据搭骨架。贴图由调用方提供（base64 data URI），离线可用。
+ *  sheep 传入 woolTexture 时给羊毛外层单独材质，叠在基础皮肤之上（对应原版 SheepFurModel 两层渲染）。 */
+export function buildPetRig(species: PetSpecies, texture: THREE.Texture, woolTexture?: THREE.Texture): PetRig {
+  const data: GeoModelData = PET_GEOMETRY[species];
+  const bones = new Map<string, THREE.Group>();
+  const groups = new Map<string, THREE.Group>();
+  const material = makeMaterial(texture);
 
   const root = new THREE.Group();
   root.name = `pet:${species}`;
@@ -126,6 +131,7 @@ export function buildPetRig(species: PetSpecies, texture: THREE.Texture): PetRig
       const center = cubeCenterInBone(cube, bone.pivot);
       mesh.position.set(center[0], center[1], center[2]);
       mesh.name = `${bone.name}:cube:${index}`;
+      mesh.userData.isSkin = true;
       group.add(mesh);
     });
   }
@@ -146,5 +152,49 @@ export function buildPetRig(species: PetSpecies, texture: THREE.Texture): PetRig
       root.add(group);
     }
   }
+  // 羊毛外层：挂在同名基础骨骼下，跟着头/身体/腿一起动；不参与 applyCubes 的逐块控制。
+  if (data.overlay && woolTexture) {
+    const woolMaterial = makeMaterial(woolTexture);
+    for (const bone of data.overlay.bones) {
+      const group = groups.get(bone.name);
+      if (!group) continue;
+      const basePivot = group.userData.pivot as Vec3;
+      bone.cubes.forEach((cube, index) => {
+        const mesh = new THREE.Mesh(
+          cubeGeometry(cube.size, cube.uv, data.textureWidth, data.textureHeight),
+          woolMaterial,
+        );
+        const center = cubeCenterInBone(cube, basePivot);
+        mesh.position.set(center[0], center[1], center[2]);
+        mesh.name = `${bone.name}:wool:${index}`;
+        mesh.userData.isWool = true;
+        group.add(mesh);
+      });
+    }
+  }
   return { root, bones };
+}
+
+/** 把骨架恢复到几何初始站姿（所有骨骼归零旋转），供牛/羊/鸡/猪这类没有逐块固化姿态表的物种做动画。 */
+export function resetRigRest(rig: PetRig, species: PetSpecies): void {
+  const data = PET_GEOMETRY[species];
+  for (const bone of data.bones) {
+    const group = rig.bones.get(bone.name);
+    if (!group) continue;
+    group.position.set(bone.pivot[0], bone.pivot[1], bone.pivot[2]);
+    group.rotation.set(0, 0, 0);
+    group.visible = true;
+    for (const child of group.children) {
+      const mesh = child as THREE.Mesh;
+      if (!mesh.userData.isSkin) continue;
+      const index = Number(mesh.name.split(':cube:')[1]);
+      const cube = bone.cubes[index];
+      if (!cube) continue;
+      const center = cubeCenterInBone(cube, bone.pivot);
+      mesh.position.set(center[0], center[1], center[2]);
+      mesh.rotation.set(0, 0, 0);
+      mesh.scale.set(1, 1, 1);
+      mesh.visible = true;
+    }
+  }
 }

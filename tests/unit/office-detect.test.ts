@@ -52,10 +52,11 @@ test('办公模式检测：普通窗口与非游戏进程不触发', () => {
   assert.equal(detectOfficeTrigger(null, 'whitelist').on, false);
 });
 
-test('办公模式检测：任何全屏模式排除浏览器，且不把普通最大化窗口当全屏', () => {
-  assert.equal(detectOfficeTrigger(win({ process: 'chrome.exe', fullscreen: true }), 'anyFullscreen').on, false);
-  assert.equal(detectOfficeTrigger(win({ process: 'notepad.exe', maximized: true }), 'anyFullscreen').on, false);
-  assert.equal(detectOfficeTrigger(win({ process: 'notepad.exe', fullscreen: true }), 'anyFullscreen').on, true);
+test('办公模式检测：全屏普通程序不算游戏，全屏游戏进程仍按进程触发', () => {
+  assert.equal(detectOfficeTrigger(win({ process: 'chrome.exe', fullscreen: true }), 'whitelist').on, false);
+  assert.equal(detectOfficeTrigger(win({ process: 'notepad.exe', maximized: true }), 'whitelist').on, false);
+  assert.equal(detectOfficeTrigger(win({ process: 'notepad.exe', fullscreen: true }), 'whitelist').on, false);
+  assert.equal(detectOfficeTrigger(win({ process: 'java.exe', fullscreen: true }), 'whitelist').on, true);
 });
 
 test('办公模式检测：前台被桌宠抢走时仍能从窗口列表找到游戏窗口', () => {
@@ -66,7 +67,7 @@ test('办公模式检测：前台被桌宠抢走时仍能从窗口列表找到�
   assert.equal(detectOfficeTrigger(picked, 'whitelist').on, true);
   assert.equal(pickOfficeTriggerWindow(win({ hwnd: 'B', process: 'chrome.exe' }), [game], 'whitelist')?.hwnd, 'G');
   assert.equal(pickOfficeTriggerWindow(null, [windowed], 'whitelist')?.hwnd, 'W');
-  assert.equal(pickOfficeTriggerWindow(win({ hwnd: 'B', process: 'notepad.exe' }), [game], 'anyFullscreen'), null);
+  assert.equal(pickOfficeTriggerWindow(null, [win({ hwnd: 'N', process: 'notepad.exe', fullscreen: true })], 'whitelist'), null);
 });
 
 test('游戏模式状态机：默认启动游戏，关闭后回默认；关闭游戏模式开关立即退出', () => {

@@ -203,6 +203,11 @@ html, body {
   display: block;
 }
 
+/* 家畜不需要的行（亲密度、跟随、摸头/抱起/坐下）用 hidden 整行收起，别被 flex 规则顶回来。 */
+#entity-hud [hidden] {
+  display: none !important;
+}
+
 /* 亲密度：一行文字 + 10 格像素条，粉色为主；挚爱段转金色。 */
 .pet-hud-affinity {
   display: flex;

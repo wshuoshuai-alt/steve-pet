@@ -10,6 +10,10 @@ export type AnchorKey = 'headTop' | 'headCenter' | 'mouth' | 'chest' | 'belly' |
 const PARTS: Record<PetSpecies, { head: number; muzzle: number; body: number }> = {
   wolf: { head: 0, muzzle: 3, body: 0 },
   cat: { head: 0, muzzle: 1, body: 0 },
+  cow: { head: 0, muzzle: 0, body: 0 },
+  sheep: { head: 0, muzzle: 0, body: 0 },
+  chicken: { head: 0, muzzle: 0, body: 0 },
+  pig: { head: 0, muzzle: 1, body: 0 },
 };
 
 const box = new THREE.Box3();

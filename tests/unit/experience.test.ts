@@ -103,7 +103,7 @@ test('legacy office auto-detect settings migrate into the independent game mode'
   const parsed = parseSettings(legacy);
   assert.deepEqual(parsed.officeMode, { enabled: true, reminderInterrupt: false, hotkey: '' });
   assert.equal(parsed.gameMode.enabled, false);
-  assert.equal(parsed.gameMode.detectMode, 'anyFullscreen');
+  assert.equal(parsed.gameMode.detectMode, 'whitelist');
   assert.deepEqual(parsed.gameMode.features, {
     hotkeys: true, screenshot: true, ocr: true, colorPick: true,
     clipboard: true, reminderPopup: true, orb: true,
@@ -124,6 +124,16 @@ test('legacy office auto-detect settings migrate into the independent game mode'
     () => parseSettings({ ...legacy, officeMode: parsed.officeMode, gameMode: { ...game, features: { ...game.features, orb: 'yes' } } }),
     /gameMode feature/,
   );
+  // 截图关闭时 OCR 与取色强制关闭；旧配置的 anyFullscreen 自动迁移为 whitelist。
+  const noShot = parseSettings({
+    ...legacy,
+    officeMode: parsed.officeMode,
+    gameMode: { ...game, detectMode: 'anyFullscreen', features: { ...game.features, screenshot: false, ocr: true, colorPick: true } },
+  });
+  assert.equal(noShot.gameMode.detectMode, 'whitelist');
+  assert.equal(noShot.gameMode.features.screenshot, false);
+  assert.equal(noShot.gameMode.features.ocr, false);
+  assert.equal(noShot.gameMode.features.colorPick, false);
 });
 
 test('persisted stats and reminders reject malformed values', () => {

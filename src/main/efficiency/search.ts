@@ -149,6 +149,7 @@ export function searchEfficiency(stateItems: EfficiencyItem[], query: string, op
         name: entry.item.name,
         category: entry.item.category,
         categoryLabel: label,
+        icon: entry.item.icon,
         detail: entry.item.note || (entry.item.fields?.length
           ? renderCommandWithFields(entry.item.target, entry.item.fields)
           : entry.item.target),
@@ -219,6 +220,7 @@ export function defaultDockResults(items: EfficiencyItem[], limit = 8): Efficien
       name: item.name,
       category: item.category,
       categoryLabel: EFFICIENCY_CATEGORY_LABELS[item.category],
+      icon: item.icon,
       detail: item.note || item.target,
       keywords: `${item.name} ${item.note ?? ''} ${item.target}`,
       lastUsedAt: item.lastUsedAt,

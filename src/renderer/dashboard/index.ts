@@ -2310,7 +2310,6 @@ const officeHotkeyInput = $('office-hotkey') as HTMLInputElement | null;
 const officeHotkeyClear = $('office-hotkey-clear') as HTMLButtonElement | null;
 const officeStatusLine = $('office-status-line');
 const gameToggleEnabled = $('game-toggle-enabled') as HTMLButtonElement | null;
-const gameDetectMode = $('game-detect-mode');
 const doubaoToggleEnabled = $('doubao-toggle-enabled') as HTMLButtonElement | null;
 const doubaoMonitorStatus = $('doubao-monitor-status');
 const doubaoMonitorDetail = $('doubao-monitor-detail');
@@ -2333,10 +2332,12 @@ function syncOfficeUi(settings: Settings): void {
   if (gameToggleEnabled) syncToggle(gameToggleEnabled, game.enabled);
   if (doubaoToggleEnabled) syncToggle(doubaoToggleEnabled, settings.doubaoMonitor.enabled);
   for (const [key, button] of gameFeatureToggles) {
-    if (button) syncToggle(button, game.features[key]);
-  }
-  for (const button of gameDetectMode?.querySelectorAll<HTMLButtonElement>('.size-btn') ?? []) {
-    button.classList.toggle('active', button.dataset.mode === game.detectMode);
+    if (!button) continue;
+    syncToggle(button, game.features[key]);
+    const dependsOnScreenshot = key === 'ocr' || key === 'colorPick';
+    const disabled = dependsOnScreenshot && !game.features.screenshot;
+    button.disabled = disabled;
+    button.title = disabled ? '需先开启截图' : '';
   }
 }
 
@@ -2381,28 +2382,44 @@ const DOUBAO_STATUS_LABEL: Record<DoubaoMonitorState['status'], string> = {
   failed: '失败',
 };
 
+const AGENT_SOURCE_LABELS: Record<string, string> = {
+  doubao: '豆包',
+  'claude-code': 'Claude Code',
+  codex: 'Codex',
+  workbuddy: 'WorkBuddy',
+  dsh: 'DeepSeek Harness',
+  generic: '通用 Agent',
+};
+
+function agentSourceLabel(id: string | undefined): string {
+  if (!id) return '';
+  return AGENT_SOURCE_LABELS[id] ?? id;
+}
+
 function renderDoubaoMonitorState(state: DoubaoMonitorState): void {
   if (!doubaoMonitorStatus || !doubaoMonitorDetail) return;
   const label = DOUBAO_STATUS_LABEL[state.status] ?? '空闲';
   const disabled = currentSettings && !currentSettings.doubaoMonitor.enabled;
-  const channelNote = state.channelEnabled === true ? ' · 插件已开启' : '';
+  const sourceLabel = agentSourceLabel(state.sourceAgent);
+  const channelNote = state.channelEnabled === true ? ' · 通道已开启' : '';
   doubaoMonitorStatus.textContent = `${label}${state.taskTitle ? ` · ${state.taskTitle}` : ''}${channelNote}${disabled ? '（监控已关闭）' : ''}`;
   if (state.status === 'idle') {
     if (state.channelEnabled === true) {
       const last = state.channelLastSignalAt
         ? ` · 最近上报 ${new Date(state.channelLastSignalAt).toLocaleTimeString('zh-CN', { hour12: false })}`
         : '';
-      doubaoMonitorDetail.textContent = `监控通道已开启${last}；需要你回答、需要确认授权、任务完成时会同步到这里`;
+      doubaoMonitorDetail.textContent = `监控通道已开启${last}${sourceLabel ? ` · 来源 ${sourceLabel}` : ''}；需要你回答、需要确认授权、任务完成时会同步到这里`;
     } else if (state.channelEnabled === false) {
-      doubaoMonitorDetail.textContent = '监控通道已关闭；在豆包对话里选中「史蒂夫桌宠监控」插件即可重新开启';
+      doubaoMonitorDetail.textContent = '监控通道已关闭；在对应 AI Agent 里重新启用「史蒂夫桌宠监控」即可重新开启';
     } else {
-      doubaoMonitorDetail.textContent = '还没有收到豆包上报；在豆包对话里选中「史蒂夫桌宠监控」插件（或说「开启桌宠监控」），关键节点会自动同步到这里';
+      doubaoMonitorDetail.textContent = '还没有收到 AI Agent 上报；到状态页底部「AI Agent 监控接入」下载对应技能包并交给该 Agent 安装，关键节点会自动同步到这里';
     }
     return;
   }
   const time = state.updatedAt ? new Date(state.updatedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '';
   const percent = state.percent === undefined ? '' : ` · ${state.percent}%`;
-  doubaoMonitorDetail.textContent = `${state.detail || label}${percent}${time ? ` · ${time} 更新` : ''}`;
+  const source = sourceLabel ? ` · 来源 ${sourceLabel}` : '';
+  doubaoMonitorDetail.textContent = `${state.detail || label}${percent}${source}${time ? ` · ${time} 更新` : ''}`;
 }
 
 async function refreshDoubaoMonitorState(): Promise<void> {
@@ -2553,16 +2570,15 @@ doubaoToggleEnabled?.addEventListener('click', () => {
     .then((settings) => { applySettings(settings); return refreshDoubaoMonitorState(); })
     .catch((error) => console.error('Failed to update doubao monitor:', error));
 });
-gameDetectMode?.addEventListener('click', (event) => {
-  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('.size-btn');
-  const mode = button?.dataset.mode;
-  if (!currentSettings || (mode !== 'whitelist' && mode !== 'anyFullscreen')) return;
-  void patchGameMode({ detectMode: mode }).catch((error) => console.error('Failed to update game detect mode:', error));
-});
 for (const [key, button] of gameFeatureToggles) {
   button?.addEventListener('click', () => {
     if (!currentSettings) return;
-    void patchGameMode({ features: { [key]: !currentSettings.gameMode.features[key] } })
+    const features = currentSettings.gameMode.features;
+    if ((key === 'ocr' || key === 'colorPick') && !features.screenshot) return;
+    const patch = key === 'screenshot' && features.screenshot
+      ? { screenshot: false, ocr: false, colorPick: false }
+      : { [key]: !features[key] };
+    void patchGameMode({ features: patch })
       .catch((error) => console.error(`Failed to update game feature ${key}:`, error));
   });
 }
@@ -3098,30 +3114,37 @@ function renderPetRoster(snapshot: WorldSnapshot | null): void {
     if (count) count.textContent = '正在读取…';
     return;
   }
-  const worldPets = snapshot.objects
-    .filter((object) => object.kind === 'pet' && object.pet?.tame)
-    .map((object) => makePetCard({
+  // 陪伴页只收驯服的猫狗；家畜属于世界里的养殖动物，不占陪伴卡。
+  const worldPets = snapshot.objects.flatMap((object) => {
+    const pet = object.pet;
+    if (object.kind !== 'pet' || !pet?.tame || (pet.species !== 'wolf' && pet.species !== 'cat')) return [];
+    return [makePetCard({
       id: object.id,
-      species: object.pet!.species,
-      catVariant: object.pet!.variant,
-      name: object.pet!.name,
-      health: object.pet!.health,
-      hunger: object.pet!.hunger,
-      affinity: object.pet!.affinity,
+      species: pet.species,
+      catVariant: pet.variant,
+      name: pet.name,
+      health: pet.health,
+      hunger: pet.hunger,
+      affinity: pet.affinity,
       stored: false,
-      carried: object.pet!.interaction === 'carry',
-    }));
-  const storedPets = (snapshot.storedPets ?? []).map((entry) => makePetCard({
-    id: entry.id,
-    species: entry.pet.species,
-    catVariant: entry.pet.variant,
-    name: entry.pet.name,
-    health: entry.pet.health,
-    hunger: entry.pet.hunger,
-    affinity: entry.pet.affinity,
-    stored: true,
-    carried: false,
-  }));
+      carried: pet.interaction === 'carry',
+    })];
+  });
+  const storedPets = (snapshot.storedPets ?? []).flatMap((entry) => {
+    const species = entry.pet.species;
+    if (species !== 'wolf' && species !== 'cat') return [];
+    return [makePetCard({
+      id: entry.id,
+      species,
+      catVariant: entry.pet.variant,
+      name: entry.pet.name,
+      health: entry.pet.health,
+      hunger: entry.pet.hunger,
+      affinity: entry.pet.affinity,
+      stored: true,
+      carried: false,
+    })];
+  });
   const cards = [...worldPets, ...storedPets];
   if (count) count.textContent = cards.length ? `${cards.length} 只 · 名字会随存档保存` : '还没有驯服的猫狗';
   if (!cards.length) {

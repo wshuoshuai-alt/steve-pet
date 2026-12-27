@@ -60,8 +60,80 @@ const ORB_IMAGES: Record<EfficiencyAction, string> = {
 };
 
 const ICONS: Record<string, string> = {
-  launch: '⚡', file: '▤', folder: '▣', web: '◎', html: '▧', 'mc-command': '⌨', 'mc-dir': '⛏', settings: '⚙',
+  launch: '⚡', file: '▤', folder: '▣', web: '◎', 'mc-command': '⌨', 'mc-dir': '⛏', settings: '⚙',
 };
+
+let dialogIcon: string | undefined;
+
+/** 把自定义图标（表情/短符号或本地图片 data URL）画进目标容器；没设置就回退分类默认图标。 */
+function paintEffIcon(container: HTMLElement, icon: string | undefined, fallback: string): void {
+  container.textContent = '';
+  if (icon?.startsWith('data:image/')) {
+    const img = document.createElement('img');
+    img.src = icon;
+    img.alt = '';
+    img.draggable = false;
+    container.append(img);
+    return;
+  }
+  container.textContent = icon || fallback;
+}
+
+function renderDialogIcon(): void {
+  const preview = $('eff-icon-preview');
+  const input = $<HTMLInputElement>('eff-icon-text');
+  if (input && document.activeElement !== input) input.value = dialogIcon?.startsWith('data:image/') ? '' : (dialogIcon ?? '');
+  const hint = $('eff-icon-hint');
+  if (preview) {
+    preview.classList.toggle('has-image', Boolean(dialogIcon?.startsWith('data:image/')));
+    paintEffIcon(preview, dialogIcon, ICONS[dialogCategory] ?? '▪');
+  }
+  if (hint) {
+    hint.textContent = dialogIcon?.startsWith('data:image/')
+      ? '已选择本地图片（压缩为 96×96 PNG 随快捷项保存并同步到手机）。'
+      : '不设置就使用分类默认图标；可填 1 个表情/短符号，或选择本地图片。';
+  }
+}
+
+function pickIconFile(file: File): void {
+  if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+    dialogHint('请选择 PNG / JPG / WEBP 图片', true);
+    return;
+  }
+  if (file.size > 4 * 1024 * 1024) {
+    dialogHint('图片不能超过 4MB', true);
+    return;
+  }
+  const reader = new FileReader();
+  reader.onerror = () => dialogHint('读取图片失败', true);
+  reader.onload = () => {
+    const img = new Image();
+    img.onerror = () => dialogHint('图片解码失败，换一张试试', true);
+    img.onload = () => {
+      const size = 96;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      // 等比缩放并居中，透明区域保留透明。
+      const scale = Math.min(size / img.width, size / img.height);
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      ctx.drawImage(img, Math.round((size - w) / 2), Math.round((size - h) / 2), w, h);
+      const dataUrl = canvas.toDataURL('image/png');
+      if (dataUrl.length > 170_000) {
+        dialogHint('压缩后的图标仍然过大，请换一张更简单的图片', true);
+        return;
+      }
+      dialogIcon = dataUrl;
+      renderDialogIcon();
+      dialogHint('已选择本地图片图标');
+    };
+    img.src = String(reader.result ?? '');
+  };
+  reader.readAsDataURL(file);
+}
 
 const $ = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null;
 
@@ -99,13 +171,13 @@ function template(): string {
       <div class="mc-page-head eff-head">
         <div>
           <div class="mc-section-title">效率中心</div>
-          <div class="mc-hint">日常入口在桌面：鼠标停在史蒂夫身上，功能球沿头顶弧线展开；搜索面板不常驻，点“搜索”球打开。</div>
+          <div class="mc-hint">日常入口在桌面：鼠标停在史蒂夫身上，功能球围绕史蒂夫排成一圈；搜索面板不常驻，点“搜索”球打开。</div>
         </div>
         <button class="mc-button" id="eff-open-dock">打开搜索面板</button>
       </div>
       <div class="eff-status" id="eff-status" hidden></div>
       <div class="eff-stats">
-        <div class="eff-stat"><span>快捷项</span><b id="eff-stat-items">0</b><small>软件 / 文件 / 网页 / 指令</small></div>
+        <div class="eff-stat"><span>快捷项</span><b id="eff-stat-items">0</b><small>软件 / 文件 / 网址 / 快捷复制</small></div>
         <div class="eff-stat"><span>剪贴板</span><b id="eff-stat-clip">0</b><small>普通记录 + 固定片段</small></div>
         <div class="eff-stat"><span>MC 目录</span><b id="eff-stat-mc">0</b><small>游戏目录与启动器</small></div>
       </div>
@@ -119,11 +191,10 @@ function template(): string {
       <section class="eff-pane" id="eff-pane-items">
         <div class="eff-toolbar" id="eff-add-toolbar">
           <button class="mc-button" data-eff-pick="app">＋ 快捷启动</button>
-          <button class="mc-button mc-button-quiet" data-eff-pick="file">＋ 文件直达</button>
+          <button class="mc-button mc-button-quiet" data-eff-pick="file">＋ 文件</button>
           <button class="mc-button mc-button-quiet" data-eff-pick="folder">＋ 文件夹</button>
-          <button class="mc-button mc-button-quiet" data-eff-open="web">＋ 快捷网页</button>
-          <button class="mc-button mc-button-quiet" data-eff-pick="html">＋ 本地 HTML</button>
-          <button class="mc-button mc-button-quiet" data-eff-open="mc-command">＋ MC 指令</button>
+          <button class="mc-button mc-button-quiet" data-eff-open="web">＋ 快捷网址</button>
+          <button class="mc-button mc-button-quiet" data-eff-open="mc-command">＋ 快捷复制</button>
         </div>
         <div class="eff-filter" id="eff-filter"></div>
         <div class="eff-list" id="eff-items-list"></div>
@@ -143,7 +214,7 @@ function template(): string {
         <div class="mc-hint eff-block-hint">悬浮球、搜索开关和全局快捷键已经统一挪到「设置」页，这里只留一个搜索预览。</div>
         <div class="eff-search-test">
           <div class="mc-section-title">搜索预览</div>
-          <input class="mc-input mc-search" id="eff-search-preview" placeholder="试试输入软件名、文件备注、pcl、hs 或 MC 指令名…" spellcheck="false" autocomplete="off">
+          <input class="mc-input mc-search" id="eff-search-preview" placeholder="试试输入软件名、文件备注、pcl、hs 或快捷复制名称…" spellcheck="false" autocomplete="off">
           <div class="eff-list compact" id="eff-search-results"></div>
         </div>
       </section>
@@ -181,6 +252,17 @@ function template(): string {
           </div>
           <div class="cmd-edit-list" id="eff-cmd-list"></div>
           <div class="cmd-edit-preview"><span>预览</span><code id="eff-cmd-preview"></code></div>
+        </div>
+        <div class="mc-field eff-icon-field">
+          <span>自定义图标（可选）</span>
+          <div class="eff-icon-row">
+            <div class="eff-item-icon eff-icon-preview" id="eff-icon-preview">▤</div>
+            <input class="mc-input" id="eff-icon-text" maxlength="16" placeholder="1 个表情/短符号，或选择本地图片" autocomplete="off">
+            <button type="button" class="mc-button mc-button-quiet" id="eff-icon-pick">选择本地图片</button>
+            <button type="button" class="mc-button mc-button-quiet" id="eff-icon-clear">用默认</button>
+            <input type="file" id="eff-icon-file" accept="image/png,image/jpeg,image/webp" hidden>
+          </div>
+          <div class="mc-hint" id="eff-icon-hint">不设置就使用分类默认图标；本地图片会压缩成 96×96 PNG 后随快捷项保存并同步。</div>
         </div>
         <label class="mc-field"><span>备注（可选）</span><input class="mc-input" id="eff-note" maxlength="200" autocomplete="off"></label>
         <div class="mc-form-actions">
@@ -244,7 +326,7 @@ function itemRow(item: EfficiencyItem): HTMLElement {
   row.className = 'eff-item';
   const icon = document.createElement('div');
   icon.className = 'eff-item-icon';
-  icon.textContent = ICONS[item.category] ?? '▪';
+  paintEffIcon(icon, item.icon, ICONS[item.category] ?? '▪');
   const main = document.createElement('div');
   main.className = 'eff-item-main';
   const nameLine = document.createElement('div');
@@ -673,7 +755,7 @@ function targetHintFor(category: EfficiencyCategory): { placeholder: string; hin
     return { placeholder: '例如 /give @s diamond 64', hint: '点击后会直接复制指令到剪贴板，不会自动发送到游戏。' };
   }
   if (category === 'web') {
-    return { placeholder: 'https://example.com', hint: '只支持 http/https 网页。' };
+    return { placeholder: 'https://example.com', hint: '只支持 http/https 网址。' };
   }
   return { placeholder: 'C:\\路径\\程序.exe 或文件夹路径', hint: '可以修改名称、路径和备注；文件或文件夹不存在时，搜索结果会提示目标已失效。' };
 }
@@ -1255,6 +1337,7 @@ function openEditor(item?: EfficiencyItem): void {
   const hint = $('eff-dialog-hint');
   if (!title || !name || !target || !note || !hint) return;
   setTargetLabel(dialogCategory);
+  dialogIcon = item?.icon;
   if (item) {
     title.textContent = `编辑 · ${item.name}`;
     name.value = item.name;
@@ -1263,10 +1346,10 @@ function openEditor(item?: EfficiencyItem): void {
     const text = targetHintFor(item.category);
     target.placeholder = text.placeholder;
     dialogHint(item.category === 'mc-command'
-      ? '改「指令原文」就是改整条指令，里面任何字都能直接改；下面只是复制时可以现场填的段。'
+      ? '「快捷复制」里的 MC 指令：改指令原文就是改整条指令，下面只是复制时可以现场填的段。'
       : text.hint);
   } else {
-    title.textContent = dialogCategory === 'mc-command' ? '新建 MC 指令' : '新建快捷网页';
+    title.textContent = `新建${EFFICIENCY_CATEGORY_LABELS[dialogCategory]}`;
     name.value = '';
     target.value = '';
     note.value = '';
@@ -1276,6 +1359,7 @@ function openEditor(item?: EfficiencyItem): void {
   }
   dialogFields = item?.category === 'mc-command' ? (item.fields ?? []).map((field) => ({ ...field })) : [];
   renderCmdFields();
+  renderDialogIcon();
   dialog.showModal();
 }
 
@@ -1284,6 +1368,7 @@ function openAdd(category: 'web' | 'mc-command'): void {
   if (!dialog) return;
   editingId = undefined;
   dialogCategory = category;
+  dialogIcon = undefined;
   const title = $('eff-dialog-title');
   const name = $<HTMLInputElement>('eff-name');
   const target = $<HTMLInputElement>('eff-target');
@@ -1291,16 +1376,17 @@ function openAdd(category: 'web' | 'mc-command'): void {
   const hint = $('eff-dialog-hint');
   if (!title || !name || !target || !note || !hint) return;
   setTargetLabel(category);
-  title.textContent = category === 'mc-command' ? '新建 MC 指令' : '新建快捷网页';
+  title.textContent = `新建${EFFICIENCY_CATEGORY_LABELS[category]}`;
   name.value = '';
   target.value = '';
   note.value = '';
   target.placeholder = category === 'mc-command' ? '例如 /give @s diamond 64' : 'https://example.com';
   dialogHint(category === 'mc-command'
-    ? '整条指令直接写在「指令原文」里，默认原样复制；只有复制时要现场填的段，才把光标放进去再点「插入字段」。'
-    : '只支持 http/https 网页。');
+    ? '「快捷复制」可以放 MC 指令或常用命令：整条直接写在这里，默认原样复制；要现场填的段先点「插入字段」。'
+    : '只支持 http/https 网址。');
   dialogFields = [];
   renderCmdFields();
+  renderDialogIcon();
   dialog.showModal();
 }
 
@@ -1308,6 +1394,8 @@ async function saveDialog(): Promise<void> {
   const name = $<HTMLInputElement>('eff-name')?.value.trim() ?? '';
   const target = $<HTMLInputElement>('eff-target')?.value.trim() ?? '';
   const note = $<HTMLInputElement>('eff-note')?.value.trim() ?? '';
+  const iconText = $<HTMLInputElement>('eff-icon-text')?.value.trim() ?? '';
+  const icon = dialogIcon?.startsWith('data:image/') ? dialogIcon : (iconText || undefined);
   if (!name || !target) {
     dialogHint('名称和目标不能为空', true);
     showStatus('名称和目标不能为空', true);
@@ -1321,6 +1409,7 @@ async function saveDialog(): Promise<void> {
       name,
       target,
       note: note || undefined,
+      icon,
       category,
       fields: category === 'mc-command' ? commandFieldsForTarget(target, dialogFields) : undefined,
     };
@@ -1375,7 +1464,7 @@ async function addMinecraft(kind: 'game' | 'launcher'): Promise<void> {
   }
 }
 
-async function pick(kind: 'app' | 'file' | 'folder' | 'html'): Promise<void> {
+async function pick(kind: 'app' | 'file' | 'folder'): Promise<void> {
   try {
     const result = await api!.efficiency.pick(kind);
     if (!result.ok) { showStatus(result.message); return; }
@@ -1415,7 +1504,7 @@ async function previewSearch(query: string): Promise<void> {
     row.className = 'eff-search-row';
     const icon = document.createElement('span');
     icon.className = 'eff-item-icon';
-    icon.textContent = ICONS[result.category] ?? '✦';
+    paintEffIcon(icon, result.icon, ICONS[result.category] ?? '✦');
     const main = document.createElement('span');
     main.className = 'eff-item-main';
     const name = document.createElement('span');
@@ -1474,7 +1563,7 @@ function bind(): void {
       return;
     }
     const pickKind = (event.target as HTMLElement).closest<HTMLElement>('[data-eff-pick]')?.dataset.effPick;
-    if (pickKind) { void pick(pickKind as 'app' | 'file' | 'folder' | 'html'); return; }
+    if (pickKind) { void pick(pickKind as 'app' | 'file' | 'folder'); return; }
     const open = (event.target as HTMLElement).closest<HTMLElement>('[data-eff-open]')?.dataset.effOpen;
     if (open === 'web' || open === 'mc-command') { openAdd(open); return; }
   });
@@ -1534,6 +1623,23 @@ function bind(): void {
   preview?.addEventListener('input', () => void previewSearch(preview.value));
   const dialog = $<HTMLDialogElement>('eff-dialog');
   $('eff-dialog-cancel')?.addEventListener('click', () => dialog?.close());
+  const iconText = $<HTMLInputElement>('eff-icon-text');
+  iconText?.addEventListener('input', () => {
+    dialogIcon = iconText.value.trim() || undefined;
+    renderDialogIcon();
+  });
+  $('eff-icon-pick')?.addEventListener('click', () => $<HTMLInputElement>('eff-icon-file')?.click());
+  $<HTMLInputElement>('eff-icon-file')?.addEventListener('change', (event) => {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) pickIconFile(file);
+  });
+  $('eff-icon-clear')?.addEventListener('click', () => {
+    dialogIcon = undefined;
+    if (iconText) iconText.value = '';
+    renderDialogIcon();
+  });
   $<HTMLInputElement>('eff-target')?.addEventListener('input', () => {
     dialogFields = commandFieldsForTarget($<HTMLInputElement>('eff-target')?.value ?? '', dialogFields);
     renderCmdFields();

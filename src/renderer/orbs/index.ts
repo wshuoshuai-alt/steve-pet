@@ -165,7 +165,8 @@ async function run(action: EfficiencyAction, button: HTMLButtonElement): Promise
   setTimeout(() => button.classList.remove('pulse'), 700);
   try {
     const result = await api.efficiency.orbAction(action);
-    if (!result.ok || action === 'safe-boost') showToast(result.message, !result.ok);
+    // 安全加速成功结果由史蒂夫气泡播报 + 按钮脉冲反馈，不弹遮挡式 toast。
+    if (!result.ok) showToast(result.message, true);
   } catch (error) {
     showToast(error instanceof Error ? error.message : String(error), true);
   }

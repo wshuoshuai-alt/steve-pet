@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { MC_SKINS } from '../../shared/mc-assets';
 import type { CatVariant, PetSpecies } from '../../shared/mc-catalog';
-import { catVariantTexture } from '../../shared/mc-catalog';
+import { catVariantTexture, isLivestockSpecies } from '../../shared/mc-catalog';
 import { buildPetRig, type PetRig } from './geo-rig';
 import { applyTunedPose, tunedPose, type TunedSlot } from './tuned-poses';
 import { computePetAnchors, anchorsToWorld, type PetAnchors } from './pet-anchors';
@@ -77,14 +77,23 @@ const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const clamp = (v: number, min: number, max: number): number => Math.min(max, Math.max(min, v));
 
 // 站/坐姿与抱持必须同一个尺寸：互动一开，宠物不能突然缩小一档（差 0.1 肉眼很明显）。
-const GROUND_SCALE: Record<PetSpecies, number> = { wolf: 0.64, cat: 0.58 };
+const GROUND_SCALE: Record<PetSpecies, number> = { wolf: 0.64, cat: 0.58, cow: 0.44, sheep: 0.48, chicken: 0.58, pig: 0.5 };
 // 抱起来时再小一档：宠物要"坐进"臂弯、屁股落在两只手上，太大就会挡住史蒂夫的脸和胸口。
-const HELD_SCALE: Record<PetSpecies, number> = { wolf: 0.64, cat: 0.58 };
+const HELD_SCALE: Record<PetSpecies, number> = { wolf: 0.64, cat: 0.58, cow: 0.44, sheep: 0.48, chicken: 0.58, pig: 0.5 };
+
+const LIVESTOCK_TEXTURE_KEYS: Partial<Record<PetSpecies, string>> = {
+  cow: 'entity/cow/cow.png',
+  sheep: 'entity/sheep/sheep.png',
+  chicken: 'entity/chicken.png',
+  pig: 'entity/pig/pig.png',
+};
 
 function textureFor(species: PetSpecies, tame: boolean, catVariant?: CatVariant): THREE.Texture {
   const key = species === 'wolf'
     ? (tame ? 'entity/wolf/wolf_tame.png' : 'entity/wolf/wolf.png')
-    : catVariantTexture(catVariant);
+    : species === 'cat'
+      ? catVariantTexture(catVariant)
+      : (LIVESTOCK_TEXTURE_KEYS[species] ?? 'entity/cow/cow.png');
   const texture = new THREE.TextureLoader().load(MC_SKINS[key] ?? '');
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestFilter;
@@ -139,6 +148,8 @@ export class ForegroundPet {
     unitsPerPixel: number,
     catVariant?: CatVariant,
   ): void {
+    // 家畜没有前景互动（摸头/抱起的双端演出只给狼/猫）。
+    if (isLivestockSpecies(species)) return;
     const key = `${species}:${tame}:${species === 'cat' ? catVariant ?? 'red' : 'none'}`;
     let entry = this.entries.get(key);
     if (!entry) {
@@ -286,9 +297,9 @@ export class ForegroundPet {
       held: blend,
       side: Math.sign(active.baseX || 1),
     };
-    applyTunedPose(entry.rig, active.species, tunedPose(active.species, slot), contactDelta(input));
+    applyTunedPose(entry.rig, active.species as 'wolf' | 'cat', tunedPose(active.species as 'wolf' | 'cat', slot), contactDelta(input));
 
-    const anchors = anchorsToWorld(entry.rig, computePetAnchors(entry.rig, active.species));
+    const anchors = anchorsToWorld(entry.rig, computePetAnchors(entry.rig, active.species as 'wolf' | 'cat'));
     this.lastAnchors = anchors;
     return anchors;
   }

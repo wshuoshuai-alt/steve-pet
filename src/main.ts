@@ -77,7 +77,7 @@ import { monitorStatePath, readMonitorChannelState, SIGNAL_PREFIX, SignalWatcher
 import { noticeFromSignal, parseNotices } from './main/notices';
 import { applyDoubaoMonitorSignal, IDLE_DOUBAO_MONITOR_STATE, latestUnackCriticalNotice } from './main/doubao-monitor';
 import {
-  DOUBAO_MONITOR_PROMPT, doubaoUserSkillDir, downloadMonitorMod, extensionStatus, installDoubaoSkill, integrationsRoot,
+  DOUBAO_MONITOR_PROMPT, doubaoUserSkillDir, downloadMonitorMod, downloadMonitorPack, extensionStatus, installDoubaoSkill, integrationsRoot,
 } from './main/extensions';
 import { McMonitorService, type McMonitorAlert } from './main/mc-monitor';
 import {
@@ -133,9 +133,12 @@ import {
   parseAnniversaryDate,
 } from './shared/anniversary';
 import { isValidLunarDate, lunarToSolar } from './shared/lunar';
-import { petMaxHealth } from './shared/pet-stats';
+import { LIVESTOCK_BREED_FOODS, petMaxHealth } from './shared/pet-stats';
 import { planFeed } from './shared/pet-feeding';
-import { ITEM_CATALOG, BLOCK_BY_ID, catVariantLabel, type ItemStack, type ObjectLayer, type ToolKind, type WorldObject } from './shared/mc-catalog';
+import {
+  BLOCK_BY_ID, ITEM_CATALOG, PET_SPECIES_LABELS, catVariantLabel, isLivestockSpecies, type ItemStack, type ObjectLayer,
+  type PetSpecies, type ToolKind, type WorldObject,
+} from './shared/mc-catalog';
 import { workSpecForBlock, type WorkSpec } from './main/work-blocks';
 import { seedCrop } from './shared/farming';
 import trayIconPath from './assets/tray/tray-icon.png';
@@ -828,8 +831,12 @@ async function executeSyncCommand(cmd: SyncCommand): Promise<SyncCommandResult> 
         if (cmd.id) {
           const existing = efficiency.item(cmd.id);
           if (!existing) return { ok: false, message: '这条快捷入口不存在，可能已在电脑上删除' };
-          if (!allowed.includes(existing.category)) return { ok: false, message: '手机端只能编辑文件与网页快捷入口' };
-          await efficiency.updateItem(cmd.id, cmd.input);
+          if (!allowed.includes(existing.category)) return { ok: false, message: '手机端只能编辑文件、文件夹与网址快捷入口' };
+          // 手机端表单不编辑自定义图标，保存时保留电脑端已设置的图标。
+          await efficiency.updateItem(cmd.id, {
+            ...cmd.input,
+            icon: (cmd.input as EfficiencyItemInput & { icon?: string }).icon ?? existing.icon,
+          });
           broadcastEfficiency();
           return { ok: true, message: `已保存：${cmd.input.name.trim()}` };
         }
@@ -845,7 +852,7 @@ async function executeSyncCommand(cmd: SyncCommand): Promise<SyncCommandResult> 
       const existing = efficiency.item(cmd.id);
       if (!existing) return { ok: false, message: '这条快捷入口不存在，可能已在电脑上删除' };
       if (!(SYNC_PHONE_EDITABLE_EFFICIENCY_CATEGORIES as readonly string[]).includes(existing.category)) {
-        return { ok: false, message: '手机端只能删除文件与网页快捷入口' };
+        return { ok: false, message: '手机端只能删除文件、文件夹与网址快捷入口' };
       }
       await efficiency.removeItem(cmd.id);
       broadcastEfficiency();
@@ -854,7 +861,7 @@ async function executeSyncCommand(cmd: SyncCommand): Promise<SyncCommandResult> 
     case 'eff-item-open': {
       const item = efficiency?.item(cmd.id);
       if (!item) return { ok: false, message: '这条快捷入口不存在' };
-      if (item.category === 'web') return { ok: false, message: '快捷网页请在手机上用浏览器打开' };
+      if (item.category === 'web') return { ok: false, message: '快捷网址请在手机上用浏览器打开' };
       if (item.category === 'mc-command' || item.category === 'mc-dir') return { ok: false, message: '这类条目请在手机上单独操作' };
       const result = await runEfficiencyItem(cmd.id);
       return { ok: result.ok, message: result.message };
@@ -1246,9 +1253,12 @@ function gameTrigger(): { on: boolean; reason: string; hwnd: string } {
   return { ...trigger, hwnd: top?.hwnd ?? '' };
 }
 
-/** 七项功能开关只在游戏模式下收窄；默认/办公模式保持原行为。 */
+/** 七项功能开关只在游戏模式下收窄；默认/办公模式保持原行为。OCR 与取色依赖截图，截图关闭时一并关闭。 */
 function gameFeatureEnabled(feature: keyof GameModeFeatureSettings): boolean {
-  return modeTracker.mode !== 'game' || settings.gameMode.features[feature];
+  if (modeTracker.mode !== 'game') return true;
+  const features = settings.gameMode.features;
+  if (feature === 'ocr' || feature === 'colorPick') return features.screenshot && features[feature];
+  return features[feature];
 }
 
 function effectiveOrbFunctions(): EfficiencyAction[] {
@@ -1986,8 +1996,8 @@ function createWindows(): void {
   });
 
   dashboardWindow = secureWindow({
-    width: 720,
-    height: 800,
+    width: 960,
+    height: 860,
     minWidth: 640,
     minHeight: 700,
     frame: false,
@@ -2875,7 +2885,7 @@ function builtinAllowedInCurrentMode(tool: BuiltinTool): boolean {
   const features = settings.gameMode.features;
   if (tool === 'capture') return features.screenshot;
   if (tool === 'ocr') return features.screenshot && features.ocr;
-  if (tool === 'color') return features.colorPick;
+  if (tool === 'color') return features.screenshot && features.colorPick;
   if (tool === 'clipboard') return features.clipboard;
   return true;
 }
@@ -2892,7 +2902,10 @@ function efficiencyActionBlockedMessage(action: EfficiencyAction): string | null
     if (!features.screenshot) return '游戏模式下已关闭截图（OCR 在截图窗口内使用）';
     if (!features.ocr) return '游戏模式下已关闭 OCR';
   }
-  if (action === 'color' && !features.colorPick) return '游戏模式下已关闭取色';
+  if (action === 'color') {
+    if (!features.screenshot) return '游戏模式下已关闭截图（取色依赖截图）';
+    if (!features.colorPick) return '游戏模式下已关闭取色';
+  }
   if (action === 'clipboard' && !features.clipboard) return '游戏模式下已关闭剪贴板';
   return null;
 }
@@ -2903,7 +2916,8 @@ async function runEfficiencyAction(action: EfficiencyAction): Promise<Efficiency
   switch (action) {
     case 'safe-boost': {
       const result = await performSafeBoost();
-      orbToast(result.message);
+      // 结果交给史蒂夫气泡播报 + 被点球原地充能脉冲，不再弹会遮挡气泡/其他球的悬浮球 toast。
+      sendActivity({ kind: 'feedback', stateId: 'idle', durationMs: 2600, feedback: `🚀 ${result.message}` });
       return { ok: true, message: result.message };
     }
     case 'system-boost':
@@ -3389,8 +3403,16 @@ function placeBlockCore(blockId?: string, explicitCell?: { col: number; row: num
   const name = ITEM_CATALOG[slot.stack.id]?.name ?? '方块';
   if (kind === 'tnt') return { ok: true, message: '放下一块 TNT，右键可以点燃' };
   if (kind === 'spawn_egg') {
-    const variant = object.pet?.species === 'cat' ? catVariantLabel(object.pet.variant) : '';
-    return { ok: true, message: `召唤了一只${variant || name.replace('生成蛋', '')}，右键可以驯服` };
+    const spawnedPet = object.pet;
+    const label = spawnedPet ? PET_SPECIES_LABELS[spawnedPet.species] : name.replace('生成蛋', '');
+    if (spawnedPet?.species === 'cat') {
+      return { ok: true, message: `召唤了一只${catVariantLabel(spawnedPet.variant) || '猫'}，右键可以驯服` };
+    }
+    if (spawnedPet && isLivestockSpecies(spawnedPet.species)) {
+      const feeds = LIVESTOCK_BREED_FOODS[spawnedPet.species].map((id) => ITEM_CATALOG[id]?.name ?? id).join(' / ');
+      return { ok: true, message: `召唤了一只${label}：喂${feeds}进入心动期，两只同种成年${label}同排靠近会生幼崽` };
+    }
+    return { ok: true, message: `召唤了一只${label}，右键可以驯服` };
   }
   return { ok: true, message: `放下了${name}` };
 }
@@ -4067,6 +4089,7 @@ async function syncDoubaoChannelState(): Promise<void> {
     ...doubaoMonitorState,
     channelEnabled: channel.enabled,
     channelLastSignalAt: channel.lastSignalAt ?? null,
+    ...(channel.lastAgent ? { sourceAgent: channel.lastAgent } : {}),
   };
   broadcastDoubaoMonitorState();
 }
@@ -4250,10 +4273,14 @@ function inventoryCount(itemId: string): number {
 }
 
 // 与 WorldEngine.feedPet 的可食表严格一致，避免菜单给出「能吃」却结算失败。
-const PET_FOODS = {
+const PET_FOODS: Record<PetSpecies, readonly string[]> = {
   wolf: ['bone', 'beef', 'cooked_beef', 'porkchop', 'cooked_porkchop', 'mutton', 'cooked_mutton', 'chicken', 'cooked_chicken', 'rotten_flesh'],
   cat: ['cod', 'salmon', 'cooked_salmon'],
-} as const;
+  cow: LIVESTOCK_BREED_FOODS.cow,
+  sheep: LIVESTOCK_BREED_FOODS.sheep,
+  chicken: LIVESTOCK_BREED_FOODS.chicken,
+  pig: LIVESTOCK_BREED_FOODS.pig,
+};
 // 野生的只认能驯服的那几样：狼=骨头，猫=生鳕鱼/生鲑鱼。驯服后才吃别的。
 const PET_TAME_FOODS: Record<'wolf' | 'cat', readonly string[]> = {
   wolf: ['bone'],
@@ -4274,6 +4301,14 @@ const FEED_FOOD_NAMES: Record<string, string> = {
   cod: '生鳕鱼',
   salmon: '生鲑鱼',
   cooked_salmon: '熟鲑鱼',
+  wheat: '小麦',
+  wheat_seeds: '小麦种子',
+  beetroot_seeds: '甜菜种子',
+  pumpkin_seeds: '南瓜种子',
+  melon_seeds: '西瓜种子',
+  carrot: '胡萝卜',
+  potato: '马铃薯',
+  beetroot: '甜菜根',
 };
 const PET_INTERACTION_MS = { feed: 1500, pet: 1600, carry: 1500, putdown: 1300 } as const;
 
@@ -4288,10 +4323,38 @@ function runPetInteraction(id: string, action: PetInteractionEvent['action'], it
   const object = worldEngine.publicObjectById(id);
   if (object?.kind !== 'pet' || !object.pet) return { ok: false, message: '宠物已经不在了' };
   const species = object.pet.species;
-  const name = species === 'wolf' ? '狼' : '猫';
+  const speciesName = species === 'cat' ? catVariantLabel(object.pet.variant) : PET_SPECIES_LABELS[species];
+  const name = object.pet.name?.trim() || speciesName;
   if (action !== 'feed' && !object.pet.tame) return { ok: false, message: '先驯服它才能互动' };
   if ((action === 'feed' || action === 'pet') && carriedPet()) {
     return { ok: false, message: '先放下怀里的宠物' };
+  }
+
+  // 家畜（牛/羊/鸡/猪）：只有喂食繁殖，没有驯服/摸头/抱起的双端前景演出。
+  if (isLivestockSpecies(species)) {
+    if (action !== 'feed') return { ok: false, message: `${speciesName}不能摸头或抱起` };
+    const foods = LIVESTOCK_BREED_FOODS[species];
+    const feedNames = foods.map((id) => ITEM_CATALOG[id]?.name ?? id).join(' / ');
+    if (itemId && !foods.includes(itemId)) {
+      return { ok: false, message: `🍖 ${name}只吃${feedNames}` };
+    }
+    if (object.pet.baby) return { ok: false, message: `🍼 ${name}还是幼崽，等它长大再喂来繁殖` };
+    const ordered = [...(itemId && foods.includes(itemId) ? [itemId] : []), ...foods.filter((food) => food !== itemId)];
+    const stock = ordered.map((id) => ({ id, count: inventoryCount(id) })).filter((entry) => entry.count > 0);
+    if (stock.length === 0) return { ok: false, message: `背包里没有${feedNames}，${name}只吃这个` };
+    const chosen = stock[0]!;
+    const fed = worldEngine.feedPet(id, chosen.id, 1);
+    if (!fed?.ate) {
+      return { ok: false, message: fed?.baby ? `🍼 ${name}还是幼崽，还不能繁殖` : `🍖 ${name}现在不吃` };
+    }
+    inventory.consumeById(chosen.id, fed.used);
+    const foodWord = FEED_FOOD_NAMES[chosen.id] ?? ITEM_CATALOG[chosen.id]?.name ?? chosen.id;
+    const afterPet = worldEngine.publicObjectById(id)?.pet;
+    const inLove = afterPet?.inLoveUntil !== undefined && afterPet.inLoveUntil > Date.now();
+    const feedback = inLove
+      ? `❤️ ${name}吃了${foodWord}，进入心动期：让另一只${speciesName}也吃${foodWord}，同排靠近就会生幼崽`
+      : `🍖 ${name}吃了${foodWord}，但还在繁殖冷却中`;
+    return { ok: true, message: feedback };
   }
 
   let foodId = itemId;
@@ -4534,11 +4597,35 @@ function buildWorldMenuItems(id: string): { title: string; items: WorldMenuItem[
 
   if (object.kind === 'pet' && object.pet) {
     const state = object.pet;
+    const maxHealth = petMaxHealth(state.species);
+    const health = `${state.health}/${maxHealth}`;
+    if (isLivestockSpecies(state.species)) {
+      const speciesName = PET_SPECIES_LABELS[state.species];
+      const name = state.name?.trim() || speciesName;
+      const feeds = LIVESTOCK_BREED_FOODS[state.species].map((id) => ITEM_CATALOG[id]?.name ?? id).join(' / ');
+      const now = Date.now();
+      const stage = state.baby ? `幼崽（${Math.max(0, Math.ceil(((state.growAt ?? now) - now) / 1000))} 秒后长大）` : '成年';
+      const love = state.inLoveUntil && state.inLoveUntil > now ? ' · 心动期' : '';
+      const cooldown = !state.baby && state.breedReadyAt && state.breedReadyAt > now
+        ? ` · 繁殖冷却 ${Math.ceil((state.breedReadyAt - now) / 1000)} 秒` : '';
+      items.push({ id: 'world:pet-info', label: `${stage}${speciesName}${love}${cooldown} · 生命 ${health} · 饥饿 ${state.hunger}/20`, enabled: false });
+      items.push({ id: 'world:livestock-hint', label: `💡 喂${feeds}进入心动期；两只同种成年家畜同排靠近会生幼崽（${name}）`, enabled: false });
+      if (inRange && !state.baby) {
+        for (const food of LIVESTOCK_BREED_FOODS[state.species]) {
+          if (!inventoryHasItem(food)) continue;
+          menuAction(items, `world:pet-feed:${food}`, `🍖 喂 ${ITEM_CATALOG[food]?.name ?? food} ×${inventoryCount(food)}`, () => {
+            const result = runPetInteraction(id, 'feed', food);
+            sendActivity({ kind: 'feedback', stateId: 'idle', durationMs: 1400, feedback: result.ok ? result.message : `⚠️ ${result.message}` });
+          });
+        }
+      }
+      items.push({ id: 'world:livestock-fence-hint', label: '🚧 动物只在当前行水平移动，同排放栅栏即可拦住', enabled: false });
+      appendLayerItem(items, object);
+      return { title: name, items };
+    }
     const speciesName = state.species === 'wolf' ? '狼' : '猫';
     const name = state.name?.trim() || speciesName;
     const tameItem = state.species === 'wolf' ? 'bone' : 'cod';
-    const maxHealth = petMaxHealth(state.species);
-    const health = `${state.health}/${maxHealth}`;
     items.push({ id: 'world:pet-info', label: `${state.tame ? '已驯服' : '野生'} · ${name} · 生命 ${health} · 饥饿 ${state.hunger}/20`, enabled: false });
     // 互动已经搬到悬停面板（鼠标指到猫狗就出按钮），右键菜单只留信息和一个原地吆喝。
     if (!state.tame && !inventoryHasItem(tameItem)) {
@@ -4625,6 +4712,32 @@ function buildWorldMenuItems(id: string): { title: string; items: WorldMenuItem[
 
   const def = object.block ? BLOCK_BY_ID[object.block] : undefined;
   const label = blockLabel(object);
+  // 下界传送门方块：不可挖、不可删，只展示说明；拆掉黑曜石框会自动熄灭。
+  if (def?.portal) {
+    items.push({ id: 'world:portal-info', label: '🌀 下界传送门（只发光，不传送）', enabled: false });
+    items.push({ id: 'world:portal-hint', label: '💡 拆掉或挪走任意一块黑曜石，传送门就会熄灭', enabled: false });
+    appendLayerItem(items, object);
+    return { title: label, items };
+  }
+  if (object.block === 'obsidian') {
+    if (inRange && inventoryHasItem('flint_and_steel')) {
+      menuAction(items, 'world:ignite-portal', '🔥 用打火石点燃传送门', () => {
+        if (!worldEngine) return;
+        const result = worldEngine.igniteNetherPortal(id);
+        sendActivity({
+          kind: result.ok ? 'action' : 'feedback', stateId: 'idle', visual: result.ok ? 'ignite' : undefined,
+          visualItem: result.ok ? 'flint_and_steel' : undefined, durationMs: 520,
+          feedback: `${result.ok ? '🔥' : '⚠️'} ${result.message}`,
+        });
+      });
+    } else {
+      items.push({
+        id: 'world:ignite-portal-locked',
+        label: inRange ? '🔒 需要携带打火石才能点燃传送门' : '🔒 需要靠近黑曜石并携带打火石',
+        enabled: false,
+      });
+    }
+  }
   const work = workSpecForBlock(object.block);
   if (work) {
     if (activeWork?.id === id) {
@@ -5339,12 +5452,8 @@ async function runEfficiencyItem(id: string): Promise<EfficiencyRunResult> {
       lastClipboardText = command;
     } else if (item.category === 'web') {
       const url = new URL(item.target);
-      if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('网页地址必须是 http/https');
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('网址必须是 http/https');
       await shell.openExternal(url.toString());
-    } else if (item.category === 'html') {
-      if (!existsSync(item.target)) throw new Error('本地 HTML 文件已不存在');
-      const failure = await shell.openPath(item.target);
-      if (failure) throw new Error(failure);
     } else {
       if (!existsSync(item.target)) throw new Error('目标文件已不存在，可能被移动或删除');
       if (item.category === 'launch' && item.args?.length && /\.(exe|com)$/i.test(item.target)) {
@@ -5390,7 +5499,7 @@ async function openWithEfficiencyItem(id: string): Promise<EfficiencyRunResult> 
   if (!efficiency) return { ok: false, message: '效率中心尚未初始化' };
   const item = efficiency.item(id);
   if (!item) return { ok: false, message: '找不到这个快捷项' };
-  if (item.category !== 'file' && item.category !== 'html' && item.category !== 'launch') {
+  if (item.category !== 'file' && item.category !== 'launch') {
     return { ok: false, message: '这个快捷项不支持选择打开方式' };
   }
   if (!existsSync(item.target)) return { ok: false, message: '目标文件已不存在，可能被移动或删除' };
@@ -5413,25 +5522,20 @@ async function openWithEfficiencyItem(id: string): Promise<EfficiencyRunResult> 
   }
 }
 
-async function pickEfficiency(kind: 'app' | 'file' | 'folder' | 'html', parent?: BrowserWindow): Promise<{ ok: boolean; item?: ReturnType<EfficiencyStore['state']>['items'][number]; message: string }> {
+async function pickEfficiency(kind: 'app' | 'file' | 'folder', parent?: BrowserWindow): Promise<{ ok: boolean; item?: ReturnType<EfficiencyStore['state']>['items'][number]; message: string }> {
   if (!efficiency) return { ok: false, message: '效率中心尚未初始化' };
   const options: Electron.OpenDialogOptions = {
-    title: kind === 'app' ? '选择要快捷启动的程序' : kind === 'folder' ? '选择文件夹' : kind === 'html' ? '选择本地 HTML' : '选择文件',
+    title: kind === 'app' ? '选择要快捷启动的程序' : kind === 'folder' ? '选择文件夹' : '选择文件',
     properties: kind === 'folder' ? ['openDirectory'] : ['openFile'],
     filters: kind === 'app' ? [
       { name: '可执行程序', extensions: ['exe', 'lnk', 'bat', 'cmd'] },
       { name: '全部文件', extensions: ['*'] },
-    ] : kind === 'html' ? [{ name: '网页文件', extensions: ['html', 'htm', 'xhtml'] }] : undefined,
+    ] : undefined,
   };
   const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
   if (result.canceled || !result.filePaths[0]) return { ok: false, message: '已取消' };
   const target = result.filePaths[0];
   try {
-    if (kind === 'html') {
-      const item = await efficiency.importHtml(target);
-      broadcastEfficiency();
-      return { ok: true, item, message: '本地 HTML 已收录' };
-    }
     const category = kind === 'folder' ? 'folder' : kind === 'app' ? categoryOfFile(target) : 'file';
     const base = path.basename(target, path.extname(target));
     const item = await efficiency.addItem({ name: base || path.basename(target), category, target });
@@ -5735,6 +5839,9 @@ async function startCapture(mode: 'screenshot' | 'color'): Promise<{ ok: boolean
   if (mode === 'screenshot' && !gameFeatureEnabled('screenshot')) {
     return { ok: false, message: '游戏模式下已关闭截图' };
   }
+  if (mode === 'color' && !gameFeatureEnabled('screenshot')) {
+    return { ok: false, message: '游戏模式下已关闭截图（取色依赖截图）' };
+  }
   if (mode === 'color' && !gameFeatureEnabled('colorPick')) {
     return { ok: false, message: '游戏模式下已关闭取色' };
   }
@@ -5839,7 +5946,7 @@ async function startCaptureWindow(mode: 'screenshot' | 'color'): Promise<{ ok: b
       displayBounds: area,
       features: {
         ocr: gameFeatureEnabled('screenshot') && gameFeatureEnabled('ocr'),
-        colorPick: gameFeatureEnabled('colorPick'),
+        colorPick: gameFeatureEnabled('screenshot') && gameFeatureEnabled('colorPick'),
       },
       ...(mode === 'screenshot' && overlays.length ? { overlays } : {}),
       ...(mode === 'screenshot' && windows.length ? { windows } : {}),
@@ -6084,6 +6191,19 @@ function registerIpc(): void {
     }
     return result;
   });
+  rpcHandle('extensions:download-pack', async (event, packId: unknown) => {
+    assertSender(event, ['dashboard']);
+    if (typeof packId !== 'string' || packId.length < 1 || packId.length > 60) throw new TypeError('Invalid pack id');
+    const result = await downloadMonitorPack(extensionIntegrationsRoot(), app.getPath('downloads'), packId);
+    if (result.ok && result.path) {
+      shell.showItemInFolder(result.path);
+      result.message = `${result.message}（已存到下载目录 StevePet 文件夹并打开所在位置）`;
+      await logger?.write('info', 'monitor-pack-downloaded', { packId, path: result.path });
+    } else {
+      await logger?.write('warn', 'monitor-pack-download-failed', { packId, message: result.message });
+    }
+    return result;
+  });
   rpcHandle('audio:state', async (event) => {
     assertSender(event, ['dashboard']);
     return audioBridge.snapshot(5000);
@@ -6246,7 +6366,7 @@ function registerIpc(): void {
   });
   rpcHandle('efficiency:pick', async (event, kind: unknown) => {
     assertSender(event, ['dashboard', 'dock']);
-    if (kind !== 'app' && kind !== 'file' && kind !== 'folder' && kind !== 'html') throw new TypeError('Invalid pick kind');
+    if (kind !== 'app' && kind !== 'file' && kind !== 'folder') throw new TypeError('Invalid pick kind');
     const role = roles.get(event.sender.id);
     return pickEfficiency(kind, role === 'dashboard' ? dashboardWindow : undefined);
   });
@@ -6914,7 +7034,8 @@ function registerIpc(): void {
   });
   rpcHandle('world:spawn-pet', (event, species: unknown, cell: unknown): ActionResult => {
     assertSender(event, ['world', 'dashboard']);
-    if (species !== 'wolf' && species !== 'cat') throw new TypeError('Invalid pet species');
+    if (!['wolf', 'cat', 'cow', 'sheep', 'chicken', 'pig'].includes(species as string)) throw new TypeError('Invalid pet species');
+    const petSpecies = species as PetSpecies;
     const parsed = cell === undefined ? undefined : parseCell(cell);
     if (cell !== undefined && !parsed) throw new TypeError('Invalid world cell');
     const target = parsed ?? (() => {
@@ -6924,17 +7045,22 @@ function registerIpc(): void {
       return { col: feet.col, row: Math.max(0, feet.row - 1) };
     })();
     if (!target) return { ok: false, message: '史蒂夫还没站到世界里' };
-    const spawned = worldEngine?.spawnPet(species, target);
-    return spawned
-      ? { ok: true, message: `生成了一只${species === 'wolf' ? '狼' : catVariantLabel(spawned.pet?.variant)}` }
-      : { ok: false, message: '这一格放不下宠物' };
+    const spawned = worldEngine?.spawnPet(petSpecies, target);
+    if (!spawned) return { ok: false, message: '这一格放不下宠物' };
+    if (petSpecies === 'cat') return { ok: true, message: `生成了一只${catVariantLabel(spawned.pet?.variant)}` };
+    return { ok: true, message: `生成了一只${PET_SPECIES_LABELS[petSpecies]}` };
   });
   rpcHandle('world:feed-pet', (event, id: unknown, itemId: unknown): ActionResult => {
     assertSender(event, ['world']);
     if (typeof id !== 'string' || typeof itemId !== 'string') throw new TypeError('Invalid feed arguments');
     const result = worldEngine?.feedPet(id, itemId);
     if (!result) return { ok: false, message: '宠物已经不在了' };
-    if (!result.ate) return { ok: false, message: '它不吃这个' };
+    if (!result.ate) {
+      return { ok: false, message: result.baby ? '幼崽还不能繁殖，等它长大' : '它不吃这个' };
+    }
+    if (result.love !== undefined) {
+      return { ok: true, message: result.love ? '进入心动期了：让另一只同种家畜也吃一份，同排靠近就会生幼崽' : '它吃了，但还在繁殖冷却中' };
+    }
     return { ok: true, message: result.tamed ? '驯服成功！' : '它吃了，再喂一次试试' };
   });
   rpcHandle('world:sit-pet', (event, id: unknown, sitting: unknown): ActionResult => {

@@ -1,0 +1,82 @@
+{
+  "version": "2.0.0",
+  "packs": [
+    {
+      "id": "doubao-skill",
+      "name": "豆包 · 用户 Skill",
+      "badge": "Skill 包",
+      "description": "解压后交给豆包（或你自己）放进豆包用户技能目录；在对话里说「开启桌宠监控」即启用，纯技能上报三个关键节点。",
+      "fileName": "stevepet-monitor-doubao-skill.zip",
+      "size": 7906,
+      "installPath": "%LOCALAPPDATA%\\Doubao\\User Data\\Default\\.doubao\\agent_mode\\workspace\\.user_skills\\stevepet-monitor\\",
+      "installPathNote": "Windows 通用模板；macOS 把前缀换成 ~/Library/Application Support/Doubao/User Data/Default/.doubao/agent_mode/workspace/.user_skills/stevepet-monitor/",
+      "hookNote": ""
+    },
+    {
+      "id": "doubao-plugin",
+      "name": "豆包 · 个人插件",
+      "badge": "插件包",
+      "description": "豆包个人插件源码包：含 plugin.json、图标与内嵌 CLI 的监控技能；交给豆包（启用插件开发助手时）或按 INSTALL.md 导入/上传为个人插件。",
+      "fileName": "stevepet-monitor-doubao-plugin.zip",
+      "size": 65515,
+      "installPath": "豆包「插件管理」导入/上传该插件包（或交给已启用插件开发助手的豆包会话安装）",
+      "installPathNote": "插件被选中时常驻上下文，覆盖率高于单独 Skill；若无法导入插件，请改用同页的「豆包 · 用户 Skill」包。",
+      "hookNote": ""
+    },
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "badge": "Skill + Hooks",
+      "description": "技能 + hooks：Notification / PermissionRequest 映射提问与授权，Stop 映射任务完成；不阻塞宿主。",
+      "fileName": "stevepet-monitor-claude-code.zip",
+      "size": 11802,
+      "installPath": "~/.claude/skills/stevepet-monitor/",
+      "installPathNote": "Windows 对应 %USERPROFILE%\\.claude\\skills\\stevepet-monitor\\；hooks 合并进 ~/.claude/settings.json。",
+      "hookNote": "hooks 配置：~/.claude/settings.json（详见包内 INSTALL.md）"
+    },
+    {
+      "id": "codex",
+      "name": "Codex CLI",
+      "badge": "Skill + Hooks",
+      "description": "技能 + hooks：PermissionRequest 映射授权，Stop 映射任务完成；兼容旧版 agent-turn-complete 通知。",
+      "fileName": "stevepet-monitor-codex.zip",
+      "size": 11733,
+      "installPath": "~/.agents/skills/stevepet-monitor/",
+      "installPathNote": "Codex 新版个人技能目录是 ~/.agents/skills/（旧版 ~/.codex/skills/ 仍读取但已弃用）；hooks 写入 ~/.codex/hooks.json。",
+      "hookNote": "hooks 配置：~/.codex/hooks.json（详见包内 INSTALL.md）"
+    },
+    {
+      "id": "workbuddy",
+      "name": "WorkBuddy",
+      "badge": "Skill + Hooks",
+      "description": "技能 + hooks：Notification / PermissionRequest / Elicitation / Stop 映射关键节点；需在 /hooks 面板审核启用。",
+      "fileName": "stevepet-monitor-workbuddy.zip",
+      "size": 11891,
+      "installPath": "~/.codebuddy/skills/stevepet-monitor/",
+      "installPathNote": "Windows 对应 %USERPROFILE%\\.codebuddy\\skills\\stevepet-monitor\\；hooks 合并进 ~/.codebuddy/settings.json。",
+      "hookNote": "hooks 配置：~/.codebuddy/settings.json（详见包内 INSTALL.md）"
+    },
+    {
+      "id": "dsh",
+      "name": "DeepSeek Harness（dsh）",
+      "badge": "Skill + 可选 Hooks",
+      "description": "技能放进 $DSH_HOME/skills；可选通过 @deepseek-ai/dsh-hooks-claude-code 桥接 Claude 风格 hooks 自动上报。",
+      "fileName": "stevepet-monitor-dsh.zip",
+      "size": 11946,
+      "installPath": "$DSH_HOME/skills/stevepet-monitor/",
+      "installPathNote": "DSH_HOME 未设置时是 ~/.dsh；hooks 为可选，配置前先核对本机 dsh 的 cordis.patch.yml 结构。",
+      "hookNote": "包内 INSTALL.md 含 hooks 接入说明"
+    },
+    {
+      "id": "generic",
+      "name": "通用 Agent",
+      "badge": "Skill + 通用 Hook",
+      "description": "任何支持技能或“把 JSON 从 stdin 交给命令”的 Agent：用 SKILL.md 兜底，或接入 hooks/stdin-hook.mjs。",
+      "fileName": "stevepet-monitor-generic.zip",
+      "size": 11739,
+      "installPath": "~/.agents/skills/stevepet-monitor/",
+      "installPathNote": "个人技能通用目录（Codex / WorkBuddy / dsh 等也读取 ~/.agents/skills）；其他 Agent 可放到自己的技能目录并告知安装助手实际路径。",
+      "hookNote": "包内 INSTALL.md 含 hooks 接入说明"
+    }
+  ]
+}

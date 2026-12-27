@@ -6,6 +6,7 @@ import {
   PET_AFFINITY_MAX, PET_MAX_HUNGER, affinityTier, petMaxHealth,
 } from '../../shared/pet-stats';
 import type { PetState } from '../../shared/mc-catalog';
+import { isLivestockSpecies, PET_SPECIES_LABELS } from '../../shared/mc-catalog';
 
 const HUD_RECTS: Record<string, [number, number]> = {
   heartEmpty: [16, 0], heartFull: [52, 0], heartHalf: [61, 0],
@@ -88,6 +89,8 @@ export class PetHud {
   private buttons: Record<'pet' | 'carry' | 'feed' | 'sit', HTMLButtonElement>;
   private followButton: HTMLButtonElement;
   private layerButton: HTMLButtonElement;
+  private actions: HTMLDivElement;
+  private followRow: HTMLDivElement;
   private visible = false;
   private placed: PetHudBox | null = null;
   private signature = '';
@@ -123,6 +126,7 @@ export class PetHud {
 
     const actions = document.createElement('div');
     actions.className = 'pet-hud-actions';
+    this.actions = actions;
     this.buttons = {
       pet: this.button('🤚 摸摸头', () => this.act('pet')),
       carry: this.button('🤗 抱起', () => this.act('carry')),
@@ -134,6 +138,7 @@ export class PetHud {
     // 跟随开关：整行一个按钮，显示当前模式（跟随中 / 游荡中），点一下切换。
     const followRow = document.createElement('div');
     followRow.className = 'pet-hud-follow';
+    this.followRow = followRow;
     this.followButton = this.button('🔗 跟随中', () => this.toggleFollow());
     this.followButton.classList.add('pet-hud-follow-btn');
     followRow.append(this.followButton);
@@ -175,7 +180,7 @@ export class PetHud {
     this.busy = true;
     const done = (result: PetHudResult | undefined): void => {
       this.busy = false;
-      if (result && result.ok === false && result.message) this.flash(result.message);
+      if (result && result.message) this.flash(result.message);
     };
     if (action === 'sit') {
       void this.host.sit(current.id, !pet.sitting).then(done).catch(() => { this.busy = false; });
@@ -220,7 +225,7 @@ export class PetHud {
   update(id: string, pet: PetState, box: PetHudBox, layer: 'desktop' | 'top' = 'desktop'): void {
     this.current = { id, pet, layer };
     // 内容只在数值变化时重建，避免每帧 replaceChildren 造成闪烁。
-    const signature = `${id}|${pet.species}|${pet.tame}|${pet.sitting}|${pet.health}|${pet.hunger}|${pet.affinity}|${pet.followEnabled !== false}|${pet.interaction ?? ''}|${layer}`;
+    const signature = `${id}|${pet.species}|${pet.tame}|${pet.sitting}|${pet.baby ? 1 : 0}|${pet.health}|${pet.hunger}|${pet.affinity}|${pet.followEnabled !== false}|${pet.interaction ?? ''}|${layer}`;
     if (signature !== this.signature) {
       this.signature = signature;
       this.refresh(id, pet, layer);
@@ -248,11 +253,25 @@ export class PetHud {
   }
 
   private refresh(id: string, pet: PetState, layer: 'desktop' | 'top'): void {
-    const name = pet.species === 'wolf' ? '狼' : '猫';
-    this.title.textContent = `${name} · ${pet.tame ? '已驯服' : '野生'}`;
+    const livestock = isLivestockSpecies(pet.species);
+    const name = livestock ? PET_SPECIES_LABELS[pet.species] : (pet.species === 'wolf' ? '狼' : '猫');
+    this.title.textContent = livestock
+      ? `${name} · ${pet.baby ? '幼崽' : '成年'}`
+      : `${name} · ${pet.tame ? '已驯服' : '野生'}`;
     const maxHealth = petMaxHealth(pet.species);
     fillBar(this.hearts, pet.health, maxHealth, 'heartFull', 'heartHalf', 'heartEmpty');
     fillBar(this.hunger, pet.hunger, PET_MAX_HUNGER, 'foodFull', 'foodHalf', 'foodEmpty');
+    // 家畜没有亲密度、跟随、坐下、摸头、抱起；只保留喂食繁殖与层级。
+    this.affinity.hidden = livestock;
+    this.followRow.hidden = livestock;
+    this.buttons.pet.hidden = livestock;
+    this.buttons.carry.hidden = livestock;
+    this.buttons.sit.hidden = livestock;
+    if (livestock) {
+      this.buttons.feed.textContent = pet.baby ? '🍼 幼崽不能繁殖' : '🍖 喂食繁殖';
+      this.buttons.feed.disabled = Boolean(pet.baby);
+      return;
+    }
     this.renderAffinity(pet.affinity ?? 0);
     const carried = pet.interaction === 'carry';
     this.buttons.pet.textContent = '🤚 摸摸头';

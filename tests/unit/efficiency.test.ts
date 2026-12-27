@@ -142,21 +142,28 @@ test('screenshot-only actions are dropped when loading old settings', () => {
   assert.deepEqual(normalizeOrbFunctions(['ocr', 'color']), [...DEFAULT_ORB_FUNCTIONS]);
 });
 
-test('orb layout is an arc around Steve, not a horizontal row', () => {
+test('3 个及以上悬浮球以史蒂夫中心为圆心均匀环绕，贴边不越界', () => {
   const area = { x: 0, y: 0, width: 1920, height: 1080 };
   const pet = { x: 850, y: 400, width: 220, height: 220 };
+  const center = { x: pet.x + pet.width / 2, y: pet.y + pet.height / 2 };
   const three = computeOrbLayout(pet, DEFAULT_ORB_FUNCTIONS, area);
   assert.equal(three.length, 3);
   assert.equal(three[0]?.size, 48);
-  assert.ok((three[0]?.y ?? 0) < pet.y + pet.height, 'side orb sits above the body center');
-  assert.ok((three[0]?.x ?? 0) < (three[1]?.x ?? 0), 'orbs run left to right');
-  assert.ok((three[1]?.y ?? 0) < (three[2]?.y ?? 0), 'middle orb is the highest point of the arc');
+  const radii = three.map((ball) => Math.hypot(ball.x - center.x, ball.y - center.y));
+  assert.ok(Math.max(...radii) - Math.min(...radii) <= 1, 'three orbs are equidistant from Steve center');
+  assert.ok((three[0]?.y ?? 0) < center.y && Math.abs((three[0]?.x ?? 0) - center.x) <= 1, 'first orb sits at 12 o’clock');
+  assert.ok((three[1]?.x ?? 0) > center.x && (three[2]?.x ?? 0) < center.x, 'other orbs sit left/right');
+  for (const ball of three) {
+    assert.ok(Math.hypot(ball.x - center.x, ball.y - center.y) >= Math.hypot(pet.width, pet.height) / 2 + ball.size / 2 - 1);
+  }
   const eight = computeOrbLayout(pet, EFFICIENCY_ACTIONS, area);
   assert.equal(eight.length, 8);
   assert.equal(eight[0]?.size, 42);
+  const eightRadii = eight.map((ball) => Math.hypot(ball.x - center.x, ball.y - center.y));
+  assert.ok(Math.max(...eightRadii) - Math.min(...eightRadii) <= 1, 'eight orbs form a full ring');
   for (const ball of eight) {
-    assert.ok(ball.x >= 0 && ball.x <= area.width);
-    assert.ok(ball.y >= 0 && ball.y <= area.height);
+    assert.ok(ball.x >= 27 && ball.x <= area.width - 27);
+    assert.ok(ball.y >= 27 && ball.y <= area.height - 27);
   }
   const corner = computeOrbLayout({ x: 0, y: 0, width: 220, height: 220 }, EFFICIENCY_ACTIONS, area);
   for (const ball of corner) {
@@ -164,12 +171,16 @@ test('orb layout is an arc around Steve, not a horizontal row', () => {
   }
 });
 
-test('office head orbs sit fully above the head instead of covering the face', () => {
+test('办公头模式 3 个及以上悬浮球围绕头部成圆且不盖住头', () => {
   const area = { x: 0, y: 0, width: 1920, height: 1040 };
-  const head = { x: 1800, y: 700, width: 44, height: 44 };
+  const head = { x: 1600, y: 700, width: 44, height: 44 };
+  const center = { x: head.x + head.width / 2, y: head.y + head.height / 2 };
   for (const functions of [DEFAULT_ORB_FUNCTIONS, EFFICIENCY_ACTIONS]) {
-    for (const ball of computeOrbLayout(head, functions, area, 'head')) {
-      assert.ok(ball.y + ball.size / 2 <= head.y, 'bottom edge of every orb stays above the head top');
+    const balls = computeOrbLayout(head, functions, area, 'head');
+    const radii = balls.map((ball) => Math.hypot(ball.x - center.x, ball.y - center.y));
+    assert.ok(Math.max(...radii) - Math.min(...radii) <= 1);
+    for (const ball of balls) {
+      assert.ok(Math.hypot(ball.x - center.x, ball.y - center.y) >= Math.hypot(head.width, head.height) / 2 + ball.size / 2 - 1);
     }
   }
 });
@@ -181,44 +192,23 @@ test('orb hit area covers the hover-scaled edge and stops outside it', () => {
   assert.equal(hitOrbBall({ x: 133, y: 100 }, [ball]), undefined);
 });
 
-test('three orbs are a compact cluster, not a wide arc', () => {
+test('1–2 个悬浮球保持头顶紧凑排布', () => {
+  const area = { x: 0, y: 0, width: 1920, height: 1080 };
+  const pet = { x: 850, y: 400, width: 220, height: 220 };
+  const two = computeOrbLayout(pet, EFFICIENCY_ACTIONS.slice(0, 2), area);
+  assert.equal(two.length, 2);
+  assert.ok((two[0]?.y ?? 0) < pet.y + pet.height, 'orbs sit above the body center');
+  assert.ok((two[0]?.x ?? 0) < (two[1]?.x ?? 0), 'orbs run left to right');
+});
+
+test('orb hover zone bridges the gap between Steve and the ring', () => {
   const area = { x: 0, y: 0, width: 1920, height: 1080 };
   const pet = { x: 850, y: 400, width: 220, height: 220 };
   const three = computeOrbLayout(pet, DEFAULT_ORB_FUNCTIONS, area);
-  const width = (three[2]?.x ?? 0) - (three[0]?.x ?? 0) + 48;
-  assert.ok(width <= 160, `three-orb cluster should stay compact, got ${width}px`);
-  assert.ok(width >= 120, `three-orb cluster should not collapse into one ball, got ${width}px`);
-});
-
-test('four or more orbs wrap into rows instead of widening with every ball', () => {
-  const area = { x: 0, y: 0, width: 1920, height: 1080 };
-  const pet = { x: 850, y: 400, width: 220, height: 220 };
-  const box = (balls: ReturnType<typeof computeOrbLayout>) => {
-    const xs = balls.map((ball) => ball.x);
-    const ys = balls.map((ball) => ball.y);
-    return {
-      width: Math.max(...xs) - Math.min(...xs) + (balls[0]?.size ?? 0),
-      height: Math.max(...ys) - Math.min(...ys) + (balls[0]?.size ?? 0),
-      rows: new Set(ys.map((y) => Math.round(y))).size,
-    };
-  };
-  const two = box(computeOrbLayout(pet, EFFICIENCY_ACTIONS.slice(0, 2), area));
-  const four = box(computeOrbLayout(pet, EFFICIENCY_ACTIONS.slice(0, 4), area));
-  const eight = box(computeOrbLayout(pet, EFFICIENCY_ACTIONS, area));
-  assert.ok(four.width <= two.width + 12, `4 balls must not be wider than 2, got ${four.width} vs ${two.width}`);
-  assert.equal(four.rows, 2, '4 balls stack into 2 rows');
-  assert.ok(four.height <= 120, `4-ball block must stay short, got ${four.height}`);
-  assert.ok(eight.width <= 230, `8 balls must stay within a narrow block, got ${eight.width}`);
-  assert.equal(eight.rows, 2, '8 balls stack into 2 rows of 4');
-});
-
-test('orb hover zone bridges the gap between Steve and the top orb', () => {
-  const area = { x: 0, y: 0, width: 1920, height: 1080 };
-  const pet = { x: 850, y: 400, width: 220, height: 220 };
-  const three = computeOrbLayout(pet, DEFAULT_ORB_FUNCTIONS, area);
+  const topOrb = three[0]!;
   assert.equal(orbHoverZone({ x: 960, y: 510 }, pet, three), true, 'inside Steve');
   assert.equal(orbHoverZone({ x: 960, y: 380 }, pet, three), true, 'between Steve top and the top orb');
-  assert.equal(orbHoverZone({ x: 960, y: 368 }, pet, three), true, 'on the top orb');
+  assert.equal(orbHoverZone({ x: topOrb.x, y: topOrb.y }, pet, three), true, 'on the top orb');
   assert.equal(orbHoverZone({ x: 200, y: 200 }, pet, three), false, 'far away');
 });
 

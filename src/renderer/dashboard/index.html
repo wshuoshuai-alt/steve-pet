@@ -114,19 +114,19 @@
 
           <div class="mc-section extension-hub" id="extension-hub">
             <div class="mc-section-title">扩展与工具</div>
-            <div class="mc-hint">桌宠配套的豆包监控技能和 Minecraft 存档监控模组都内置在这里，不需要再翻文件夹。</div>
+            <div class="mc-hint">AI Agent 监控以可下载的 Skill / 插件包提供：下载 zip 后直接交给对应 Agent，让它按包里的 INSTALL.md 自行安装。这里只给通用目录模板，不会自动修改本机任何 Agent 配置，也不会显示带用户名的本机路径。</div>
             <div class="extension-grid">
-              <div class="extension-card" id="extension-doubao">
+              <div class="extension-card extension-agent-card" id="extension-agent-monitor">
                 <div class="extension-card-head">
-                  <div class="extension-card-title">🤖 豆包工作监控技能</div>
-                  <span class="extension-badge is-off" id="extension-skill-badge">检查中</span>
+                  <div class="extension-card-title">🤖 AI Agent 监控接入</div>
+                  <span class="extension-badge is-off" id="extension-skill-badge">读取中</span>
                 </div>
-                <div class="mc-hint">两种用法任选：在豆包对话的插件入口选中「史蒂夫桌宠监控」（选中即开启），或在对话里说「开启桌宠监控」使用内置技能。只在需要用户回答、需要确认授权、任务完成时提醒，不读取聊天内容。</div>
+                <div class="mc-hint">豆包、Claude Code、Codex、WorkBuddy、DeepSeek Harness（dsh）和通用 Agent 都走同一套零依赖本地 CLI：只在「需要你回答、需要你确认授权、任务完成」三个节点提醒史蒂夫并同步手机；不读取聊天内容、不联网。</div>
+                <div class="extension-packs" id="extension-packs"></div>
                 <div class="extension-actions">
-                  <button class="mc-button" id="extension-install-skill" type="button">安装 / 更新技能</button>
-                  <button class="mc-button mc-button-quiet" id="extension-copy-prompt" type="button">复制开启口令</button>
+                  <button class="mc-button mc-button-quiet" id="extension-copy-prompt" type="button">复制「开启桌宠监控」口令</button>
                 </div>
-                <div class="extension-hint" id="extension-skill-hint">正在检查本机安装状态…</div>
+                <div class="extension-hint" id="extension-skill-hint">正在读取技能包…</div>
               </div>
               <div class="extension-card" id="extension-mod">
                 <div class="extension-card-head">
@@ -622,12 +622,9 @@
               <div class="mc-row" data-setting-item data-keywords="判定 进程 游戏 名单 全屏">
                 <div class="mc-row-text">
                   <div class="mc-row-label">自动检测范围</div>
-                  <div class="mc-row-desc">只认游戏：按内置游戏名单 + Windows 游戏栏记录动态补充的游戏进程判断，窗口化、最大化、全屏都算，并过滤启动器/后台助手；任何全屏：额外接受其他全屏窗口，但排除浏览器/播放器/会议软件，仍有误判可能</div>
+                  <div class="mc-row-desc">只按游戏进程识别：按内置游戏名单 + Windows 游戏栏记录动态补充的游戏进程判断，窗口化、最大化、全屏都算，并过滤启动器/后台助手。不再按“任何全屏”猜测。</div>
                 </div>
-                <div class="mc-size-row" id="game-detect-mode">
-                  <button class="mc-button size-btn active" data-mode="whitelist">只认游戏</button>
-                  <button class="mc-button size-btn" data-mode="anyFullscreen">任何全屏</button>
-                </div>
+                <span class="mc-hint">仅游戏进程</span>
               </div>
               <div class="mc-row" data-setting-item data-keywords="游戏模式 快捷键 热键">
                 <div class="mc-row-text">
@@ -639,21 +636,21 @@
               <div class="mc-row" data-setting-item data-keywords="游戏模式 截图">
                 <div class="mc-row-text">
                   <div class="mc-row-label">截图</div>
-                  <div class="mc-row-desc">允许打开截图工具；OCR 依托截图窗口，关闭截图后 OCR 也无法使用（取色仍可独立使用）</div>
+                  <div class="mc-row-desc">允许打开截图工具；关闭后 OCR 与取色会同步关闭并置灰，再次开启截图不会自动恢复它们</div>
                 </div>
                 <button class="mc-button mc-toggle active" id="game-toggle-screenshot">开</button>
               </div>
               <div class="mc-row" data-setting-item data-keywords="游戏模式 OCR 文字识别">
                 <div class="mc-row-text">
                   <div class="mc-row-label">OCR 识字</div>
-                  <div class="mc-row-desc">截图窗口中保留 OCR 按钮与文字识别</div>
+                  <div class="mc-row-desc">截图窗口中保留 OCR 按钮与文字识别；需先开启截图</div>
                 </div>
                 <button class="mc-button mc-toggle active" id="game-toggle-ocr">开</button>
               </div>
               <div class="mc-row" data-setting-item data-keywords="游戏模式 取色 吸色">
                 <div class="mc-row-text">
                   <div class="mc-row-label">取色</div>
-                  <div class="mc-row-desc">截图工具栏保留取色工具，并允许独立取色</div>
+                  <div class="mc-row-desc">截图工具栏保留取色工具，并允许独立取色；需先开启截图</div>
                 </div>
                 <button class="mc-button mc-toggle active" id="game-toggle-color-pick">开</button>
               </div>
@@ -681,22 +678,22 @@
               <div class="mc-hint" id="office-status-line">当前：默认模式</div>
             </section>
 
-            <section class="mc-section settings-group" data-settings-group="doubao" data-keywords="豆包 工作 监控 插件 史蒂夫桌宠监控 任务 完成 失败 等待回复 等待授权 信号 进度 提醒 弹窗 状态">
-              <div class="mc-section-title">豆包工作监控</div>
-              <div class="mc-row" data-setting-item data-keywords="豆包 工作 监控 总开关">
+            <section class="mc-section settings-group" data-settings-group="doubao" data-keywords="AI Agent 豆包 Claude Code Codex WorkBuddy DeepSeek Harness dsh 工作 监控 插件 技能 史蒂夫桌宠监控 任务 完成 失败 等待回复 等待授权 信号 进度 提醒 弹窗 状态">
+              <div class="mc-section-title">AI Agent 监控</div>
+              <div class="mc-row" data-setting-item data-keywords="豆包 Claude Code Codex WorkBuddy DeepSeek Harness dsh 监控 总开关">
                 <div class="mc-row-text">
-                  <div class="mc-row-label">启用豆包工作监控</div>
-                  <div class="mc-row-desc">接收豆包插件 / 技能上报的三个关键节点（需要你回答、需要确认授权、任务完成），更新下面的状态并触发史蒂夫动作和提醒卡；提醒错过或关掉后会定时重新弹出，直到确认。不读取聊天内容，数据只存本机</div>
+                  <div class="mc-row-label">启用 AI Agent 监控</div>
+                  <div class="mc-row-desc">接收任意已接入的 AI Agent（豆包、Claude Code、Codex、WorkBuddy、DeepSeek Harness 等）上报的三个关键节点（需要你回答、需要确认授权、任务完成），更新下面的状态并触发史蒂夫动作和提醒卡；提醒错过或关掉后会定时重新弹出，直到确认。不读取聊天内容，数据只存本机</div>
                 </div>
                 <button class="mc-button mc-toggle active" id="doubao-toggle-enabled">开</button>
               </div>
-              <div class="mc-row" data-setting-item data-keywords="豆包 工作 监控 状态 任务 进度">
+              <div class="mc-row" data-setting-item data-keywords="AI Agent 豆包 工作 监控 状态 任务 进度 来源">
                 <div class="mc-row-text">
                   <div class="mc-row-label">当前任务：<span id="doubao-monitor-status">空闲</span></div>
-                  <div class="mc-row-desc" id="doubao-monitor-detail">还没有收到豆包上报；在豆包对话里选中「史蒂夫桌宠监控」插件（或说「开启桌宠监控」），关键节点会自动同步到这里</div>
+                  <div class="mc-row-desc" id="doubao-monitor-detail">还没有收到 AI Agent 上报；到状态页底部「AI Agent 监控接入」下载对应技能包交给该 Agent 安装，关键节点会自动同步到这里</div>
                 </div>
               </div>
-              <div class="mc-hint">游戏模式下是否弹提醒卡仍由「游戏模式 → 提醒弹窗」控制；关闭本开关后豆包上报的信号会被忽略。</div>
+              <div class="mc-hint">游戏模式下是否弹提醒卡仍由「游戏模式 → 提醒弹窗」控制；关闭本开关后所有 Agent 上报的信号都会被忽略。</div>
             </section>
 
             <section class="mc-section settings-group settings-embed-group settings-collapsible" id="settings-sync" data-settings-group="sync" data-collapse-key="sync" data-keywords="手机同步 手机 同步 二维码 扫码 配对 局域网 Wi-Fi wifi 端口 设备 解绑 连接 远程 sync">

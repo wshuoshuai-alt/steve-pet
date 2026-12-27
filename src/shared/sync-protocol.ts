@@ -98,7 +98,7 @@ export interface SyncEfficiencyState {
 }
 
 /** 手机端允许新增/编辑/删除的快捷入口分类（MC 指令、MC 目录、快捷启动不在手机端改）。 */
-export const SYNC_PHONE_EDITABLE_EFFICIENCY_CATEGORIES: readonly EfficiencyCategory[] = ['file', 'folder', 'web', 'html'];
+export const SYNC_PHONE_EDITABLE_EFFICIENCY_CATEGORIES: readonly EfficiencyCategory[] = ['file', 'folder', 'web'];
 
 /** 同步快照的业务内容（rev / generatedAt / protocol 由 SyncHub 统一补充）。 */
 export interface SyncSnapshotData {
@@ -429,6 +429,9 @@ export function parseSyncCommand(value: unknown): SyncCommand {
       if (input.note !== undefined && (typeof input.note !== 'string' || input.note.length > 200)) {
         throw new TypeError('备注不能超过 200 个字符');
       }
+      if (input.icon !== undefined && (typeof input.icon !== 'string' || input.icon.length > 180_000)) {
+        throw new TypeError('自定义图标不合法或过大');
+      }
       return {
         op,
         ...(value.id === undefined ? {} : { id: needString(value.id, 'efficiency item id', 80) }),
@@ -437,6 +440,7 @@ export function parseSyncCommand(value: unknown): SyncCommand {
           category,
           target: input.target,
           ...(typeof input.note === 'string' ? { note: input.note } : {}),
+          ...(typeof input.icon === 'string' && input.icon ? { icon: input.icon } : {}),
         },
       };
     }

@@ -105,3 +105,70 @@ body.serenity-ui .extension-hint.is-error {
   color: #b3261e;
   font-weight: 600;
 }
+
+/* AI Agent 监控接入：一张大卡里排多个下载包，路径一律是通用模板。 */
+body.serenity-ui .extension-agent-card { grid-column: 1 / -1; }
+body.serenity-ui .extension-packs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 720px) {
+  body.serenity-ui .extension-packs { grid-template-columns: minmax(0, 1fr); }
+}
+body.serenity-ui .extension-pack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid rgba(126, 94, 60, .2);
+  border-radius: 7px;
+  background: rgba(255, 253, 246, .78);
+}
+body.serenity-ui .extension-pack-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+body.serenity-ui .extension-pack-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink, #3d2c1b);
+}
+body.serenity-ui .extension-pack-size {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--muted, #7b6852);
+}
+body.serenity-ui .extension-pack-path {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--muted, #7b6852);
+  min-width: 0;
+}
+body.serenity-ui .extension-pack-path code {
+  min-width: 0;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(126, 94, 60, .1);
+  color: #4b3725;
+  font-family: Consolas, "Microsoft YaHei UI", monospace;
+  font-size: 10.5px;
+  word-break: break-all;
+}
+body.serenity-ui .extension-pack-note {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--muted, #7b6852);
+}
+body.serenity-ui .extension-pack-actions { display: flex; }
+body.serenity-ui .extension-pack-actions .mc-button {
+  width: 100%;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  min-height: 27px;
+}

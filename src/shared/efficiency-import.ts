@@ -97,10 +97,13 @@ export function coerceEfficiencyImportItem(
   const target = asTrimmedString(source.target);
   if (!name) throw new Error('缺少 name（名称）');
   if (!target) throw new Error('缺少 target（指令原文 / 目标）');
-  const category = isEfficiencyCategory(source.category) ? source.category : defaultCategory;
+  const rawCategory = source.category;
+  // 旧版「本地网页」已并入「文件」，老 JSON 导入时自动迁移。
+  const category = rawCategory === 'html' ? 'file' : isEfficiencyCategory(rawCategory) ? rawCategory : defaultCategory;
   const note = asTrimmedString(source.note);
   const input: EfficiencyItemInput = { name, category, target };
   if (note) input.note = note;
+  if (typeof source.icon === 'string' && source.icon) input.icon = source.icon;
   if (Array.isArray(source.args)) {
     const args = source.args.map((arg) => String(arg).trim()).filter(Boolean);
     if (args.length) input.args = args;
@@ -385,7 +388,7 @@ export function efficiencyImportTemplateCsv(): string {
 export function efficiencyImportExample(defaultCategory: EfficiencyCategory = 'mc-command'): string {
   if (defaultCategory !== 'mc-command') {
     return JSON.stringify(
-      [{ name: '示例网页', target: 'https://example.com', note: '可选备注' }],
+      [{ name: '示例网址', target: 'https://example.com', note: '可选备注' }],
       null,
       2,
     );

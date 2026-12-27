@@ -1,5 +1,6 @@
-// 「扩展与工具」区（状态页底部）：豆包工作监控技能安装 / 口令复制，以及 Minecraft 存档监控模组下载入口。
-import type { ExtensionActionResult, ExtensionsStatus } from '../../shared/contracts';
+// 「扩展与工具」区（状态页底部）：跨 AI Agent 监控技能包下载（交给对应 Agent 自行安装）+ MC 存档监控模组下载。
+// 这里不显示任何带真实用户名的本机路径，只展示通用安装目录模板。
+import type { ExtensionActionResult, ExtensionsStatus, MonitorPackInfo } from '../../shared/contracts';
 import './extensions.css';
 
 const api = window.petAPI;
@@ -8,9 +9,9 @@ function byId<T extends HTMLElement>(id: string): T | null {
   return document.getElementById(id) as T | null;
 }
 
-let skillBadge: HTMLElement | null = null;
-let skillHint: HTMLElement | null = null;
-let installButton: HTMLButtonElement | null = null;
+let packsBadge: HTMLElement | null = null;
+let packsContainer: HTMLElement | null = null;
+let packsHint: HTMLElement | null = null;
 let copyButton: HTMLButtonElement | null = null;
 let modVersion: HTMLElement | null = null;
 let modHint: HTMLElement | null = null;
@@ -31,21 +32,80 @@ function formatSize(bytes: number): string {
 }
 
 function syncBusy(): void {
-  if (installButton) installButton.disabled = busy;
   if (copyButton) copyButton.disabled = busy;
   if (downloadButton) downloadButton.disabled = busy;
+  for (const button of packsContainer?.querySelectorAll<HTMLButtonElement>('button[data-pack-id]') ?? []) {
+    button.disabled = busy;
+  }
 }
 
-function renderStatus(status: ExtensionsStatus): void {
-  if (skillBadge) {
-    skillBadge.textContent = status.skill.installed ? '已安装' : '未安装';
-    skillBadge.classList.toggle('is-ok', status.skill.installed);
-    skillBadge.classList.toggle('is-off', !status.skill.installed);
+function packCard(pack: MonitorPackInfo): HTMLElement {
+  const card = document.createElement('div');
+  card.className = 'extension-pack';
+  const head = document.createElement('div');
+  head.className = 'extension-pack-head';
+  const title = document.createElement('div');
+  title.className = 'extension-pack-title';
+  title.textContent = pack.name;
+  const badge = document.createElement('span');
+  badge.className = 'extension-badge is-ok';
+  badge.textContent = pack.badge || '技能包';
+  const size = document.createElement('span');
+  size.className = 'extension-pack-size';
+  size.textContent = formatSize(pack.size);
+  head.append(title, badge, size);
+
+  const desc = document.createElement('div');
+  desc.className = 'mc-hint';
+  desc.textContent = pack.description;
+
+  const pathRow = document.createElement('div');
+  pathRow.className = 'extension-pack-path';
+  const label = document.createElement('span');
+  label.textContent = '通用安装位置';
+  const code = document.createElement('code');
+  code.textContent = pack.installPath;
+  pathRow.append(label, code);
+
+  const note = document.createElement('div');
+  note.className = 'extension-pack-note';
+  note.textContent = [pack.installPathNote, pack.hookNote].filter(Boolean).join(' · ');
+
+  const actions = document.createElement('div');
+  actions.className = 'extension-pack-actions';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'mc-button mc-button-quiet eff-small';
+  button.dataset.packId = pack.id;
+  button.textContent = `下载技能包（${pack.fileName}）`;
+  button.title = '下载后把这个 zip 交给对应 AI Agent，并告诉它「按包里的 INSTALL.md 帮我安装」';
+  actions.append(button);
+
+  card.append(head, desc, pathRow, note, actions);
+  return card;
+}
+
+function renderPacks(status: ExtensionsStatus): void {
+  const packs = status.packs ?? [];
+  if (packsBadge) {
+    packsBadge.textContent = packs.length ? `${packs.length} 个可下载包` : '缺少技能包';
+    packsBadge.classList.toggle('is-ok', packs.length > 0);
+    packsBadge.classList.toggle('is-off', packs.length === 0);
   }
-  if (skillHint) {
-    if (!status.skill.bundled) setHint(skillHint, '桌宠内置技能文件缺失，请重新安装桌宠', 'error');
-    else if (status.skill.installed) setHint(skillHint, `已安装到本机豆包用户技能目录 · ${status.skill.path}`, 'ok');
-    else setHint(skillHint, `尚未安装到豆包，点击上方按钮安装到：${status.skill.path}`);
+  if (packsContainer) {
+    packsContainer.textContent = '';
+    if (!packs.length) {
+      const empty = document.createElement('div');
+      empty.className = 'extension-hint is-error';
+      empty.textContent = '桌宠内置的监控技能包缺失，请重新安装桌宠。';
+      packsContainer.append(empty);
+    } else {
+      for (const pack of packs) packsContainer.append(packCard(pack));
+    }
+  }
+  if (packsHint) {
+    if (!packs.length) setHint(packsHint, '没有找到技能包清单（integrations/stevepet-monitor-packs/manifest.json）', 'error');
+    else setHint(packsHint, '下载后把 zip 交给对应 AI Agent，并告诉它「按包里的 INSTALL.md 帮我安装」。包内只写通用目录，由 Agent 自行解析到本机。');
   }
   if (modVersion) modVersion.textContent = `v${status.mod.version}`;
   if (modHint) {
@@ -61,15 +121,11 @@ async function refreshStatus(): Promise<void> {
   if (!api?.extensions) return;
   try {
     const status = await api.extensions.status();
-    if (status) renderStatus(status);
+    if (status) renderPacks(status);
   } catch (error) {
-    setHint(skillHint, `读取扩展状态失败：${error instanceof Error ? error.message : String(error)}`, 'error');
+    setHint(packsHint, `读取扩展状态失败：${error instanceof Error ? error.message : String(error)}`, 'error');
     setHint(modHint, '读取扩展状态失败', 'error');
   }
-}
-
-function showResult(target: HTMLElement | null, result: ExtensionActionResult): void {
-  setHint(target, result.message, result.ok ? 'ok' : 'error');
 }
 
 async function runAction(
@@ -83,7 +139,7 @@ async function runAction(
   syncBusy();
   try {
     const result = await action();
-    showResult(hint, result);
+    setHint(hint, result.message, result.ok ? 'ok' : 'error');
     if (after) await after();
   } catch (error) {
     setHint(hint, error instanceof Error ? error.message : String(error), 'error');
@@ -94,27 +150,29 @@ async function runAction(
 }
 
 export function mountExtensionsSection(): void {
-  skillBadge = byId('extension-skill-badge');
-  skillHint = byId('extension-skill-hint');
-  installButton = byId<HTMLButtonElement>('extension-install-skill');
+  packsBadge = byId('extension-skill-badge');
+  packsContainer = byId('extension-packs');
+  packsHint = byId('extension-skill-hint');
   copyButton = byId<HTMLButtonElement>('extension-copy-prompt');
   modVersion = byId('extension-mod-version');
   modHint = byId('extension-mod-hint');
   downloadButton = byId<HTMLButtonElement>('extension-download-mod');
-  if (!installButton || installButton.dataset.bound === '1') return;
-  installButton.dataset.bound = '1';
+  if (!packsContainer || packsContainer.dataset.bound === '1') return;
+  packsContainer.dataset.bound = '1';
 
-  installButton.addEventListener('click', () => {
-    void runAction(installButton, skillHint, async () => {
+  packsContainer.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-pack-id]');
+    if (!button?.dataset.packId) return;
+    void runAction(button, packsHint, async () => {
       if (!api?.extensions) throw new Error('扩展接口不可用');
-      return api.extensions.installSkill();
-    }, refreshStatus);
+      return api.extensions.downloadPack(button.dataset.packId!);
+    });
   });
   copyButton?.addEventListener('click', () => {
-    void runAction(copyButton, skillHint, async () => {
+    void runAction(copyButton, packsHint, async () => {
       if (!api?.extensions) throw new Error('扩展接口不可用');
       const result = await api.extensions.copyMonitorPrompt();
-      return { ...result, message: `${result.message}，到豆包工作模式对话里粘贴发送即可` };
+      return { ...result, message: `${result.message}，到 AI Agent 对话里粘贴发送即可（纯技能兜底时使用）` };
     });
   });
   downloadButton?.addEventListener('click', () => {

@@ -32,10 +32,13 @@ export function applyDoubaoMonitorSignal(
   const taskTitle = signal.title?.trim() || state.taskTitle;
   const detail = signal.text?.trim() || '';
   const updatedAt = now.toISOString();
+  const sourceAgent = signal.agent || state.sourceAgent;
+  const source = sourceAgent ? { sourceAgent } : {};
   switch (signal.kind) {
     case 'progress':
       return {
         status: 'working',
+        ...source,
         taskTitle,
         detail: detail || '任务进行中',
         ...(signal.percent === undefined ? {} : { percent: signal.percent }),
@@ -44,6 +47,7 @@ export function applyDoubaoMonitorSignal(
     case 'wait-reply':
       return {
         status: 'waiting-reply',
+        ...source,
         taskTitle,
         detail: detail || '在等你回复',
         ...(signal.percent === undefined ? {} : { percent: signal.percent }),
@@ -52,6 +56,7 @@ export function applyDoubaoMonitorSignal(
     case 'need-auth':
       return {
         status: 'need-auth',
+        ...source,
         taskTitle,
         detail: detail || '在等你授权',
         ...(signal.percent === undefined ? {} : { percent: signal.percent }),
@@ -60,6 +65,7 @@ export function applyDoubaoMonitorSignal(
     case 'task-done':
       return {
         status: 'done',
+        ...source,
         taskTitle,
         detail: detail || '任务跑完了',
         percent: 100,
@@ -68,6 +74,7 @@ export function applyDoubaoMonitorSignal(
     case 'task-failed':
       return {
         status: 'failed',
+        ...source,
         taskTitle,
         detail: detail || '任务失败了',
         ...(signal.percent === undefined ? {} : { percent: signal.percent }),

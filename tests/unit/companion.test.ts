@@ -35,26 +35,22 @@ test('companion focus, achievements and persistence round-trip', async () => {
   }
 });
 
-test('companion layout normalizes unknown, duplicate and missing cards', () => {
+test('companion layout normalizes unknown, duplicate and missing cards to 2x2', () => {
   const layout = normalizeCompanionLayout([
     { id: 'alarm', visible: false, width: 'full' },
     { id: 'alarm', visible: true, width: 'half' },
     { id: 'unknown', visible: true, width: 'full' },
     { id: 'countdown', visible: true, width: 'nope' },
   ]);
-  assert.deepEqual(layout.map((card) => card.id), ['alarm', 'countdown', 'achievement', 'anniversary']);
-  assert.equal(layout[0]?.visible, false);
-  assert.equal(layout[0]?.width, 'full');
-  assert.equal(layout[1]?.width, 'half');
+  assert.deepEqual(layout.map((card) => card.id), ['countdown', 'alarm', 'anniversary', 'achievement']);
+  assert.equal(layout[1]?.visible, false);
+  assert.equal(layout.every((card) => card.width === 'half'), true);
 });
 
-test('companion layout defaults to compact three-row composition', () => {
+test('companion layout defaults to 2x2 bento composition', () => {
   const layout = defaultCompanionLayout();
-  assert.deepEqual(layout.map((card) => card.id), ['countdown', 'alarm', 'achievement', 'anniversary']);
-  assert.equal(layout.find((card) => card.id === 'countdown')?.width, 'full');
-  assert.equal(layout.find((card) => card.id === 'alarm')?.width, 'half');
-  assert.equal(layout.find((card) => card.id === 'achievement')?.width, 'half');
-  assert.equal(layout.find((card) => card.id === 'anniversary')?.width, 'full');
+  assert.deepEqual(layout.map((card) => card.id), ['countdown', 'alarm', 'anniversary', 'achievement']);
+  assert.equal(layout.every((card) => card.width === 'half' && card.visible), true);
 });
 
 test('companion layout never returns an all-hidden page', () => {

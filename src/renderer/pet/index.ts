@@ -273,7 +273,7 @@ function say(category: ChatterCategory): void {
   const line = pickChatter(category, recentChatter);
   if (!line) return;
   recentChatter.push(line);
-  if (recentChatter.length > 10) recentChatter.shift();
+  if (recentChatter.length > 14) recentChatter.shift();
   showFeedback(line, 2600);
 }
 

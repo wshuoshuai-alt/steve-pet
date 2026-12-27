@@ -437,6 +437,49 @@ function drawDoor(
   ctx.restore();
 }
 
+// 下界传送门：原版 16×512 的 32 帧卷动贴图，按时间裁一帧，带透明度和上浮微粒。
+function drawPortal(
+  ctx: CanvasRenderingContext2D,
+  object: WorldObject,
+  snapshot: WorldSnapshot,
+  images: ImageLookup,
+  hover: boolean,
+): void {
+  const cell = snapshot.cell;
+  const local = rect(object, snapshot);
+  const strip = images('block/nether_portal') ?? images('block/nether_portal_frame');
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  if (strip) {
+    const frameHeight = 16;
+    const frames = Math.max(1, Math.floor(imageHeight(strip) / frameHeight));
+    const frame = Math.floor(Date.now() / 90) % frames;
+    ctx.globalAlpha = 0.88;
+    ctx.drawImage(strip, 0, frame * frameHeight, 16, frameHeight, local.x + 1, local.y + 1, cell - 2, cell - 2);
+    // 原版传送门方块没有固定轮廓：用几粒紫色微光沿门面上浮，静态截图也能看出是流动传送门。
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = '#d9a6ff';
+    const now = Date.now();
+    const spark = Math.max(2, Math.round(cell * 0.06));
+    for (let index = 0; index < 4; index += 1) {
+      const px = local.x + cell * (0.2 + index * 0.19) + Math.sin(now / 340 + index * 2.1) * cell * 0.04;
+      const py = local.y + cell - (((now / 5.5 + index * 19) % cell));
+      ctx.fillRect(Math.round(px), Math.round(py), spark, spark);
+    }
+  } else {
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = '#7a2bd6';
+    ctx.fillRect(local.x + 1, local.y + 1, cell - 2, cell - 2);
+  }
+  if (hover) {
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,0.96)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(local.x + 1, local.y + 1, cell - 2, cell - 2);
+  }
+  ctx.restore();
+}
+
 export function drawSpecialBlock(
   ctx: CanvasRenderingContext2D,
   object: WorldObject,
@@ -449,6 +492,10 @@ export function drawSpecialBlock(
   if (!def) return false;
   const sideKey = def.side;
   const sideImage = images(sideKey);
+  if (def.portal) {
+    drawPortal(ctx, object, snapshot, images, hover);
+    return true;
+  }
   if (def.farmland) {
     drawFarmland(ctx, object, snapshot, images, hover);
     return true;

@@ -2,6 +2,8 @@
 // 目标：消除旧版"每 700ms 机械跳一格"的僵硬感——连续迈步 + 自然停顿 + 距离滞回。
 // 亲密度、待机小动作也放在这里：AI 决定"什么时候做什么"，渲染层只负责演。
 import {
+  LIVESTOCK_BREED_COOLDOWN_MS,
+  LIVESTOCK_LOVE_MS,
   PET_AFFINITY_RULES,
   PET_DIAG_FACTOR,
   PET_IDLE_ACTIONS,
@@ -12,9 +14,9 @@ import {
   type PetIdleAction,
   type PetIdleSpec,
 } from '../shared/pet-stats';
-import type { CatVariant } from '../shared/mc-catalog';
+import { isLivestockSpecies, type CatVariant, type PetSpecies as CatalogPetSpecies } from '../shared/mc-catalog';
 
-export type PetSpecies = 'wolf' | 'cat';
+export type PetSpecies = CatalogPetSpecies;
 export type Mood = 'happy' | 'neutral' | 'hungry' | 'sleepy';
 
 export interface PetBrain {
@@ -71,13 +73,20 @@ export interface PetBrain {
   nextIdleAt: number;
   idleAction?: PetIdleAction;
   idleUntil: number;
+  // ---- 畜种（牛/羊/鸡/猪）成长与繁殖 ----
+  baby?: boolean;
+  growAt?: number;
+  inLoveUntil?: number;
+  breedReadyAt?: number;
 }
 
 export const PET_AI = {
-  /** 连续迈步间隔。狼比猫快一点，符合直觉。 */
+  /** 连续迈步间隔。按体型区分，鸡更轻快、牛稳重。 */
   stepMs: PET_STEP_MS as Record<PetSpecies, number>,
-  /** 连续段步数上限。猫走得更短，动几下就歇。 */
-  burst: { wolf: [1, 2], cat: [1, 2] } as Record<PetSpecies, [number, number]>,
+  /** 连续段步数上限。猫走得更短，动几下就歇；鸡爱溜达。 */
+  burst: {
+    wolf: [1, 2], cat: [1, 2], cow: [1, 2], sheep: [1, 2], chicken: [2, 3], pig: [1, 2],
+  } as Record<PetSpecies, [number, number]>,
   /** 停顿区间。短停顿让画面"活"，长停顿让它不闹。 */
   pauseMs: [3200, 9000] as [number, number],
   /** 跟随距离：超过 enter 开始靠近，进入 leave 才停；滞回防止左右横跳。 */
@@ -94,9 +103,11 @@ export const PET_AI = {
 } as const;
 
 export function newBrain(species: PetSpecies, col: number, row: number, now: number, catVariant?: CatVariant): PetBrain {
+  const livestock = isLivestockSpecies(species);
   return {
     species, catVariant: species === 'cat' ? catVariant : undefined,
-    tame: false, sitting: false, followEnabled: true, col, row, facing: 1, mood: 'neutral',
+    // 牛/羊/鸡/猪是家畜：不能被驯服、不跟随、不坐，靠喂食繁殖。
+    tame: false, sitting: false, followEnabled: !livestock, col, row, facing: 1, mood: 'neutral',
     health: petMaxHealth(species), hunger: PET_MAX_HUNGER, affinity: 0,
     stepsLeft: 0, stepDir: 1, stepDirRow: 0, nextStepAt: now + 1200, pauseUntil: now + 900,
     homeCol: col, homeRow: row, reactUntil: 0, carried: false, lastSurvivalAt: now, lastHungerAt: now,
@@ -110,6 +121,37 @@ export function newBrain(species: PetSpecies, col: number, row: number, now: num
     moveFromCol: col, moveFromRow: row, moveStartedAt: now - PET_STEP_MS[species],
     nextIdleAt: now + 6000, idleAction: undefined, idleUntil: 0,
   };
+}
+
+/** 喂食繁殖饲料：成年且不在冷却期就进入心动期；幼崽/冷却返回 false。 */
+export function feedLivestock(brain: PetBrain, now: number): boolean {
+  if (!isLivestockSpecies(brain.species) || brain.baby) return false;
+  if (brain.breedReadyAt !== undefined && now < brain.breedReadyAt) return false;
+  brain.inLoveUntil = now + LIVESTOCK_LOVE_MS;
+  touchBrain(brain, now);
+  return true;
+}
+
+/** 两只同种成年牲畜都处于心动期、且都已过冷却，才能繁殖。 */
+export function canBreedLivestock(a: PetBrain, b: PetBrain, now: number): boolean {
+  if (!isLivestockSpecies(a.species) || a.species !== b.species) return false;
+  if (a.baby || b.baby) return false;
+  if (!(a.inLoveUntil !== undefined && a.inLoveUntil > now)) return false;
+  if (!(b.inLoveUntil !== undefined && b.inLoveUntil > now)) return false;
+  if (a.breedReadyAt !== undefined && now < a.breedReadyAt) return false;
+  if (b.breedReadyAt !== undefined && now < b.breedReadyAt) return false;
+  return true;
+}
+
+/** 繁殖成功后清掉双方心动期并进入冷却。 */
+export function consumeLivestockBreeding(a: PetBrain, b: PetBrain, now: number): void {
+  for (const parent of [a, b]) {
+    parent.inLoveUntil = undefined;
+    parent.breedReadyAt = now + LIVESTOCK_BREED_COOLDOWN_MS;
+    parent.reactUntil = now + 1200;
+    parent.reactionKind = 'feed';
+    parent.pauseUntil = now + 1200;
+  }
 }
 
 /** 可选随机源，测试时注入固定值。 */
@@ -177,7 +219,10 @@ export function tameAffinity(brain: PetBrain, now: number): void {
 function pickPause(species: PetSpecies, rng: Rng): number {
   const [lo, hi] = PET_AI.pauseMs;
   const base = lo + rng() * (hi - lo);
-  return species === 'cat' ? base * 1.5 : base;
+  // 猫更懒、鸡更勤快，牛/羊/猪居中。
+  if (species === 'cat') return base * 1.5;
+  if (species === 'chicken') return base * 0.65;
+  return base;
 }
 
 function pickBurst(species: PetSpecies, rng: Rng): number {
@@ -190,10 +235,13 @@ function idleGap(brain: PetBrain, rng: Rng): number {
   return lo + rng() * (hi - lo);
 }
 
-/** 挑一个当前允许的待机动作；亲密度不够/离史蒂夫太远的动作不参与抽取。 */
+/** 挑一个当前允许的待机动作；亲密度不够/离史蒂夫太远的动作不参与抽取。
+ *  牛/羊/鸡/猪没有甩尾骨骼，只参与抖毛、张望。 */
 export function pickIdleAction(brain: PetBrain, distance: number, rng: Rng): PetIdleSpec | undefined {
   const pool = PET_IDLE_ACTIONS.filter((spec) =>
-    brain.affinity >= spec.minAffinity && (!spec.needsNear || Math.abs(distance) <= PET_AI.followLeave));
+    !(isLivestockSpecies(brain.species) && spec.id === 'tailswing')
+    && brain.affinity >= spec.minAffinity
+    && (!spec.needsNear || Math.abs(distance) <= PET_AI.followLeave));
   if (pool.length === 0) return undefined;
   return pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
 }
@@ -218,6 +266,13 @@ export function stepBrain(
 
   // 抱在怀里时冻结所有 AI 与生存衰减，位置留在原格，放下后继续。
   if (brain.carried) return false;
+
+  // 畜种幼崽到点自动长大；长大不影响位置，只更新体型标记。
+  if (isLivestockSpecies(brain.species) && brain.baby && brain.growAt !== undefined && now >= brain.growAt) {
+    brain.baby = false;
+    brain.growAt = undefined;
+    changed = true;
+  }
 
   // 生存结算：与位置无关，始终跑。
   if (now - brain.lastSurvivalAt >= PET_AI.hungerTickMs) {
@@ -271,16 +326,11 @@ export function stepBrain(
   }
   if (brain.affinity !== affinityBefore) changed = true;
 
-  // 二维位置：col 是横向、row 是纵向（屏幕上向下为正）。
-  // 只有世界层给了行范围才允许上下走；单测不传时保持纯水平的老行为。
-  const rowsEnabled = ctx.minRow !== undefined && ctx.maxRow !== undefined;
-  const feetRow = ctx.feetRow ?? brain.row;
+  // 桌面 2D 限制：所有动物（含狼/猫/牛/羊/鸡/猪）只在当前行水平移动，不上下换行。
+  // 栅栏放在同一行就会挡住水平路线；ctx 里的行范围保留只为兼容旧调用方。
   const distance = ctx.feetCol - brain.col;
-  const rowDistance = rowsEnabled ? feetRow - brain.row : 0;
   const absDistance = Math.abs(distance);
-  const absRowDistance = Math.abs(rowDistance);
-  // 切比雪夫距离：任意一维贴到 1 格内就算"贴住了"，斜着贴近也算。
-  const spread = Math.max(absDistance, absRowDistance);
+  const spread = absDistance;
 
   // 坐下：不移动，但驯服后持续朝向史蒂夫；有滞回区避免抖动。
   if (brain.sitting) {
@@ -323,40 +373,32 @@ export function stepBrain(
   // 跟随开：贴近史蒂夫就原地待着（不游荡）；跟随关：和野生一样在附近自己溜达。
   if (brain.tame && brain.followEnabled && spread <= PET_AI.followLeave) return changed;
 
-  // 这一步想往哪走：跟随优先（两轴都差就斜着走），否则按游荡段的方向。
+  // 这一步想往哪走：跟随优先（仅水平），否则按游荡段的方向（也仅水平）。
   let stepCol: -1 | 0 | 1 = brain.stepDir;
-  let stepRow: -1 | 0 | 1 = rowsEnabled ? brain.stepDirRow : 0;
+  let stepRow: -1 | 0 | 1 = 0;
   if (approaching) {
     stepCol = absDistance >= 1 ? (distance > 0 ? 1 : -1) : 0;
-    stepRow = absRowDistance >= 1 ? (rowDistance > 0 ? 1 : -1) : 0;
   } else if (brain.stepsLeft <= 0) {
-    const picked = pickWanderDir(brain, rowsEnabled, rng);
+    const picked = pickWanderDir(brain, false, rng);
     stepCol = picked.col;
-    stepRow = picked.row;
+    stepRow = 0;
     brain.stepsLeft = pickBurst(brain.species, rng);
     brain.stepDir = stepCol;
-    brain.stepDirRow = stepRow;
+    brain.stepDirRow = 0;
   }
 
   const canStep = (dc: number, dr: number): boolean => {
     const col = brain.col + dc;
     const row = brain.row + dr;
     if (col < ctx.minCol || col > ctx.maxCol) return false;
-    if (rowsEnabled && (row < ctx.minRow! || row > ctx.maxRow!)) return false;
     return !ctx.occupied(col, row);
   };
 
-  // 斜着被挡住时拆成单轴：障碍物前不会一卡就是好几秒。
-  if (!canStep(stepCol, stepRow)) {
-    if (stepCol !== 0 && stepRow !== 0 && canStep(stepCol, 0)) {
-      stepRow = 0;
-    } else if (stepCol !== 0 && stepRow !== 0 && canStep(0, stepRow)) {
-      stepCol = 0;
-    } else if (!canStep(stepCol, stepRow)) {
-      brain.stepsLeft = 0;
-      brain.pauseUntil = now + pickPause(brain.species, rng);
-      return changed;
-    }
+  // 水平方向被挡住（越界或栅栏/方块）：停在原地进入停顿，过会儿换方向重试。
+  if (stepCol === 0 || !canStep(stepCol, 0)) {
+    brain.stepsLeft = 0;
+    brain.pauseUntil = now + pickPause(brain.species, rng);
+    return changed;
   }
 
   // 记下这一格的起点与起步时间：渲染层据此把 64px 的格子跳步补成连续移动。
@@ -365,12 +407,10 @@ export function stepBrain(
   brain.moveStartedAt = now;
   brain.col += stepCol;
   brain.row += stepRow;
-  // 纯上下走的时候保持原朝向，不要无意义地翻面。
-  if (stepCol !== 0) brain.facing = stepCol > 0 ? 1 : -1;
+  brain.facing = stepCol > 0 ? 1 : -1;
   brain.stepsLeft = Math.max(0, brain.stepsLeft - 1);
-  // 跟随中不停顿；游荡段结束才休息。斜着走一步要更久（对角距离 1.414 格）。
-  const diagonal = stepCol !== 0 && stepRow !== 0;
-  brain.nextStepAt = now + PET_AI.stepMs[brain.species] * (diagonal ? PET_AI.diagFactor : 1);
+  // 跟随中不停顿；游荡段结束才休息。
+  brain.nextStepAt = now + PET_AI.stepMs[brain.species];
   if (brain.stepsLeft === 0 && !approaching) {
     brain.pauseUntil = now + pickPause(brain.species, rng);
   }

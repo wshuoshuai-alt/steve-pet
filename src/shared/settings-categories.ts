@@ -37,7 +37,7 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategoryDef[] = [
   {
     id: 'extensions',
     title: '连接与扩展',
-    hint: '手机同步、存档监控与豆包工作监控',
+    hint: '手机同步、存档监控与 AI Agent 监控',
     groups: ['sync', 'monitor', 'doubao'],
   },
   {

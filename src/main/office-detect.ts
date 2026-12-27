@@ -1,6 +1,6 @@
 import type { ForeignWindow } from './windows-bridge';
 
-export type OfficeDetectMode = 'whitelist' | 'anyFullscreen';
+export type OfficeDetectMode = 'whitelist';
 
 // 这些进程的可见窗口都认为在玩游戏（不要求全屏或最大化）；只读进程名，不注入、不读内存。
 export const OFFICE_GAME_PROCESSES = new Set([
@@ -44,30 +44,23 @@ export function isKnownGameProcess(process: string, extraGames?: ReadonlySet<str
 }
 
 /**
- * 游戏自动办公判定。
- * 只认游戏进程时，只要已知游戏的窗口可见就算（窗口化、最大化、全屏均触发）。
+ * 游戏自动检测：只认游戏进程（窗口化、最大化、全屏均触发），
+ * 不再接受“任何全屏窗口”，避免浏览器/播放器误判。
  * extraGames 是 Windows 游戏栏记录里动态读到的游戏 exe 名单。
  */
 export function detectOfficeTrigger(
   top: ForeignWindow | null | undefined,
-  mode: OfficeDetectMode,
+  _mode: OfficeDetectMode,
   extraGames?: ReadonlySet<string>,
 ): OfficeTrigger {
   if (!top) return { on: false, reason: '' };
   const process = top.process;
-  if (mode === 'anyFullscreen') {
-    const hit = top.fullscreen && Boolean(process) && !OFFICE_EXCEPTION_PROCESSES.has(process.toLowerCase());
-    return { on: hit, reason: hit ? `全屏 · ${process}` : '' };
-  }
   const hit = isKnownGameProcess(process, extraGames);
   const form = top.fullscreen ? '全屏' : top.maximized ? '最大化' : '窗口化';
   return { on: hit, reason: hit ? `${form} · ${process}` : '' };
 }
 
-/**
- * 选出用于办公模式判定的窗口：优先前台窗口；「只认游戏」时如果前台被桌宠/悬浮球等
- * 短暂抢走，但可见窗口列表里仍有已知游戏窗口，也按游戏处理。
- */
+/** 选出用于游戏模式判定的窗口：优先前台窗口；前台被桌宠抢走时从可见窗口里找已知游戏窗口。 */
 export function pickOfficeTriggerWindow(
   foreground: ForeignWindow | null | undefined,
   windows: readonly ForeignWindow[],
@@ -75,6 +68,10 @@ export function pickOfficeTriggerWindow(
   extraGames?: ReadonlySet<string>,
 ): ForeignWindow | null {
   if (foreground && detectOfficeTrigger(foreground, mode, extraGames).on) return foreground;
-  if (mode !== 'whitelist') return null;
   return windows.find((win) => detectOfficeTrigger(win, mode, extraGames).on) ?? null;
+}
+
+/** 兼容旧调用：任何全屏一律不算游戏，只按进程识别。 */
+export function isFullscreenGameTriggerAllowed(): boolean {
+  return false;
 }

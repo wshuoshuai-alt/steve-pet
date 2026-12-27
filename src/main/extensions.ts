@@ -1,7 +1,7 @@
-import { copyFile, mkdir, stat } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { ExtensionActionResult, ExtensionsStatus } from '../shared/contracts';
+import type { ExtensionActionResult, ExtensionsStatus, MonitorPackInfo } from '../shared/contracts';
 
 export const DOUBAO_SKILL_ID = 'stevepet-doubao-monitor';
 export const DOUBAO_MONITOR_PROMPT = '开启桌宠监控';
@@ -33,6 +33,27 @@ export function doubaoUserSkillDir(
   return path.join(userDataRoot, '.doubao', 'agent_mode', 'workspace', '.user_skills', DOUBAO_SKILL_ID);
 }
 
+/** 跨 AI Agent 监控技能包目录（随 integrations 一起打包）。 */
+export function monitorPacksDir(root: string): string {
+  return path.join(root, 'stevepet-monitor-packs');
+}
+
+/** 读取技能包清单；清单缺失或损坏时返回空数组，不影响其它扩展功能。 */
+export async function readMonitorPacks(root: string): Promise<MonitorPackInfo[]> {
+  try {
+    const raw = JSON.parse(await readFile(path.join(monitorPacksDir(root), 'manifest.json'), 'utf8')) as { packs?: unknown };
+    if (!Array.isArray(raw.packs)) return [];
+    return raw.packs.filter((entry): entry is MonitorPackInfo => {
+      if (!entry || typeof entry !== 'object') return false;
+      const pack = entry as Record<string, unknown>;
+      return typeof pack.id === 'string' && typeof pack.name === 'string' && typeof pack.fileName === 'string'
+        && path.basename(pack.fileName) === pack.fileName;
+    });
+  } catch {
+    return [];
+  }
+}
+
 async function exists(file: string): Promise<boolean> {
   try {
     await stat(file);
@@ -60,6 +81,7 @@ export async function extensionStatus(
   } catch {
     modAvailable = false;
   }
+  const packs = await readMonitorPacks(root);
   return {
     skill: {
       id: DOUBAO_SKILL_ID,
@@ -67,6 +89,7 @@ export async function extensionStatus(
       bundled: skillBundled,
       path: skillTarget,
     },
+    packs,
     mod: {
       version: MONITOR_MOD_VERSION,
       fileName: MONITOR_MOD_FILE,
@@ -97,6 +120,32 @@ export async function installDoubaoSkill(
     return { ok: true, message: '豆包工作监控技能已安装 / 更新完成，在豆包对话里说「开启桌宠监控」即可生效', path: skillTarget };
   } catch (error) {
     return { ok: false, message: `安装技能失败：${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
+/** 下载指定 Agent 的监控技能包到 Downloads/StevePet，由用户交给对应 Agent 自行安装。 */
+export async function downloadMonitorPack(
+  root: string,
+  downloadsDirectory: string,
+  packId: string,
+): Promise<ExtensionActionResult> {
+  const packs = await readMonitorPacks(root);
+  const pack = packs.find((entry) => entry.id === packId);
+  if (!pack) return { ok: false, message: '没有找到这个监控技能包，请重新安装桌宠' };
+  const source = path.join(monitorPacksDir(root), path.basename(pack.fileName));
+  if (!(await exists(source))) return { ok: false, message: `桌宠内置的技能包缺失：${pack.fileName}` };
+  try {
+    const destinationDirectory = path.join(downloadsDirectory, 'StevePet');
+    await mkdir(destinationDirectory, { recursive: true });
+    const destination = path.join(destinationDirectory, path.basename(pack.fileName));
+    await copyFile(source, destination);
+    return {
+      ok: true,
+      message: `已下载 ${pack.name}：${pack.fileName}。把这个 zip 交给对应 AI Agent，并告诉它「按包里的 INSTALL.md 帮我安装」`,
+      path: destination,
+    };
+  } catch (error) {
+    return { ok: false, message: `下载技能包失败：${error instanceof Error ? error.message : String(error)}` };
   }
 }
 

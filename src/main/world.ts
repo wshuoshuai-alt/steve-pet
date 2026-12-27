@@ -2,18 +2,19 @@ import { readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
-  BLOCK_BY_ID, DEFAULT_CAT_VARIANT, ITEM_CATALOG, isCatVariant, randomCatVariant,
+  BLOCK_BY_ID, DEFAULT_CAT_VARIANT, ITEM_CATALOG, isCatVariant, isLivestockSpecies, randomCatVariant,
 } from '../shared/mc-catalog';
 import type {
-  BlockShape, CatVariant, CropState, ObjectLayer, PetSpecies, PetState, WorldEvent, WorldObject, WorldSelection, WorldSnapshot,
+  BlockShape, CatVariant, CropState, LivestockSpecies, ObjectLayer, PetSpecies, PetState, WorldEvent, WorldObject, WorldSelection, WorldSnapshot,
 } from '../shared/mc-catalog';
 import { growCrop, harvestCrop, newCrop, seedCrop, stageDelay } from '../shared/farming';
 import {
-  carryAffinity, feedAffinity, newBrain, patAffinity, stepBrain, tameAffinity, touchBrain, type PetBrain,
+  canBreedLivestock, carryAffinity, consumeLivestockBreeding, feedAffinity, feedLivestock, newBrain, patAffinity,
+  stepBrain, tameAffinity, touchBrain, type PetBrain,
 } from './pet-ai';
 import {
-  PET_AFFINITY_MAX, PET_BITE_HEALTH, PET_BITE_HUNGER, PET_MAX_HUNGER, petMaxHealth,
-  type PetStatSpecies,
+  LIVESTOCK_BABY_GROW_MS, LIVESTOCK_BREED_FOODS, PET_AFFINITY_MAX, PET_BITE_HEALTH, PET_BITE_HUNGER, PET_MAX_HUNGER,
+  petMaxHealth, type PetStatSpecies,
 } from '../shared/pet-stats';
 import type { Rect } from '../shared/drag';
 
@@ -391,10 +392,16 @@ export class WorldEngine {
   moveToCell(id: string, cell: Cell): WorldObject | undefined {
     const object = this.objects.get(id);
     if (!object) return undefined;
+    // 下界传送门方块由黑曜石框生成，只能通过拆框熄灭，不能单独挪走。
+    if (object.kind === 'block' && BLOCK_BY_ID[object.block ?? '']?.portal) return undefined;
     if (object.kind === 'fluid' && object.source) return this.moveFluidGroup(object, cell);
     const width = widthOf(object);
     const height = heightOf(object);
     if (!this.canOccupy(cell.col, cell.row, width, height, id)) return undefined;
+    if (object.kind === 'block' && object.block === 'obsidian') {
+      // 挪走一块黑曜石等于拆框：附近的门随之熄灭。
+      this.extinguishPortalsNear(object.col, object.row);
+    }
     object.col = cell.col;
     object.row = cell.row;
     // 生物被拖动后，行为 AI 的格子必须跟着走，否则下一帧就把模型拉回原地。
@@ -433,6 +440,8 @@ export class WorldEngine {
   deleteById(id: string): WorldObject | undefined {
     const object = this.objects.get(id);
     if (!object) return undefined;
+    // 传送门方块不可删：拆除黑曜石框时会由 extinguishPortalsNear 统一熄灭。
+    if (object.kind === 'block' && BLOCK_BY_ID[object.block ?? '']?.portal) return undefined;
     const publicObject = this.publicObject(object);
     // 水源/岩浆源连同它流出的整片流体一起删除，避免留下无主的流体条。
     if (object.kind === 'fluid' && object.source) {
@@ -645,6 +654,83 @@ export class WorldEngine {
     return count;
   }
 
+  /** 用打火石点燃黑曜石框：外框宽 4–9、高固定 5（内腔高 3），四角可缺；内腔必须空或已是传送门。
+   *  点燃后填满紫色传送门方块，但不做传送。 */
+  igniteNetherPortal(obsidianId: string): { ok: boolean; message: string; cells: number } {
+    const clicked = this.objects.get(obsidianId);
+    if (!clicked || clicked.kind !== 'block' || clicked.block !== 'obsidian') {
+      return { ok: false, message: '要对着黑曜石框使用打火石', cells: 0 };
+    }
+    const maxCol = Math.max(0, Math.floor(this.bounds.width / CELL) - 1);
+    const maxRow = Math.max(0, Math.floor(this.bounds.height / CELL) - 1);
+    for (let outerW = 4; outerW <= Math.min(9, maxCol + 1); outerW += 1) {
+      const outerH = 5;
+      for (let top = clicked.row - outerH + 1; top <= clicked.row; top += 1) {
+        for (let left = clicked.col - outerW + 1; left <= clicked.col; left += 1) {
+          const right = left + outerW - 1;
+          const bottom = top + outerH - 1;
+          if (left < 0 || top < 0 || right > maxCol || bottom > maxRow) continue;
+          const onBorder = clicked.row === top || clicked.row === bottom || clicked.col === left || clicked.col === right;
+          if (!onBorder) continue;
+          let valid = true;
+          for (let x = left; x <= right && valid; x += 1) {
+            for (let y = top; y <= bottom; y += 1) {
+              const isCorner = (x === left || x === right) && (y === top || y === bottom);
+              const isBorder = x === left || x === right || y === top || y === bottom;
+              const obj = this.objectAtCell(x, y, true);
+              if (isBorder && !isCorner) {
+                if (!obj || obj.kind !== 'block' || obj.block !== 'obsidian') { valid = false; break; }
+              } else if (!isBorder) {
+                if (!obj) continue;
+                if (!(obj.kind === 'block' && obj.block === 'nether_portal')) { valid = false; break; }
+              }
+              // 四角允许缺角/任意方块（原版同样不检查四角）。
+            }
+          }
+          if (!valid) continue;
+          let filled = 0;
+          for (let x = left + 1; x < right; x += 1) {
+            for (let y = top + 1; y < bottom; y += 1) {
+              if (this.objectAtCell(x, y, true)) continue;
+              const placed = this.placeAtCell({ kind: 'block', block: 'nether_portal', facing: 1 }, { col: x, row: y });
+              if (placed) filled += 1;
+            }
+          }
+          if (filled > 0) {
+            this.touch();
+            return { ok: true, message: '下界传送门已点燃（只发光，不传送）', cells: filled };
+          }
+          // 内腔已经全是传送门：视作已点燃，不重复刷事件。
+          const hasPortal = this.objectsAtPortalInterior(left, top, right, bottom);
+          if (hasPortal) return { ok: true, message: '下界传送门已经点燃', cells: 0 };
+        }
+      }
+    }
+    return { ok: false, message: '黑曜石框不完整：最小外框 4×5（中间 2×3 留空），四角可缺', cells: 0 };
+  }
+
+  private objectsAtPortalInterior(left: number, top: number, right: number, bottom: number): boolean {
+    for (let x = left + 1; x < right; x += 1) {
+      for (let y = top + 1; y < bottom; y += 1) {
+        const obj = this.objectAtCell(x, y, true);
+        if (!obj || obj.kind !== 'block' || obj.block !== 'nether_portal') return false;
+      }
+    }
+    return true;
+  }
+
+  /** 拆掉/挪走黑曜石框后，把附近内腔里的传送门方块全部熄灭。返回熄掉的数量。 */
+  private extinguishPortalsNear(col: number, row: number, radius = 5): number {
+    let removed = 0;
+    for (const object of [...this.objects.values()]) {
+      if (object.kind !== 'block' || object.block !== 'nether_portal') continue;
+      if (Math.abs(object.col - col) > radius || Math.abs(object.row - row) > radius) continue;
+      this.removeObject(object.id);
+      removed += 1;
+    }
+    return removed;
+  }
+
   hitAt(x: number, y: number): WorldObject | undefined {
     const objects = [...this.objects.values()].sort((a, b) => (b.row * 9999 + b.col) - (a.row * 9999 + a.col));
     for (const object of objects) {
@@ -809,7 +895,61 @@ export class WorldEngine {
       paintOccupancy(object.id, object.col, object.row, widthOf(object), heightOf(object), true);
       changed = true;
     }
+    if (this.tryBreedLivestock(now)) changed = true;
     return changed;
+  }
+
+  /** 同排两只同种成年家畜同时心动就生一只幼崽：幼崽落在父母附近空格，3 分钟后长大。 */
+  private tryBreedLivestock(now: number): boolean {
+    if (this.objects.size >= MAX_OBJECTS) return false;
+    const animals = [...this.objects.values()].filter((object) =>
+      object.kind === 'pet' && object.brain && object.pet && isLivestockSpecies(object.brain.species));
+    const used = new Set<string>();
+    let changed = false;
+    for (let i = 0; i < animals.length; i += 1) {
+      const a = animals[i]!;
+      if (!a.brain || used.has(a.id)) continue;
+      for (let j = i + 1; j < animals.length; j += 1) {
+        const b = animals[j]!;
+        if (!b.brain || used.has(b.id)) continue;
+        if (a.row !== b.row) continue;
+        if (Math.abs(a.col - b.col) > 4) continue;
+        if (!canBreedLivestock(a.brain, b.brain, now)) continue;
+        const cell = this.breedingCell(a.col, b.col, a.row);
+        if (!cell) continue;
+        const babyBrain = newBrain(a.brain.species, cell.col, cell.row, now, undefined);
+        babyBrain.baby = true;
+        babyBrain.growAt = now + LIVESTOCK_BABY_GROW_MS;
+        babyBrain.nextStepAt = now + 2600;
+        babyBrain.pauseUntil = now + 1800;
+        const babyObj = this.placeAtCell({
+          kind: 'pet', facing: 1, brain: babyBrain, pet: this.petFromBrain(babyBrain),
+        }, cell);
+        if (!babyObj) continue;
+        consumeLivestockBreeding(a.brain, b.brain, now);
+        a.pet = this.petFromBrain(a.brain);
+        b.pet = this.petFromBrain(b.brain);
+        used.add(a.id);
+        used.add(b.id);
+        changed = true;
+        break;
+      }
+    }
+    return changed;
+  }
+
+  /** 幼崽落点：父母所在行、靠近两只中间的空格；保持水平饲养，不放其他行。 */
+  private breedingCell(aCol: number, bCol: number, row: number): Cell | undefined {
+    const left = Math.min(aCol, bCol);
+    const right = Math.max(aCol, bCol);
+    const mid = Math.floor((left + right) / 2);
+    const candidates = [mid, mid - 1, mid + 1, left - 1, right + 1, left - 2, right + 2];
+    const maxCol = Math.max(0, Math.floor(this.bounds.width / CELL) - 1);
+    for (const raw of candidates) {
+      const col = Math.max(0, Math.min(maxCol, raw));
+      if (this.canOccupy(col, row, 1, 1)) return { col, row };
+    }
+    return undefined;
   }
 
   private petFromBrain(brain: PetBrain): PetState {
@@ -833,14 +973,22 @@ export class WorldEngine {
       moveFromCol: brain.moveFromCol,
       moveFromRow: brain.moveFromRow,
       moveStartedAt: brain.moveStartedAt,
+      ...(brain.baby ? { baby: true } : {}),
+      ...(brain.growAt !== undefined ? { growAt: brain.growAt } : {}),
+      ...(brain.inLoveUntil !== undefined ? { inLoveUntil: brain.inLoveUntil } : {}),
+      ...(brain.breedReadyAt !== undefined ? { breedReadyAt: brain.breedReadyAt } : {}),
     };
   }
 
-  /** 生成一只野生宠物。位置由调用方指定，只校验占位；猫没指定品种时随机一个原版品种。 */
-  spawnPet(species: PetSpecies, cell: Cell, catVariant?: CatVariant): WorldObject | undefined {
+  /** 生成一只野生宠物/家畜。位置由调用方指定，只校验占位；猫没指定品种时随机一个原版品种。 */
+  spawnPet(species: PetSpecies, cell: Cell, catVariant?: CatVariant, baby = false): WorldObject | undefined {
     const now = Date.now();
     const variant = species === 'cat' ? catVariant ?? randomCatVariant() : undefined;
     const brain = newBrain(species, cell.col, cell.row, now, variant);
+    if (baby && isLivestockSpecies(species)) {
+      brain.baby = true;
+      brain.growAt = now + LIVESTOCK_BABY_GROW_MS;
+    }
     return this.placeAtCell({
       kind: 'pet',
       facing: 1,
@@ -853,7 +1001,10 @@ export class WorldEngine {
   storePet(id: string): { ok: boolean; message: string } {
     const object = this.objects.get(id);
     if (object?.kind !== 'pet' || !object.brain || !object.pet) {
-      return { ok: false, message: '找不到这只猫狗' };
+      return { ok: false, message: '找不到这只宠物' };
+    }
+    if (isLivestockSpecies(object.brain.species)) {
+      return { ok: false, message: '牛、羊、鸡、猪是家畜，不能收回背包' };
     }
     if (!object.brain.tame) return { ok: false, message: '野生的猫狗还不能收回背包' };
     if (object.brain.carried) return { ok: false, message: '先把它放下，再收回背包' };
@@ -928,11 +1079,26 @@ export class WorldEngine {
   }
 
   /** 喂食：一次可以喂多份（默认 1 份），每份 +2 饥饿/+1 血量，驯服判定按份数逐次掷。
-   *  狼吃骨头/肉，猫吃生鳕鱼/鲑鱼。返回实际吃掉几份（used）。 */
-  feedPet(id: string, itemId: string, count = 1): { tamed: boolean; ate: boolean; used: number } | undefined {
+   *  狼吃骨头/肉，猫吃生鳕鱼/鲑鱼。牛/羊/鸡/猪只吃对应繁殖饲料：成年且不在冷却时进入心动期，
+   *  幼崽和冷却期都不消耗物品；同种两只成年家畜同排靠近就会生出幼崽。 */
+  feedPet(id: string, itemId: string, count = 1): { tamed: boolean; ate: boolean; used: number; love?: boolean; baby?: boolean } | undefined {
     const object = this.objects.get(id);
     if (object?.kind !== 'pet' || !object.brain || !object.pet) return undefined;
     const brain = object.brain;
+    if (isLivestockSpecies(brain.species)) {
+      const valid = LIVESTOCK_BREED_FOODS[brain.species as LivestockSpecies].includes(itemId);
+      if (!valid) return { tamed: false, ate: false, used: 0 };
+      if (brain.baby) return { tamed: false, ate: false, used: 0, love: false, baby: true };
+      const now = Date.now();
+      brain.hunger = Math.min(PET_MAX_HUNGER, brain.hunger + PET_BITE_HUNGER);
+      brain.health = Math.min(petMaxHealth(brain.species), brain.health + PET_BITE_HEALTH);
+      const love = feedLivestock(brain, now);
+      brain.reactUntil = now + 1200;
+      brain.reactionKind = 'feed';
+      object.pet = this.petFromBrain(brain);
+      this.touch();
+      return { tamed: false, ate: true, used: 1, love };
+    }
     const valid = brain.species === 'wolf'
       ? itemId === 'bone' || ['beef', 'cooked_beef', 'porkchop', 'cooked_porkchop', 'mutton', 'cooked_mutton', 'chicken', 'cooked_chicken', 'rotten_flesh'].includes(itemId)
       : ['cod', 'salmon', 'cooked_salmon'].includes(itemId);
@@ -1551,6 +1717,10 @@ export class WorldEngine {
       brain.hunger = result.pet.hunger;
       brain.affinity = result.pet.affinity;
       brain.facing = result.pet.facing;
+      brain.baby = result.pet.baby;
+      brain.growAt = result.pet.growAt;
+      brain.inLoveUntil = result.pet.inLoveUntil;
+      brain.breedReadyAt = result.pet.breedReadyAt;
       result.brain = brain;
     }
     return result;
@@ -1559,24 +1729,31 @@ export class WorldEngine {
   private normalizePetState(input: unknown): PetState | undefined {
     if (!input || typeof input !== 'object') return undefined;
     const raw = input as Partial<PetState>;
-    if (raw.species !== 'wolf' && raw.species !== 'cat') return undefined;
+    const species = raw.species as string;
+    if (!['wolf', 'cat', 'cow', 'sheep', 'chicken', 'pig'].includes(species)) return undefined;
     const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 16) : '';
+    const livestock = species === 'cow' || species === 'sheep' || species === 'chicken' || species === 'pig';
+    const baby = livestock && Boolean(raw.baby);
     return {
-      species: raw.species,
-      ...(raw.species === 'cat' ? { variant: isCatVariant(raw.variant) ? raw.variant : DEFAULT_CAT_VARIANT } : {}),
+      species: species as PetSpecies,
+      ...(species === 'cat' ? { variant: isCatVariant(raw.variant) ? raw.variant : DEFAULT_CAT_VARIANT } : {}),
       ...(name ? { name } : {}),
       tame: Boolean(raw.tame),
       sitting: Boolean(raw.sitting),
       mood: ['happy', 'neutral', 'hungry', 'sleepy'].includes(raw.mood as string) ? raw.mood as PetState['mood'] : 'neutral',
-      // 血量上限按物种：狼 20、猫 10（老存档里猫存成 20 也要压回 10）。
+      // 血量上限按物种：狼 20、猫/牛/猪 10、羊 8、鸡 4。
       health: Math.max(0, Math.min(
-        petMaxHealth(raw.species as PetStatSpecies),
-        Number(raw.health) || petMaxHealth(raw.species as PetStatSpecies),
+        petMaxHealth(species as PetStatSpecies),
+        Number(raw.health) || petMaxHealth(species as PetStatSpecies),
       )),
       hunger: Math.max(0, Math.min(PET_MAX_HUNGER, Number(raw.hunger) || PET_MAX_HUNGER)),
       affinity: Math.max(0, Math.min(PET_AFFINITY_MAX, Number(raw.affinity) || 0)),
       followEnabled: raw.followEnabled !== false,
       facing: raw.facing === -1 ? -1 : 1,
+      ...(baby ? { baby: true } : {}),
+      ...(baby && typeof raw.growAt === 'number' ? { growAt: raw.growAt } : {}),
+      ...(typeof raw.inLoveUntil === 'number' ? { inLoveUntil: raw.inLoveUntil } : {}),
+      ...(typeof raw.breedReadyAt === 'number' ? { breedReadyAt: raw.breedReadyAt } : {}),
     };
   }
 
@@ -1636,7 +1813,12 @@ export class WorldEngine {
   }
 
   private removeObject(id: string): void {
+    const object = this.objects.get(id);
+    if (!object) return;
     this.objects.delete(id);
+    if (object.kind === 'block' && object.block === 'obsidian') {
+      this.extinguishPortalsNear(object.col, object.row);
+    }
   }
 
   private touch(emit = true, persist = true): void {
