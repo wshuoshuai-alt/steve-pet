@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -236,6 +236,65 @@ test('SyncPairingStore persists token, devices and rotation', async () => {
   }
 });
 
+test('SyncPairingStore restores from .bak when sync.json is corrupt', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'steve-sync-backup-'));
+  try {
+    const file = path.join(dir, 'sync.json');
+    const store = new SyncPairingStore(file);
+    await store.load();
+    await store.touchDevice('dev-backup', '备份手机');
+    const token = store.token;
+    const backup = await readFile(`${file}.bak`, 'utf8');
+    assert.match(backup, /dev-backup/);
+
+    await writeFile(file, '{broken-json');
+    const recovered = new SyncPairingStore(file);
+    await recovered.load();
+    assert.equal(recovered.token, token);
+    assert.equal(recovered.listDevices()[0]?.id, 'dev-backup');
+    assert.equal(recovered.listDevices()[0]?.name, '备份手机');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('SyncPairingStore quarantines corrupt file and rebuilds when no backup exists', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'steve-sync-corrupt-'));
+  try {
+    const file = path.join(dir, 'sync.json');
+    const store = new SyncPairingStore(file);
+    await store.load();
+    const oldToken = store.token;
+    await rm(`${file}.bak`, { force: true });
+    await writeFile(file, 'not-json');
+
+    const rebuilt = new SyncPairingStore(file);
+    await rebuilt.load();
+    assert.notEqual(rebuilt.token, oldToken);
+    assert.equal(rebuilt.listDevices().length, 0);
+    const files = await readdir(dir);
+    assert.ok(files.some((name) => name.startsWith('sync.json.corrupt-')));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('SyncPairingStore serializes concurrent writes and leaves no temp files', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'steve-sync-concurrent-'));
+  try {
+    const file = path.join(dir, 'sync.json');
+    const store = new SyncPairingStore(file);
+    await store.load();
+    await Promise.all(Array.from({ length: 24 }, (_, index) => store.setEnabled(index % 2 === 0)));
+    const parsed = JSON.parse(await readFile(file, 'utf8')) as { enabled: boolean };
+    assert.equal(typeof parsed.enabled, 'boolean');
+    const files = await readdir(dir);
+    assert.equal(files.some((name) => name.endsWith('.tmp')), false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('qr renderer outputs svg data url and lanHosts returns strings', () => {
   const svg = renderQrSvg('{"v":1}');
   assert.match(svg, /<svg/);
@@ -352,6 +411,71 @@ test('SyncHub: auth, welcome, idempotent commands, broadcast and token rotation'
     const stale = await openClient(`${base}?token=${oldToken}&device=stale&name=旧手机`);
     const staleClose = await new Promise<number>((resolve) => stale.socket.addEventListener('close', (event) => resolve(event.code)));
     assert.equal(staleClose, 4001);
+  } finally {
+    hub.stop();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('SyncHub: revoked devices reject old token/secret and fresh pairing reuses id and stable id', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'steve-sync-revoke-'));
+  const pairing = new SyncPairingStore(path.join(dir, 'sync.json'));
+  await pairing.load();
+  const hub = new SyncHub({
+    serverName: 'test-pc',
+    serverVersion: '3.1.1',
+    pairing,
+    preferredPort: 0,
+    getSnapshot: emptySnapshotData,
+    execute: async () => ({ ok: true, message: 'ok' }),
+  });
+  try {
+    await hub.start();
+    const port = hub.port;
+    assert.ok(typeof port === 'number');
+    const base = `ws://127.0.0.1:${port}/ws`;
+
+    const first = await openClient(`${base}?token=${pairing.token}&device=old-id&name=手机&stable=stable-1`);
+    const welcome = await first.waitFor((msg) => msg.type === 'welcome');
+    assert.equal(welcome.type, 'welcome');
+    if (welcome.type !== 'welcome' || !welcome.deviceSecret) throw new Error('missing device secret');
+    const oldSecret = welcome.deviceSecret;
+    assert.equal(welcome.deviceId, 'old-id');
+    await first.socket.close();
+
+    await hub.removeDevice('old-id');
+    assert.equal(pairing.listDevices().length, 0);
+
+    const staleToken = await openClient(`${base}?token=${pairing.token}&device=old-id&name=手机`);
+    const staleTokenClose = await new Promise<number>((resolve) =>
+      staleToken.socket.addEventListener('close', (event) => resolve(event.code)));
+    assert.equal(staleTokenClose, 4001);
+
+    const staleSecret = await openClient(`${base}?secret=${oldSecret}&device=old-id&name=手机`);
+    const staleSecretClose = await new Promise<number>((resolve) =>
+      staleSecret.socket.addEventListener('close', (event) => resolve(event.code)));
+    assert.equal(staleSecretClose, 4001);
+
+    const fresh = await openClient(
+      `${base}?token=${pairing.token}&device=new-id&name=手机&stable=stable-1&fresh=1`,
+    );
+    const freshWelcome = await fresh.waitFor((msg) => msg.type === 'welcome');
+    assert.equal(freshWelcome.type, 'welcome');
+    if (freshWelcome.type !== 'welcome') throw new Error('missing fresh welcome');
+    assert.equal(freshWelcome.deviceId, 'old-id');
+    assert.ok(freshWelcome.deviceSecret);
+    assert.notEqual(freshWelcome.deviceSecret, oldSecret);
+    await new Promise<void>((resolve) => {
+      fresh.socket.addEventListener('close', () => resolve(), { once: true });
+      fresh.socket.close();
+    });
+
+    const secretClient = await openClient(
+      `${base}?secret=${freshWelcome.deviceSecret}&device=old-id&name=手机`,
+    );
+    const secretWelcome = await secretClient.waitFor((msg) => msg.type === 'welcome');
+    assert.equal(secretWelcome.type, 'welcome');
+    assert.equal(hub.connectedCount, 1);
   } finally {
     hub.stop();
     await rm(dir, { recursive: true, force: true });

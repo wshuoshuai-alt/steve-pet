@@ -196,7 +196,16 @@ export type SyncClientMessage =
   | { type: 'ping'; t?: number };
 
 export type SyncServerMessage =
-  | { type: 'welcome'; protocol: typeof SYNC_PROTOCOL_VERSION; rev: number; snapshot: SyncSnapshot }
+  | {
+      type: 'welcome';
+      protocol: typeof SYNC_PROTOCOL_VERSION;
+      rev: number;
+      snapshot: SyncSnapshot;
+      /** 服务端合并稳定设备后返回的权威设备 ID；手机端应保存并在后续连接使用。 */
+      deviceId?: string;
+      /** 首次配对、重新扫码或旧版迁移时下发的长期设备密钥，仅本次 welcome 出现。 */
+      deviceSecret?: string;
+    }
   | { type: 'snapshot'; rev: number; snapshot: SyncSnapshot }
   | { type: 'cmdResult'; id: string; ok: boolean; message?: string; rev?: number; snapshot?: SyncSnapshot }
   | { type: 'pong'; t?: number }

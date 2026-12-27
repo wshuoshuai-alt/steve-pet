@@ -2,6 +2,7 @@
 // 手机端是纯客户端：连上先收 welcome 快照；发 cmd 由主进程用现有规则执行；
 // 电脑端状态一变就 scheduleBroadcast 推最新快照。断线重连后手机重放队列，同一 cmd id 幂等。
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { SyncConnectionEvent, SyncDeviceInfo } from '../../shared/contracts';
 import {
@@ -17,7 +18,7 @@ import {
   type SyncSnapshot,
   type SyncSnapshotData,
 } from '../../shared/sync-protocol';
-import type { SyncPairingStore } from './pairing';
+import { tokenFingerprint, type SyncPairingStore } from './pairing';
 
 interface ClientRecord {
   deviceId: string;
@@ -72,6 +73,7 @@ export class SyncHub {
 
   constructor(private readonly options: SyncHubOptions) {
     this.history = [...(options.initialHistory ?? [])].slice(-SYNC_HISTORY_LIMIT);
+    options.pairing.setLogger((message, data) => options.log?.(message, data));
   }
 
   /** 最近 50 条连接事件（新的在后）。 */
@@ -121,7 +123,12 @@ export class SyncHub {
   private describeCloseCode(code: number, reasonText: string): string {
     if (code === 1000) return 'client-closed';
     if (code === 1001) return reasonText.includes('server stopping') ? 'server-stop' : 'client-left';
-    if (code === 4001) return 'token-rotated';
+    if (code === 4001) {
+      if (reasonText.includes('device removed')) return 'device-removed';
+      if (reasonText.includes('token rotated')) return 'token-rotated';
+      if (reasonText.includes('secret')) return 'auth-failed';
+      return 'unauthorized';
+    }
     if (code === 1006) return 'connection-lost';
     return `close-${code}`;
   }
@@ -194,7 +201,7 @@ export class SyncHub {
           server.once('listening', onListening);
           server.listen(port, host);
         });
-        this._port = port;
+        this._port = (server.address() as AddressInfo | null)?.port ?? port;
         lastError = undefined;
         break;
       } catch (error) {
@@ -259,7 +266,9 @@ export class SyncHub {
       try { socket.close(4001, 'token rotated'); } catch { /* ignore */ }
     }
     this.clients.clear();
-    this.options.log?.('sync-token-rotated');
+    this.options.log?.('sync-token-rotated', {
+      tokenFingerprint: tokenFingerprint(this.options.pairing.token),
+    });
     this.options.onChanged?.();
   }
 
@@ -333,20 +342,58 @@ export class SyncHub {
 
   private async handleConnection(socket: WebSocket, req: IncomingMessage): Promise<void> {
     const url = new URL(req.url ?? '/', 'http://localhost');
-    const token = url.searchParams.get('token');
-    if (token !== this.options.pairing.token) {
+    const token = url.searchParams.get('token') ?? undefined;
+    const secret = url.searchParams.get('secret') ?? undefined;
+    const stableId = url.searchParams.get('stable') ?? undefined;
+    const freshParam = url.searchParams.get('fresh');
+    const freshPair = freshParam === '1' || freshParam === 'true' || freshParam === 'yes';
+    const deviceParam = url.searchParams.get('device') ?? undefined;
+    const nameParam = url.searchParams.get('name') ?? '手机';
+    const masterTokenValid = Boolean(token) && token === this.options.pairing.token;
+
+    if (!secret && !masterTokenValid) {
+      this.options.log?.('sync-auth-rejected', {
+        reason: 'unauthorized',
+        tokenFingerprint: token ? tokenFingerprint(token) : undefined,
+      });
       try { socket.close(4001, 'unauthorized'); } catch { /* ignore */ }
       return;
     }
-    const deviceParam = url.searchParams.get('device') ?? undefined;
-    const nameParam = url.searchParams.get('name') ?? '手机';
-    let device: { id: string; name: string };
+
+    let auth: Awaited<ReturnType<SyncPairingStore['authenticate']>>;
     try {
-      device = await this.options.pairing.touchDevice(deviceParam, nameParam);
-    } catch {
+      auth = await this.options.pairing.authenticate({
+        id: deviceParam,
+        name: nameParam,
+        ...(secret ? { secret } : {}),
+        ...(stableId ? { stableId } : {}),
+        freshPair,
+        masterTokenValid,
+      });
+    } catch (error) {
+      this.options.log?.('sync-auth-error', {
+        error: error instanceof Error ? error.message : String(error),
+      });
       try { socket.close(1011, 'server error'); } catch { /* ignore */ }
       return;
     }
+
+    if (!auth.ok || !auth.device) {
+      const closeReason = auth.reason === 'revoked'
+        ? 'device removed'
+        : auth.reason === 'secret-mismatch'
+          ? 'device secret invalid'
+          : 'unauthorized';
+      this.options.log?.('sync-auth-rejected', {
+        reason: auth.reason ?? 'unauthorized',
+        deviceId: deviceParam,
+        tokenFingerprint: token ? tokenFingerprint(token) : undefined,
+      });
+      try { socket.close(4001, closeReason); } catch { /* ignore */ }
+      return;
+    }
+
+    const device = auth.device;
     const record: ClientRecord = {
       deviceId: device.id,
       deviceName: device.name,
@@ -379,8 +426,20 @@ export class SyncHub {
       record.pendingDetail = record.pendingDetail ?? `连接出错：${message}`;
     });
     const snapshot = this.nextSnapshot();
-    this.send(socket, { type: 'welcome', protocol: SYNC_PROTOCOL_VERSION, rev: snapshot.rev, snapshot });
-    this.options.log?.('sync-client-connected', { deviceId: device.id, name: device.name });
+    this.send(socket, {
+      type: 'welcome',
+      protocol: SYNC_PROTOCOL_VERSION,
+      rev: snapshot.rev,
+      snapshot,
+      deviceId: device.id,
+      ...(auth.deviceSecret ? { deviceSecret: auth.deviceSecret } : {}),
+    });
+    this.options.log?.('sync-client-connected', {
+      deviceId: device.id,
+      name: device.name,
+      freshPair,
+      secretIssued: Boolean(auth.deviceSecret),
+    });
     this.recordEvent({
       at: new Date().toISOString(),
       kind: 'connected',

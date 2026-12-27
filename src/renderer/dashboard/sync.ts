@@ -50,7 +50,9 @@ function disconnectReasonLabel(event: SyncConnectionEvent): string {
     case 'connection-lost': return '连接异常中断（常见于手机息屏、切后台、Wi-Fi 切换或电脑休眠）';
     case 'server-stop': return '电脑端退出或关闭了手机同步';
     case 'token-rotated': return '电脑端重新生成了配对码';
-    case 'device-removed': return '电脑端解绑了这台设备';
+    case 'device-removed': return '电脑端解绑了这台设备，需要重新扫码';
+    case 'auth-failed':
+    case 'unauthorized': return '设备凭据已失效，需要重新扫码配对';
     case 'connection-error': return event.detail || '连接出错';
     default:
       if (reason.startsWith('close-')) return `连接被关闭（代码 ${reason.slice(6)}）`;
@@ -127,7 +129,7 @@ function renderDevice(device: SyncDeviceInfo): HTMLElement {
   remove.type = 'button';
   remove.disabled = busy;
   remove.addEventListener('click', () => {
-    if (!window.confirm(`解绑「${device.name || '手机'}」后，这台手机需要重新扫码配对。确定吗？`)) return;
+    if (!window.confirm(`解绑「${device.name || '手机'}」后，旧配对码和设备密钥会立即失效；这台手机需要重新扫码，重新扫码后会复用同一设备记录。确定吗？`)) return;
     void runAction(() => api!.sync.removeDevice(device.id), '已解绑这台设备');
   });
   row.append(info, remove);
