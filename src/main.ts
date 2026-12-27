@@ -30,7 +30,6 @@ import type {
   PetReaction,
   PetSpec,
   PetStats,
-  PetActionId,
   Reminder,
   ReminderCard,
   ReminderPrefs,
@@ -55,6 +54,7 @@ import {
   assertInteractionId, assertItemStack, assertProfileInput, assertReminderInput, assertRuntimeFailureReport,
   assertRuntimeReadyReport, assertSettingsPatch, assertSlotRef, assertStringArray,
 } from './shared/contracts';
+import { PET_ACTION_GROUPS, PET_ACTION_SPECS, type PetActionId, type PetActionSpec } from './shared/pet-actions';
 import { clampBoundsToWorkArea, draggedBounds, snapBounds, type Point, type Rect } from './shared/drag';
 import { WindowsBridge } from './main/windows-bridge';
 import { AudioBridge } from './main/audio-bridge';
@@ -427,6 +427,7 @@ const defaultSettings: Settings = {
   theme: 'garden',
   activeSkin: '',
   skins: [],
+  faceExpressions: true,
   officeMode: {
     enabled: true,
     reminderInterrupt: true,
@@ -1936,6 +1937,7 @@ function createWindows(): void {
   void petWindow.loadURL(PET_WINDOW_WEBPACK_ENTRY);
   petWindow.webContents.on('did-finish-load', () => {
     petWindow?.webContents.send('pet:orbs-visible', orbVisible);
+    pushActiveSkin();
   });
   petWindow.on('focus', () => {
     ensurePetTopmost('window-focus');
@@ -4219,36 +4221,15 @@ async function ackAllNotices(): Promise<boolean> {
   return true;
 }
 
-const PET_ACTION_SPECS: Record<PetActionId, { label: string; durationMs: number; feedback: string; group: string }> = {
-  wave: { label: '👋 挥手打招呼', durationMs: 1400, feedback: '👋 史蒂夫抬手跟你打招呼。', group: '打招呼' },
-  yes: { label: '🙆 点头', durationMs: 1100, feedback: '🙆 史蒂夫点了点头。', group: '打招呼' },
-  no: { label: '🙅 摇头', durationMs: 1200, feedback: '🙅 史蒂夫摇了摇头。', group: '打招呼' },
-  point: { label: '👉 向前指', durationMs: 1500, feedback: '👉 史蒂夫伸手指向前方。', group: '打招呼' },
-  cheer: { label: '🙌 欢呼', durationMs: 2400, feedback: '🙌 史蒂夫欢呼了一声。', group: '打招呼' },
-  clap: { label: '👏 鼓掌', durationMs: 2200, feedback: '👏 史蒂夫为你鼓掌。', group: '情绪' },
-  think: { label: '🤔 思考', durationMs: 3000, feedback: '🤔 史蒂夫托着下巴开始思考。', group: '情绪' },
-  shrug: { label: '🤷 耸肩', durationMs: 1600, feedback: '🤷 史蒂夫耸了耸肩：我也不知道。', group: '情绪' },
-  facepalm: { label: '🤦 捂脸', durationMs: 3400, feedback: '🤦 史蒂夫无奈地捂住了脸。', group: '情绪' },
-  weep: { label: '😭 哭泣', durationMs: 5200, feedback: '😭 史蒂夫抹起了眼泪。', group: '情绪' },
-  headbang: { label: '🤘 甩头', durationMs: 4200, feedback: '🤘 史蒂夫甩了甩头。', group: '情绪' },
-  dance: { label: '💃 跳舞', durationMs: 2800, feedback: '💃 史蒂夫跳了一小段。', group: '整活' },
-  dab: { label: '🕺 嘻哈超人手势', durationMs: 2600, feedback: '🕺 史蒂夫摆了个嘻哈超人手势。', group: '整活' },
-  tpose: { label: '🧍 T 型姿势', durationMs: 8000, feedback: '🧍 史蒂夫张开双臂摆成 T 型。', group: '整活' },
-  jet: { label: '🚀 冲天姿势', durationMs: 4200, feedback: '🚀 史蒂夫摆出冲天姿势。', group: '整活' },
-  exorcist: { label: '🌀 驱魔人姿势', durationMs: 8000, feedback: '🌀 史蒂夫的脑袋转了一圈。', group: '整活' },
-  zombie: { label: '🧟 模仿僵尸', durationMs: 6000, feedback: '🧟 史蒂夫模仿起了僵尸。', group: '整活' },
-  sit: { label: '🪑 盘腿坐地', durationMs: 8000, feedback: '🪑 史蒂夫盘腿坐下歇一会儿。', group: '休息' },
-  heavy_punch: { label: '👊 蓄力重击', durationMs: 1600, feedback: '👊 史蒂夫蓄力打出一记重拳。', group: '休息' },
-};
-
 function performPetAction(actionId: PetActionId): void {
-  const action = PET_ACTION_SPECS[actionId];
+  const action: PetActionSpec | undefined = PET_ACTION_SPECS[actionId];
   if (!action) return;
   sendActivity({
     kind: 'action',
     stateId: 'idle',
     visual: actionId,
     durationMs: action.durationMs,
+    ...(action.item ? { visualItem: action.item } : {}),
     feedback: action.feedback,
   });
   void logger?.write('info', 'pet-action', { action: actionId });
@@ -4457,15 +4438,9 @@ function buildPetMenuItems(): WorldMenuItem[] {
     menuAction(group, `pet:action:${actionId}`, action.label, () => performPetAction(actionId));
     actionGroups.set(action.group, group);
   }
-  const groupOrder = [
-    ['打招呼', '🙋 打招呼'],
-    ['情绪', '😄 情绪'],
-    ['整活', '🤪 整活'],
-    ['休息', '🪑 休息'],
-  ] as const;
-  const actionItems: WorldMenuItem[] = groupOrder
-    .filter(([key]) => actionGroups.has(key))
-    .map(([key, label]) => ({ id: `pet:actions:${key}`, label, children: actionGroups.get(key)! }));
+  const actionItems: WorldMenuItem[] = PET_ACTION_GROUPS
+    .filter((group) => actionGroups.has(group))
+    .map((group, index) => ({ id: `pet:actions:${index}`, label: group, children: actionGroups.get(group)! }));
 
   let foodMenu: WorldMenuItem | undefined;
   if (inventory) {
@@ -4960,10 +4935,10 @@ function activeSkinData(): string {
   return settings.skins.find((skin) => skin.id === settings.activeSkin)?.data ?? '';
 }
 
-/** 把当前皮肤推给桌面史蒂夫渲染层；空串表示原版皮肤。 */
+/** 把当前皮肤与表情开关推给桌面史蒂夫渲染层；空串表示原版皮肤。 */
 function pushActiveSkin(): void {
   if (!petWindow || petWindow.isDestroyed()) return;
-  petWindow.webContents.send('pet:skin', activeSkinData());
+  petWindow.webContents.send('pet:skin', { dataUrl: activeSkinData(), faceExpressions: settings.faceExpressions });
 }
 
 function broadcastTypingStatus(): void {

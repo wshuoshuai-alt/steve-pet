@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type {
   ActionResult, AlarmsSnapshot, Anniversary, AudioSnapshot, CompanionSnapshot, CursorDrop, DesktopMaskPayload, DoubaoMonitorState, EquipmentSnapshot, ExtensionActionResult, ExtensionsStatus, InventorySnapshot, InteractionResult, InteractionSpec, ItemDestroyResult, ItemDropResult, OfficeModeState, PetAPI, PetNotice,
-  PetInteractionEvent, PetProfile, PetReaction, PetStats, Reminder, ReminderCard, ReminderPrefs, RendererRole, RuntimeFailureReport, RuntimeReadyReport, Settings, SlotRef, StateActivity,
+  PetInteractionEvent, PetProfile, PetReaction, PetSkinPayload, PetStats, Reminder, ReminderCard, ReminderPrefs, RendererRole, RuntimeFailureReport, RuntimeReadyReport, Settings, SlotRef, StateActivity,
   SurvivalSnapshot, SyncUiState, TypingStatus, WorldEvent, WorldMenuPayload, WorldSnapshot,
 } from './shared/contracts';
 import type {
@@ -260,7 +260,7 @@ const api: PetAPI = {
     onStats: (listener) => subscribe<PetStats>('pet:stats', listener),
     onTypingStatus: (listener) => subscribe<TypingStatus>('typing:status', listener),
     onProfile: (listener) => subscribe<PetProfile>('profile:changed', listener),
-    onSkinChanged: (listener) => subscribe<string>('pet:skin', listener),
+    onSkinChanged: (listener) => subscribe<PetSkinPayload>('pet:skin', listener),
     onOfficeMode: (listener) => subscribe<boolean>('pet:office-mode', listener),
     onOfficeState: (listener) => subscribe<OfficeModeState>('office:state', listener),
     onDoubaoMonitorState: (listener) => subscribe<DoubaoMonitorState>('doubao-monitor:state', listener),

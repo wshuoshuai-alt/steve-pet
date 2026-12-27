@@ -32,6 +32,7 @@ test('settings accept only complete, finite, whitelisted values', () => {
     theme: 'garden' as const,
     activeSkin: '',
     skins: [],
+    faceExpressions: true,
     officeMode: { enabled: true, reminderInterrupt: true, hotkey: '' },
     gameMode: {
       enabled: true,
@@ -89,6 +90,7 @@ test('legacy office auto-detect settings migrate into the independent game mode'
     theme: 'garden' as const,
     activeSkin: '',
     skins: [],
+    faceExpressions: true,
     officeMode: {
       enabled: true, autoDetect: false, detectMode: 'anyFullscreen' as const,
       windowedTopmost: false, reminderInterrupt: false, hotkey: '',

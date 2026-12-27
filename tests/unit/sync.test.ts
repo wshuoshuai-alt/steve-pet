@@ -96,17 +96,21 @@ function openClient(url: string): Promise<{ socket: WebSocket; messages: SyncSer
   });
 }
 
-test('SYNC_MIRRORED_PET_STATES covers base states, drink and all 19 pet actions', () => {
-  for (const base of ['idle', 'eat', 'happy', 'mine', 'notify', 'peek', 'place', 'drink']) {
+test('SYNC_MIRRORED_PET_STATES covers base states, drink, click reactions and all 32 pet actions', () => {
+  for (const base of ['idle', 'eat', 'happy', 'mine', 'notify', 'peek', 'place', 'drink', 'click_hop', 'click_nod']) {
     assert.ok(isMirroredPetState(base), base);
   }
-  assert.equal(SYNC_PET_ACTION_IDS.length, 19);
+  assert.equal(SYNC_PET_ACTION_IDS.length, 32);
   for (const action of SYNC_PET_ACTION_IDS) {
     assert.ok((SYNC_MIRRORED_PET_STATES as readonly string[]).includes(action), action);
     assert.ok(isMirroredPetState(action), action);
   }
+  for (const action of ['bow', 'salute', 'angry', 'smug', 'jump', 'stretch', 'yawn', 'doze', 'swim', 'work_crafting', 'work_anvil', 'work_enchanting', 'work_brewing']) {
+    assert.ok((SYNC_PET_ACTION_IDS as readonly string[]).includes(action), action);
+  }
   assert.equal(isMirroredPetState('walk'), false);
   assert.equal(isMirroredPetState('blink'), false);
+  assert.equal(isMirroredPetState('idle_look'), false);
   assert.equal(isMirroredPetState(''), false);
 });
 

@@ -10,6 +10,9 @@ import type {
 } from './efficiency';
 import { assertEfficiencyHotkeys, assertOrbFunctions } from './efficiency';
 import type { McMonitorRuleInput, McMonitorSettings, McMonitorState } from './mc-monitor';
+import type { PetActionId } from './pet-actions';
+
+export type { PetActionId };
 
 export type { McMonitorCandidate, McMonitorRuleInput, McMonitorRuleOp, McMonitorRuleSnapshot, McMonitorRuleType, McMonitorSettings, McMonitorState, McMonitorEntry, McSnapshotPayload } from './mc-monitor';
 
@@ -248,6 +251,8 @@ export interface Settings {
   activeSkin: string;
   /** 用户自己导入的皮肤，随设置一起存本机。 */
   skins: SkinRecord[];
+  /** 3D 史蒂夫像素脸动作表情与眨眼；自定义皮肤脸部异常时可关闭，默认开。 */
+  faceExpressions: boolean;
   /** 办公模式：只能手动进入，整只史蒂夫缩成一个头。 */
   officeMode: OfficeModeSettings;
   /** 游戏模式：检测到游戏自动进入，功能可独立开关。 */
@@ -260,6 +265,12 @@ export interface Settings {
   audio: AudioSettings;
   /** 陪伴页卡片排版：顺序、显隐、半宽/整行。 */
   companionLayout: CompanionCardLayout[];
+}
+
+/** 主进程推给桌宠渲染层的皮肤状态：空 dataUrl 表示原版史蒂夫，faceExpressions 控制像素脸表情开关。 */
+export interface PetSkinPayload {
+  dataUrl: string;
+  faceExpressions: boolean;
 }
 
 export type CompanionCardId = 'countdown' | 'alarm' | 'anniversary' | 'achievement';
@@ -469,27 +480,6 @@ export interface ReminderPrefs {
   dedupeWindowMinutes: number;
   silentWhenFullscreen: boolean;
 }
-
-export type PetActionId =
-  | 'wave'
-  | 'sit'
-  | 'heavy_punch'
-  | 'no'
-  | 'yes'
-  | 'cheer'
-  | 'clap'
-  | 'think'
-  | 'point'
-  | 'shrug'
-  | 'headbang'
-  | 'weep'
-  | 'facepalm'
-  | 'dab'
-  | 'tpose'
-  | 'dance'
-  | 'zombie'
-  | 'exorcist'
-  | 'jet';
 
 export interface CompanionFocus {
   active: boolean;
@@ -918,8 +908,8 @@ export interface PetAPI {
     onStats: (listener: (stats: PetStats) => void) => () => void;
     onTypingStatus: (listener: (status: TypingStatus) => void) => () => void;
     onProfile: (listener: (profile: PetProfile) => void) => () => void;
-    /** 皮肤切换：data URL；空串表示切回原版史蒂夫。 */
-    onSkinChanged: (listener: (dataUrl: string) => void) => () => void;
+    /** 皮肤与像素脸表情开关：dataUrl 空串表示切回原版史蒂夫；兼容旧版纯字符串载荷。 */
+    onSkinChanged: (listener: (payload: PetSkinPayload | string) => void) => () => void;
     /** 办公模式开关：true 时宠物渲染层只画一个头，并停掉气泡/台词。 */
     onOfficeMode: (listener: (on: boolean) => void) => () => void;
     /** 主进程要求小屋切到指定页签（右键/托盘的「声音中心」用）。 */
@@ -1000,7 +990,7 @@ export function assertSettingsPatch(value: unknown): asserts value is Partial<Se
   const obj = value as Record<string, unknown>;
   const booleanKeys = new Set([
     'edgeSnap', 'alwaysOnTop', 'typingReaction', 'clickThrough', 'captureHide', 'precisionPlacement', 'showPlacementGrid',
-    'pinyinFull', 'pinyinInitials', 'dockEnabled', 'dockAutoHideFullscreen', 'orbEnabled',
+    'pinyinFull', 'pinyinInitials', 'dockEnabled', 'dockAutoHideFullscreen', 'orbEnabled', 'faceExpressions',
   ]);
   const stringKeys = new Set(['hotkeySearch', 'hotkeyCapture', 'activeSkin']);
   const allowedKeys = new Set([...booleanKeys, ...stringKeys, 'petScale', 'orbFunctions', 'hotkeys', 'theme', 'skins', 'officeMode', 'gameMode', 'doubaoMonitor', 'mcMonitor', 'audio', 'companionLayout']);

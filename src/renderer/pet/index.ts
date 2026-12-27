@@ -1,7 +1,8 @@
 import spec from '../../../pet-spec.json';
-import type { EquipmentSnapshot, PetInteractionEvent, PetReaction, PetSpec, StateActivity, SurvivalSnapshot } from '../../shared/contracts';
+import type { EquipmentSnapshot, PetInteractionEvent, PetReaction, PetSkinPayload, PetSpec, StateActivity, SurvivalSnapshot } from '../../shared/contracts';
 import { MC_GUI_TEXTURES, MC_SKINS } from '../../shared/mc-assets';
 import { exceedsDragThreshold } from '../../shared/drag';
+import { PET_ACTION_SPECS } from '../../shared/pet-actions';
 import { SYNC_MIRRORED_PET_STATES } from '../../shared/sync-protocol';
 import { PetStateMachine } from './state-machine';
 import { PetModel, preloadPetTexturesWhenIdle } from './model3d';
@@ -44,6 +45,17 @@ let blinkTimer: ReturnType<typeof setTimeout> | null = null;
 let animationFrame: number | null = null;
 let model: PetModel | null = null;
 const pinnedAssets: HTMLImageElement[] = [];
+// 皮肤与「动作表情」开关由主进程推送；模型还在异步初始化时先存下来，创建后立刻补应用。
+let pendingSkin: PetSkinPayload | null = null;
+function applySkinPayload(payload: PetSkinPayload | string): void {
+  const normalized: PetSkinPayload = typeof payload === 'string'
+    ? { dataUrl: payload, faceExpressions: true }
+    : payload;
+  pendingSkin = normalized;
+  model?.setSkin(normalized.dataUrl);
+  model?.setFaceExpressionsEnabled(normalized.faceExpressions !== false);
+}
+window.petAPI?.events.onSkinChanged?.((payload) => applySkinPayload(payload));
 
 // ---- 脚下 HUD：原版 gui/icons.png 里裁出的生命、饥饿、护甲和药水图标 ----
 const hud = document.getElementById('pet-hud') as HTMLDivElement;
@@ -449,6 +461,17 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+function scheduleIdleMicroTimer(): void {
+  const idleMin = petSpec.motion.idleIntervalMs.min;
+  const idleMax = petSpec.motion.idleIntervalMs.max;
+  const idleDelay = idleMin + Math.random() * (idleMax - idleMin);
+  idleTimer = setTimeout(() => {
+    idleTimer = null;
+    maybePlayIdleMicroAction();
+    if (!idleEventsPaused) scheduleIdleMicroTimer();
+  }, idleDelay);
+}
+
 function scheduleIdleEvents(): void {
   if (idleEventsPaused) return;
   if (blinkTimer) clearTimeout(blinkTimer);
@@ -466,10 +489,55 @@ function scheduleIdleEvents(): void {
     scheduleIdleEvents();
   }, blinkDelay);
 
-  const idleMin = petSpec.motion.idleIntervalMs.min;
-  const idleMax = petSpec.motion.idleIntervalMs.max;
-  const idleDelay = idleMin + Math.random() * (idleMax - idleMin);
-  idleTimer = setTimeout(() => scheduleIdleEvents(), idleDelay);
+  scheduleIdleMicroTimer();
+}
+
+// 待机小动作：每 7–13 秒掷一次约 35% 概率（平均 25–35 秒一次），只在桌面本地播放，不上报手机。
+const IDLE_MICRO_ACTIONS: Array<{ stateId: string; durationMs: number; needsFreeHands: boolean; weight: number }> = [
+  { stateId: 'idle_look', durationMs: 1800, needsFreeHands: false, weight: 2 },
+  { stateId: 'idle_weight', durationMs: 2000, needsFreeHands: false, weight: 2 },
+  { stateId: 'idle_stretch', durationMs: 2600, needsFreeHands: true, weight: 1 },
+  { stateId: 'idle_yawn', durationMs: 2600, needsFreeHands: true, weight: 1 },
+  { stateId: 'idle_scratch', durationMs: 1900, needsFreeHands: true, weight: 1 },
+];
+let lastIdleMicroState = '';
+function maybePlayIdleMicroAction(): void {
+  if (idleEventsPaused || officeMode || document.hidden || dragVisualActive || workVisualActive) return;
+  if (visualHold || visualTimer !== undefined) return;
+  if (stateMachine.currentStateId() !== 'idle' || feedbackBubble.classList.contains('show')) return;
+  if (Math.random() > 0.35) return;
+  const freeHands = !lastEquipment?.mainHand && !lastEquipment?.offhand;
+  const candidates = IDLE_MICRO_ACTIONS.filter((action) => (
+    (!action.needsFreeHands || freeHands) && action.stateId !== lastIdleMicroState
+  ));
+  if (!candidates.length) return;
+  const total = candidates.reduce((sum, action) => sum + action.weight, 0);
+  let roll = Math.random() * total;
+  let chosen = candidates[candidates.length - 1]!;
+  for (const action of candidates) {
+    roll -= action.weight;
+    if (roll <= 0) {
+      chosen = action;
+      break;
+    }
+  }
+  lastIdleMicroState = chosen.stateId;
+  playVisual(chosen.stateId, chosen.durationMs);
+}
+
+// 点击随机反馈：保留原版“打招呼”里的点头/wave，再加小跳与点头，连续两次不重复。
+const CLICK_REACTIONS: Array<{ stateId: string; durationMs: number }> = [
+  { stateId: 'happy', durationMs: 1200 },
+  { stateId: 'wave', durationMs: 1500 },
+  { stateId: 'click_hop', durationMs: 900 },
+  { stateId: 'click_nod', durationMs: 1000 },
+];
+let lastClickReaction = '';
+function pickClickReaction(): { stateId: string; durationMs: number } {
+  const candidates = CLICK_REACTIONS.filter((reaction) => reaction.stateId !== lastClickReaction);
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)] ?? CLICK_REACTIONS[0]!;
+  lastClickReaction = chosen.stateId;
+  return chosen;
 }
 
 container.addEventListener('click', () => {
@@ -486,7 +554,13 @@ container.addEventListener('click', () => {
     return;
   }
   playSquash();
-  setState('happy');
+  const reaction = pickClickReaction();
+  playVisual(reaction.stateId, reaction.durationMs);
+  // 偶尔冒一颗爱心/音符，和“点击/待机反馈更丰富”配合，不刷屏。
+  if (Math.random() < 0.45) {
+    const kind = hudIcons.heartFull && Math.random() < 0.5 ? 'heart' : 'note';
+    spawnParticles(kind, 2);
+  }
   say('click');
   scheduleIdleEvents();
 });
@@ -628,7 +702,8 @@ window.petAPI?.events.onStateActivity((activity: StateActivity) => {
   }
   if (activity.stateId === 'mine') clearFeedback();
   const visual = activity.visual;
-  const visualOnly = visual === 'sleep' || visual === 'drink' || visual === 'wake'
+  const catalogAction = Boolean(visual && Object.prototype.hasOwnProperty.call(PET_ACTION_SPECS, visual));
+  const visualOnly = catalogAction || visual === 'sleep' || visual === 'drink' || visual === 'wake'
     || visual === 'walk'
     || visual === 'wave' || visual === 'sit' || visual === 'heavy_punch' || visual === 'mine'
     || visual === 'no' || visual === 'yes' || visual === 'cheer' || visual === 'clap'
@@ -812,8 +887,7 @@ async function init(): Promise<void> {
     pinnedAssets.push(reference);
 
     model = new PetModel(canvas);
-  // 换肤：主进程把当前皮肤的 data URL 推过来，空串表示回到原版。
-  window.petAPI?.events.onSkinChanged?.((dataUrl: string) => model?.setSkin(dataUrl));
+    if (pendingSkin) applySkinPayload(pendingSkin);
     // 办公模式：切成只渲染一个头，同时停掉气泡与台词。
     window.petAPI?.events.onOfficeMode?.((on: boolean) => {
       setOfficeMode(on);

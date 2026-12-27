@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { MC_BLOCK_TEXTURES, MC_ITEM_TEXTURES, MC_SKINS } from '../../shared/mc-assets';
 import { BLOCK_DEFS, ITEM_CATALOG, type CatVariant, type ItemDef, type ItemStack } from '../../shared/mc-catalog';
 import { QUARK_EMOTES } from './quarkEmotes';
+import { FACE_BLINK_MS, FaceExpressionSet, faceExpressionForState, type FaceExpression } from './faceExpressions';
+import { EXTRA_ACTION_DEFINITIONS } from './petActionsExtra';
 import { ForegroundPet, type ForegroundPetMode, type PetPlacement, type ChestFrame } from './foreground-pet';
 import type { PetAnchors } from './pet-anchors';
 import {
@@ -230,8 +232,11 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 // 所有表情/姿势动作期间收起主手和副手物品，动作结束自动恢复。
 // 否则钻石镐、盾牌会跟着手臂动作打脸或穿模，看起来像在举镐而不是做动作。
 const EMOTE_HIDES_ITEMS = new Set([
-  'wave', 'yes', 'no', 'cheer', 'clap', 'think', 'point', 'shrug', 'headbang',
-  'weep', 'facepalm', 'dance', 'dab', 'tpose', 'zombie', 'jet', 'exorcist', 'heavy_punch', 'sit', 'sleep',
+  'happy', 'wave', 'yes', 'no', 'cheer', 'clap', 'think', 'point', 'shrug', 'headbang',
+  'weep', 'facepalm', 'dance', 'dab', 'tpose', 'zombie', 'jet', 'exorcist', 'heavy_punch', 'sit', 'sleep', 'swim',
+  // v2.1.29 新增动作：待机张望/换重心不藏手持，其余表情动作都先收起手里物品。
+  'bow', 'salute', 'angry', 'smug', 'jump', 'stretch', 'yawn', 'doze',
+  'idle_scratch', 'idle_stretch', 'idle_yawn', 'click_hop', 'click_nod',
   // 抱起/放下/抱持/摸头期间收起镐、盾和方块，避免和宠物、手臂打架。
   'pickup', 'putdown', 'carry', 'carry_walk', 'pet_head', 'shoulder',
 ]);
@@ -240,6 +245,7 @@ type Key = { t: number; pose: Partial<Pose> };
 
 const STATES: Record<string, { cycleMs: number; keys: Key[] }> = {
   ...QUARK_EMOTES,
+  ...EXTRA_ACTION_DEFINITIONS,
   // 走向目标时用的短步态：手臂与对侧腿反向摆，膝盖轻微屈伸。
   walk: {
     cycleMs: 560,
@@ -916,8 +922,8 @@ export class PetModel {
   private readonly camera: THREE.PerspectiveCamera;
   private skinTexture: THREE.Texture;
   private readonly skinMaterial: THREE.MeshBasicMaterial;
-  private sleepSkinTexture: THREE.Texture | null = null;
-  private skinSleeping = false;
+  private readonly faceExpressions: FaceExpressionSet;
+  private faceExpressionsEnabled = true;
   private readonly bodyGroup = new THREE.Group();
   private readonly headPivot = new THREE.Group();
   private readonly armLeftPivot = new THREE.Group();
@@ -931,7 +937,6 @@ export class PetModel {
   private readonly sitChair = new THREE.Group();
   private readonly itemAnchor = new THREE.Group();
   private readonly offhandAnchor = new THREE.Group();
-  private readonly eyelids = new THREE.Group();
 
   private readonly cardMaterial: THREE.MeshBasicMaterial;
   private debugPoseOverride: Pose | null = null;
@@ -979,8 +984,9 @@ export class PetModel {
   private hitQuery: { x: number; y: number; resolve: (hit: boolean) => void } | null = null;
   private stateStartedAt = 0;
   private cycleMs = 3600;
+  /** 下一次眨眼结束的时间戳；3D 模型只切脸部贴图，不把 blink 当身体状态。 */
   private blinkUntil = 0;
-  /** 3D 模型忽略过 blink（仅 2D 帧动画用的眨眼状态），随后的 idle 回落不应重置待机循环。 */
+  /** 3D 模型忽略过 blink 状态后，随后的 idle 回落不应重置待机循环。 */
   private blinkIgnored = false;
   private renderedPose: Pose = { ...ZERO };
   private transitionFrom: Pose | null = null;
@@ -999,6 +1005,7 @@ export class PetModel {
     this.camera.lookAt(0, 18, 0);
 
     this.skinTexture = textureFor(MC_SKINS['entity/player/wide/steve.png'])!;
+    this.faceExpressions = new FaceExpressionSet(this.skinTexture);
     this.skinMaterial = new THREE.MeshBasicMaterial({ map: this.skinTexture, vertexColors: true });
     const skinMaterial = this.skinMaterial;
     const make = (w: number, h: number, d: number, uv: Record<string, Rect>) => new THREE.Mesh(skinBox(w, h, d, uv), skinMaterial);
@@ -1012,20 +1019,6 @@ export class PetModel {
     const head = make(8, 8, 8, HEAD);
     head.position.y = 4;
     this.headPivot.add(head);
-    const eyelidMaterial = new THREE.MeshBasicMaterial({ color: 0xb98265 });
-    const sleepLineMaterial = new THREE.MeshBasicMaterial({ color: 0x3b2118 });
-    for (const side of [-1, 1]) {
-      // 原版 Steve 的眼睛在脸部贴图第 12–14 行；这里把整块眼皮盖到眼睛上，
-      // 再用一条深色睫毛线表示闭眼，不能只盖额头。
-      const lid = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.6), eyelidMaterial);
-      lid.position.set(side * 1.65, -0.5, 4.5);
-      this.eyelids.add(lid);
-      const line = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.3), sleepLineMaterial);
-      line.position.set(side * 1.65, -1.2, 4.55);
-      this.eyelids.add(line);
-    }
-    this.eyelids.visible = false;
-    this.headPivot.add(this.eyelids);
     this.bodyGroup.add(this.headPivot);
 
     for (const [side, pivot, elbow, uvBase] of [
@@ -1346,19 +1339,20 @@ export class PetModel {
     this.skinTexture = texture;
     this.skinMaterial.map = texture;
     this.skinMaterial.needsUpdate = true;
-    // 睡姿贴图是从旧皮肤重采样出来的，换肤后要重建。
-    if (this.sleepSkinTexture) {
-      this.sleepSkinTexture.dispose();
-      this.sleepSkinTexture = null;
-    }
+    // 表情贴图是从旧皮肤副本改出来的，换肤后必须全部重建。
+    this.faceExpressions.reset(texture);
+  }
+
+  /** 像素脸表情开关（小屋设置「动作表情」）；关闭后恢复原皮肤脸，眨眼和动作表情都不改贴图。 */
+  setFaceExpressionsEnabled(enabled: boolean): void {
+    this.faceExpressionsEnabled = Boolean(enabled);
   }
   setState(stateId: string, startedAt: number, durationMs?: number): void {
-    // 眨眼只是 2D 帧动画的环境状态，3D 模型没有眼睑形变（eyelids 恒隐藏）。
-    // 之前把 blink 当普通状态切进来，stateId 离开 idle → vanillaBase 失效：
-    // 持物时整条主手前抬的 18°（ArmPose.ITEM）和呼吸摆动瞬间归零，眨眼结束再跳回 idle，
-    // 待机时主手就每隔几秒（blink 间隔 2.2–6.7s）抽搐一下；这里直接忽略。
+    // 眨眼只切换正脸贴图，不把 blink 当身体状态：
+    // stateId 若离开 idle，持物时整条主手前抬的 18°（ArmPose.ITEM）和呼吸摆动会瞬间归零，
+    // 眨眼结束再跳回 idle，待机主手就会每隔几秒抽搐一下；这里只记录闭眼截止时间。
     if (stateId === 'blink') {
-      this.blinkUntil = startedAt + 180;
+      this.blinkUntil = startedAt + FACE_BLINK_MS;
       this.blinkIgnored = true;
       return;
     }
@@ -1771,34 +1765,6 @@ export class PetModel {
     }
   }
 
-  /** 睡眠用同一张 Steve 皮肤，只把正脸第 12 行眼睛改成肤色、13 行加闭眼线。 */
-  private sleepSkin(): THREE.Texture | null {
-    if (this.sleepSkinTexture) return this.sleepSkinTexture;
-    const image = this.skinTexture.image as CanvasImageSource & { width?: number; height?: number };
-    if (!image || !image.width || !image.height) return null;
-    const canvas = document.createElement('canvas');
-    canvas.width = 64;
-    canvas.height = 64;
-    const context = canvas.getContext('2d');
-    if (!context) return null;
-    context.imageSmoothingEnabled = false;
-    context.drawImage(image, 0, 0);
-    // 正脸贴图区域是 (8,8,8,8)；眼睛在第 12 行的 x=9..10 与 x=13..14。
-    context.fillStyle = 'rgb(155,99,73)';
-    context.fillRect(9, 12, 2, 1);
-    context.fillRect(13, 12, 2, 1);
-    context.fillStyle = 'rgb(59,33,24)';
-    context.fillRect(9, 13, 2, 1);
-    context.fillRect(13, 13, 2, 1);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.magFilter = THREE.NearestFilter;
-    texture.minFilter = THREE.NearestFilter;
-    texture.generateMipmaps = false;
-    texture.colorSpace = THREE.SRGBColorSpace;
-    this.sleepSkinTexture = texture;
-    return texture;
-  }
-
   resize(width: number, height: number, pixelRatio: number): void {
     this.renderer.setPixelRatio(Math.min(pixelRatio, 2));
     this.renderer.setSize(width, height, false);
@@ -1995,11 +1961,17 @@ export class PetModel {
       1 + pose.breathe * 0.010,
       1 + pose.breathe * 0.004,
     );
-    this.eyelids.visible = false;
-    const sleeping = this.stateId === 'sleep';
-    if (sleeping !== this.skinSleeping) {
-      this.skinSleeping = sleeping;
-      this.skinMaterial.map = sleeping ? (this.sleepSkin() ?? this.skinTexture) : this.skinTexture;
+    // 脸部表情：动作自带持续表情优先（睡/哭/怒/笑/打哈欠），否则在待机空档叠加一次短暂眨眼。
+    // 只换正脸贴图，不改变任何骨骼角度，所以不会打断呼吸、持物或当前动作。
+    let expression: FaceExpression = 'neutral';
+    if (this.faceExpressionsEnabled) {
+      const stateExpression = faceExpressionForState(this.stateId);
+      if (stateExpression !== 'neutral') expression = stateExpression;
+      else if (now < this.blinkUntil) expression = 'blink';
+    }
+    const faceMap = this.faceExpressions.textureFor(expression);
+    if (this.skinMaterial.map !== faceMap) {
+      this.skinMaterial.map = faceMap;
       this.skinMaterial.needsUpdate = true;
     }
     this.sitChair.visible = this.stateId === 'sit';

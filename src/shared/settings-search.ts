@@ -19,7 +19,7 @@ export const SETTINGS_SEARCH_GROUPS: readonly SettingsSearchGroup[] = [
   {
     id: 'skin',
     title: '主题与皮肤',
-    keywords: '主题 皮肤 换肤 配色 外观 上传 下载 花园 樱花 海盐 森林',
+    keywords: '主题 皮肤 换肤 配色 外观 上传 下载 花园 樱花 海盐 森林 表情 眨眼 像素脸',
   },
   {
     id: 'behavior',

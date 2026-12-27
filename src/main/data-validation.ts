@@ -38,7 +38,7 @@ export function parseSettings(value: unknown): Settings {
     'edgeSnap', 'alwaysOnTop', 'typingReaction', 'clickThrough', 'captureHide', 'petScale', 'precisionPlacement',
     'showPlacementGrid',
     'pinyinFull', 'pinyinInitials', 'dockEnabled', 'dockAutoHideFullscreen', 'hotkeySearch', 'hotkeyCapture',
-    'orbEnabled', 'orbFunctions', 'hotkeys', 'theme', 'activeSkin', 'skins', 'officeMode', 'gameMode', 'doubaoMonitor', 'mcMonitor', 'audio',
+    'orbEnabled', 'orbFunctions', 'hotkeys', 'theme', 'activeSkin', 'skins', 'faceExpressions', 'officeMode', 'gameMode', 'doubaoMonitor', 'mcMonitor', 'audio',
     'companionLayout',
   ]);
   for (const key of Object.keys(obj)) if (!expected.has(key)) throw new TypeError(`Unknown settings field: ${key}`);
@@ -85,6 +85,8 @@ export function parseSettings(value: unknown): Settings {
   if (typeof activeSkin !== 'string' || activeSkin.length > 120) throw new TypeError('Invalid settings field: activeSkin');
   const skins = obj.skins === undefined ? [] : obj.skins;
   assertSkinRecords(skins);
+  const faceExpressions = obj.faceExpressions === undefined ? true : obj.faceExpressions;
+  if (typeof faceExpressions !== 'boolean') throw new TypeError('Invalid settings field: faceExpressions');
   const normalizedHotkeys: EfficiencyHotkeys = {};
   for (const [action, value] of Object.entries(hotkeys)) {
     const normalized = normalizeHotkey(value);
@@ -120,6 +122,7 @@ export function parseSettings(value: unknown): Settings {
     theme,
     activeSkin,
     skins,
+    faceExpressions,
     officeMode,
     gameMode,
     doubaoMonitor,

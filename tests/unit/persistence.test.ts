@@ -29,6 +29,7 @@ const defaults: Settings = {
     theme: 'garden' as const,
     activeSkin: '',
     skins: [],
+    faceExpressions: true,
     officeMode: { enabled: true, reminderInterrupt: true, hotkey: '' },
     gameMode: {
       enabled: true,

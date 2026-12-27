@@ -9,6 +9,7 @@ import type { ClipboardEntry, EfficiencyCategory, EfficiencyItem, EfficiencyItem
 import { isEfficiencyCategory } from './efficiency';
 import type { McMonitorEntry, McMonitorRuleInput } from './mc-monitor';
 import { parseMcMonitorRuleInputs } from './mc-monitor';
+import { PET_ACTION_IDS, type PetActionId } from './pet-actions';
 import type { PetState } from './mc-catalog';
 
 export const SYNC_PROTOCOL_VERSION = 1;
@@ -35,12 +36,9 @@ export interface SyncPetEntry {
   stored: boolean;
 }
 
-/** 桌面端「动作」菜单里的 19 个表情动作 id（与 main.ts PET_ACTION_SPECS / model3d STATES 一一对应）。 */
-export const SYNC_PET_ACTION_IDS = [
-  'wave', 'yes', 'no', 'point', 'cheer', 'clap', 'think', 'shrug', 'facepalm', 'weep',
-  'headbang', 'dance', 'dab', 'tpose', 'jet', 'exorcist', 'zombie', 'sit', 'heavy_punch',
-] as const;
-export type SyncPetActionId = typeof SYNC_PET_ACTION_IDS[number];
+/** 桌面端「动作」菜单里的 32 个动作 id（与 shared/pet-actions.ts / model3d STATES 一一对应）。 */
+export const SYNC_PET_ACTION_IDS: readonly PetActionId[] = PET_ACTION_IDS;
+export type SyncPetActionId = PetActionId;
 
 /** 手机端「动作」菜单条目（从桌面 PET_ACTION_SPECS 导出，手机端不写死）。 */
 export interface SyncPetActionSpec {
@@ -58,11 +56,12 @@ export interface SyncOfficeState {
 
 /**
  * 桌面端史蒂夫当前动作（手机端 3D 渲染器实时镜像播放同名动画）。
- * v2.1.14 起扩展到：待机/短状态 7 种 + drink + 19 个表情动作；durationMs 为 0/缺省表示循环播放直到下一次上报。
- * 桌面端其他状态（走路、拖拽、睡觉、工作动作…）上报时按 idle 处理，手机端统一回落待机。
+ * v2.1.14 起扩展到：待机/短状态 7 种 + drink + 19 个表情动作；
+ * v2.1.29 起动作菜单扩到 32 个，并新增点击随机反馈 click_hop / click_nod（眨眼与待机小动作不同步）。
+ * durationMs 为 0/缺省表示循环播放直到下一次上报；桌面端其他状态上报时按 idle 处理。
  */
 export const SYNC_MIRRORED_PET_STATES = [
-  'idle', 'eat', 'happy', 'mine', 'notify', 'peek', 'place', 'drink', ...SYNC_PET_ACTION_IDS,
+  'idle', 'eat', 'happy', 'mine', 'notify', 'peek', 'place', 'drink', 'click_hop', 'click_nod', ...SYNC_PET_ACTION_IDS,
 ] as const;
 export type SyncMirroredPetState = typeof SYNC_MIRRORED_PET_STATES[number];
 
@@ -125,7 +124,7 @@ export interface SyncSnapshotData {
   /** 效率模块快捷入口与 MC 指令（手机端效率页使用）。 */
   efficiency: SyncEfficiencyState;
   interactions: InteractionSpec[];
-  /** 桌面「动作」菜单全量条目（19 个表情动作，按 group 分组展示）。 */
+  /** 桌面「动作」菜单全量条目（32 个动作，按 group 分组展示）。 */
   actions: SyncPetActionSpec[];
   /** 桌面当前模式（默认 / 办公 / 游戏）。 */
   office: SyncOfficeState;

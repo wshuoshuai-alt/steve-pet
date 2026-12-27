@@ -2298,6 +2298,7 @@ const toggleClickThrough = $('toggle-click-through') as HTMLButtonElement;
 const toggleCaptureHide = document.getElementById('toggle-capture-hide') as HTMLButtonElement | null;
 const toggleAutoLaunch = $('toggle-auto-launch') as HTMLButtonElement;
 const togglePlacementGrid = $('toggle-placement-grid') as HTMLButtonElement;
+const toggleFaceExpressions = document.getElementById('toggle-face-expressions') as HTMLButtonElement | null;
 const sizeSelector = $('size-selector');
 const sizeSlider = $('size-slider') as HTMLInputElement | null;
 const sizeSliderValue = $('size-slider-value');
@@ -2439,6 +2440,7 @@ function applySettings(settings: Settings): void {
   applySearchSettings(settings);
   applyCompanionSettings(settings);
   syncToggle(togglePlacementGrid, settings.showPlacementGrid);
+  if (toggleFaceExpressions) syncToggle(toggleFaceExpressions, settings.faceExpressions !== false);
   syncOfficeUi(settings);
   for (const button of sizeSelector.querySelectorAll<HTMLButtonElement>('.size-btn')) {
     const scale = Number(button.dataset.scale ?? '1');
@@ -2519,6 +2521,16 @@ togglePlacementGrid.addEventListener('click', async () => {
     applySettings(settings);
   } catch (error) {
     console.error('Failed to update placement grid:', error);
+  }
+});
+
+toggleFaceExpressions?.addEventListener('click', async () => {
+  if (!currentSettings || !api) return;
+  try {
+    const settings = await api.settings.update({ faceExpressions: !(currentSettings.faceExpressions !== false) });
+    applySettings(settings);
+  } catch (error) {
+    console.error('Failed to update face expressions:', error);
   }
 });
 
