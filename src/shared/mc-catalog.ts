@@ -482,9 +482,9 @@ BLOCK_DEFS.push(
   B('cobblestone_slab', '圆石台阶', 'building', 'cobblestone', 'cobblestone', 'cobblestone', 2, 6, 'pickaxe', { shape: 'slab' }),
   B('stone_brick_slab', '石砖台阶', 'building', 'stone_bricks', 'stone_bricks', 'stone_bricks', 1.5, 6, 'pickaxe', { shape: 'slab' }),
   B('smooth_stone_slab', '平滑石头台阶', 'building', 'smooth_stone', 'smooth_stone', 'smooth_stone', 2, 6, 'pickaxe', { shape: 'slab' }),
-  B('oak_fence', '橡木栅栏', 'functional', 'oak_planks', 'oak_planks', 'oak_planks', 2, 3, 'axe', { flammable: true, shape: 'fence' }),
-  B('spruce_fence', '云杉栅栏', 'functional', 'spruce_planks', 'spruce_planks', 'spruce_planks', 2, 3, 'axe', { flammable: true, shape: 'fence' }),
-  B('birch_fence', '白桦栅栏', 'functional', 'birch_planks', 'birch_planks', 'birch_planks', 2, 3, 'axe', { flammable: true, shape: 'fence' }),
+  B('oak_fence', '橡木栅栏', 'building', 'oak_planks', 'oak_planks', 'oak_planks', 2, 3, 'axe', { flammable: true, shape: 'fence' }),
+  B('spruce_fence', '云杉栅栏', 'building', 'spruce_planks', 'spruce_planks', 'spruce_planks', 2, 3, 'axe', { flammable: true, shape: 'fence' }),
+  B('birch_fence', '白桦栅栏', 'building', 'birch_planks', 'birch_planks', 'birch_planks', 2, 3, 'axe', { flammable: true, shape: 'fence' }),
   B('oak_door', '橡木门', 'functional', 'oak_door_top', 'oak_door_bottom', 'oak_door_bottom', 3, 3, 'axe', { flammable: true, shape: 'door', doorTop: 'block/oak_door_top', doorBottom: 'block/oak_door_bottom', heightCells: 2 }),
   B('spruce_door', '云杉门', 'functional', 'spruce_door_top', 'spruce_door_bottom', 'spruce_door_bottom', 3, 3, 'axe', { flammable: true, shape: 'door', doorTop: 'block/spruce_door_top', doorBottom: 'block/spruce_door_bottom', heightCells: 2 }),
   B('iron_door', '铁门', 'functional', 'iron_door_top', 'iron_door_bottom', 'iron_door_bottom', 5, 5, 'pickaxe', { shape: 'door', doorTop: 'block/iron_door_top', doorBottom: 'block/iron_door_bottom', heightCells: 2 }),
@@ -556,7 +556,7 @@ const NATURAL_BLOCK_IDS = new Set([
   'netherrack', 'soul_sand', 'coal_ore', 'iron_ore', 'copper_ore', 'gold_ore', 'diamond_ore',
   'emerald_ore', 'lapis_ore', 'redstone_ore', 'snow', 'ice', 'packed_ice', 'blue_ice', 'moss_block',
   'amethyst_block', 'sculk', 'farmland', 'andesite', 'diorite', 'granite',
-  // 原版：石质楼梯/台阶归建筑方块，木/石栅栏归功能方块，木楼梯/台阶归建筑方块。
+  // 原版：石质楼梯/台阶归建筑方块，全部材质栅栏统一归建筑方块（不再按材质拆到功能方块），木楼梯/台阶归建筑方块。
 ]);
 const FUNCTIONAL_BLOCK_IDS = new Set([
   'bookshelf', 'crafting_table', 'furnace', 'anvil', 'enchanting_table', 'brewing_stand', 'loom',
@@ -564,7 +564,8 @@ const FUNCTIONAL_BLOCK_IDS = new Set([
 ]);
 const REDSTONE_BLOCK_IDS = new Set(['oak_door', 'spruce_door', 'iron_door']);
 for (const block of BLOCK_DEFS) {
-  if (block.category === 'colored' || COLORED_PREFIX.test(block.id) || block.id === 'terracotta') block.category = 'colored';
+  if (block.shape === 'fence') block.category = 'building';
+  else if (block.category === 'colored' || COLORED_PREFIX.test(block.id) || block.id === 'terracotta') block.category = 'colored';
   else if (FUNCTIONAL_BLOCK_IDS.has(block.id)) block.category = 'functional';
   else if (NATURAL_BLOCK_IDS.has(block.id)) block.category = 'nature';
   else if (REDSTONE_BLOCK_IDS.has(block.id)) block.category = 'redstone';

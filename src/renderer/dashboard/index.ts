@@ -33,7 +33,7 @@ import {
   isValidLunarDate, lunarDateLabel, lunarMonthDays, lunarMonthLabel, lunarMonthsOfYear, lunarToSolar, solarToLunar,
 } from '../../shared/lunar';
 import {
-  BLOCK_BY_ID, CAT_VARIANTS, CREATIVE_CATEGORIES, ITEM_CATALOG, catVariantLabel,
+  CAT_VARIANTS, CREATIVE_CATEGORIES, ITEM_CATALOG, catVariantLabel,
   type CatVariant, type CreativeCategory, type ItemDef, type SurvivalEffect,
 } from '../../shared/mc-catalog';
 import { MC_BLOCK_ICON_DATA } from '../../shared/mc-block-icons';
@@ -270,10 +270,9 @@ function itemTexture(id: string | null | undefined): string | undefined {
   if (!id) return undefined;
   const def = ITEM_CATALOG[id];
   if (!def) return undefined;
-  // 楼梯、台阶、栅栏使用按原版模型与 UV 生成的等轴测立体图标；
-  // 直接铺 16×16 平面贴图会变成一张木板，认不出形状。
-  const block = BLOCK_BY_ID[id];
-  if (block?.shape && MC_BLOCK_ICON_DATA[id]) return MC_BLOCK_ICON_DATA[id];
+  // 所有可放置方块（含楼梯/台阶/栅栏/门以外的工作方块/TNT）统一使用按原版模型生成的等轴测 3D 图标；
+  // 门、酿造台、营火与床保持原版 2D 物品贴图，其余物品使用原版平面贴图。
+  if (MC_BLOCK_ICON_DATA[id]) return MC_BLOCK_ICON_DATA[id];
   const texture = `${def.texture}.png`;
   return MC_ITEM_TEXTURES[texture] ?? MC_BLOCK_TEXTURES[texture] ?? MC_SKINS[texture];
 }

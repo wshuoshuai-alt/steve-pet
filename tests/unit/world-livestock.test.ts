@@ -9,6 +9,7 @@ import {
   BLOCK_BY_ID, BLOCK_DEFS, CREATIVE_CATEGORIES, ITEM_CATALOG, LIVESTOCK_SPECIES, PET_SPECIES_LABELS,
 } from '../../src/shared/mc-catalog';
 import { PET_GEOMETRY } from '../../src/shared/pet-geo';
+import { MC_BLOCK_ICON_DATA } from '../../src/shared/mc-block-icons';
 import { LIVESTOCK_BREED_FOODS, LIVESTOCK_BABY_GROW_MS, petMaxHealth } from '../../src/shared/pet-stats';
 
 const bounds = { x: 0, y: 0, width: 1920, height: 1080 };
@@ -160,4 +161,39 @@ test('框架不完整时无法点燃传送门', async () => {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('创造背包全部可放置方块统一使用 64×64 原版等轴测 3D 图标', () => {
+  const vanillaSprites = new Set(['brewing_stand', 'campfire']);
+  let count = 0;
+  for (const block of BLOCK_DEFS) {
+    if (block.hiddenFromCreative) continue;
+    if (block.shape === 'door' || vanillaSprites.has(block.id)) {
+      assert.equal(MC_BLOCK_ICON_DATA[block.id], undefined, `${block.id} 应保留原版 2D 物品贴图`);
+      continue;
+    }
+    const uri = MC_BLOCK_ICON_DATA[block.id];
+    assert.ok(uri?.startsWith('data:image/png;base64,'), `${block.id} 缺少 3D 图标`);
+    if (!uri) throw new Error(`${block.id} 缺少 3D 图标`);
+    const base64 = uri.slice('data:image/png;base64,'.length);
+    assert.ok(/^[A-Za-z0-9+/]+=*$/.test(base64), `${block.id} 图标数据应为 base64`);
+    const png = Buffer.from(base64, 'base64');
+    assert.equal(png.readUInt32BE(16), 64, `${block.id} 图标宽度应为 64`);
+    assert.equal(png.readUInt32BE(20), 64, `${block.id} 图标高度应为 64`);
+    count += 1;
+  }
+  assert.equal(count, 202);
+  assert.ok(MC_BLOCK_ICON_DATA.tnt?.startsWith('data:image/png;base64,'), 'TNT 应使用 3D 方块图标');
+  assert.equal(Object.keys(MC_BLOCK_ICON_DATA).length, 203);
+});
+
+test('全部栅栏统一归入建筑方块分类', () => {
+  const fences = BLOCK_DEFS.filter((block) => block.shape === 'fence');
+  assert.equal(fences.length, 9);
+  for (const fence of fences) {
+    assert.equal(fence.category, 'building', `${fence.id} 应归建筑方块`);
+    assert.equal(ITEM_CATALOG[fence.id]?.category, 'building', `${fence.id} 的物品分类应同步`);
+  }
+  assert.equal(ITEM_CATALOG.oak_fence?.category, 'building');
+  assert.equal(ITEM_CATALOG.warped_fence?.category, 'building');
 });
