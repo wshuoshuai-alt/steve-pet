@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "d50286697db5b7e4b33add2ecabd4ca7120f0635f6f8e9125b3efef36f179895",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "e3c6b33c642cae543977139e82679b9c74ab22b53bdcb1734740d892a547364c",
+    "src/main.ts": "d60b4ddde54f8552e76af33855c9e4df140253686e9b2469ea123a12484aa724",
     "src/preload.ts": "96fd22eac46f907057488076c1fd3e60b454e0a8640ba856a5acae2c2df47db8",
     "src/main/data-validation.ts": "7a641220eb1fbb20d3991adb353f546992ef08c375fcb4eebb0f2a16e29890db",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -20,8 +20,8 @@
     "tools/dev-ports.mjs": "33c3f354450ee0b4454117a3eba544e0e89f351c2a3656aeffe4ab9c0a4f2275",
     "tools/doctor.mjs": "2f79b020df8f71522d735802c1095f104e6438fe7b2629ebb6fd99dcf2f0d565",
     "tools/inspect-assets.mjs": "2b70044609d3868913ec0db7ba69470078d843fcfa5e7b7a9cabfbbc9e67f5a5",
-    "package.json": "04803288e6611f9de78948cdf9fc34da91cfa1a060decfe24653bfbb6c80a400",
-    "package-lock.json": "5638385d798cbe7ed39644b902327898f4dd6f409c057fdc9b68019980bd52b7",
+    "package.json": "924ae4cd2a93c9db81e81e5ec92a44e5a87d5ae93819c7eedda7c1728d7f216c",
+    "package-lock.json": "e070149c67c619cf114916e4fecd79c7dc968f0cc640bd6000f56d7d94da5ac1",
     "src/shared/contracts.ts": "025cd8e92f094de259cb48e8cfec5367a527c701117312d096854c1413aed3e3",
     "src/renderer/pet/index.ts": "4eb3b9150c84ad02c68d9ab0e7df1adcccbe6fd02b7bd35b0e5758a8d639c069",
     "tests/e2e/app.e2e.ts": "7c77d712371a9b07d8e6b93d78ac7b6620cae9c196f9b9281efb2f5fe40adca5",
@@ -5238,6 +5238,27 @@
       "toSha256": "e3c6b33c642cae543977139e82679b9c74ab22b53bdcb1734740d892a547364c",
       "reason": "修复全屏视频下首次拖动史蒂夫消失但仍可拖动：宠物置顶级别浮动改 screen-saver，焦点与拖动开始时兜底恢复置顶",
       "recordedAt": "2026-12-27T06:09:12.487Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "e3c6b33c642cae543977139e82679b9c74ab22b53bdcb1734740d892a547364c",
+      "toSha256": "d60b4ddde54f8552e76af33855c9e4df140253686e9b2469ea123a12484aa724",
+      "reason": "v2.1.26 清理临时诊断日志，保留全屏置顶修复（screen-saver 级别 + 焦点/拖动兜底）",
+      "recordedAt": "2026-12-27T06:13:31.593Z"
+    },
+    {
+      "file": "package.json",
+      "fromSha256": "04803288e6611f9de78948cdf9fc34da91cfa1a060decfe24653bfbb6c80a400",
+      "toSha256": "924ae4cd2a93c9db81e81e5ec92a44e5a87d5ae93819c7eedda7c1728d7f216c",
+      "reason": "v2.1.26 修复全屏视频下首次拖动史蒂夫消失：版本号升级",
+      "recordedAt": "2026-12-27T06:14:13.921Z"
+    },
+    {
+      "file": "package-lock.json",
+      "fromSha256": "5638385d798cbe7ed39644b902327898f4dd6f409c057fdc9b68019980bd52b7",
+      "toSha256": "e070149c67c619cf114916e4fecd79c7dc968f0cc640bd6000f56d7d94da5ac1",
+      "reason": "v2.1.26 修复全屏视频下首次拖动史蒂夫消失：版本号升级",
+      "recordedAt": "2026-12-27T06:14:13.921Z"
     }
   ]
 }

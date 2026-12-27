@@ -188,9 +188,6 @@ let petOrbMouseBypass = false;
 let petBodyHoverReport = false;
 /** applyPetMouseState 幂等记忆，避免每个轮询周期都调系统 API。 */
 let petMouseIgnored = false;
-/** 临时诊断：全屏/拖动场景下记录史蒂夫窗口、渲染层与抓帧状态，定位“拖动后消失但仍可拖”。 */
-let petDiagAnyFullscreen = false;
-let petDiagFullscreenGuard = false;
 let orbHitWindow: BrowserWindow | undefined;
 let orbHitLoaded = false;
 let orbHitShapeKey = '';
@@ -1121,129 +1118,6 @@ function applyPetMouseState(cursor?: { x: number; y: number }, petBounds?: Elect
  * 都会被压在他下面，因此不能再因为快照里某个窗口写着 topmost 就把史蒂夫判成被遮挡，
  * 否则会出现“明明显示在最上面却完全点不到”。只有“只留桌面”时才需要判断普通窗口遮挡。
  */
-function installPetRendererDiag(): void {
-  if (!petWindow || petWindow.isDestroyed()) return;
-  const script = `(() => {
-    if (window.__stevePetDiag) return;
-    const d = window.__stevePetDiag = {
-      frames: 0, lastFrameAt: 0, startedAt: performance.now(),
-      visibilityEvents: [], webglLost: false, webglRestored: 0,
-    };
-    document.addEventListener('visibilitychange', () => {
-      d.visibilityEvents.push({ t: Math.round(performance.now()), state: document.visibilityState });
-      if (d.visibilityEvents.length > 20) d.visibilityEvents.shift();
-    });
-    const hookCanvas = () => {
-      const canvas = document.querySelector('#pet-canvas');
-      if (!canvas || canvas.dataset.diagHooked) return;
-      canvas.dataset.diagHooked = '1';
-      canvas.addEventListener('webglcontextlost', () => { d.webglLost = true; });
-      canvas.addEventListener('webglcontextrestored', () => { d.webglLost = false; d.webglRestored += 1; });
-    };
-    hookCanvas();
-    const loop = (t) => {
-      d.frames += 1;
-      d.lastFrameAt = t;
-      hookCanvas();
-      requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
-  })()`;
-  void petWindow.webContents.executeJavaScript(script).catch(() => {});
-}
-
-function petDiagFullscreenNow(): boolean {
-  return Boolean(windowBridge.ready && (
-    windowBridge.foreground?.fullscreen
-    || windowBridge.list.some((item) => item.fullscreen)
-  ));
-}
-
-function writePetPresentationDiag(stage: string, capture = false): void {
-  if (!petWindow || petWindow.isDestroyed()) return;
-  const bounds = petWindow.getBounds();
-  const cursor = screen.getCursorScreenPoint();
-  const fg = windowBridge.foreground;
-  const fullscreenWindows = windowBridge.list.filter((item) => item.fullscreen);
-  void logger?.write('info', 'pet-presentation-diag', {
-    stage,
-    bounds,
-    cursor,
-    visible: petWindow.isVisible(),
-    topmost: petWindow.isAlwaysOnTop(),
-    opacity: Number(petWindow.getOpacity().toFixed(3)),
-    focused: petWindow.isFocused(),
-    minimized: petWindow.isMinimized(),
-    petHover,
-    bodyHoverReport: petBodyHoverReport,
-    mouseIgnored: petMouseIgnored,
-    dragging: Boolean(dragSession),
-    bridgeReady: windowBridge.ready,
-    foreground: fg ? {
-      process: fg.process, fullscreen: fg.fullscreen, maximized: fg.maximized,
-      x: fg.x, y: fg.y, w: fg.w, h: fg.h,
-    } : null,
-    fullscreenCount: fullscreenWindows.length,
-    fullscreenTop: fullscreenWindows[0] ? {
-      process: fullscreenWindows[0].process, z: fullscreenWindows[0].z,
-      topmost: Boolean(fullscreenWindows[0].topmost),
-      x: fullscreenWindows[0].x, y: fullscreenWindows[0].y,
-      w: fullscreenWindows[0].w, h: fullscreenWindows[0].h,
-    } : null,
-    topWindows: windowBridge.list.slice(0, 4).map((item) => ({
-      process: item.process, z: item.z, topmost: Boolean(item.topmost),
-      fullscreen: item.fullscreen, x: item.x, y: item.y, w: item.w, h: item.h,
-    })),
-  });
-  const rendererProbe = `(() => {
-    const d = window.__stevePetDiag;
-    const c = document.querySelector('#pet-canvas');
-    const gl = c && (c.getContext('webgl2') || c.getContext('webgl'));
-    return {
-      visibility: document.visibilityState,
-      hidden: document.hidden,
-      diag: d ? {
-        frames: d.frames,
-        lastFrameAt: Math.round(d.lastFrameAt),
-        ageMs: Math.round(performance.now() - d.lastFrameAt),
-        startedAt: Math.round(d.startedAt),
-        visibilityEvents: d.visibilityEvents,
-        webglLost: d.webglLost,
-        webglRestored: d.webglRestored,
-      } : null,
-      canvas: c ? {
-        w: c.width, h: c.height, cw: c.clientWidth, ch: c.clientHeight,
-        contextLost: gl ? gl.isContextLost() : null,
-      } : null,
-    };
-  })()`;
-  void petWindow.webContents.executeJavaScript(rendererProbe, true)
-    .then((renderer) => { void logger?.write('info', 'pet-presentation-renderer', { stage, renderer }); })
-    .catch((error) => { void logger?.write('warn', 'pet-presentation-renderer', { stage, message: String(error) }); });
-  if (!capture) return;
-  void petWindow.webContents.capturePage().then((image) => {
-    const size = image.getSize();
-    const bitmap = image.toBitmap();
-    let nonZero = 0;
-    let sumAlpha = 0;
-    for (let i = 3; i < bitmap.length; i += 4) {
-      const alpha = bitmap[i] ?? 0;
-      if (alpha > 8) nonZero += 1;
-      sumAlpha += alpha;
-    }
-    const pixels = Math.max(1, Math.floor(bitmap.length / 4));
-    void logger?.write('info', 'pet-presentation-capture', {
-      stage,
-      width: size.width,
-      height: size.height,
-      nonTransparentRatio: Number((nonZero / pixels).toFixed(4)),
-      meanAlpha: Math.round(sumAlpha / pixels),
-    });
-  }).catch((error) => {
-    void logger?.write('warn', 'pet-presentation-capture', { stage, message: String(error) });
-  });
-}
-
 function cursorBlockedFromPet(cursor: { x: number; y: number }): boolean {
   if (!windowBridge.ready) return false;
   if (petTopmostWanted()) return false;
@@ -2045,15 +1919,10 @@ function createWindows(): void {
   void petWindow.loadURL(PET_WINDOW_WEBPACK_ENTRY);
   petWindow.webContents.on('did-finish-load', () => {
     petWindow?.webContents.send('pet:orbs-visible', orbVisible);
-    installPetRendererDiag();
   });
   petWindow.on('focus', () => {
     ensurePetTopmost('window-focus');
-    writePetPresentationDiag('window-focus');
   });
-  petWindow.on('blur', () => writePetPresentationDiag('window-blur'));
-  petWindow.on('show', () => writePetPresentationDiag('window-show'));
-  petWindow.on('hide', () => writePetPresentationDiag('window-hide'));
   petWindow.once('ready-to-show', () => {
     applyPetSettings();
     const saved = visiblePetPosition();
@@ -2808,19 +2677,6 @@ function tickOrbs(prefetched?: { cursor: { x: number; y: number }; petBounds: El
     }).catch(() => undefined);
   }
   if (!settings) return;
-  if (windowBridge.ready) {
-    const anyFullscreen = petDiagFullscreenNow();
-    if (anyFullscreen !== petDiagAnyFullscreen) {
-      petDiagAnyFullscreen = anyFullscreen;
-      writePetPresentationDiag(anyFullscreen ? 'fullscreen-any-on' : 'fullscreen-any-off', anyFullscreen);
-    }
-    const guardActive = Boolean(settings.dockAutoHideFullscreen
-      && windowBridge.list.some((item) => item.z === 0 && item.fullscreen));
-    if (guardActive !== petDiagFullscreenGuard) {
-      petDiagFullscreenGuard = guardActive;
-      writePetPresentationDiag(guardActive ? 'fullscreen-guard-on' : 'fullscreen-guard-off', guardActive);
-    }
-  }
   if (dragSession || dropAnimating) {
     // 拖动史蒂夫时球层会跟着窗口位置每 40ms 重排、重绘，低配机器上会把拖动拖慢。
     // 拖拽期间直接收起球层，松手后再按光标位置恢复。
@@ -7166,9 +7022,6 @@ function registerIpc(): void {
     cancelSit();
     dragSession = { bounds: petWindow.getBounds(), cursor: screen.getCursorScreenPoint() };
     startDragFollow();
-    const fullscreenNow = petDiagFullscreenNow();
-    writePetPresentationDiag('drag-begin', fullscreenNow);
-    if (fullscreenNow) setTimeout(() => { if (dragSession) writePetPresentationDiag('drag+250ms', true); }, 250);
   });
   rpcHandle('window:drag-update', (event) => {
     assertSender(event, ['pet']);
@@ -7181,7 +7034,6 @@ function registerIpc(): void {
     stopDragFollow();
     dragSession = undefined;
     applyPetMouseState();
-    writePetPresentationDiag('drag-end', petDiagFullscreenNow());
     // 松手先看是不是落在某条窗口上沿上；坐上了就不再做贴边吸附。
     if (trySitOnWindow()) return;
     // 没坐上时记一条落点带：谁被哪条门槛挡掉，排查"压在沿上却坐不上去"用。
