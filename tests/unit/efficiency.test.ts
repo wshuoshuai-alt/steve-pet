@@ -149,20 +149,20 @@ test('悬浮球使用导出的身体正中预设，8 个及以上环绕且贴边
   const center = petStageCenter(pet);
   assert.deepEqual(center, { x: 960, y: 502 }, '原点取实际渲染舞台中心（扣掉脚底 HUD 留白）');
   assert.deepEqual(ORB_LAYOUT_PRESET.layouts.body['3']?.map(({ offsetX, offsetY }) => ({ offsetX, offsetY })), [
-    { offsetX: -52, offsetY: -27 },
-    { offsetX: 0, offsetY: -70 },
-    { offsetX: 52, offsetY: -27 },
+    { offsetX: -52, offsetY: -37 },
+    { offsetX: 0, offsetY: -80 },
+    { offsetX: 52, offsetY: -37 },
   ]);
   assert.deepEqual(ORB_LAYOUT_PRESET.layouts.body['4']?.map(({ offsetX, offsetY }) => ({ offsetX, offsetY })), [
-    { offsetX: -53, offsetY: -25 },
-    { offsetX: -25, offsetY: -70 },
-    { offsetX: 25, offsetY: -70 },
-    { offsetX: 53, offsetY: -25 },
+    { offsetX: -53, offsetY: -35 },
+    { offsetX: -25, offsetY: -80 },
+    { offsetX: 25, offsetY: -80 },
+    { offsetX: 53, offsetY: -35 },
   ]);
   assert.deepEqual(ORB_LAYOUT_PRESET.symmetry.body['4'], { axis: [], pairs: [[0, 3], [1, 2]] });
   assert.deepEqual(ORB_LAYOUT_PRESET.symmetry.body['5'], { axis: [2], pairs: [[0, 4], [1, 3]] });
   const three = computeOrbLayout(pet, DEFAULT_ORB_FUNCTIONS, area);
-  assert.deepEqual(three.map((ball) => [ball.x, ball.y]), [[908, 475], [960, 432], [1012, 475]]);
+  assert.deepEqual(three.map((ball) => [ball.x, ball.y]), [[908, 465], [960, 422], [1012, 465]]);
   assert.equal(three.length, 3);
   assert.equal(three[0]?.size, 48);
   assert.ok((three[0]?.x ?? 0) < (three[1]?.x ?? 0) && (three[1]?.x ?? 0) < (three[2]?.x ?? 0), 'three orbs run left to right');
@@ -173,11 +173,11 @@ test('悬浮球使用导出的身体正中预设，8 个及以上环绕且贴边
     assert.ok((three[index]?.x ?? 0) - (three[index - 1]?.x ?? 0) >= 48 + 4, 'three orbs stay compact without overlapping');
   }
   const four = computeOrbLayout(pet, EFFICIENCY_ACTIONS.slice(0, 4), area);
-  assert.deepEqual(four.map((ball) => [ball.x, ball.y]), [[907, 477], [935, 432], [985, 432], [1013, 477]], '全身 4 个球使用导出的预设');
+  assert.deepEqual(four.map((ball) => [ball.x, ball.y]), [[907, 467], [935, 422], [985, 422], [1013, 467]], '全身 4 个球使用导出的预设');
   const five = computeOrbLayout(pet, EFFICIENCY_ACTIONS.slice(0, 5), area);
-  assert.deepEqual(five.map((ball) => [ball.x, ball.y]), [[898, 515], [915, 463], [960, 432], [1005, 463], [1022, 515]]);
+  assert.deepEqual(five.map((ball) => [ball.x, ball.y]), [[898, 505], [915, 453], [960, 422], [1005, 453], [1022, 505]]);
   const six = computeOrbLayout(pet, EFFICIENCY_ACTIONS.slice(0, 6), area);
-  assert.deepEqual(six.map((ball) => [ball.x, ball.y]), [[898, 525], [903, 480], [932, 432], [988, 432], [1017, 480], [1022, 525]]);
+  assert.deepEqual(six.map((ball) => [ball.x, ball.y]), [[898, 515], [903, 470], [932, 422], [988, 422], [1017, 470], [1022, 515]]);
   const eight = computeOrbLayout(pet, EFFICIENCY_ACTIONS, area);
   assert.equal(eight.length, 8);
   assert.equal(eight[0]?.size, 42);
@@ -221,7 +221,7 @@ test('1–2 个悬浮球按导出预设紧凑排布', () => {
   const area = { x: 0, y: 0, width: 1920, height: 1080 };
   const pet = { x: 850, y: 400, width: 220, height: 220 };
   const two = computeOrbLayout(pet, EFFICIENCY_ACTIONS.slice(0, 2), area);
-  assert.deepEqual(two.map((ball) => [ball.x, ball.y]), [[929, 432], [991, 432]]);
+  assert.deepEqual(two.map((ball) => [ball.x, ball.y]), [[929, 422], [991, 422]]);
   assert.ok((two[0]?.x ?? 0) < (two[1]?.x ?? 0), 'orbs run left to right');
 });
 
@@ -234,7 +234,7 @@ test('orb hover zone covers Steve and the orb cluster, rejects far points', () =
   assert.equal(orbHoverZone({ x: 960, y: 420 }, pet, three), true, 'upper area of Steve');
   assert.equal(orbHoverZone({ x: topOrb.x, y: topOrb.y }, pet, three), true, 'on the top orb');
   assert.equal(orbHoverZone({ x: 200, y: 200 }, pet, three), false, 'far away');
-  assert.equal(orbHoverZone({ x: 960, y: 380 }, pet, three), false, 'above the preset cluster');
+  assert.equal(orbHoverZone({ x: 960, y: 370 }, pet, three), false, 'above the preset cluster');
 });
 
 test('result actions differ by target type', () => {

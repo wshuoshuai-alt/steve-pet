@@ -10,7 +10,7 @@
 - **栅栏归类统一**：9 种木材栅栏全部归入「建筑方块」，不再出现橡木/云杉/白桦栅栏在「功能方块」、其余 6 种在「建筑方块」的拆分；分类归一化循环对 `shape === 'fence'` 强制归建筑方块。
 
 ### 悬浮球
-- 按最新导出的 `stevepet-orb-layout.json` 更新 `src/shared/orb-layout.ts` 的 `ORB_LAYOUT_PRESET.layouts.body` 1–6 个球偏移（`(0,-70)` 起，以史蒂夫渲染舞台中心为原点）；同步 `tools/orb-layout-editor.html` 的默认预设，导出 JSON 与程序预设逐字段一致；编辑台自定义对称配对与头部预设保持不变。
+- 按最新导出的 `stevepet-orb-layout.json` 更新 `src/shared/orb-layout.ts` 的 `ORB_LAYOUT_PRESET.layouts.body` 1–6 个球偏移（相对上一版整体上移 10px，`(0,-80)` 起，以史蒂夫渲染舞台中心为原点）；同步 `tools/orb-layout-editor.html` 的默认预设，导出 JSON 与程序预设逐字段一致；编辑台自定义对称配对与头部预设保持不变。
 
 ### 验证
 - `npm run check` 通过；`npm test` 279/279 通过（新增全方块 64×64 图标与 9 种栅栏统一归类断言，更新全身 1–6 球坐标断言）。
