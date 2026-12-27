@@ -66,6 +66,7 @@
 - 解绑后旧配对码与设备密钥立即失效，手机会停止自动重试并提示重新扫码；重新扫码时复用同一设备记录，重装或清数据后可通过 Android 稳定设备标识合并到原设备。
 - 断联可追溯：两端都记录每次连接/断开时间、原因与「本次连接时长/离线时长」，手机端连接诊断里能看到断联时间线；切回前台 3 秒探活，失败立即重连并弹通知。
 - 后台保活按安卓规范做引导：申请通知权限、引导在电池设置里允许后台耗电并提供「无限制耗电」开关（用户可自行关闭省电），返回键与 Home 键行为一致不误断联。
+- **跨网络云端中继（可选，仅提供复刻指南）**：通过 MQTT over WSS 同步通知、饥饿度与血量、喂食、快捷复制编辑四类数据，手机可在移动数据下使用。公开仓库暂不包含云端中继应用源码，协议与复刻步骤见 [docs/cloud-relay-guide.md](docs/cloud-relay-guide.md)。
 
 ### 6. 效率中心：桌面和手机都能改，同样一套数据
 
@@ -139,7 +140,7 @@ docs/features               真实界面配图
 
 ## 数据与隐私
 
-本地数据在 `%APPDATA%\StevePet`（`world.json`、`settings.json`、`profile.json`、`pet-stats.json`、`signals/`、`logs/` 等），项目不上传任何本地数据；手机同步只在同一局域网直连，不经云服务器。AI Agent 监控只接收 `ask / auth / done` 三个节点标题与说明，不读取聊天内容。
+本地数据在 `%APPDATA%\StevePet`（`world.json`、`settings.json`、`profile.json`、`pet-stats.json`、`signals/`、`logs/` 等），公开仓库版本不上传任何本地数据；手机同步只在同一局域网直连，不经云服务器。若按 [docs/cloud-relay-guide.md](docs/cloud-relay-guide.md) 自行复刻云端中继，仅会经所选 MQTT Broker 中转通知、生存值、食物库存与快捷复制四类裁剪数据。AI Agent 监控只接收 `ask / auth / done` 三个节点标题与说明，不读取聊天内容。
 
 ## 许可
 
