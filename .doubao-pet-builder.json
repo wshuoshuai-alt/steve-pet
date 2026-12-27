@@ -5,7 +5,7 @@
   "criticalFileHashes": {
     "forge.config.js": "d50286697db5b7e4b33add2ecabd4ca7120f0635f6f8e9125b3efef36f179895",
     "webpack.renderer.config.js": "1afd999deadb7f49807f35eeeb5fbd3a1cb118647b4abb9f2ae3a55207255a3f",
-    "src/main.ts": "affe9cead61b10d2545607daca02b4e504354737df740f6f4daafee416a4edd5",
+    "src/main.ts": "e3c6b33c642cae543977139e82679b9c74ab22b53bdcb1734740d892a547364c",
     "src/preload.ts": "96fd22eac46f907057488076c1fd3e60b454e0a8640ba856a5acae2c2df47db8",
     "src/main/data-validation.ts": "7a641220eb1fbb20d3991adb353f546992ef08c375fcb4eebb0f2a16e29890db",
     "src/renderer/pet/state-machine.ts": "c361129351654bce7fb593152e0ff936df8aa5e9f1f2e06ce9fc7a1beffa49d3",
@@ -5224,6 +5224,20 @@
       "toSha256": "5638385d798cbe7ed39644b902327898f4dd6f409c057fdc9b68019980bd52b7",
       "reason": "v2.1.25 设置页 6 大类归类、跨分类搜索与折叠摘要：版本号与单测清单更新",
       "recordedAt": "2026-12-26T05:32:13.632Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "affe9cead61b10d2545607daca02b4e504354737df740f6f4daafee416a4edd5",
+      "toSha256": "fb2a8dda75f1f9ede43bd3962cb54ed0453db5cca2601c88b728f23ef4b0524e",
+      "reason": "排查全屏视频下首次拖动史蒂夫消失但仍可拖动：增加临时诊断日志（窗口状态、全屏窗口、渲染帧/可见性/WebGL 与抓帧透明像素占比）",
+      "recordedAt": "2026-12-27T06:01:18.817Z"
+    },
+    {
+      "file": "src/main.ts",
+      "fromSha256": "fb2a8dda75f1f9ede43bd3962cb54ed0453db5cca2601c88b728f23ef4b0524e",
+      "toSha256": "e3c6b33c642cae543977139e82679b9c74ab22b53bdcb1734740d892a547364c",
+      "reason": "修复全屏视频下首次拖动史蒂夫消失但仍可拖动：宠物置顶级别浮动改 screen-saver，焦点与拖动开始时兜底恢复置顶",
+      "recordedAt": "2026-12-27T06:09:12.487Z"
     }
   ]
 }
