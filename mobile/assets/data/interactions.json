@@ -1,0 +1,30 @@
+{
+  "interactions": [
+    {
+      "id": "mine-block",
+      "emoji": "⛏️",
+      "label": "挖方块",
+      "stateId": "mine",
+      "durationMs": 1800,
+      "affectionGain": 5,
+      "feedback": [
+        "镐子一响，方块登场",
+        "这块方块有点硬",
+        "再敲几下就挖开了"
+      ]
+    },
+    {
+      "id": "place-block",
+      "emoji": "🧱",
+      "label": "搭方块",
+      "stateId": "place",
+      "durationMs": 1800,
+      "affectionGain": 4,
+      "feedback": [
+        "稳稳放上去",
+        "这块摆得很正",
+        "搭好一格，再来一格"
+      ]
+    }
+  ]
+}

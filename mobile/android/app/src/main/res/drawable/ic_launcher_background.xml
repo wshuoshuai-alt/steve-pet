@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自适应图标的青绿渐变底，与桌面端主题色 #2E9E8F 同一色系 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:startColor="#38B0A2"
+        android:endColor="#227A70"
+        android:type="linear"/>
+</shape>

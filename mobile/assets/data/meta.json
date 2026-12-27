@@ -1,0 +1,176 @@
+{
+  "appVersion": "3.0.0",
+  "petName": "史蒂夫",
+  "catVariants": [
+    {
+      "id": "tabby",
+      "label": "虎斑猫"
+    },
+    {
+      "id": "black",
+      "label": "黑猫"
+    },
+    {
+      "id": "red",
+      "label": "橘猫"
+    },
+    {
+      "id": "siamese",
+      "label": "暹罗猫"
+    },
+    {
+      "id": "british_shorthair",
+      "label": "英国短毛猫"
+    },
+    {
+      "id": "calico",
+      "label": "三花猫"
+    },
+    {
+      "id": "persian",
+      "label": "波斯猫"
+    },
+    {
+      "id": "ragdoll",
+      "label": "布偶猫"
+    },
+    {
+      "id": "white",
+      "label": "白猫"
+    },
+    {
+      "id": "jellie",
+      "label": "Jellie 猫"
+    },
+    {
+      "id": "all_black",
+      "label": "全黑猫"
+    }
+  ],
+  "frames": {
+    "idle": [
+      "assets/pet/idle-01.png",
+      "assets/pet/idle-02.png",
+      "assets/pet/idle-03.png",
+      "assets/pet/idle-04.png",
+      "assets/pet/idle-05.png",
+      "assets/pet/idle-06.png",
+      "assets/pet/idle-07.png",
+      "assets/pet/idle-08.png"
+    ],
+    "happy": [
+      "assets/pet/happy-01.png",
+      "assets/pet/happy-02.png",
+      "assets/pet/happy-03.png",
+      "assets/pet/happy-04.png",
+      "assets/pet/happy-05.png",
+      "assets/pet/happy-06.png",
+      "assets/pet/happy-07.png",
+      "assets/pet/happy-08.png",
+      "assets/pet/happy-09.png",
+      "assets/pet/happy-10.png"
+    ],
+    "notify": [
+      "assets/pet/notify-01.png",
+      "assets/pet/notify-02.png",
+      "assets/pet/notify-03.png",
+      "assets/pet/notify-04.png",
+      "assets/pet/notify-05.png",
+      "assets/pet/notify-06.png",
+      "assets/pet/notify-07.png",
+      "assets/pet/notify-08.png",
+      "assets/pet/notify-09.png",
+      "assets/pet/notify-10.png"
+    ],
+    "peek": [
+      "assets/pet/peek-01.png",
+      "assets/pet/peek-02.png",
+      "assets/pet/peek-03.png",
+      "assets/pet/peek-04.png",
+      "assets/pet/peek-05.png",
+      "assets/pet/peek-06.png",
+      "assets/pet/peek-07.png",
+      "assets/pet/peek-08.png",
+      "assets/pet/peek-09.png",
+      "assets/pet/peek-10.png"
+    ],
+    "mine": [
+      "assets/pet/mine-01.png",
+      "assets/pet/mine-02.png",
+      "assets/pet/mine-03.png",
+      "assets/pet/mine-04.png",
+      "assets/pet/mine-05.png",
+      "assets/pet/mine-06.png",
+      "assets/pet/mine-07.png",
+      "assets/pet/mine-08.png",
+      "assets/pet/mine-09.png",
+      "assets/pet/mine-10.png"
+    ],
+    "place": [
+      "assets/pet/place-01.png",
+      "assets/pet/place-02.png",
+      "assets/pet/place-03.png",
+      "assets/pet/place-04.png",
+      "assets/pet/place-05.png",
+      "assets/pet/place-06.png",
+      "assets/pet/place-07.png",
+      "assets/pet/place-08.png",
+      "assets/pet/place-09.png",
+      "assets/pet/place-10.png"
+    ],
+    "eat": [
+      "assets/pet/eat-01.png",
+      "assets/pet/eat-02.png",
+      "assets/pet/eat-03.png",
+      "assets/pet/eat-04.png",
+      "assets/pet/eat-05.png",
+      "assets/pet/eat-06.png",
+      "assets/pet/eat-07.png",
+      "assets/pet/eat-08.png"
+    ],
+    "drink": [
+      "assets/pet/drink-01.png",
+      "assets/pet/drink-02.png",
+      "assets/pet/drink-03.png",
+      "assets/pet/drink-04.png",
+      "assets/pet/drink-05.png",
+      "assets/pet/drink-06.png",
+      "assets/pet/drink-07.png",
+      "assets/pet/drink-08.png"
+    ]
+  },
+  "motion": {
+    "idle": {
+      "frameDurationMs": 450,
+      "loop": true
+    },
+    "happy": {
+      "frameDurationMs": 120,
+      "loop": false
+    },
+    "notify": {
+      "frameDurationMs": 150,
+      "loop": false
+    },
+    "peek": {
+      "frameDurationMs": 150,
+      "loop": false
+    },
+    "mine": {
+      "frameDurationMs": 30,
+      "loop": true
+    },
+    "place": {
+      "frameDurationMs": 30,
+      "loop": true
+    },
+    "eat": {
+      "frameDurationMs": 75,
+      "loop": true
+    },
+    "drink": {
+      "frameDurationMs": 94,
+      "loop": true
+    }
+  }
+}

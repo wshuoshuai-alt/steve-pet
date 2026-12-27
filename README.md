@@ -60,7 +60,7 @@
 
 ### 5. 手机同步：局域网直连，电脑是唯一权威
 
-- 配套 Android 手机 App（Flutter，`steve-pet-mobile`），小屋「设置 → 连接与扩展 → 手机同步」扫码配对，同一 WiFi 下 WebSocket 直连，默认端口 39527 起；无云服务器、无月费。
+- 配套 Android 手机 App（Flutter，源码在 [`mobile/`](mobile/)），小屋「设置 → 连接与扩展 → 手机同步」扫码配对，同一 WiFi 下 WebSocket 直连，默认端口 39527 起；无云服务器、无月费。
 - 手机端可做：查看状态与陪伴管理、喂食/喂药水、查看背包与猫狗伙伴、**编辑效率模块里的文件/文件夹/快捷网址/快捷复制入口并一键复制到手机或发送到电脑剪贴板**、控制存档监控与规则、接收电脑端提醒卡/监控/AI Agent 通知。
 - 电脑关机时手机操作会进入离线队列，电脑开机重连后按顺序补发；手机断网看缓存，不会白屏。
 - 解绑后旧配对码与设备密钥立即失效，手机会停止自动重试并提示重新扫码；重新扫码时复用同一设备记录，重装或清数据后可通过 Android 稳定设备标识合并到原设备。
@@ -96,7 +96,7 @@
 ## 快速开始
 
 1. Windows 10/11 x64 直接运行 `StevePet-win32-x64-ready-to-run\StevePet.exe`（需保留同目录文件，不能只拷走单个 EXE），或运行 NSIS 安装包 `StevePet-3.1.0-x64-Setup.exe`。
-2. 需要手机同步：在手机安装 `steve-pet-mobile` 的 APK，同一 WiFi 下打开小屋「设置 → 连接与扩展 → 手机同步」扫码配对。
+2. 需要手机同步：在手机安装 `mobile/` 构建的 APK，同一 WiFi 下打开小屋「设置 → 连接与扩展 → 手机同步」扫码配对。
 3. 需要存档监控：在小屋「设置 → 连接与扩展 → 存档监控」下载 `stevepet_monitor-1.20.1-1.1.1.jar` 放进 1.20.1 Forge 47.x 实例的 `mods` 目录，进游戏用「史蒂夫监控器」右键设置。
 4. 需要 AI Agent 监控：在小屋「设置 → 连接与扩展 → AI Agent 监控」下载对应 Agent 的 zip，直接发给 Agent 说「解压并帮我安装这个史蒂夫桌宠监控包」。
 
@@ -112,7 +112,7 @@ npm run package:win  # 生成 ready-to-run 目录并同步到本机运行目录
 npm run make:win     # 生成 NSIS 安装向导安装包
 ```
 
-手机端工程位于同级的 `../steve-pet-mobile`（Flutter）。桌面端素材变动先在桌面工程运行 `npx tsx tools/export-mobile-data.ts`，再到手机工程运行 `flutter build apk --release`。
+手机端工程位于本仓库的 `mobile/`（Flutter）。桌面端素材变动先在仓库根目录运行 `npx tsx tools/export-mobile-data.ts`（默认输出到 `mobile/`），再到 `mobile/` 目录运行 `flutter build apk --release --target-platform android-arm64`。
 
 - **推送 GitHub**：每次修改并验证后提交到 `https://github.com/wshuoshuai-alt/steve-pet` 的 `main` 分支，不能只留本地。
 - **安装包**：Windows 安装包使用 `npm run make:win`（electron-builder NSIS 向导）。
@@ -132,6 +132,7 @@ src/renderer/world/         世界层绘制、方块造型、家畜精灵
 src/renderer/dashboard/     史蒂夫的小屋面板
 src/renderer/orbs/          悬浮球层（环绕布局、安全加速脉冲）
 integrations/stevepet-monitor-packs/  7 个跨 Agent 监控免安装包与构建脚本
+mobile/                     手机端 Flutter / Android 工程（同一仓库）
 tests/unit                  单元测试
 docs/features               真实界面配图
 ```

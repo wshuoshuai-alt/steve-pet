@@ -1,13 +1,13 @@
-// 把桌面端的小屋素材导出给手机端（steve-pet-mobile）：物品目录、互动项、史蒂夫动画帧、像素图标。
+// 把桌面端的小屋素材导出给手机端（mobile/）：物品目录、互动项、史蒂夫动画帧、像素图标。
 // 动画帧来源是 tools/render-mobile-frames.mjs 用桌面 3D 模型离屏渲染的 tools/mobile-frames（不再是旧 src/assets/pet 2D 精灵）。
-// 用法：node tools/render-mobile-frames.mjs && npx tsx tools/export-mobile-data.ts [输出目录，默认 ../steve-pet-mobile]
+// 用法：node tools/render-mobile-frames.mjs && npx tsx tools/export-mobile-data.ts [输出目录，默认 mobile]
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import spec from '../pet-spec.json';
 import { CAT_VARIANTS, CREATIVE_CATEGORIES, ITEM_CATALOG, catVariantLabel } from '../src/shared/mc-catalog';
 import { MC_BLOCK_TEXTURES, MC_ITEM_TEXTURES, MC_SKINS } from '../src/shared/mc-assets';
 
-const outRoot = path.resolve(process.argv[2] ?? path.join(process.cwd(), '..', 'steve-pet-mobile'));
+const outRoot = path.resolve(process.argv[2] ?? path.join(process.cwd(), 'mobile'));
 const desktopRoot = process.cwd();
 const petSrc = path.join(desktopRoot, 'tools', 'mobile-frames');
 const petOut = path.join(outRoot, 'assets', 'pet');

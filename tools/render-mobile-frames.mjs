@@ -1,7 +1,7 @@
 // 用桌面端当前 3D 史蒂夫模型离屏渲染手机端动画序列帧（透明底 PNG）。
 // 用法（在 steve-pet 目录下）：node tools/render-mobile-frames.mjs
 // 输出：tools/mobile-frames/<状态>-NN.png + tools/mobile-frames/manifest.json
-// 之后运行 npx tsx tools/export-mobile-data.ts 把帧与每状态时序导出到 ../steve-pet-mobile。
+// 之后运行 npx tsx tools/export-mobile-data.ts 把帧与每状态时序导出到 mobile/。
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

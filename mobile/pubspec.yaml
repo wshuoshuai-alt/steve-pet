@@ -1,0 +1,31 @@
+name: steve_pet_mobile
+description: "StevePet 手机端：局域网直连电脑端，实时同步小屋、喂食、背包、陪伴与剪贴板。"
+publish_to: 'none'
+version: 1.6.1+13
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  web_socket_channel: ^3.0.3
+  shared_preferences: ^2.5.3
+  mobile_scanner: ^7.0.1
+  uuid: ^4.5.1
+  # 透明 WebView 里跑桌面端同一套 model3d（手持物 / 盔甲 / 19 个表情动作实时渲染）。
+  webview_flutter: ^4.14.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/data/
+    - assets/pet/
+    - assets/mc/icons/
+    - assets/renderer/

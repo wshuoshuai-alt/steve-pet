@@ -1,5 +1,10 @@
 # 更新日志
 
+## 2026-12-27 · 手机端工程并入主仓库
+
+- 手机端 Flutter / Android 工程迁入主仓库 `mobile/`（原独立目录 `steve-pet-mobile`），与桌面端同一仓库维护、提交和发布；`dist/`、构建缓存和本地 SDK 配置保持忽略，不提交本机路径与构建产物。
+- 更新桌面端素材导出/渲染脚本默认输出目录、桌面与手机端 README、`FEATURES.md` 中的工程路径引用；构建命令改为在 `mobile/` 目录执行 `flutter pub get` / `flutter test` / `flutter build apk --release --target-platform android-arm64`。
+
 ## 2026-12-27 · 修复解绑后旧设备自动重新登记与同步存储损坏覆盖（桌面构建版本仍为 v3.1.0）
 
 ### 桌面端（v3.1.0 修复版）

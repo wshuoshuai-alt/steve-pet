@@ -1,0 +1,3733 @@
+{
+  "categories": [
+    {
+      "id": "building",
+      "name": "建筑方块"
+    },
+    {
+      "id": "colored",
+      "name": "彩色方块"
+    },
+    {
+      "id": "nature",
+      "name": "自然方块"
+    },
+    {
+      "id": "functional",
+      "name": "功能方块"
+    },
+    {
+      "id": "redstone",
+      "name": "红石方块"
+    },
+    {
+      "id": "tools",
+      "name": "工具与实用物品"
+    },
+    {
+      "id": "combat",
+      "name": "战斗用品"
+    },
+    {
+      "id": "food",
+      "name": "食物与饮品"
+    },
+    {
+      "id": "ingredients",
+      "name": "原材料"
+    },
+    {
+      "id": "spawn_eggs",
+      "name": "生成蛋"
+    }
+  ],
+  "items": [
+    {
+      "id": "wooden_hoe",
+      "name": "木锄",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_wooden_hoe.png",
+      "tool": {
+        "kind": "hoe",
+        "tier": 1
+      }
+    },
+    {
+      "id": "stone_hoe",
+      "name": "石锄",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_stone_hoe.png",
+      "tool": {
+        "kind": "hoe",
+        "tier": 2
+      }
+    },
+    {
+      "id": "iron_hoe",
+      "name": "铁锄",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_iron_hoe.png",
+      "tool": {
+        "kind": "hoe",
+        "tier": 3
+      }
+    },
+    {
+      "id": "golden_hoe",
+      "name": "金锄",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_golden_hoe.png",
+      "tool": {
+        "kind": "hoe",
+        "tier": 2
+      }
+    },
+    {
+      "id": "diamond_hoe",
+      "name": "钻石锄",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_diamond_hoe.png",
+      "tool": {
+        "kind": "hoe",
+        "tier": 4
+      }
+    },
+    {
+      "id": "netherite_hoe",
+      "name": "下界合金锄",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_netherite_hoe.png",
+      "tool": {
+        "kind": "hoe",
+        "tier": 5
+      }
+    },
+    {
+      "id": "wooden_pickaxe",
+      "name": "木镐",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_wooden_pickaxe.png",
+      "tool": {
+        "kind": "pickaxe",
+        "tier": 1
+      }
+    },
+    {
+      "id": "stone_pickaxe",
+      "name": "石镐",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_stone_pickaxe.png",
+      "tool": {
+        "kind": "pickaxe",
+        "tier": 2
+      }
+    },
+    {
+      "id": "iron_pickaxe",
+      "name": "铁镐",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_iron_pickaxe.png",
+      "tool": {
+        "kind": "pickaxe",
+        "tier": 3
+      }
+    },
+    {
+      "id": "golden_pickaxe",
+      "name": "金镐",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_golden_pickaxe.png",
+      "tool": {
+        "kind": "pickaxe",
+        "tier": 2
+      }
+    },
+    {
+      "id": "diamond_pickaxe",
+      "name": "钻石镐",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_diamond_pickaxe.png",
+      "tool": {
+        "kind": "pickaxe",
+        "tier": 4
+      }
+    },
+    {
+      "id": "netherite_pickaxe",
+      "name": "下界合金镐",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_netherite_pickaxe.png",
+      "tool": {
+        "kind": "pickaxe",
+        "tier": 5
+      }
+    },
+    {
+      "id": "wooden_axe",
+      "name": "木斧",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_wooden_axe.png",
+      "tool": {
+        "kind": "axe",
+        "tier": 1
+      }
+    },
+    {
+      "id": "stone_axe",
+      "name": "石斧",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_stone_axe.png",
+      "tool": {
+        "kind": "axe",
+        "tier": 2
+      }
+    },
+    {
+      "id": "iron_axe",
+      "name": "铁斧",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_iron_axe.png",
+      "tool": {
+        "kind": "axe",
+        "tier": 3
+      }
+    },
+    {
+      "id": "diamond_axe",
+      "name": "钻石斧",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_diamond_axe.png",
+      "tool": {
+        "kind": "axe",
+        "tier": 4
+      }
+    },
+    {
+      "id": "wooden_shovel",
+      "name": "木锹",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_wooden_shovel.png",
+      "tool": {
+        "kind": "shovel",
+        "tier": 1
+      }
+    },
+    {
+      "id": "stone_shovel",
+      "name": "石锹",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_stone_shovel.png",
+      "tool": {
+        "kind": "shovel",
+        "tier": 2
+      }
+    },
+    {
+      "id": "iron_shovel",
+      "name": "铁锹",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_iron_shovel.png",
+      "tool": {
+        "kind": "shovel",
+        "tier": 3
+      }
+    },
+    {
+      "id": "diamond_shovel",
+      "name": "钻石锹",
+      "category": "tools",
+      "kind": "tool",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_diamond_shovel.png",
+      "tool": {
+        "kind": "shovel",
+        "tier": 4
+      }
+    },
+    {
+      "id": "wooden_sword",
+      "name": "木剑",
+      "category": "combat",
+      "kind": "weapon",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_wooden_sword.png",
+      "tool": {
+        "kind": "sword",
+        "tier": 1
+      }
+    },
+    {
+      "id": "stone_sword",
+      "name": "石剑",
+      "category": "combat",
+      "kind": "weapon",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_stone_sword.png",
+      "tool": {
+        "kind": "sword",
+        "tier": 2
+      }
+    },
+    {
+      "id": "iron_sword",
+      "name": "铁剑",
+      "category": "combat",
+      "kind": "weapon",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_iron_sword.png",
+      "tool": {
+        "kind": "sword",
+        "tier": 3
+      }
+    },
+    {
+      "id": "diamond_sword",
+      "name": "钻石剑",
+      "category": "combat",
+      "kind": "weapon",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_diamond_sword.png",
+      "tool": {
+        "kind": "sword",
+        "tier": 4
+      }
+    },
+    {
+      "id": "flint_and_steel",
+      "name": "打火石",
+      "category": "tools",
+      "kind": "misc",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_flint_and_steel.png"
+    },
+    {
+      "id": "bucket",
+      "name": "铁桶",
+      "category": "tools",
+      "kind": "bucket",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_bucket.png"
+    },
+    {
+      "id": "water_bucket",
+      "name": "水桶",
+      "category": "tools",
+      "kind": "bucket",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_water_bucket.png"
+    },
+    {
+      "id": "lava_bucket",
+      "name": "岩浆桶",
+      "category": "tools",
+      "kind": "bucket",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_lava_bucket.png"
+    },
+    {
+      "id": "milk_bucket",
+      "name": "奶桶",
+      "category": "food",
+      "kind": "bucket",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_milk_bucket.png"
+    },
+    {
+      "id": "totem_of_undying",
+      "name": "不死图腾",
+      "category": "combat",
+      "kind": "misc",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_totem_of_undying.png"
+    },
+    {
+      "id": "shield",
+      "name": "盾牌",
+      "category": "combat",
+      "kind": "misc",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_shield.png"
+    },
+    {
+      "id": "experience_bottle",
+      "name": "附魔之瓶",
+      "category": "ingredients",
+      "kind": "misc",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_experience_bottle.png"
+    },
+    {
+      "id": "glass_bottle",
+      "name": "玻璃瓶",
+      "category": "food",
+      "kind": "misc",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_glass_bottle.png"
+    },
+    {
+      "id": "tnt",
+      "name": "TNT",
+      "category": "redstone",
+      "kind": "tnt",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_tnt_side.png"
+    },
+    {
+      "id": "red_bed",
+      "name": "红色床",
+      "category": "functional",
+      "kind": "bed",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_red_bed.png"
+    },
+    {
+      "id": "wheat_seeds",
+      "name": "小麦种子",
+      "category": "nature",
+      "kind": "misc",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_wheat_seeds.png"
+    },
+    {
+      "id": "beetroot_seeds",
+      "name": "甜菜种子",
+      "category": "nature",
+      "kind": "misc",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_beetroot_seeds.png"
+    },
+    {
+      "id": "pumpkin_seeds",
+      "name": "南瓜种子",
+      "category": "nature",
+      "kind": "misc",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_pumpkin_seeds_warm.png"
+    },
+    {
+      "id": "melon_seeds",
+      "name": "西瓜种子",
+      "category": "nature",
+      "kind": "misc",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_melon_seeds.png"
+    },
+    {
+      "id": "wheat",
+      "name": "小麦",
+      "category": "ingredients",
+      "kind": "misc",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_wheat.png"
+    },
+    {
+      "id": "beetroot",
+      "name": "甜菜根",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_beetroot.png",
+      "food": {
+        "hunger": 1,
+        "saturation": 1.2
+      }
+    },
+    {
+      "id": "bone",
+      "name": "骨头",
+      "category": "ingredients",
+      "kind": "misc",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_bone.png"
+    },
+    {
+      "id": "bone_meal",
+      "name": "骨粉",
+      "category": "ingredients",
+      "kind": "misc",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_bone_meal.png"
+    },
+    {
+      "id": "book",
+      "name": "书",
+      "category": "ingredients",
+      "kind": "misc",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_book.png"
+    },
+    {
+      "id": "iron_ingot",
+      "name": "铁锭",
+      "category": "ingredients",
+      "kind": "misc",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_iron_ingot.png"
+    },
+    {
+      "id": "string",
+      "name": "线",
+      "category": "ingredients",
+      "kind": "misc",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_string.png"
+    },
+    {
+      "id": "stick",
+      "name": "木棍",
+      "category": "ingredients",
+      "kind": "misc",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_stick.png"
+    },
+    {
+      "id": "coal",
+      "name": "煤炭",
+      "category": "ingredients",
+      "kind": "misc",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_coal.png"
+    },
+    {
+      "id": "wolf_spawn_egg",
+      "name": "狼生成蛋",
+      "category": "spawn_eggs",
+      "kind": "spawn_egg",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_wolf_spawn_egg.png",
+      "spawnEgg": "wolf"
+    },
+    {
+      "id": "cat_spawn_egg",
+      "name": "猫生成蛋",
+      "category": "spawn_eggs",
+      "kind": "spawn_egg",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_cat_spawn_egg.png",
+      "spawnEgg": "cat"
+    },
+    {
+      "id": "cow_spawn_egg",
+      "name": "牛生成蛋",
+      "category": "spawn_eggs",
+      "kind": "spawn_egg",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_cow_spawn_egg.png",
+      "spawnEgg": "cow"
+    },
+    {
+      "id": "sheep_spawn_egg",
+      "name": "羊生成蛋",
+      "category": "spawn_eggs",
+      "kind": "spawn_egg",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_sheep_spawn_egg.png",
+      "spawnEgg": "sheep"
+    },
+    {
+      "id": "chicken_spawn_egg",
+      "name": "鸡生成蛋",
+      "category": "spawn_eggs",
+      "kind": "spawn_egg",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_chicken_spawn_egg.png",
+      "spawnEgg": "chicken"
+    },
+    {
+      "id": "pig_spawn_egg",
+      "name": "猪生成蛋",
+      "category": "spawn_eggs",
+      "kind": "spawn_egg",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_pig_spawn_egg.png",
+      "spawnEgg": "pig"
+    },
+    {
+      "id": "apple",
+      "name": "苹果",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_apple.png",
+      "food": {
+        "hunger": 4,
+        "saturation": 2.4
+      }
+    },
+    {
+      "id": "golden_apple",
+      "name": "金苹果",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_golden_apple.png",
+      "food": {
+        "hunger": 4,
+        "saturation": 9.6,
+        "alwaysEdible": true,
+        "effects": [
+          {
+            "id": "absorption",
+            "durationSec": 120,
+            "amplifier": 0
+          },
+          {
+            "id": "regeneration",
+            "durationSec": 5,
+            "amplifier": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "enchanted_golden_apple",
+      "name": "附魔金苹果",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_golden_apple.png",
+      "food": {
+        "hunger": 4,
+        "saturation": 9.6,
+        "alwaysEdible": true,
+        "effects": [
+          {
+            "id": "absorption",
+            "durationSec": 120,
+            "amplifier": 3
+          },
+          {
+            "id": "regeneration",
+            "durationSec": 20,
+            "amplifier": 1
+          },
+          {
+            "id": "fire_resistance",
+            "durationSec": 300,
+            "amplifier": 0
+          },
+          {
+            "id": "resistance",
+            "durationSec": 300,
+            "amplifier": 0
+          }
+        ]
+      },
+      "glint": true
+    },
+    {
+      "id": "bread",
+      "name": "面包",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_bread.png",
+      "food": {
+        "hunger": 5,
+        "saturation": 6
+      }
+    },
+    {
+      "id": "carrot",
+      "name": "胡萝卜",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_carrot.png",
+      "food": {
+        "hunger": 3,
+        "saturation": 3.6
+      }
+    },
+    {
+      "id": "potato",
+      "name": "马铃薯",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_potato.png",
+      "food": {
+        "hunger": 1,
+        "saturation": 0.6
+      }
+    },
+    {
+      "id": "baked_potato",
+      "name": "烤马铃薯",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_baked_potato.png",
+      "food": {
+        "hunger": 5,
+        "saturation": 6
+      }
+    },
+    {
+      "id": "beef",
+      "name": "生牛肉",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_beef.png",
+      "food": {
+        "hunger": 3,
+        "saturation": 1.8
+      }
+    },
+    {
+      "id": "cooked_beef",
+      "name": "熟牛肉",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_cooked_beef.png",
+      "food": {
+        "hunger": 8,
+        "saturation": 12.8
+      }
+    },
+    {
+      "id": "porkchop",
+      "name": "生猪排",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_porkchop.png",
+      "food": {
+        "hunger": 3,
+        "saturation": 1.8
+      }
+    },
+    {
+      "id": "cooked_porkchop",
+      "name": "熟猪排",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_cooked_porkchop.png",
+      "food": {
+        "hunger": 8,
+        "saturation": 12.8
+      }
+    },
+    {
+      "id": "mutton",
+      "name": "生羊肉",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_mutton.png",
+      "food": {
+        "hunger": 2,
+        "saturation": 1.2
+      }
+    },
+    {
+      "id": "cooked_mutton",
+      "name": "熟羊肉",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_cooked_mutton.png",
+      "food": {
+        "hunger": 6,
+        "saturation": 9.6
+      }
+    },
+    {
+      "id": "chicken",
+      "name": "生鸡肉",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_chicken.png",
+      "food": {
+        "hunger": 2,
+        "saturation": 1.2,
+        "effects": [
+          {
+            "id": "hunger",
+            "durationSec": 30,
+            "amplifier": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "cooked_chicken",
+      "name": "熟鸡肉",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_cooked_chicken.png",
+      "food": {
+        "hunger": 6,
+        "saturation": 7.2
+      }
+    },
+    {
+      "id": "salmon",
+      "name": "生鲑鱼",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_salmon.png",
+      "food": {
+        "hunger": 2,
+        "saturation": 0.4
+      }
+    },
+    {
+      "id": "cooked_salmon",
+      "name": "熟鲑鱼",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_cooked_salmon.png",
+      "food": {
+        "hunger": 6,
+        "saturation": 9.6
+      }
+    },
+    {
+      "id": "cod",
+      "name": "生鳕鱼",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_cod.png",
+      "food": {
+        "hunger": 2,
+        "saturation": 0.4
+      }
+    },
+    {
+      "id": "tropical_fish",
+      "name": "热带鱼",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_tropical_fish.png",
+      "food": {
+        "hunger": 1,
+        "saturation": 0.2
+      }
+    },
+    {
+      "id": "pufferfish",
+      "name": "河豚",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_pufferfish.png",
+      "food": {
+        "hunger": 1,
+        "saturation": 0.2,
+        "effects": [
+          {
+            "id": "nausea",
+            "durationSec": 15,
+            "amplifier": 0
+          },
+          {
+            "id": "poison",
+            "durationSec": 60,
+            "amplifier": 1
+          },
+          {
+            "id": "hunger",
+            "durationSec": 15,
+            "amplifier": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "melon_slice",
+      "name": "西瓜片",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_melon_slice.png",
+      "food": {
+        "hunger": 2,
+        "saturation": 1.2
+      }
+    },
+    {
+      "id": "sweet_berries",
+      "name": "甜浆果",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_sweet_berries.png",
+      "food": {
+        "hunger": 2,
+        "saturation": 0.4
+      }
+    },
+    {
+      "id": "glow_berries",
+      "name": "发光浆果",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_glow_berries.png",
+      "food": {
+        "hunger": 2,
+        "saturation": 0.4
+      }
+    },
+    {
+      "id": "golden_carrot",
+      "name": "金胡萝卜",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_golden_carrot.png",
+      "food": {
+        "hunger": 6,
+        "saturation": 14.4
+      }
+    },
+    {
+      "id": "rotten_flesh",
+      "name": "腐肉",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_rotten_flesh.png",
+      "food": {
+        "hunger": 4,
+        "saturation": 0.8,
+        "effects": [
+          {
+            "id": "hunger",
+            "durationSec": 30,
+            "amplifier": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "spider_eye",
+      "name": "蜘蛛眼",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_spider_eye.png",
+      "food": {
+        "hunger": 2,
+        "saturation": 3.2,
+        "effects": [
+          {
+            "id": "poison",
+            "durationSec": 4,
+            "amplifier": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "poisonous_potato",
+      "name": "毒马铃薯",
+      "category": "food",
+      "kind": "food",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_poisonous_potato.png",
+      "food": {
+        "hunger": 2,
+        "saturation": 1.2,
+        "effects": [
+          {
+            "id": "poison",
+            "durationSec": 5,
+            "amplifier": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "potion-regeneration",
+      "name": "再生药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_cd5cab.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "regeneration",
+            "durationSec": 45,
+            "amplifier": 0
+          }
+        ],
+        "color": "#cd5cab",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-regeneration-long",
+      "name": "再生药水（延长）",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_cd5cab.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "regeneration",
+            "durationSec": 90,
+            "amplifier": 0
+          }
+        ],
+        "color": "#cd5cab",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-regeneration-2",
+      "name": "再生药水 II",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_cd5cab.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "regeneration",
+            "durationSec": 22,
+            "amplifier": 1
+          }
+        ],
+        "color": "#cd5cab",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-swiftness",
+      "name": "迅捷药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_7cafc8.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "speed",
+            "durationSec": 180,
+            "amplifier": 0
+          }
+        ],
+        "color": "#7cafc8",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-swiftness-long",
+      "name": "迅捷药水（延长）",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_7cafc8.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "speed",
+            "durationSec": 480,
+            "amplifier": 0
+          }
+        ],
+        "color": "#7cafc8",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-swiftness-2",
+      "name": "迅捷药水 II",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_7cafc8.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "speed",
+            "durationSec": 90,
+            "amplifier": 1
+          }
+        ],
+        "color": "#7cafc8",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-fire-resistance",
+      "name": "抗火药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_ffb35c.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "fire_resistance",
+            "durationSec": 180,
+            "amplifier": 0
+          }
+        ],
+        "color": "#ffb35c",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-fire-resistance-long",
+      "name": "抗火药水（延长）",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_ffb35c.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "fire_resistance",
+            "durationSec": 480,
+            "amplifier": 0
+          }
+        ],
+        "color": "#ffb35c",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-healing",
+      "name": "治疗药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_f82423.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "instant_health",
+            "durationSec": 0,
+            "amplifier": 0
+          }
+        ],
+        "color": "#f82423",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-healing-2",
+      "name": "治疗药水 II",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_f82423.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "instant_health",
+            "durationSec": 0,
+            "amplifier": 1
+          }
+        ],
+        "color": "#f82423",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-harming",
+      "name": "伤害药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_430a09.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "instant_damage",
+            "durationSec": 0,
+            "amplifier": 0
+          }
+        ],
+        "color": "#430a09",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-harming-2",
+      "name": "伤害药水 II",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_430a09.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "instant_damage",
+            "durationSec": 0,
+            "amplifier": 1
+          }
+        ],
+        "color": "#430a09",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-night-vision",
+      "name": "夜视药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_c2ff66.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "night_vision",
+            "durationSec": 180,
+            "amplifier": 0
+          }
+        ],
+        "color": "#c2ff66",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-night-vision-long",
+      "name": "夜视药水（延长）",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_c2ff66.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "night_vision",
+            "durationSec": 480,
+            "amplifier": 0
+          }
+        ],
+        "color": "#c2ff66",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-strength",
+      "name": "力量药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_932423.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "strength",
+            "durationSec": 180,
+            "amplifier": 0
+          }
+        ],
+        "color": "#932423",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-strength-long",
+      "name": "力量药水（延长）",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_932423.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "strength",
+            "durationSec": 480,
+            "amplifier": 0
+          }
+        ],
+        "color": "#932423",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-strength-2",
+      "name": "力量药水 II",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_932423.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "strength",
+            "durationSec": 90,
+            "amplifier": 1
+          }
+        ],
+        "color": "#932423",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-leaping",
+      "name": "跳跃药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_89c549.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "jump_boost",
+            "durationSec": 180,
+            "amplifier": 0
+          }
+        ],
+        "color": "#89c549",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-leaping-long",
+      "name": "跳跃药水（延长）",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_89c549.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "jump_boost",
+            "durationSec": 480,
+            "amplifier": 0
+          }
+        ],
+        "color": "#89c549",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-leaping-2",
+      "name": "跳跃药水 II",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_89c549.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "jump_boost",
+            "durationSec": 90,
+            "amplifier": 1
+          }
+        ],
+        "color": "#89c549",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-water-breathing",
+      "name": "水下呼吸药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_2e7ba6.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "water_breathing",
+            "durationSec": 180,
+            "amplifier": 0
+          }
+        ],
+        "color": "#2e7ba6",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-water-breathing-long",
+      "name": "水下呼吸药水（延长）",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_2e7ba6.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "water_breathing",
+            "durationSec": 480,
+            "amplifier": 0
+          }
+        ],
+        "color": "#2e7ba6",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-slow-falling",
+      "name": "缓降药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_f5deae.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "slow_falling",
+            "durationSec": 90,
+            "amplifier": 0
+          }
+        ],
+        "color": "#f5deae",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-slow-falling-long",
+      "name": "缓降药水（延长）",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_f5deae.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "slow_falling",
+            "durationSec": 240,
+            "amplifier": 0
+          }
+        ],
+        "color": "#f5deae",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-poison",
+      "name": "剧毒药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_4e9331.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "poison",
+            "durationSec": 45,
+            "amplifier": 0
+          }
+        ],
+        "color": "#4e9331",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-poison-long",
+      "name": "剧毒药水（延长）",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_4e9331.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "poison",
+            "durationSec": 90,
+            "amplifier": 0
+          }
+        ],
+        "color": "#4e9331",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-poison-2",
+      "name": "剧毒药水 II",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_4e9331.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "poison",
+            "durationSec": 22,
+            "amplifier": 1
+          }
+        ],
+        "color": "#4e9331",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-weakness",
+      "name": "虚弱药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_484d48.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "weakness",
+            "durationSec": 90,
+            "amplifier": 0
+          }
+        ],
+        "color": "#484d48",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-weakness-long",
+      "name": "虚弱药水（延长）",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_484d48.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "weakness",
+            "durationSec": 240,
+            "amplifier": 0
+          }
+        ],
+        "color": "#484d48",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-slowness",
+      "name": "缓慢药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_5a6b7e.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "slowness",
+            "durationSec": 90,
+            "amplifier": 0
+          }
+        ],
+        "color": "#5a6b7e",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-slowness-long",
+      "name": "缓慢药水（延长）",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_5a6b7e.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "slowness",
+            "durationSec": 240,
+            "amplifier": 0
+          }
+        ],
+        "color": "#5a6b7e",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-slowness-4",
+      "name": "缓慢药水 IV",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_5a6b7e.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "slowness",
+            "durationSec": 20,
+            "amplifier": 3
+          }
+        ],
+        "color": "#5a6b7e",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-turtle-master",
+      "name": "神龟药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_8a6f52.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "resistance",
+            "durationSec": 20,
+            "amplifier": 2
+          },
+          {
+            "id": "slowness",
+            "durationSec": 20,
+            "amplifier": 3
+          }
+        ],
+        "color": "#8a6f52",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-turtle-master-long",
+      "name": "神龟药水（延长）",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_8a6f52.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "resistance",
+            "durationSec": 40,
+            "amplifier": 2
+          },
+          {
+            "id": "slowness",
+            "durationSec": 40,
+            "amplifier": 3
+          }
+        ],
+        "color": "#8a6f52",
+        "splash": false
+      }
+    },
+    {
+      "id": "potion-turtle-master-2",
+      "name": "神龟药水 II",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_potion_8a6f52.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "resistance",
+            "durationSec": 20,
+            "amplifier": 2
+          },
+          {
+            "id": "slowness",
+            "durationSec": 20,
+            "amplifier": 3
+          }
+        ],
+        "color": "#8a6f52",
+        "splash": false
+      }
+    },
+    {
+      "id": "splash-potion-healing",
+      "name": "喷溅治疗药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_splash_potion_f82423.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "instant_health",
+            "durationSec": 0,
+            "amplifier": 0
+          }
+        ],
+        "color": "#f82423",
+        "splash": true
+      }
+    },
+    {
+      "id": "splash-potion-poison",
+      "name": "喷溅剧毒药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_splash_potion_4e9331.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "poison",
+            "durationSec": 45,
+            "amplifier": 0
+          }
+        ],
+        "color": "#4e9331",
+        "splash": true
+      }
+    },
+    {
+      "id": "splash-potion-harming",
+      "name": "喷溅伤害药水",
+      "category": "food",
+      "kind": "potion",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_splash_potion_430a09.png",
+      "potion": {
+        "effects": [
+          {
+            "id": "instant_damage",
+            "durationSec": 0,
+            "amplifier": 0
+          }
+        ],
+        "color": "#430a09",
+        "splash": true
+      }
+    },
+    {
+      "id": "leather_helmet",
+      "name": "皮革帽子",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_leather_helmet_tinted.png",
+      "armor": {
+        "slot": "head",
+        "points": 1,
+        "toughness": 0,
+        "layer": "leather"
+      }
+    },
+    {
+      "id": "leather_chestplate",
+      "name": "皮革外套",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_leather_chestplate_tinted.png",
+      "armor": {
+        "slot": "chest",
+        "points": 3,
+        "toughness": 0,
+        "layer": "leather"
+      }
+    },
+    {
+      "id": "leather_leggings",
+      "name": "皮革裤子",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_leather_leggings_tinted.png",
+      "armor": {
+        "slot": "legs",
+        "points": 2,
+        "toughness": 0,
+        "layer": "leather"
+      }
+    },
+    {
+      "id": "leather_boots",
+      "name": "皮革靴子",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_leather_boots_tinted.png",
+      "armor": {
+        "slot": "feet",
+        "points": 1,
+        "toughness": 0,
+        "layer": "leather"
+      }
+    },
+    {
+      "id": "chainmail_helmet",
+      "name": "锁链头盔",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_chainmail_helmet.png",
+      "armor": {
+        "slot": "head",
+        "points": 2,
+        "toughness": 0,
+        "layer": "chainmail"
+      }
+    },
+    {
+      "id": "chainmail_chestplate",
+      "name": "锁链胸甲",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_chainmail_chestplate.png",
+      "armor": {
+        "slot": "chest",
+        "points": 5,
+        "toughness": 0,
+        "layer": "chainmail"
+      }
+    },
+    {
+      "id": "chainmail_leggings",
+      "name": "锁链护腿",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_chainmail_leggings.png",
+      "armor": {
+        "slot": "legs",
+        "points": 4,
+        "toughness": 0,
+        "layer": "chainmail"
+      }
+    },
+    {
+      "id": "chainmail_boots",
+      "name": "锁链靴子",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_chainmail_boots.png",
+      "armor": {
+        "slot": "feet",
+        "points": 1,
+        "toughness": 0,
+        "layer": "chainmail"
+      }
+    },
+    {
+      "id": "iron_helmet",
+      "name": "铁头盔",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_iron_helmet.png",
+      "armor": {
+        "slot": "head",
+        "points": 2,
+        "toughness": 0,
+        "layer": "iron"
+      }
+    },
+    {
+      "id": "iron_chestplate",
+      "name": "铁胸甲",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_iron_chestplate.png",
+      "armor": {
+        "slot": "chest",
+        "points": 6,
+        "toughness": 0,
+        "layer": "iron"
+      }
+    },
+    {
+      "id": "iron_leggings",
+      "name": "铁护腿",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_iron_leggings.png",
+      "armor": {
+        "slot": "legs",
+        "points": 5,
+        "toughness": 0,
+        "layer": "iron"
+      }
+    },
+    {
+      "id": "iron_boots",
+      "name": "铁靴子",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_iron_boots.png",
+      "armor": {
+        "slot": "feet",
+        "points": 2,
+        "toughness": 0,
+        "layer": "iron"
+      }
+    },
+    {
+      "id": "golden_helmet",
+      "name": "金头盔",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_golden_helmet.png",
+      "armor": {
+        "slot": "head",
+        "points": 2,
+        "toughness": 0,
+        "layer": "gold"
+      }
+    },
+    {
+      "id": "golden_chestplate",
+      "name": "金胸甲",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_golden_chestplate.png",
+      "armor": {
+        "slot": "chest",
+        "points": 5,
+        "toughness": 0,
+        "layer": "gold"
+      }
+    },
+    {
+      "id": "golden_leggings",
+      "name": "金护腿",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_golden_leggings.png",
+      "armor": {
+        "slot": "legs",
+        "points": 3,
+        "toughness": 0,
+        "layer": "gold"
+      }
+    },
+    {
+      "id": "golden_boots",
+      "name": "金靴子",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_golden_boots.png",
+      "armor": {
+        "slot": "feet",
+        "points": 1,
+        "toughness": 0,
+        "layer": "gold"
+      }
+    },
+    {
+      "id": "diamond_helmet",
+      "name": "钻石头盔",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_diamond_helmet.png",
+      "armor": {
+        "slot": "head",
+        "points": 3,
+        "toughness": 2,
+        "layer": "diamond"
+      }
+    },
+    {
+      "id": "diamond_chestplate",
+      "name": "钻石胸甲",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_diamond_chestplate.png",
+      "armor": {
+        "slot": "chest",
+        "points": 8,
+        "toughness": 2,
+        "layer": "diamond"
+      }
+    },
+    {
+      "id": "diamond_leggings",
+      "name": "钻石护腿",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_diamond_leggings.png",
+      "armor": {
+        "slot": "legs",
+        "points": 6,
+        "toughness": 2,
+        "layer": "diamond"
+      }
+    },
+    {
+      "id": "diamond_boots",
+      "name": "钻石靴子",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_diamond_boots.png",
+      "armor": {
+        "slot": "feet",
+        "points": 3,
+        "toughness": 2,
+        "layer": "diamond"
+      }
+    },
+    {
+      "id": "netherite_helmet",
+      "name": "下界合金头盔",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_netherite_helmet.png",
+      "armor": {
+        "slot": "head",
+        "points": 3,
+        "toughness": 3,
+        "layer": "netherite"
+      }
+    },
+    {
+      "id": "netherite_chestplate",
+      "name": "下界合金胸甲",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_netherite_chestplate.png",
+      "armor": {
+        "slot": "chest",
+        "points": 8,
+        "toughness": 3,
+        "layer": "netherite"
+      }
+    },
+    {
+      "id": "netherite_leggings",
+      "name": "下界合金护腿",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_netherite_leggings.png",
+      "armor": {
+        "slot": "legs",
+        "points": 6,
+        "toughness": 3,
+        "layer": "netherite"
+      }
+    },
+    {
+      "id": "netherite_boots",
+      "name": "下界合金靴子",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_netherite_boots.png",
+      "armor": {
+        "slot": "feet",
+        "points": 3,
+        "toughness": 3,
+        "layer": "netherite"
+      }
+    },
+    {
+      "id": "turtle_helmet",
+      "name": "海龟壳",
+      "category": "combat",
+      "kind": "armor",
+      "maxStack": 1,
+      "icon": "assets/mc/icons/item_turtle_helmet.png",
+      "armor": {
+        "slot": "head",
+        "points": 2,
+        "toughness": 0,
+        "layer": "turtle"
+      }
+    },
+    {
+      "id": "grass_block",
+      "name": "草方块",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_grass_block_side.png"
+    },
+    {
+      "id": "dirt",
+      "name": "泥土",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_dirt.png"
+    },
+    {
+      "id": "coarse_dirt",
+      "name": "粗泥土",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_coarse_dirt.png"
+    },
+    {
+      "id": "stone",
+      "name": "石头",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_stone.png"
+    },
+    {
+      "id": "cobblestone",
+      "name": "圆石",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_cobblestone.png"
+    },
+    {
+      "id": "mossy_cobblestone",
+      "name": "苔石",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_mossy_cobblestone.png"
+    },
+    {
+      "id": "stone_bricks",
+      "name": "石砖",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_stone_bricks.png"
+    },
+    {
+      "id": "cracked_stone_bricks",
+      "name": "裂纹石砖",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_cracked_stone_bricks.png"
+    },
+    {
+      "id": "mossy_stone_bricks",
+      "name": "苔石砖",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_mossy_stone_bricks.png"
+    },
+    {
+      "id": "chiseled_stone_bricks",
+      "name": "錾制石砖",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_chiseled_stone_bricks.png"
+    },
+    {
+      "id": "bricks",
+      "name": "砖块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_bricks.png"
+    },
+    {
+      "id": "sand",
+      "name": "沙子",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_sand.png"
+    },
+    {
+      "id": "red_sand",
+      "name": "红沙",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_red_sand.png"
+    },
+    {
+      "id": "sandstone",
+      "name": "砂岩",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_sandstone.png"
+    },
+    {
+      "id": "red_sandstone",
+      "name": "红砂岩",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_red_sandstone.png"
+    },
+    {
+      "id": "gravel",
+      "name": "沙砾",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_gravel.png"
+    },
+    {
+      "id": "oak_planks",
+      "name": "橡木木板",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_oak_planks.png"
+    },
+    {
+      "id": "spruce_planks",
+      "name": "云杉木板",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_spruce_planks.png"
+    },
+    {
+      "id": "birch_planks",
+      "name": "白桦木板",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_birch_planks.png"
+    },
+    {
+      "id": "dark_oak_planks",
+      "name": "深色橡木木板",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_dark_oak_planks.png"
+    },
+    {
+      "id": "crimson_planks",
+      "name": "绯红木板",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_crimson_planks.png"
+    },
+    {
+      "id": "warped_planks",
+      "name": "诡异木板",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_warped_planks.png"
+    },
+    {
+      "id": "mangrove_planks",
+      "name": "红树木板",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_mangrove_planks.png"
+    },
+    {
+      "id": "cherry_planks",
+      "name": "樱花木板",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_cherry_planks.png"
+    },
+    {
+      "id": "bamboo_planks",
+      "name": "竹板",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_bamboo_planks.png"
+    },
+    {
+      "id": "oak_log",
+      "name": "橡木原木",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_oak_log.png"
+    },
+    {
+      "id": "birch_log",
+      "name": "白桦原木",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_birch_log.png"
+    },
+    {
+      "id": "crimson_stem",
+      "name": "绯红菌柄",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_crimson_stem.png"
+    },
+    {
+      "id": "oak_leaves",
+      "name": "橡树树叶",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_oak_leaves_tinted.png"
+    },
+    {
+      "id": "birch_leaves",
+      "name": "白桦树叶",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_birch_leaves_tinted.png"
+    },
+    {
+      "id": "bookshelf",
+      "name": "书架",
+      "category": "functional",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_bookshelf.png"
+    },
+    {
+      "id": "crafting_table",
+      "name": "工作台",
+      "category": "functional",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_crafting_table_front.png"
+    },
+    {
+      "id": "furnace",
+      "name": "熔炉",
+      "category": "functional",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_furnace_front.png"
+    },
+    {
+      "id": "glass",
+      "name": "玻璃",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_glass.png"
+    },
+    {
+      "id": "white_wool",
+      "name": "白色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_white_wool.png"
+    },
+    {
+      "id": "red_wool",
+      "name": "红色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_red_wool.png"
+    },
+    {
+      "id": "blue_wool",
+      "name": "蓝色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_blue_wool.png"
+    },
+    {
+      "id": "green_wool",
+      "name": "绿色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_green_wool.png"
+    },
+    {
+      "id": "black_wool",
+      "name": "黑色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_black_wool.png"
+    },
+    {
+      "id": "hay_block",
+      "name": "干草捆",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_hay_block_side.png"
+    },
+    {
+      "id": "pumpkin",
+      "name": "南瓜",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_pumpkin_side.png"
+    },
+    {
+      "id": "melon",
+      "name": "西瓜",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_melon_side.png"
+    },
+    {
+      "id": "netherrack",
+      "name": "下界岩",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_netherrack.png"
+    },
+    {
+      "id": "nether_bricks",
+      "name": "下界砖块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_nether_bricks.png"
+    },
+    {
+      "id": "soul_sand",
+      "name": "灵魂沙",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_soul_sand.png"
+    },
+    {
+      "id": "glowstone",
+      "name": "荧石",
+      "category": "functional",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_glowstone.png"
+    },
+    {
+      "id": "obsidian",
+      "name": "黑曜石",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_obsidian.png"
+    },
+    {
+      "id": "bedrock",
+      "name": "基岩",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_bedrock.png"
+    },
+    {
+      "id": "tuff",
+      "name": "凝灰岩",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_tuff.png"
+    },
+    {
+      "id": "deepslate",
+      "name": "深板岩",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_deepslate.png"
+    },
+    {
+      "id": "calcite",
+      "name": "方解石",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_calcite.png"
+    },
+    {
+      "id": "quartz_block",
+      "name": "石英块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_quartz_block_side.png"
+    },
+    {
+      "id": "quartz_bricks",
+      "name": "石英砖",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_quartz_bricks.png"
+    },
+    {
+      "id": "iron_block",
+      "name": "铁块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_iron_block.png"
+    },
+    {
+      "id": "gold_block",
+      "name": "金块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_gold_block.png"
+    },
+    {
+      "id": "diamond_block",
+      "name": "钻石块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_diamond_block.png"
+    },
+    {
+      "id": "emerald_block",
+      "name": "绿宝石块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_emerald_block.png"
+    },
+    {
+      "id": "lapis_block",
+      "name": "青金石块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_lapis_block.png"
+    },
+    {
+      "id": "copper_block",
+      "name": "铜块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_copper_block.png"
+    },
+    {
+      "id": "netherite_block",
+      "name": "下界合金块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_netherite_block.png"
+    },
+    {
+      "id": "coal_ore",
+      "name": "煤矿石",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_coal_ore.png"
+    },
+    {
+      "id": "iron_ore",
+      "name": "铁矿石",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_iron_ore.png"
+    },
+    {
+      "id": "copper_ore",
+      "name": "铜矿石",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_copper_ore.png"
+    },
+    {
+      "id": "gold_ore",
+      "name": "金矿石",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_gold_ore.png"
+    },
+    {
+      "id": "diamond_ore",
+      "name": "钻石矿石",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_diamond_ore.png"
+    },
+    {
+      "id": "emerald_ore",
+      "name": "绿宝石矿石",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_emerald_ore.png"
+    },
+    {
+      "id": "lapis_ore",
+      "name": "青金石矿石",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_lapis_ore.png"
+    },
+    {
+      "id": "redstone_ore",
+      "name": "红石矿石",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_redstone_ore.png"
+    },
+    {
+      "id": "snow",
+      "name": "雪块",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_snow.png"
+    },
+    {
+      "id": "ice",
+      "name": "冰",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_ice.png"
+    },
+    {
+      "id": "packed_ice",
+      "name": "浮冰",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_packed_ice.png"
+    },
+    {
+      "id": "blue_ice",
+      "name": "蓝冰",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_blue_ice.png"
+    },
+    {
+      "id": "clay",
+      "name": "黏土块",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_clay.png"
+    },
+    {
+      "id": "terracotta",
+      "name": "陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_terracotta.png"
+    },
+    {
+      "id": "prismarine",
+      "name": "海晶石",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_prismarine.png"
+    },
+    {
+      "id": "sea_lantern",
+      "name": "海晶灯",
+      "category": "functional",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_sea_lantern.png"
+    },
+    {
+      "id": "shroomlight",
+      "name": "菌光体",
+      "category": "functional",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_shroomlight.png"
+    },
+    {
+      "id": "moss_block",
+      "name": "苔藓块",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_moss_block.png"
+    },
+    {
+      "id": "mycelium",
+      "name": "菌丝体",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_mycelium_side.png"
+    },
+    {
+      "id": "podzol",
+      "name": "灰化土",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_podzol_side.png"
+    },
+    {
+      "id": "mud_bricks",
+      "name": "泥砖",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_mud_bricks.png"
+    },
+    {
+      "id": "cut_copper",
+      "name": "切制铜块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_cut_copper.png"
+    },
+    {
+      "id": "exposed_copper",
+      "name": "斑驳的铜块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_exposed_copper.png"
+    },
+    {
+      "id": "weathered_copper",
+      "name": "锈蚀的铜块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_weathered_copper.png"
+    },
+    {
+      "id": "oxidized_copper",
+      "name": "氧化的铜块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_oxidized_copper.png"
+    },
+    {
+      "id": "amethyst_block",
+      "name": "紫水晶块",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_amethyst_block.png"
+    },
+    {
+      "id": "sculk",
+      "name": "幽匿块",
+      "category": "nature",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_sculk.png"
+    },
+    {
+      "id": "white_concrete",
+      "name": "白色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_white_concrete.png"
+    },
+    {
+      "id": "orange_concrete",
+      "name": "橙色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_orange_concrete.png"
+    },
+    {
+      "id": "magenta_concrete",
+      "name": "品红色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_magenta_concrete.png"
+    },
+    {
+      "id": "light_blue_concrete",
+      "name": "淡蓝色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_light_blue_concrete.png"
+    },
+    {
+      "id": "yellow_concrete",
+      "name": "黄色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_yellow_concrete.png"
+    },
+    {
+      "id": "lime_concrete",
+      "name": "黄绿色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_lime_concrete.png"
+    },
+    {
+      "id": "pink_concrete",
+      "name": "粉红色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_pink_concrete.png"
+    },
+    {
+      "id": "gray_concrete",
+      "name": "灰色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_gray_concrete.png"
+    },
+    {
+      "id": "light_gray_concrete",
+      "name": "淡灰色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_light_gray_concrete.png"
+    },
+    {
+      "id": "cyan_concrete",
+      "name": "青色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_cyan_concrete.png"
+    },
+    {
+      "id": "purple_concrete",
+      "name": "紫色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_purple_concrete.png"
+    },
+    {
+      "id": "blue_concrete",
+      "name": "蓝色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_blue_concrete.png"
+    },
+    {
+      "id": "brown_concrete",
+      "name": "棕色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_brown_concrete.png"
+    },
+    {
+      "id": "green_concrete",
+      "name": "绿色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_green_concrete.png"
+    },
+    {
+      "id": "red_concrete",
+      "name": "红色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_red_concrete.png"
+    },
+    {
+      "id": "black_concrete",
+      "name": "黑色混凝土",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_black_concrete.png"
+    },
+    {
+      "id": "polished_andesite",
+      "name": "抛光安山岩",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_polished_andesite.png"
+    },
+    {
+      "id": "polished_diorite",
+      "name": "抛光闪长岩",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_polished_diorite.png"
+    },
+    {
+      "id": "polished_granite",
+      "name": "抛光花岗岩",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_polished_granite.png"
+    },
+    {
+      "id": "polished_deepslate",
+      "name": "抛光深板岩",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_polished_deepslate.png"
+    },
+    {
+      "id": "deepslate_bricks",
+      "name": "深板岩砖",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_deepslate_bricks.png"
+    },
+    {
+      "id": "deepslate_tiles",
+      "name": "深板岩瓦",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_deepslate_tiles.png"
+    },
+    {
+      "id": "smooth_stone",
+      "name": "平滑石头",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_smooth_stone.png"
+    },
+    {
+      "id": "smooth_sandstone",
+      "name": "平滑砂岩",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_cut_sandstone.png"
+    },
+    {
+      "id": "cut_sandstone",
+      "name": "切制砂岩",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_cut_sandstone.png"
+    },
+    {
+      "id": "chiseled_sandstone",
+      "name": "錾制砂岩",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_chiseled_sandstone.png"
+    },
+    {
+      "id": "red_nether_bricks",
+      "name": "红色下界砖块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_red_nether_bricks.png"
+    },
+    {
+      "id": "purpur_block",
+      "name": "紫珀块",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_purpur_block.png"
+    },
+    {
+      "id": "purpur_pillar",
+      "name": "紫珀柱",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_purpur_pillar.png"
+    },
+    {
+      "id": "end_stone_bricks",
+      "name": "末地石砖",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_end_stone_bricks.png"
+    },
+    {
+      "id": "prismarine_bricks",
+      "name": "海晶石砖",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_prismarine_bricks.png"
+    },
+    {
+      "id": "dark_prismarine",
+      "name": "暗海晶石",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_dark_prismarine.png"
+    },
+    {
+      "id": "oak_stairs",
+      "name": "橡木楼梯",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_oak_planks.png"
+    },
+    {
+      "id": "cobblestone_stairs",
+      "name": "圆石楼梯",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_cobblestone.png"
+    },
+    {
+      "id": "stone_brick_stairs",
+      "name": "石砖楼梯",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_stone_bricks.png"
+    },
+    {
+      "id": "oak_slab",
+      "name": "橡木台阶",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_oak_planks.png"
+    },
+    {
+      "id": "cobblestone_slab",
+      "name": "圆石台阶",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_cobblestone.png"
+    },
+    {
+      "id": "stone_brick_slab",
+      "name": "石砖台阶",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_stone_bricks.png"
+    },
+    {
+      "id": "smooth_stone_slab",
+      "name": "平滑石头台阶",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_smooth_stone.png"
+    },
+    {
+      "id": "oak_fence",
+      "name": "橡木栅栏",
+      "category": "functional",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_oak_planks.png"
+    },
+    {
+      "id": "spruce_fence",
+      "name": "云杉栅栏",
+      "category": "functional",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_spruce_planks.png"
+    },
+    {
+      "id": "birch_fence",
+      "name": "白桦栅栏",
+      "category": "functional",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_birch_planks.png"
+    },
+    {
+      "id": "oak_door",
+      "name": "橡木门",
+      "category": "redstone",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_oak_door.png"
+    },
+    {
+      "id": "spruce_door",
+      "name": "云杉门",
+      "category": "redstone",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_spruce_door.png"
+    },
+    {
+      "id": "iron_door",
+      "name": "铁门",
+      "category": "redstone",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_iron_door.png"
+    },
+    {
+      "id": "anvil",
+      "name": "铁砧",
+      "category": "functional",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_anvil.png"
+    },
+    {
+      "id": "enchanting_table",
+      "name": "附魔台",
+      "category": "functional",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_enchanting_table_top.png"
+    },
+    {
+      "id": "brewing_stand",
+      "name": "酿造台",
+      "category": "functional",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_brewing_stand.png"
+    },
+    {
+      "id": "loom",
+      "name": "织布机",
+      "category": "functional",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_loom_front.png"
+    },
+    {
+      "id": "campfire",
+      "name": "营火",
+      "category": "functional",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/item_campfire.png"
+    },
+    {
+      "id": "white_stained_glass",
+      "name": "白色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_white_stained_glass.png"
+    },
+    {
+      "id": "white_terracotta",
+      "name": "白色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_white_terracotta.png"
+    },
+    {
+      "id": "orange_wool",
+      "name": "橙色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_orange_wool.png"
+    },
+    {
+      "id": "orange_stained_glass",
+      "name": "橙色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_orange_stained_glass.png"
+    },
+    {
+      "id": "orange_terracotta",
+      "name": "橙色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_orange_terracotta.png"
+    },
+    {
+      "id": "magenta_wool",
+      "name": "品红色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_magenta_wool.png"
+    },
+    {
+      "id": "magenta_stained_glass",
+      "name": "品红色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_magenta_stained_glass.png"
+    },
+    {
+      "id": "magenta_terracotta",
+      "name": "品红色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_magenta_terracotta.png"
+    },
+    {
+      "id": "light_blue_wool",
+      "name": "淡蓝色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_light_blue_wool.png"
+    },
+    {
+      "id": "light_blue_stained_glass",
+      "name": "淡蓝色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_light_blue_stained_glass.png"
+    },
+    {
+      "id": "light_blue_terracotta",
+      "name": "淡蓝色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_light_blue_terracotta.png"
+    },
+    {
+      "id": "yellow_wool",
+      "name": "黄色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_yellow_wool.png"
+    },
+    {
+      "id": "yellow_stained_glass",
+      "name": "黄色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_yellow_stained_glass.png"
+    },
+    {
+      "id": "yellow_terracotta",
+      "name": "黄色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_yellow_terracotta.png"
+    },
+    {
+      "id": "lime_wool",
+      "name": "黄绿色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_lime_wool.png"
+    },
+    {
+      "id": "lime_stained_glass",
+      "name": "黄绿色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_lime_stained_glass.png"
+    },
+    {
+      "id": "lime_terracotta",
+      "name": "黄绿色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_lime_terracotta.png"
+    },
+    {
+      "id": "pink_wool",
+      "name": "粉红色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_pink_wool.png"
+    },
+    {
+      "id": "pink_stained_glass",
+      "name": "粉红色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_pink_stained_glass.png"
+    },
+    {
+      "id": "pink_terracotta",
+      "name": "粉红色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_pink_terracotta.png"
+    },
+    {
+      "id": "gray_wool",
+      "name": "灰色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_gray_wool.png"
+    },
+    {
+      "id": "gray_stained_glass",
+      "name": "灰色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_gray_stained_glass.png"
+    },
+    {
+      "id": "gray_terracotta",
+      "name": "灰色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_gray_terracotta.png"
+    },
+    {
+      "id": "light_gray_wool",
+      "name": "淡灰色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_light_gray_wool.png"
+    },
+    {
+      "id": "light_gray_stained_glass",
+      "name": "淡灰色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_light_gray_stained_glass.png"
+    },
+    {
+      "id": "light_gray_terracotta",
+      "name": "淡灰色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_light_gray_terracotta.png"
+    },
+    {
+      "id": "cyan_wool",
+      "name": "青色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_cyan_wool.png"
+    },
+    {
+      "id": "cyan_stained_glass",
+      "name": "青色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_cyan_stained_glass.png"
+    },
+    {
+      "id": "cyan_terracotta",
+      "name": "青色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_cyan_terracotta.png"
+    },
+    {
+      "id": "purple_wool",
+      "name": "紫色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_purple_wool.png"
+    },
+    {
+      "id": "purple_stained_glass",
+      "name": "紫色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_purple_stained_glass.png"
+    },
+    {
+      "id": "purple_terracotta",
+      "name": "紫色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_purple_terracotta.png"
+    },
+    {
+      "id": "blue_stained_glass",
+      "name": "蓝色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_blue_stained_glass.png"
+    },
+    {
+      "id": "blue_terracotta",
+      "name": "蓝色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_blue_terracotta.png"
+    },
+    {
+      "id": "brown_wool",
+      "name": "棕色羊毛",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_brown_wool.png"
+    },
+    {
+      "id": "brown_stained_glass",
+      "name": "棕色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_brown_stained_glass.png"
+    },
+    {
+      "id": "brown_terracotta",
+      "name": "棕色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_brown_terracotta.png"
+    },
+    {
+      "id": "green_stained_glass",
+      "name": "绿色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_green_stained_glass.png"
+    },
+    {
+      "id": "green_terracotta",
+      "name": "绿色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_green_terracotta.png"
+    },
+    {
+      "id": "red_stained_glass",
+      "name": "红色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_red_stained_glass.png"
+    },
+    {
+      "id": "red_terracotta",
+      "name": "红色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_red_terracotta.png"
+    },
+    {
+      "id": "black_stained_glass",
+      "name": "黑色染色玻璃",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_black_stained_glass.png"
+    },
+    {
+      "id": "black_terracotta",
+      "name": "黑色陶瓦",
+      "category": "colored",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_black_terracotta.png"
+    },
+    {
+      "id": "spruce_stairs",
+      "name": "云杉木楼梯",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_spruce_planks.png"
+    },
+    {
+      "id": "spruce_slab",
+      "name": "云杉木台阶",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_spruce_planks.png"
+    },
+    {
+      "id": "birch_stairs",
+      "name": "白桦木楼梯",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_birch_planks.png"
+    },
+    {
+      "id": "birch_slab",
+      "name": "白桦木台阶",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_birch_planks.png"
+    },
+    {
+      "id": "dark_oak_stairs",
+      "name": "深色橡木楼梯",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_dark_oak_planks.png"
+    },
+    {
+      "id": "dark_oak_slab",
+      "name": "深色橡木台阶",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_dark_oak_planks.png"
+    },
+    {
+      "id": "dark_oak_fence",
+      "name": "深色橡木栅栏",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_dark_oak_planks.png"
+    },
+    {
+      "id": "mangrove_stairs",
+      "name": "红树木楼梯",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_mangrove_planks.png"
+    },
+    {
+      "id": "mangrove_slab",
+      "name": "红树木台阶",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_mangrove_planks.png"
+    },
+    {
+      "id": "mangrove_fence",
+      "name": "红树木栅栏",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_mangrove_planks.png"
+    },
+    {
+      "id": "cherry_stairs",
+      "name": "樱花木楼梯",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_cherry_planks.png"
+    },
+    {
+      "id": "cherry_slab",
+      "name": "樱花木台阶",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_cherry_planks.png"
+    },
+    {
+      "id": "cherry_fence",
+      "name": "樱花木栅栏",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_cherry_planks.png"
+    },
+    {
+      "id": "bamboo_stairs",
+      "name": "竹楼梯",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_bamboo_planks.png"
+    },
+    {
+      "id": "bamboo_slab",
+      "name": "竹台阶",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_bamboo_planks.png"
+    },
+    {
+      "id": "bamboo_fence",
+      "name": "竹栅栏",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_bamboo_planks.png"
+    },
+    {
+      "id": "crimson_stairs",
+      "name": "绯红木楼梯",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_crimson_planks.png"
+    },
+    {
+      "id": "crimson_slab",
+      "name": "绯红木台阶",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_crimson_planks.png"
+    },
+    {
+      "id": "crimson_fence",
+      "name": "绯红木栅栏",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_crimson_planks.png"
+    },
+    {
+      "id": "warped_stairs",
+      "name": "诡异木楼梯",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_warped_planks.png"
+    },
+    {
+      "id": "warped_slab",
+      "name": "诡异木台阶",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_warped_planks.png"
+    },
+    {
+      "id": "warped_fence",
+      "name": "诡异木栅栏",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_warped_planks.png"
+    },
+    {
+      "id": "andesite",
+      "name": "安山岩",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_andesite.png"
+    },
+    {
+      "id": "diorite",
+      "name": "闪长岩",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_diorite.png"
+    },
+    {
+      "id": "granite",
+      "name": "花岗岩",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_granite.png"
+    },
+    {
+      "id": "stone_stairs",
+      "name": "石头楼梯",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_stone.png"
+    },
+    {
+      "id": "stone_slab",
+      "name": "石头台阶",
+      "category": "building",
+      "kind": "block",
+      "maxStack": 64,
+      "icon": "assets/mc/icons/block_stone.png"
+    }
+  ]
+}

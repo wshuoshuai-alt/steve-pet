@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:padding="10dp"
+    android:gravity="center_horizontal">
+
+    <ImageView
+        android:id="@+id/widget_image"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:layout_marginTop="2dp"
+        android:scaleType="fitCenter"
+        android:contentDescription="史蒂夫"
+        android:src="@drawable/widget_steve_default"/>
+
+    <TextView
+        android:id="@+id/widget_name"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="史蒂夫"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:textColor="#FFF2E2"
+        android:maxLines="1"
+        android:ellipsize="end"/>
+
+    <TextView
+        android:id="@+id/widget_state"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:text="状态：待机"
+        android:textSize="11sp"
+        android:textColor="#D9A873"
+        android:maxLines="1"
+        android:ellipsize="end"/>
+
+    <TextView
+        android:id="@+id/widget_hunger"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:text="饥饿 20/20"
+        android:textSize="11sp"
+        android:textColor="#B6A489"
+        android:maxLines="1"/>
+</LinearLayout>
