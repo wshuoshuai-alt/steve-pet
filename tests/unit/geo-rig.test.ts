@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
 import { faceRects, cubeCenterInBone, boneOffset, buildPetRig } from '../../src/renderer/pet/geo-rig';
 import { PET_GEOMETRY } from '../../src/shared/pet-geo';
 
@@ -59,5 +60,51 @@ test('官方骨架数据完整：狼 8 骨骼 / 猫 8 骨骼，UV 均在 64x32 �
       }
     }
     assert.ok(cubeCount >= 8, `${species} cube 数量异常: ${cubeCount}`);
+  }
+});
+
+test('羊羊毛外层按膨胀前的原始尺寸展开 UV（对应原版 CubeDeformation）', () => {
+  const overlay = PET_GEOMETRY.sheep.overlay;
+  assert.ok(overlay, '羊必须带羊毛外层');
+  const expectedUvSizes: Record<string, [number, number, number]> = {
+    head: [6, 6, 6],
+    body: [8, 16, 6],
+  };
+  for (const bone of overlay.bones) {
+    for (const cube of bone.cubes) {
+      assert.ok(cube.uvSize, `${bone.name} 羊毛 cube 缺少 uvSize`);
+      const want = expectedUvSizes[bone.name] ?? [4, 6, 4];
+      assert.deepEqual(cube.uvSize, want, `${bone.name} 羊毛 uvSize 必须是膨胀前尺寸`);
+      const rects = faceRects(cube.uvSize, cube.uv);
+      for (const rect of Object.values(rects)) {
+        assert.ok(rect.x >= 0 && rect.y >= 0, `羊羊毛 ${bone.name} UV 越界`);
+        assert.ok(rect.x + rect.w <= 64, `羊羊毛 ${bone.name} UV 右溢出`);
+        assert.ok(rect.y + rect.h <= 32, `羊羊毛 ${bone.name} UV 下溢出`);
+      }
+    }
+  }
+  // 实际生成的 mesh 也必须用原始 UV 布局：羊毛头最大 U = 24/64，身体最大 U = 56/64。
+  const rig = buildPetRig('sheep', new THREE.Texture(), new THREE.Texture());
+  const woolMeshes: THREE.Mesh[] = [];
+  rig.root.traverse((object) => {
+    if ((object as THREE.Mesh).isMesh && (object as THREE.Mesh).userData.isWool) woolMeshes.push(object as THREE.Mesh);
+  });
+  assert.equal(woolMeshes.length, 6);
+  for (const mesh of woolMeshes) {
+    const uv = mesh.geometry.getAttribute('uv');
+    let maxU = 0;
+    let maxV = 0;
+    for (let i = 0; i < uv.count; i += 1) {
+      maxU = Math.max(maxU, uv.getX(i));
+      maxV = Math.max(maxV, uv.getY(i));
+    }
+    if (mesh.name.startsWith('head:')) {
+      assert.ok(Math.abs(maxU - 24 / 64) < 1e-6, `羊毛头 UV 最大 U 应为 24/64，实际 ${maxU}`);
+    } else if (mesh.name.startsWith('body:')) {
+      assert.ok(Math.abs(maxU - 56 / 64) < 1e-6, `羊毛身体 UV 最大 U 应为 56/64，实际 ${maxU}`);
+    } else {
+      assert.ok(maxU <= 16 / 64 + 1e-6, `羊毛腿 UV 最大 U 不应超过 16/64，实际 ${maxU}`);
+    }
+    assert.ok(maxV >= 0 && maxV <= 1 + 1e-6);
   }
 });

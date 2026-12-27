@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>StevePet 悬浮球位置编辑台</title>
+<title>StevePet 悬浮球位置编辑台 v2</title>
 <style>
   :root {
     --bg: #17130f;
@@ -15,72 +15,99 @@
     --accent: #f2b84b;
     --accent-2: #7fd16b;
     --danger: #e36b58;
+    --origin: #f2b84b;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.5 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
-  body { display: flex; flex-direction: column; min-height: 100vh; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; background: #120e0b; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  body { display: flex; flex-direction: column; min-height: 100vh; overflow: hidden; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: #120e0b; border-bottom: 1px solid var(--line); flex-wrap: wrap; flex: none; }
   header h1 { margin: 0; font-size: 17px; letter-spacing: .5px; }
-  header p { margin: 0; color: var(--muted); font-size: 12px; }
-  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; padding: 14px; min-height: 0; }
-  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
-  .stage-wrap { background: #0d0b09; border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .group { display: flex; align-items: center; gap: 4px; padding: 3px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 12px; padding: 12px; min-height: 0; overflow: hidden; }
+  @media (max-width: 1050px) { body { overflow: auto; } main { grid-template-columns: 1fr; overflow: visible; } }
+  .stage-wrap { background: #0d0b09; border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+  .group { display: flex; align-items: center; gap: 4px; padding: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
   .group > span { color: var(--muted); font-size: 12px; padding: 0 6px; white-space: nowrap; }
-  button { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; cursor: pointer; }
   button:hover { border-color: var(--accent); }
   button.active { background: var(--accent); border-color: var(--accent); color: #20160a; font-weight: 700; }
   button.primary { background: var(--accent-2); border-color: var(--accent-2); color: #10230e; font-weight: 700; }
   button.ghost { background: transparent; }
-  .count-btn { min-width: 34px; padding: 5px 8px; }
-  .canvas-shell { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px; border: 1px solid #3c2f23; background:
-      radial-gradient(circle at 22% 18%, #30415e 0, #1b2434 42%, #10131b 100%); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .count-btn { min-width: 32px; padding: 4px 7px; }
+  .canvas-shell { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px; border: 1px solid #3c2f23; background: radial-gradient(circle at 22% 18%, #30415e 0, #1b2434 42%, #10131b 100%); flex: none; }
   .desktop { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
   .workarea { position: absolute; inset: 0; border: 3px dashed rgba(255,255,255,.22); pointer-events: none; }
-  .workarea-note { position: absolute; left: 30px; top: 24px; color: rgba(255,255,255,.42); font: 22px/1.2 monospace; pointer-events: none; }
-  .grid { position: absolute; inset: 0; pointer-events: none; opacity: .16;
-    background-image: linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px);
-    background-size: 40px 40px; }
-  .steve { position: absolute; border-radius: 8px; border: 2px solid rgba(255,255,255,.42); background: rgba(22, 30, 41, .75); box-shadow: 0 0 0 1px rgba(0,0,0,.5), 0 12px 26px rgba(0,0,0,.35); pointer-events: none; }
-  .steve-label { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -4px); font-size: 18px; color: rgba(255,255,255,.75); white-space: nowrap; }
-  .steve-art { position: absolute; inset: 12% 26%; border-radius: 14px 14px 8px 8px; overflow: hidden; opacity: .9;
-    background: linear-gradient(#8a5b34 0 24%, #e3b28d 24% 43%, #33a8b5 43% 74%, #3c4e9f 74% 100%); box-shadow: inset 0 0 0 4px rgba(0,0,0,.22); }
-  .steve-art::before { content: ""; position: absolute; left: 20%; right: 20%; top: 29%; height: 8%; background: #3d2a1b; box-shadow: 0 16px 0 #3d2a1b; }
-  .ball { position: absolute; width: 48px; height: 48px; margin: 0; padding: 0; border-radius: 50%; border: 3px solid rgba(255,255,255,.65); transform: translate(-50%, -50%); cursor: grab; display: grid; place-items: center; font: 700 16px/1 "Microsoft YaHei", sans-serif; color: #1d140b; box-shadow: 0 0 0 3px rgba(0,0,0,.25), 0 5px 12px rgba(0,0,0,.45); user-select: none; touch-action: none; }
+  .workarea-note { position: absolute; left: 26px; top: 18px; color: rgba(255,255,255,.42); font: 20px/1.2 monospace; pointer-events: none; }
+  .grid { position: absolute; inset: 0; pointer-events: none; opacity: .15; background-image: linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px); background-size: 40px 40px; }
+  .origin-v, .origin-h { position: absolute; pointer-events: none; background: rgba(242,184,75,.42); z-index: 2; }
+  .origin-v { width: 1px; }
+  .origin-h { height: 1px; }
+  .origin-mark { position: absolute; width: 18px; height: 18px; border: 2px solid var(--origin); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 3; box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+  .origin-mark::before, .origin-mark::after { content: ""; position: absolute; background: var(--origin); }
+  .origin-mark::before { left: 50%; top: -10px; width: 1px; height: 36px; transform: translateX(-50%); }
+  .origin-mark::after { top: 50%; left: -10px; height: 1px; width: 36px; transform: translateY(-50%); }
+  .origin-label { position: absolute; transform: translate(-100%, -50%); color: #20160a; background: var(--origin); font: 700 13px/1.25 "Microsoft YaHei", sans-serif; padding: 3px 7px; border-radius: 5px; white-space: nowrap; pointer-events: none; z-index: 4; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+  .pet-window { position: absolute; border: 2px dashed rgba(255,255,255,.34); border-radius: 8px; pointer-events: none; z-index: 1; background: rgba(22, 30, 41, .28); }
+  .pet-window-note { position: absolute; left: 6px; top: 4px; color: rgba(255,255,255,.55); font: 12px/1.2 monospace; white-space: nowrap; }
+  .stage-visual { position: absolute; pointer-events: none; z-index: 2; }
+  .steve-fig { position: absolute; transform: translate(-50%, -50%); image-rendering: pixelated; }
+  .steve-head { position: absolute; left: 50%; top: 0; transform: translateX(-50%); background: #b98a67; border: 2px solid #5b3a26; }
+  .steve-head::before { content: ""; position: absolute; left: 14%; top: 10%; width: 72%; height: 28%; background: #4b2f1e; }
+  .steve-head::after { content: ""; position: absolute; left: 22%; top: 48%; width: 56%; height: 22%; background: linear-gradient(90deg, #f4f4f4 0 24%, #2d5f8f 24% 42%, #b98a67 42% 58%, #2d5f8f 58% 76%, #f4f4f4 76% 100%); }
+  .steve-torso { position: absolute; left: 50%; transform: translateX(-50%); background: linear-gradient(90deg, #2f9ca8 0 18%, #37b3c1 18% 82%, #2f9ca8 82% 100%); border: 2px solid #1f5d65; }
+  .steve-torso::before { content: ""; position: absolute; left: 20%; top: 0; width: 60%; height: 100%; background: #38b6c4; opacity: .55; }
+  .steve-legs { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; }
+  .steve-leg { flex: 1; background: #3b4d9c; border: 2px solid #222d62; }
+  .steve-arm { position: absolute; top: 0; background: #2f9ca8; border: 2px solid #1f5d65; }
+  .steve-arm.left { left: 0; }
+  .steve-arm.right { right: 0; }
+  .steve-tag { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 5px); color: rgba(255,255,255,.7); font: 12px/1.2 monospace; white-space: nowrap; }
+  .ball { position: absolute; width: 48px; height: 48px; margin: 0; padding: 0; border-radius: 50%; border: 3px solid rgba(255,255,255,.68); transform: translate(-50%, -50%); cursor: grab; display: grid; place-items: center; font: 700 16px/1 "Microsoft YaHei", sans-serif; color: #1d140b; box-shadow: 0 0 0 3px rgba(0,0,0,.25), 0 5px 12px rgba(0,0,0,.45); user-select: none; touch-action: none; }
   .ball:active { cursor: grabbing; }
   .ball.selected { outline: 4px solid var(--accent); outline-offset: 4px; z-index: 5 !important; }
-  .ball .ball-tag { position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); background: rgba(0,0,0,.72); color: #fff; font: 12px/1.2 "Microsoft YaHei", sans-serif; padding: 3px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none; display: none; }
+  .ball .ball-tag { position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); background: rgba(0,0,0,.75); color: #fff; font: 12px/1.2 "Microsoft YaHei", sans-serif; padding: 3px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none; display: none; }
   .ball.selected .ball-tag, .ball:hover .ball-tag { display: block; }
-  .hintbar { display: flex; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 12px; }
-  .side { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
-  .card h2 { font-size: 14px; margin: 0 0 8px; color: var(--accent); }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .seg { display: flex; gap: 4px; }
-  .list { display: flex; flex-direction: column; gap: 5px; max-height: 190px; overflow: auto; }
-  .ball-row { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 8px; padding: 5px 7px; border-radius: 6px; border: 1px solid transparent; background: var(--panel-2); cursor: pointer; font-size: 12px; }
+  .hintbar { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 12px; }
+  .side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; padding-right: 2px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; flex: none; }
+  .card h2 { font-size: 13px; margin: 0 0 7px; color: var(--accent); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
+  .card h2 small { color: var(--muted); font-weight: 400; font-size: 11px; }
+  .list { display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow: auto; }
+  .ball-row { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 7px; padding: 4px 7px; border-radius: 6px; border: 1px solid transparent; background: var(--panel-2); cursor: pointer; font-size: 12px; }
   .ball-row.selected { border-color: var(--accent); }
-  .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.65); }
+  .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.65); }
   .ball-row .coords { color: var(--muted); font-family: Consolas, monospace; white-space: nowrap; }
-  .nudge { display: grid; grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(2, 28px); gap: 4px; justify-content: center; margin-top: 8px; }
+  .coord-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+  .field input[type="number"] { width: 100%; background: #120e0b; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font: 700 14px/1.2 Consolas, monospace; }
+  .field input[type="number"]:focus { outline: none; border-color: var(--accent); }
+  .coord-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .nudge-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .nudge { display: grid; grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(2, 26px); gap: 4px; }
   .nudge button { padding: 0; }
   .nudge button.up { grid-column: 2; }
-  textarea { width: 100%; height: 180px; resize: vertical; background: #120e0b; color: #d7e8cb; border: 1px solid var(--line); border-radius: 6px; padding: 8px; font: 12px/1.45 Consolas, "Courier New", monospace; }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: #111; border: 1px solid var(--accent); color: var(--text); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 99; }
+  .check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: var(--muted); font-size: 12px; user-select: none; }
+  .coord-hint { margin: 6px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+  textarea { width: 100%; height: 118px; resize: vertical; background: #120e0b; color: #d7e8cb; border: 1px solid var(--line); border-radius: 6px; padding: 7px; font: 11px/1.4 Consolas, "Courier New", monospace; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .status { margin: 6px 0 0; color: var(--muted); font-size: 11px; }
+  .status strong { color: var(--accent-2); }
+  .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #111; border: 1px solid var(--accent); color: var(--text); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 99; }
   .toast.show { opacity: 1; }
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1>StevePet 悬浮球位置编辑台</h1>
-    <p>拖动球调整位置（参考桌面 1920×1080，史蒂夫 220×220）；导出的是相对史蒂夫中心的偏移量，可直接写回程序布局。</p>
+    <h1>StevePet 悬浮球位置编辑台 v2</h1>
+    <p>坐标原点 = 史蒂夫身体正中（渲染舞台中心，已扣掉脚底 HUD 留白）；X 向右为正、Y 向下为正，单位 px。</p>
   </div>
   <div class="toolbar">
     <button id="btn-import" class="ghost">导入 JSON</button>
-    <button id="btn-reset">恢复程序默认</button>
+    <button id="btn-reset-count" class="ghost">重置当前数量</button>
+    <button id="btn-reset" class="ghost">恢复程序预设</button>
   </div>
 </header>
 
@@ -92,23 +119,25 @@
         <button data-anchor="body" class="active">全身史蒂夫</button>
         <button data-anchor="head">办公 / 游戏头模式</button>
       </div>
-      <div class="group"><span>网格</span>
-        <button data-snap="0" class="active">自由 1px</button>
+      <div class="group"><span>拖动吸附</span>
+        <button data-snap="1" class="active">1px</button>
+        <button data-snap="2">2px</button>
         <button data-snap="4">4px</button>
         <button data-snap="8">8px</button>
       </div>
+      <label class="group" style="padding:2px 8px;"><input type="checkbox" id="sym-lock" checked><span>左右镜像锁定</span></label>
       <button id="btn-grid" class="ghost">显示/隐藏网格</button>
     </div>
     <div class="canvas-shell" id="canvas-shell">
       <div class="desktop" id="desktop">
         <div class="grid" id="grid-layer" hidden></div>
         <div class="workarea"><div class="workarea-note">1920 × 1080 工作区</div></div>
-        <div class="steve" id="steve"><span class="steve-label" id="steve-label"></span><div class="steve-art" id="steve-art"></div></div>
+        <div id="scene-layer"></div>
         <div id="ball-layer"></div>
       </div>
     </div>
     <div class="hintbar">
-      <span>操作：拖动球体移动；选中后方向键微调（Shift = 10px）；位置限制在工作区内，避免贴边被裁掉。</span>
+      <span>拖动球体移动；选中后方向键微调（Shift = 10px）；右侧 X / Y 输入框可精确到 1px。</span>
       <span id="size-note"></span>
     </div>
   </section>
@@ -117,21 +146,44 @@
     <div class="card">
       <h2>当前数量 <span id="cur-count-title"></span></h2>
       <div class="list" id="ball-list"></div>
-      <div class="nudge" aria-label="微调选中球">
-        <button class="up" data-dx="0" data-dy="-1">↑</button>
-        <button data-dx="-1" data-dy="0">←</button>
-        <button data-dx="1" data-dy="0">→</button>
-        <button data-dx="0" data-dy="1">↓</button>
+      <p class="coord-hint" id="partners-hint"></p>
+    </div>
+
+    <div class="card">
+      <h2>精确坐标（相对身体正中） <small id="selected-label"></small></h2>
+      <div class="coord-grid">
+        <label class="field">X（向右为正）
+          <input type="number" id="coord-x" step="1" inputmode="numeric">
+        </label>
+        <label class="field">Y（向下为正）
+          <input type="number" id="coord-y" step="1" inputmode="numeric">
+        </label>
+      </div>
+      <div class="coord-actions">
+        <button id="btn-center-x">X 居中 (0)</button>
+        <button id="btn-mirror-x">X 取反</button>
+        <button id="btn-undo" disabled>撤销上一步</button>
+      </div>
+      <div class="nudge-row">
+        <div class="nudge" aria-label="微调选中球">
+          <button class="up" data-dx="0" data-dy="-1" title="上移">↑</button>
+          <button data-dx="-1" data-dy="0" title="左移">←</button>
+          <button data-dx="1" data-dy="0" title="右移">→</button>
+          <button data-dx="0" data-dy="1" title="下移">↓</button>
+        </div>
+        <p class="coord-hint" style="margin:0;">方向键步长跟随上方「拖动吸附」设置；Shift 为 10 倍。数字输入始终按 1px 精确值生效。</p>
       </div>
     </div>
+
     <div class="card">
-      <h2>导出数据（JSON）</h2>
+      <h2>导出数据（JSON） <small id="dirty-badge">程序预设布局</small></h2>
       <textarea id="json-out" readonly spellcheck="false"></textarea>
       <div class="actions">
         <button id="btn-copy" class="primary">复制 JSON</button>
         <button id="btn-download">下载 JSON 文件</button>
       </div>
-      <p style="margin:8px 0 0;color:var(--muted);font-size:12px;">把下载的 JSON 文件或复制的内容发给助手，即可写入 <code>computeOrbLayout</code>。</p>
+      <p class="status" id="save-status">每次改动都会自动保存草稿，刷新或关闭页面不会丢失。</p>
+      <p style="margin:4px 0 0;color:var(--muted);font-size:11px;">导出为 version 2，坐标相对史蒂夫身体正中。把下载的 JSON 文件发给助手即可写入程序预设。</p>
     </div>
   </aside>
 </main>
@@ -149,55 +201,98 @@
     head: { pet: { x: 938, y: 488, width: 44, height: 44 } },
   };
   const MAX_COUNT = ORB_ACTIONS.length;
+  const DRAFT_KEY = 'stevepet.orbEditor.draft.v2';
+
+  // 各数量的槽位对称关系：axis 为必须落在中线 X=0 的槽位，pairs 为左右镜像槽位。
+  const SYMMETRY = {
+    1: { axis: [0], pairs: [] },
+    2: { axis: [], pairs: [[0, 1]] },
+    3: { axis: [1], pairs: [[0, 2]] },
+    4: { axis: [0, 2], pairs: [[1, 3]] },
+    5: { axis: [0], pairs: [[1, 4], [2, 3]] },
+    6: { axis: [0, 3], pairs: [[1, 5], [2, 4]] },
+  };
+
+  function stageHeight(pet) {
+    const scale = pet.width / 176;
+    const hudHeight = Math.round(12 * scale);
+    return Math.max(0, Math.round(pet.height - (hudHeight + 2)));
+  }
+  function petOrigin(anchor) {
+    const pet = REF[anchor].pet;
+    return {
+      x: Math.round(pet.x + pet.width / 2),
+      y: Math.round(pet.y + stageHeight(pet) / 2),
+    };
+  }
+  function ballSize(count) { return count > 6 ? 42 : 48; }
+
+  // 程序当前预设（与 src/shared/orb-layout.ts 的 ORB_LAYOUT_PRESET 保持一致），
+  // 已写入用户导出的全身 4/5/6 个球自定义位置（旧版原点 y=510 换算到身体正中 y=502，整体 +8px）。
+  const PRESET_OFFSETS = {
+    body: {
+      1: [[0, -92]],
+      2: [[-27, -92], [27, -92]],
+      3: [[-54, -92], [0, -122], [54, -92]],
+      4: [[-77, -73], [-22, -107], [41, -106], [94, -75]],
+      5: [[-84, -66], [-50, -103], [3, -109], [56, -94], [89, -52]],
+      6: [[-89, -29], [-78, -88], [-27, -118], [31, -112], [79, -77], [88, -24]],
+    },
+    head: {
+      1: [[0, -48]],
+      2: [[-27, -48], [27, -48]],
+      3: [[-54, -48], [0, -78], [54, -48]],
+      4: [[0, -61], [61, 0], [0, 61], [-61, 0]],
+      5: [[0, -61], [58, -19], [36, 49], [-36, 49], [-58, -19]],
+      6: [[0, -61], [53, -31], [53, 31], [0, 61], [-53, 31], [-53, -31]],
+    },
+  };
 
   function defaults(anchor, count) {
-    const pet = REF[anchor].pet;
-    const centerX = pet.x + pet.width / 2;
-    const centerY = pet.y + pet.height / 2;
-    const size = count > 6 ? 42 : 48;
-    if (count <= 3) {
-      const pitch = size + 6;
-      const rowWidth = count * pitch - 6;
-      const baseY = anchor === 'head' ? pet.y - size / 2 - 4 : pet.y + 10;
-      return Array.from({ length: count }, (_, index) => ({
-        action: ORB_ACTIONS[index],
-        offsetX: Math.round(-rowWidth / 2 + size / 2 + index * pitch),
-        offsetY: Math.round(baseY - (count === 3 && index === 1 ? 30 : 0) - centerY),
-      }));
-    }
-    const halfDiagonal = Math.hypot(pet.width, pet.height) / 2;
-    const clearRadius = halfDiagonal + size / 2 + 6;
-    const chordRadius = (size + 10) / (2 * Math.sin(Math.PI / count));
-    const radius = Math.max(clearRadius, chordRadius);
-    return Array.from({ length: count }, (_, index) => {
-      const angle = -Math.PI / 2 + (index * Math.PI * 2) / count;
-      return {
-        action: ORB_ACTIONS[index],
-        offsetX: Math.round(Math.cos(angle) * radius),
-        offsetY: Math.round(Math.sin(angle) * radius),
-      };
-    });
+    return (PRESET_OFFSETS[anchor]?.[count] ?? []).map(([offsetX, offsetY], index) => ({
+      action: ORB_ACTIONS[index],
+      offsetX,
+      offsetY,
+    }));
   }
 
-  // 状态：layouts[anchor][count] = [{ action, offsetX, offsetY }, ...]
+  function makeDefaultLayouts() {
+    const layouts = { body: {}, head: {} };
+    for (const anchor of ['body', 'head']) {
+      for (let count = 1; count <= MAX_COUNT; count += 1) layouts[anchor][count] = defaults(anchor, count);
+    }
+    return layouts;
+  }
+  function cloneLayouts(layouts) {
+    const out = { body: {}, head: {} };
+    for (const anchor of ['body', 'head']) {
+      for (let count = 1; count <= MAX_COUNT; count += 1) {
+        out[anchor][count] = (layouts[anchor]?.[count] ?? defaults(anchor, count)).map((ball) => ({
+          action: ball.action,
+          offsetX: Math.round(Number(ball.offsetX) || 0),
+          offsetY: Math.round(Number(ball.offsetY) || 0),
+        }));
+      }
+    }
+    return out;
+  }
+
   const state = {
     anchor: 'body',
     count: 3,
-    snap: 0,
+    snap: 1,
     selected: 1,
     showGrid: false,
-    layouts: { body: {}, head: {} },
+    symLock: true,
+    layouts: makeDefaultLayouts(),
+    undo: [],
+    ballEls: [],
   };
-  for (const anchor of ['body', 'head']) {
-    for (let count = 1; count <= MAX_COUNT; count += 1) state.layouts[anchor][count] = defaults(anchor, count);
-  }
 
   const els = {
     shell: document.getElementById('canvas-shell'),
     desktop: document.getElementById('desktop'),
-    steve: document.getElementById('steve'),
-    steveLabel: document.getElementById('steve-label'),
-    steveArt: document.getElementById('steve-art'),
+    sceneLayer: document.getElementById('scene-layer'),
     ballLayer: document.getElementById('ball-layer'),
     ballList: document.getElementById('ball-list'),
     countGroup: document.getElementById('count-group'),
@@ -208,6 +303,14 @@
     gridLayer: document.getElementById('grid-layer'),
     toast: document.getElementById('toast'),
     fileInput: document.getElementById('file-input'),
+    coordX: document.getElementById('coord-x'),
+    coordY: document.getElementById('coord-y'),
+    selectedLabel: document.getElementById('selected-label'),
+    partnersHint: document.getElementById('partners-hint'),
+    dirtyBadge: document.getElementById('dirty-badge'),
+    saveStatus: document.getElementById('save-status'),
+    symLock: document.getElementById('sym-lock'),
+    undoBtn: document.getElementById('btn-undo'),
   };
 
   for (let count = 1; count <= MAX_COUNT; count += 1) {
@@ -215,69 +318,209 @@
     btn.className = 'count-btn';
     btn.dataset.count = String(count);
     btn.textContent = `${count} 个`;
-    btn.addEventListener('click', () => { state.count = count; state.selected = Math.min(state.selected, count - 1); render(); });
+    btn.addEventListener('click', () => {
+      state.count = count;
+      state.selected = Math.min(state.selected, count - 1);
+      render();
+    });
     els.countGroup.appendChild(btn);
   }
 
-  function ballSize(count) { return count > 6 ? 42 : 48; }
-  function petCenter(anchor) {
-    const p = REF[anchor].pet;
-    return { x: p.x + p.width / 2, y: p.y + p.height / 2 };
-  }
   function currentBalls() { return state.layouts[state.anchor][state.count]; }
+  function currentOrigin() { return petOrigin(state.anchor); }
   function clampOffset(anchor, count, offsetX, offsetY) {
-    const c = petCenter(anchor);
+    const o = currentOrigin();
     const margin = ballSize(count) / 2 + 6;
-    const x = Math.min(WORK.width - margin, Math.max(margin, c.x + offsetX));
-    const y = Math.min(WORK.height - margin, Math.max(margin, c.y + offsetY));
-    return { offsetX: Math.round(x - c.x), offsetY: Math.round(y - c.y) };
+    const x = Math.min(WORK.width - margin, Math.max(margin, o.x + offsetX));
+    const y = Math.min(WORK.height - margin, Math.max(margin, o.y + offsetY));
+    return { offsetX: Math.round(x - o.x), offsetY: Math.round(y - o.y) };
   }
-  function snapValue(value) { return state.snap ? Math.round(value / state.snap) * state.snap : Math.round(value); }
+  function snapValue(value) {
+    const step = state.snap || 1;
+    return Math.round(value / step) * step;
+  }
+  function partnerOf(index) {
+    const spec = SYMMETRY[state.count];
+    const pair = spec.pairs.find(([a, b]) => a === index || b === index);
+    if (!pair) return undefined;
+    return pair[0] === index ? pair[1] : pair[0];
+  }
+  function isAxisSlot(index) { return SYMMETRY[state.count].axis.includes(index); }
 
-  function setBall(index, offsetX, offsetY) {
-    const count = state.count;
-    const clamped = clampOffset(state.anchor, count, snapValue(offsetX), snapValue(offsetY));
-    currentBalls()[index] = { ...currentBalls()[index], ...clamped };
+  function snapshot() {
+    state.undo.push(cloneLayouts(state.layouts));
+    if (state.undo.length > 40) state.undo.shift();
+    els.undoBtn.disabled = false;
+    els.undoBtn.textContent = `撤销上一步 (${state.undo.length})`;
+  }
+  function restoreSnapshot() {
+    if (!state.undo.length) return;
+    state.layouts = state.undo.pop();
+    els.undoBtn.disabled = state.undo.length === 0;
+    els.undoBtn.textContent = state.undo.length ? `撤销上一步 (${state.undo.length})` : '撤销上一步';
     render();
+    toast('已撤销');
+  }
+
+  /** 写入某个槽位坐标；开启左右镜像锁定（且不按 Alt）时，同步更新中线/对侧槽位。 */
+  function applyBall(index, offsetX, offsetY, options = {}) {
+    const count = state.count;
+    const balls = currentBalls();
+    const lock = state.symLock && !options.free;
+    let x = snapValue(offsetX);
+    let y = snapValue(offsetY);
+    if (lock && isAxisSlot(index)) x = 0;
+    const clamped = clampOffset(state.anchor, count, x, y);
+    balls[index] = { ...balls[index], offsetX: clamped.offsetX, offsetY: clamped.offsetY };
+    const partner = partnerOf(index);
+    if (lock && partner !== undefined) {
+      const mirrored = clampOffset(state.anchor, count, -clamped.offsetX, clamped.offsetY);
+      balls[partner] = { ...balls[partner], offsetX: mirrored.offsetX, offsetY: mirrored.offsetY };
+    }
   }
 
   function buildExport() {
-    const layouts = { body: {}, head: {} };
-    for (const anchor of ['body', 'head']) {
-      for (let count = 1; count <= MAX_COUNT; count += 1) {
-        layouts[anchor][count] = state.layouts[anchor][count].map((ball) => ({
-          action: ball.action,
-          offsetX: Math.round(ball.offsetX),
-          offsetY: Math.round(ball.offsetY),
-        }));
-      }
-    }
     return {
-      version: 1,
-      coordinateSpace: 'offsetFromPetCenterPx',
+      version: 2,
+      coordinateSpace: 'offsetFromSteveBodyCenterPx',
+      origin: 'steve-body-center',
       reference: {
         workArea: { x: 0, y: 0, width: WORK.width, height: WORK.height },
-        body: { pet: { ...REF.body.pet } },
-        head: { pet: { ...REF.head.pet } },
+        body: { pet: { ...REF.body.pet }, origin: petOrigin('body') },
+        head: { pet: { ...REF.head.pet }, origin: petOrigin('head') },
       },
-      layouts,
+      layouts: cloneLayouts(state.layouts),
     };
   }
 
-  function renderStage() {
+  function customGroupCount() {
+    const base = makeDefaultLayouts();
+    let changed = 0;
+    for (const anchor of ['body', 'head']) {
+      for (let count = 1; count <= MAX_COUNT; count += 1) {
+        const a = state.layouts[anchor][count];
+        const b = base[anchor][count];
+        if (a.some((ball, i) => ball.offsetX !== b[i].offsetX || ball.offsetY !== b[i].offsetY)) changed += 1;
+      }
+    }
+    return changed;
+  }
+
+  function persistDraft() {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(buildExport()));
+      els.saveStatus.textContent = `草稿已自动保存 · ${new Date().toLocaleTimeString('zh-CN', { hour12: false })}`;
+    } catch {
+      els.saveStatus.textContent = '浏览器禁用了本地存储，请及时下载 JSON 文件保存。';
+    }
+  }
+
+  function restoreDraft() {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return false;
+      const data = JSON.parse(raw);
+      if (data?.version === 2 && data?.coordinateSpace === 'offsetFromSteveBodyCenterPx' && data.layouts) {
+        state.layouts = cloneLayouts(data.layouts);
+        return true;
+      }
+    } catch { /* 损坏草稿直接忽略 */ }
+    return false;
+  }
+
+  function renderScene() {
+    const anchor = state.anchor;
+    const pet = REF[anchor].pet;
+    const origin = petOrigin(anchor);
+    const stageH = stageHeight(pet);
+    els.sceneLayer.innerHTML = '';
+
+    const petBox = document.createElement('div');
+    petBox.className = 'pet-window';
+    Object.assign(petBox.style, { left: `${pet.x}px`, top: `${pet.y}px`, width: `${pet.width}px`, height: `${pet.height}px` });
+    const petNote = document.createElement('span');
+    petNote.className = 'pet-window-note';
+    petNote.textContent = anchor === 'body' ? `史蒂夫窗口 ${pet.width}×${pet.height} (${pet.x},${pet.y})` : `头模式窗口 ${pet.width}×${pet.height} (${pet.x},${pet.y})`;
+    petBox.appendChild(petNote);
+    els.sceneLayer.appendChild(petBox);
+
+    const stageVisual = document.createElement('div');
+    stageVisual.className = 'stage-visual';
+    Object.assign(stageVisual.style, { left: `${pet.x}px`, top: `${pet.y}px`, width: `${pet.width}px`, height: `${stageH}px` });
+    els.sceneLayer.appendChild(stageVisual);
+
+    // 垂直/水平坐标轴，贯穿舞台区域
+    const vLine = document.createElement('div');
+    vLine.className = 'origin-v';
+    Object.assign(vLine.style, { left: `${origin.x}px`, top: `${Math.max(0, pet.y - 70)}px`, height: `${Math.min(WORK.height, pet.y + pet.height + 70) - Math.max(0, pet.y - 70)}px` });
+    const hLine = document.createElement('div');
+    hLine.className = 'origin-h';
+    Object.assign(hLine.style, { top: `${origin.y}px`, left: `${Math.max(0, pet.x - 100)}px`, width: `${Math.min(WORK.width, pet.x + pet.width + 100) - Math.max(0, pet.x - 100)}px` });
+    els.sceneLayer.append(vLine, hLine);
+
+    const mark = document.createElement('div');
+    mark.className = 'origin-mark';
+    mark.style.left = `${origin.x}px`;
+    mark.style.top = `${origin.y}px`;
+    els.sceneLayer.appendChild(mark);
+
+    const label = document.createElement('div');
+    label.className = 'origin-label';
+    label.style.left = `${origin.x - 128}px`;
+    label.style.top = `${origin.y}px`;
+    label.textContent = `原点 (0,0) = 史蒂夫身体正中 →`;
+    els.sceneLayer.appendChild(label);
+
+    // 按实际舞台比例画出史蒂夫：总高约 32 格、躯干中心正好落在原点；头模式画头。
+    const fig = document.createElement('div');
+    fig.className = 'steve-fig';
+    if (anchor === 'body') {
+      const figH = Math.min(stageH * 0.655, 136);
+      const torsoH = figH * 37.5 / 100;
+      const headH = figH * 25 / 100;
+      const legsH = figH * 37.5 / 100;
+      const torsoW = figH * 0.30;
+      const armW = figH * 0.085;
+      const headW = figH * 0.34;
+      Object.assign(fig.style, { left: `${origin.x}px`, top: `${origin.y}px`, width: `${torsoW + armW * 2}px`, height: `${figH}px`, transform: 'translate(-50%, 0)', marginTop: `${-torsoH / 2}px` });
+      const head = document.createElement('div');
+      head.className = 'steve-head';
+      Object.assign(head.style, { width: `${headW}px`, height: `${headH}px` });
+      const torso = document.createElement('div');
+      torso.className = 'steve-torso';
+      Object.assign(torso.style, { width: `${torsoW}px`, height: `${torsoH}px`, top: `${headH}px` });
+      const armL = document.createElement('div');
+      armL.className = 'steve-arm left';
+      Object.assign(armL.style, { width: `${armW}px`, height: `${torsoH}px`, top: `${headH}px` });
+      const armR = document.createElement('div');
+      armR.className = 'steve-arm right';
+      Object.assign(armR.style, { width: `${armW}px`, height: `${torsoH}px`, top: `${headH}px` });
+      const legs = document.createElement('div');
+      legs.className = 'steve-legs';
+      Object.assign(legs.style, { width: `${torsoW}px`, height: `${legsH}px`, top: `${headH + torsoH}px` });
+      legs.innerHTML = '<div class="steve-leg"></div><div class="steve-leg"></div>';
+      fig.append(head, armL, armR, torso, legs);
+    } else {
+      const headSize = Math.min(stageH, pet.width) * 1.02;
+      Object.assign(fig.style, { left: `${origin.x}px`, top: `${origin.y}px`, width: `${headSize}px`, height: `${headSize}px`, transform: 'translate(-50%, -50%)' });
+      const head = document.createElement('div');
+      head.className = 'steve-head';
+      Object.assign(head.style, { width: '100%', height: '100%', left: '0', top: '0', transform: 'none' });
+      fig.appendChild(head);
+    }
+    els.sceneLayer.appendChild(fig);
+
     const scale = els.shell.clientWidth / WORK.width;
     els.desktop.style.transform = `scale(${scale})`;
     els.gridLayer.hidden = !state.showGrid;
-    const pet = REF[state.anchor].pet;
-    Object.assign(els.steve.style, { left: `${pet.x}px`, top: `${pet.y}px`, width: `${pet.width}px`, height: `${pet.height}px` });
-    els.steveLabel.textContent = state.anchor === 'body' ? '史蒂夫 220×220' : '史蒂夫头部 44×44';
-    els.steveArt.style.display = state.anchor === 'body' ? '' : 'block';
-    els.steveArt.style.inset = state.anchor === 'body' ? '12% 26%' : '6%';
+  }
 
+  function renderStageBalls() {
     const size = ballSize(state.count);
-    const center = petCenter(state.anchor);
+    const center = currentOrigin();
     const balls = currentBalls();
     els.ballLayer.innerHTML = '';
+    state.ballEls = [];
     balls.forEach((ball, index) => {
       const el = document.createElement('button');
       el.className = `ball${index === state.selected ? ' selected' : ''}`;
@@ -291,63 +534,208 @@
       el.title = `${index + 1}. ${ACTION_LABELS[ball.action]}`;
       const tag = document.createElement('span');
       tag.className = 'ball-tag';
-      tag.textContent = `${ACTION_LABELS[ball.action]} (${ball.offsetX}, ${ball.offsetY})`;
       el.appendChild(tag);
 
       el.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0) return;
         event.preventDefault();
         state.selected = index;
-        el.setPointerCapture(event.pointerId);
+        updateSelectionUI();
+        state.ballEls.forEach((b, i) => b.classList.toggle('selected', i === index));
+        if (typeof el.setPointerCapture === 'function') {
+          try { el.setPointerCapture(event.pointerId); } catch {}
+        }
+        const scale = els.shell.clientWidth / WORK.width;
         const start = { px: event.clientX, py: event.clientY, ox: ball.offsetX, oy: ball.offsetY };
+        let moved = false;
+        let before = null;
         const move = (ev) => {
           const dx = (ev.clientX - start.px) / scale;
           const dy = (ev.clientY - start.py) / scale;
-          const next = clampOffset(state.anchor, state.count, snapValue(start.ox + dx), snapValue(start.oy + dy));
-          currentBalls()[index] = { ...currentBalls()[index], ...next };
-          el.style.left = `${center.x + next.offsetX}px`;
-          el.style.top = `${center.y + next.offsetY}px`;
-          const tagEl = el.querySelector('.ball-tag');
-          if (tagEl) tagEl.textContent = `${ACTION_LABELS[currentBalls()[index].action]} (${next.offsetX}, ${next.offsetY})`;
+          if (!moved && Math.hypot(dx, dy) < 1) return;
+          if (!moved) { moved = true; before = cloneLayouts(state.layouts); }
+          applyBall(index, start.ox + dx, start.oy + dy, { free: ev.altKey });
+          updateDynamic(false);
         };
         const up = () => {
           el.removeEventListener('pointermove', move);
           el.removeEventListener('pointerup', up);
           el.removeEventListener('pointercancel', up);
-          render();
+          if (moved && before) {
+            state.undo.push(before);
+            if (state.undo.length > 40) state.undo.shift();
+            els.undoBtn.disabled = false;
+            els.undoBtn.textContent = `撤销上一步 (${state.undo.length})`;
+            updateDynamic();
+            persistDraft();
+          }
         };
         el.addEventListener('pointermove', move);
         el.addEventListener('pointerup', up);
         el.addEventListener('pointercancel', up);
       });
       els.ballLayer.appendChild(el);
+      state.ballEls.push(el);
+    });
+    updateBallDom();
+  }
+
+  function updateBallDom() {
+    const center = currentOrigin();
+    const balls = currentBalls();
+    state.ballEls.forEach((el, index) => {
+      const ball = balls[index];
+      if (!ball) return;
+      el.style.left = `${center.x + ball.offsetX}px`;
+      el.style.top = `${center.y + ball.offsetY}px`;
+      const tagEl = el.querySelector('.ball-tag');
+      if (tagEl) tagEl.textContent = `${ACTION_LABELS[ball.action]} (${ball.offsetX >= 0 ? '+' : ''}${ball.offsetX}, ${ball.offsetY >= 0 ? '+' : ''}${ball.offsetY})`;
     });
   }
 
-  function renderSide() {
-    els.curCountTitle.textContent = `${state.count} 个（${state.anchor === 'body' ? '全身' : '头模式'}）`;
-    els.sizeNote.textContent = `当前球直径 ${ballSize(state.count)}px，间距/不重叠由你摆放的位置决定。`;
+  function renderBallList() {
     els.ballList.innerHTML = '';
     currentBalls().forEach((ball, index) => {
       const row = document.createElement('div');
       row.className = `ball-row${index === state.selected ? ' selected' : ''}`;
-      row.innerHTML = `<span class="dot" style="background:${COLORS[ball.action]}"></span><span>${index + 1}. ${ACTION_LABELS[ball.action]}</span><span class="coords">${ball.offsetX >= 0 ? '+' : ''}${ball.offsetX}, ${ball.offsetY >= 0 ? '+' : ''}${ball.offsetY}</span>`;
-      row.addEventListener('click', () => { state.selected = index; render(); });
+      row.dataset.index = String(index);
+      const partner = partnerOf(index);
+      const role = isAxisSlot(index) ? '中线' : partner !== undefined ? `↔ ${partner + 1}` : '自由';
+      row.innerHTML = `<span class="dot" style="background:${COLORS[ball.action]}"></span><span>${index + 1}. ${ACTION_LABELS[ball.action]} <small style="color:var(--muted)">${role}</small></span><span class="coords">${formatCoord(ball)}</span>`;
+      row.addEventListener('click', () => {
+        state.selected = index;
+        renderBallSelection();
+      });
       els.ballList.appendChild(row);
     });
+    renderBallSelection();
+  }
+
+  function formatCoord(ball) {
+    return `${ball.offsetX >= 0 ? '+' : ''}${ball.offsetX}, ${ball.offsetY >= 0 ? '+' : ''}${ball.offsetY}`;
+  }
+
+  function renderBallSelection() {
+    [...els.ballList.children].forEach((row, index) => row.classList.toggle('selected', index === state.selected));
+    state.ballEls.forEach((el, index) => el.classList.toggle('selected', index === state.selected));
+    const ball = currentBalls()[state.selected];
+    if (!ball) return;
+    els.selectedLabel.textContent = `第 ${state.selected + 1} 个 · ${ACTION_LABELS[ball.action]}`;
+    els.coordX.value = String(ball.offsetX);
+    els.coordY.value = String(ball.offsetY);
+    const partner = partnerOf(state.selected);
+    const spec = SYMMETRY[state.count];
+    if (isAxisSlot(state.selected)) {
+      els.partnersHint.textContent = `第 ${state.selected + 1} 个球位于中线槽位：开启镜像锁定时 X 固定为 0。`;
+    } else if (partner !== undefined) {
+      els.partnersHint.textContent = `对称关系：第 ${state.selected + 1} 个 ↔ 第 ${partner + 1} 个（X 相反、Y 相同）。开启锁定后改任意一个会同步另一个；按住 Alt 拖动可临时自由移动。`;
+    } else {
+      els.partnersHint.textContent = spec.pairs.length ? '当前槽位没有配对；可关闭镜像锁定自由摆放。' : '当前数量没有左右对称约束。';
+    }
+  }
+
+  function updateListCoords() {
+    const balls = currentBalls();
+    [...els.ballList.children].forEach((row, index) => {
+      const coords = row.querySelector('.coords');
+      if (coords && balls[index]) coords.textContent = formatCoord(balls[index]);
+    });
+  }
+
+  function updateDirtyBadge() {
+    const changed = customGroupCount();
+    els.dirtyBadge.textContent = changed ? `已修改 ${changed} 组` : '程序预设布局';
+    els.dirtyBadge.style.color = changed ? 'var(--accent-2)' : 'var(--muted)';
+  }
+
+  function updateDynamic(save = true) {
+    updateBallDom();
+    updateListCoords();
+    const ball = currentBalls()[state.selected];
+    if (ball) {
+      els.coordX.value = String(ball.offsetX);
+      els.coordY.value = String(ball.offsetY);
+    }
+    els.jsonOut.value = JSON.stringify(buildExport(), null, 2);
+    updateDirtyBadge();
+    if (save) persistDraft();
+  }
+
+  function updateSelectionUI() {
+    renderBallSelection();
   }
 
   function renderControls() {
     els.countGroup.querySelectorAll('[data-count]').forEach((btn) => btn.classList.toggle('active', Number(btn.dataset.count) === state.count));
     els.anchorGroup.querySelectorAll('[data-anchor]').forEach((btn) => btn.classList.toggle('active', btn.dataset.anchor === state.anchor));
     document.querySelectorAll('[data-snap]').forEach((btn) => btn.classList.toggle('active', Number(btn.dataset.snap) === state.snap));
+    els.symLock.checked = state.symLock;
+    const hadUndo = state.undo.length;
+    els.undoBtn.disabled = hadUndo === 0;
+    els.undoBtn.textContent = hadUndo ? `撤销上一步 (${hadUndo})` : '撤销上一步';
   }
 
   function render() {
     renderControls();
-    renderStage();
-    renderSide();
+    renderScene();
+    renderStageBalls();
+    renderBallList();
+    const body = state.anchor === 'body';
+    els.curCountTitle.textContent = `${state.count} 个 · ${body ? '全身' : '头模式'} · 原点 (0,0)`;
+    els.sizeNote.textContent = `当前球直径 ${ballSize(state.count)}px；参考原点：全身 (${petOrigin('body').x}, ${petOrigin('body').y}) / 头模式 (${petOrigin('head').x}, ${petOrigin('head').y})`;
     els.jsonOut.value = JSON.stringify(buildExport(), null, 2);
+    updateDirtyBadge();
+    const changed = customGroupCount();
+    els.saveStatus.textContent = changed ? `当前共有 ${changed} 组自定义布局；改动已写入本地草稿。` : '当前为程序预设布局；改动会自动保存草稿。';
   }
+
+  // 输入框精确修改：始终按 1px 生效，不受拖动吸附影响。
+  function applyInputs(free = false) {
+    const ball = currentBalls()[state.selected];
+    if (!ball) return;
+    const rawX = Number(els.coordX.value);
+    const rawY = Number(els.coordY.value);
+    if (!Number.isFinite(rawX) || !Number.isFinite(rawY)) {
+      toast('请输入有效数字');
+      els.coordX.value = String(ball.offsetX);
+      els.coordY.value = String(ball.offsetY);
+      return;
+    }
+    const prev = { x: ball.offsetX, y: ball.offsetY };
+    const nx = Math.round(rawX);
+    const ny = Math.round(rawY);
+    if (nx === prev.x && ny === prev.y) return;
+    snapshot();
+    const savedSnap = state.snap;
+    state.snap = 1;
+    applyBall(state.selected, nx, ny, { free });
+    state.snap = savedSnap;
+    updateSelectionUI();
+    updateDynamic();
+  }
+  for (const input of [els.coordX, els.coordY]) {
+    input.addEventListener('change', () => applyInputs(false));
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); applyInputs(false); input.blur(); }
+    });
+  }
+  document.getElementById('btn-center-x').addEventListener('click', () => {
+    const ball = currentBalls()[state.selected];
+    if (!ball) return;
+    snapshot();
+    applyBall(state.selected, 0, ball.offsetY);
+    updateSelectionUI();
+    updateDynamic();
+  });
+  document.getElementById('btn-mirror-x').addEventListener('click', () => {
+    const ball = currentBalls()[state.selected];
+    if (!ball) return;
+    snapshot();
+    applyBall(state.selected, -ball.offsetX, ball.offsetY, { free: true });
+    updateSelectionUI();
+    updateDynamic();
+  });
+  els.undoBtn.addEventListener('click', restoreSnapshot);
 
   els.anchorGroup.addEventListener('click', (event) => {
     const btn = event.target.closest('[data-anchor]');
@@ -355,30 +743,63 @@
     state.anchor = btn.dataset.anchor;
     render();
   });
-  document.querySelectorAll('[data-snap]').forEach((btn) => btn.addEventListener('click', () => { state.snap = Number(btn.dataset.snap); render(); }));
-  document.getElementById('btn-grid').addEventListener('click', () => { state.showGrid = !state.showGrid; render(); });
-  document.getElementById('btn-reset').addEventListener('click', () => {
-    for (let count = 1; count <= MAX_COUNT; count += 1) state.layouts[state.anchor][count] = defaults(state.anchor, count);
+  document.querySelectorAll('[data-snap]').forEach((btn) => btn.addEventListener('click', () => {
+    state.snap = Number(btn.dataset.snap);
+    renderControls();
+  }));
+  els.symLock.addEventListener('change', () => {
+    state.symLock = els.symLock.checked;
+    toast(state.symLock ? '已开启左右镜像锁定' : '已关闭镜像锁定，可自由摆放');
+  });
+  document.getElementById('btn-grid').addEventListener('click', () => {
+    state.showGrid = !state.showGrid;
+    els.gridLayer.hidden = !state.showGrid;
+  });
+  document.getElementById('btn-reset-count').addEventListener('click', () => {
+    snapshot();
+    state.layouts[state.anchor][state.count] = defaults(state.anchor, state.count);
     render();
-    toast('已恢复当前模式的程序默认布局');
+    persistDraft();
+    toast('已重置当前模式的当前数量');
+  });
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    snapshot();
+    state.layouts = makeDefaultLayouts();
+    render();
+    persistDraft();
+    toast('已恢复程序预设布局');
   });
   document.querySelectorAll('.nudge button').forEach((btn) => btn.addEventListener('click', () => {
     const ball = currentBalls()[state.selected];
     if (!ball) return;
+    snapshot();
     const step = state.snap || 1;
-    setBall(state.selected, ball.offsetX + Number(btn.dataset.dx) * step, ball.offsetY + Number(btn.dataset.dy) * step);
+    applyBall(state.selected, ball.offsetX + Number(btn.dataset.dx) * step, ball.offsetY + Number(btn.dataset.dy) * step);
+    updateSelectionUI();
+    updateDynamic();
   }));
   window.addEventListener('keydown', (event) => {
     if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      restoreSnapshot();
+      return;
+    }
     const map = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
     if (!map[event.key]) return;
     event.preventDefault();
     const ball = currentBalls()[state.selected];
     if (!ball) return;
+    snapshot();
     const step = (event.shiftKey ? 10 : 1) * (state.snap || 1);
-    setBall(state.selected, ball.offsetX + map[event.key][0] * step, ball.offsetY + map[event.key][1] * step);
+    applyBall(state.selected, ball.offsetX + map[event.key][0] * step, ball.offsetY + map[event.key][1] * step);
+    updateSelectionUI();
+    updateDynamic();
   });
-  window.addEventListener('resize', renderStage);
+  window.addEventListener('resize', () => {
+    const scale = els.shell.clientWidth / WORK.width;
+    els.desktop.style.transform = `scale(${scale})`;
+  });
 
   function toast(message) {
     els.toast.textContent = message;
@@ -388,7 +809,8 @@
   }
 
   async function copyJson() {
-    const text = els.jsonOut.value;
+    const text = JSON.stringify(buildExport(), null, 2);
+    els.jsonOut.value = text;
     try {
       await navigator.clipboard.writeText(text);
       toast('JSON 已复制到剪贴板');
@@ -396,19 +818,26 @@
       els.jsonOut.focus();
       els.jsonOut.select();
       const ok = document.execCommand('copy');
+      // 恢复只读状态
+      els.jsonOut.setSelectionRange(0, 0);
       toast(ok ? 'JSON 已复制到剪贴板' : '复制失败，请手动全选复制');
     }
   }
   document.getElementById('btn-copy').addEventListener('click', copyJson);
   document.getElementById('btn-download').addEventListener('click', () => {
-    const blob = new Blob([els.jsonOut.value], { type: 'application/json' });
+    const text = JSON.stringify(buildExport(), null, 2);
+    els.jsonOut.value = text;
+    persistDraft();
+    const blob = new Blob([text], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = 'stevepet-orb-layout.json';
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast('已下载 stevepet-orb-layout.json');
+    toast('已下载最新 JSON（包含当前所有改动）');
   });
   document.getElementById('btn-import').addEventListener('click', () => els.fileInput.click());
   els.fileInput.addEventListener('change', async () => {
@@ -417,26 +846,35 @@
     if (!file) return;
     try {
       const data = JSON.parse(await file.text());
-      if (!data || data.version !== 1 || !data.layouts) throw new Error('格式不正确');
+      if (!data || (data.version !== 1 && data.version !== 2) || !data.layouts) throw new Error('格式不正确');
+      const converted = { body: {}, head: {} };
       for (const anchor of ['body', 'head']) {
+        const oldCenterDelta = data.version === 1
+          ? (REF[anchor].pet.y + REF[anchor].pet.height / 2 - petOrigin(anchor).y)
+          : 0;
         for (let count = 1; count <= MAX_COUNT; count += 1) {
-          const list = data.layouts[anchor]?.[count];
+          const list = data.layouts[anchor]?.[count] ?? data.layouts[anchor]?.[String(count)];
           if (!Array.isArray(list) || list.length !== count) throw new Error(`${anchor} ${count} 个球的数据不完整`);
-          state.layouts[anchor][count] = list.map((ball, index) => ({
+          converted[anchor][count] = list.map((ball, index) => ({
             action: ORB_ACTIONS.includes(ball.action) ? ball.action : ORB_ACTIONS[index],
-            offsetX: Number(ball.offsetX) || 0,
-            offsetY: Number(ball.offsetY) || 0,
+            offsetX: Math.round(Number(ball.offsetX) || 0),
+            offsetY: Math.round((Number(ball.offsetY) || 0) + oldCenterDelta),
           }));
         }
       }
+      snapshot();
+      state.layouts = converted;
       render();
-      toast('已导入布局');
+      persistDraft();
+      toast(data.version === 1 ? '已导入旧版 JSON，并换算到身体正中坐标' : '已导入布局');
     } catch (error) {
       toast(`导入失败：${error.message || 'JSON 格式错误'}`);
     }
   });
 
+  const restored = restoreDraft();
   render();
+  if (restored) toast('已恢复上次编辑草稿');
 })();
 </script>
 </body>

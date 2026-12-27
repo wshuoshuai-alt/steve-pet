@@ -1,4 +1,5 @@
 /** 效率中心共享契约：主进程、preload、小屋和效率坞共用。 */
+import { ORB_LAYOUT_PRESET, petStageCenter } from './orb-layout';
 
 export type EfficiencyCategory = 'launch' | 'file' | 'folder' | 'web' | 'mc-command' | 'mc-dir';
 
@@ -863,41 +864,50 @@ export function computeOrbLayout(
   const count = Math.min(8, Math.max(0, functions.length));
   if (!count) return [];
   const size = orbDiameter(count);
-  const centerX = pet.x + pet.width / 2;
-  const centerY = pet.y + pet.height / 2;
+  // 坐标原点统一取实际渲染舞台中心（史蒂夫身体正中），扣除底部 HUD 留白，与编辑台一致。
+  const center = petStageCenter(pet);
+  const centerX = center.x;
+  const centerY = center.y;
   const margin = size / 2 + ORB_RING_CLEARANCE;
   const clampX = (x: number) => Math.min(workArea.x + workArea.width - margin, Math.max(workArea.x + margin, x));
   const clampY = (y: number) => Math.min(workArea.y + workArea.height - margin, Math.max(workArea.y + margin, y));
 
   const bottomCenterY = anchor === 'head' ? pet.y - size / 2 - 4 : pet.y + 10;
-  if (count <= 3) {
-    // 1–3 个保持头顶微弧，不打扰史蒂夫身体两侧桌面；3 个时中间一颗抬高 30px。
-    const gap = 6;
-    const pitch = size + gap;
-    const rowWidth = count * pitch - gap;
-    return functions.slice(0, count).map((action, index) => ({
-      action,
-      x: Math.round(clampX(centerX - rowWidth / 2 + size / 2 + index * pitch)),
-      y: Math.round(clampY(bottomCenterY - (count === 3 && index === 1 ? 30 : 0))),
-      size,
-    }));
-  }
-
-  // 半径 1：圆环不能压进史蒂夫窗口（半对角线 + 球半径 + 间隙）。
   const halfDiagonal = Math.hypot(pet.width, pet.height) / 2;
   const clearRadius = halfDiagonal + size / 2 + ORB_RING_CLEARANCE;
-  // 半径 2：相邻球弦长 ≥ 球直径 + 间隙，避免球互相挤在一起。
   const chordRadius = (size + ORB_GAP) / (2 * Math.sin(Math.PI / count));
   const radius = Math.max(clearRadius, chordRadius);
 
-  return functions.slice(0, count).map((action, index) => {
-    // 第一颗在正上方，顺时针均匀分布，视觉上像一圈环绕史蒂夫的技能球；
-    // 贴屏幕边缘时只把越界的那几颗推回工作区，圆心仍尽量保持在史蒂夫身上。
+  const defaultOffset = (index: number): { offsetX: number; offsetY: number } => {
+    if (count <= 3) {
+      // 1–3 个保持头顶微弧，不打扰史蒂夫身体两侧桌面；3 个时中间一颗抬高 30px。
+      const gap = 6;
+      const pitch = size + gap;
+      const rowWidth = count * pitch - gap;
+      return {
+        offsetX: -rowWidth / 2 + size / 2 + index * pitch,
+        offsetY: bottomCenterY - (count === 3 && index === 1 ? 30 : 0) - centerY,
+      };
+    }
+    // 4 个及以上圆环：半径 1 不压进史蒂夫窗口；半径 2 相邻球弦长 ≥ 球直径 + 间隙。
+    // 第一颗在正上方，顺时针均匀分布，圆心保持在史蒂夫身体正中。
     const angle = -Math.PI / 2 + (index * Math.PI * 2) / count;
     return {
+      offsetX: Math.cos(angle) * radius,
+      offsetY: Math.sin(angle) * radius,
+    };
+  };
+
+  // 预设按槽位（第 1 个球、第 2 个球…）生效；action 字段只用于编辑台展示与配色，
+  // 这样用户在设置里调整悬浮球动作顺序时，球位布局仍然稳定可预期。
+  const slots = ORB_LAYOUT_PRESET.layouts[anchor]?.[String(count)] ?? [];
+  return functions.slice(0, count).map((action, index) => {
+    const slot = slots[index];
+    const offset = slot ? { offsetX: slot.offsetX, offsetY: slot.offsetY } : defaultOffset(index);
+    return {
       action,
-      x: Math.round(clampX(centerX + Math.cos(angle) * radius)),
-      y: Math.round(clampY(centerY + Math.sin(angle) * radius)),
+      x: Math.round(clampX(centerX + offset.offsetX)),
+      y: Math.round(clampY(centerY + offset.offsetY)),
       size,
     };
   });

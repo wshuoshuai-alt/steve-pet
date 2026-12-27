@@ -1,6 +1,12 @@
 // 狼/猫来自官方 bedrock geo.json；牛/羊/鸡/猪按 1.20.1 Java 模型（CowModel/PigModel/SheepModel/ChickenModel）
 // 的 PartPose 与 CubeListBuilder 精确换算（yUp = 24 - Java y，脚底 y=0，-Z 为正面），羊毛外层取自 SheepFurModel。
-export interface GeoCube { origin: [number, number, number]; size: [number, number, number]; uv: [number, number]; }
+export interface GeoCube {
+  origin: [number, number, number];
+  size: [number, number, number];
+  uv: [number, number];
+  /** 原版 CubeDeformation 只膨胀几何尺寸，贴图仍按膨胀前的盒子展开；缺省等于 size。 */
+  uvSize?: [number, number, number];
+}
 export interface GeoBone { name: string; parent?: string; pivot: [number, number, number]; rotation?: [number, number, number]; cubes: GeoCube[]; }
 export interface GeoOverlay { textureKey: string; bones: GeoBone[]; }
 export interface GeoModelData { identifier: string; textureWidth: number; textureHeight: number; bones: GeoBone[]; overlay?: GeoOverlay; }
@@ -591,16 +597,16 @@ const SHEEP: GeoModelData = {
   overlay: {
     textureKey: 'entity/sheep/sheep_fur.png',
     bones: [
-      { name: 'head', pivot: [0, 18, -8], cubes: [{ origin: [-3.6, 15.4, -12.6], size: [7.2, 7.2, 7.2], uv: [0, 0] }] },
+      { name: 'head', pivot: [0, 18, -8], cubes: [{ origin: [-3.6, 15.4, -12.6], size: [7.2, 7.2, 7.2], uv: [0, 0], uvSize: [6, 6, 6] }] },
       {
-        // SheepFurModel：8×16×6 盒子膨胀 1.75，再绕 X 轴 +90°。
+        // SheepFurModel：8×16×6 盒子膨胀 1.75，再绕 X 轴 +90°；UV 仍按 8×16×6 展开。
         name: 'body', pivot: [0, 19, 2], rotation: [-90, 0, 0],
-        cubes: [{ origin: [-5.75, 11.25, -6.75], size: [11.5, 19.5, 9.5], uv: [28, 8] }],
+        cubes: [{ origin: [-5.75, 11.25, -6.75], size: [11.5, 19.5, 9.5], uv: [28, 8], uvSize: [8, 16, 6] }],
       },
-      { name: LEG_NAMES[0], pivot: [-3, 12, 7], cubes: [{ origin: [-5.5, 5.5, 4.5], size: [5, 7, 5], uv: [0, 16] }] },
-      { name: LEG_NAMES[1], pivot: [3, 12, 7], cubes: [{ origin: [0.5, 5.5, 4.5], size: [5, 7, 5], uv: [0, 16] }] },
-      { name: LEG_NAMES[2], pivot: [-3, 12, -5], cubes: [{ origin: [-5.5, 5.5, -7.5], size: [5, 7, 5], uv: [0, 16] }] },
-      { name: LEG_NAMES[3], pivot: [3, 12, -5], cubes: [{ origin: [0.5, 5.5, -7.5], size: [5, 7, 5], uv: [0, 16] }] },
+      { name: LEG_NAMES[0], pivot: [-3, 12, 7], cubes: [{ origin: [-5.5, 5.5, 4.5], size: [5, 7, 5], uv: [0, 16], uvSize: [4, 6, 4] }] },
+      { name: LEG_NAMES[1], pivot: [3, 12, 7], cubes: [{ origin: [0.5, 5.5, 4.5], size: [5, 7, 5], uv: [0, 16], uvSize: [4, 6, 4] }] },
+      { name: LEG_NAMES[2], pivot: [-3, 12, -5], cubes: [{ origin: [-5.5, 5.5, -7.5], size: [5, 7, 5], uv: [0, 16], uvSize: [4, 6, 4] }] },
+      { name: LEG_NAMES[3], pivot: [3, 12, -5], cubes: [{ origin: [0.5, 5.5, -7.5], size: [5, 7, 5], uv: [0, 16], uvSize: [4, 6, 4] }] },
     ],
   },
 };

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { searchEfficiency } from '../../src/main/efficiency/search';
 import { parseSettings } from '../../src/main/data-validation';
 import { searchSettingsGroups, settingsTextMatches } from '../../src/shared/settings-search';
+import { ORB_LAYOUT_PRESET, petStageCenter } from '../../src/shared/orb-layout';
 import {
   annotationBounds,
   hitAnnotation,
@@ -145,8 +146,15 @@ test('screenshot-only actions are dropped when loading old settings', () => {
 test('3 个悬浮球恢复头顶微弧，4 个及以上均匀环绕且贴边不越界', () => {
   const area = { x: 0, y: 0, width: 1920, height: 1080 };
   const pet = { x: 850, y: 400, width: 220, height: 220 };
-  const center = { x: pet.x + pet.width / 2, y: pet.y + pet.height / 2 };
+  const center = petStageCenter(pet);
+  assert.deepEqual(center, { x: 960, y: 502 }, '原点取实际渲染舞台中心（扣掉脚底 HUD 留白）');
+  assert.deepEqual(ORB_LAYOUT_PRESET.layouts.body['3']?.map(({ offsetX, offsetY }) => ({ offsetX, offsetY })), [
+    { offsetX: -54, offsetY: -92 },
+    { offsetX: 0, offsetY: -122 },
+    { offsetX: 54, offsetY: -92 },
+  ]);
   const three = computeOrbLayout(pet, DEFAULT_ORB_FUNCTIONS, area);
+  assert.deepEqual(three.map((ball) => [ball.x, ball.y]), [[906, 410], [960, 380], [1014, 410]]);
   assert.equal(three.length, 3);
   assert.equal(three[0]?.size, 48);
   assert.ok((three[0]?.x ?? 0) < (three[1]?.x ?? 0) && (three[1]?.x ?? 0) < (three[2]?.x ?? 0), 'three orbs run left to right');
@@ -157,8 +165,7 @@ test('3 个悬浮球恢复头顶微弧，4 个及以上均匀环绕且贴边不�
     assert.ok((three[index]?.x ?? 0) - (three[index - 1]?.x ?? 0) >= 48 + 6 - 1, 'three orbs stay compact with 6px gap');
   }
   const four = computeOrbLayout(pet, EFFICIENCY_ACTIONS.slice(0, 4), area);
-  const fourRadii = four.map((ball) => Math.hypot(ball.x - center.x, ball.y - center.y));
-  assert.ok(Math.max(...fourRadii) - Math.min(...fourRadii) <= 1, 'four orbs form a full ring');
+  assert.deepEqual(four.map((ball) => [ball.x, ball.y]), [[883, 429], [938, 395], [1001, 396], [1054, 427]], '全身 4 个球使用已写入的弧形预设');
   const eight = computeOrbLayout(pet, EFFICIENCY_ACTIONS, area);
   assert.equal(eight.length, 8);
   assert.equal(eight[0]?.size, 42);
@@ -177,7 +184,7 @@ test('3 个悬浮球恢复头顶微弧，4 个及以上均匀环绕且贴边不�
 test('办公头模式：3 个球在头顶微弧，4 个以上围绕头部成圆且不盖住头', () => {
   const area = { x: 0, y: 0, width: 1920, height: 1040 };
   const head = { x: 1600, y: 700, width: 44, height: 44 };
-  const center = { x: head.x + head.width / 2, y: head.y + head.height / 2 };
+  const center = petStageCenter(head);
   const three = computeOrbLayout(head, DEFAULT_ORB_FUNCTIONS, area, 'head');
   for (const ball of three) {
     assert.ok(ball.y + ball.size / 2 <= head.y - 3, 'three head orbs stay fully above the head');

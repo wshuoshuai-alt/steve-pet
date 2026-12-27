@@ -41,12 +41,19 @@ export function boneOffset(bone: GeoBone, parent: GeoBone | undefined): Vec3 {
   ];
 }
 
-function cubeGeometry(size: Vec3, uv: [number, number], texWidth: number, texHeight: number): THREE.BufferGeometry {
+function cubeGeometry(
+  size: Vec3,
+  uv: [number, number],
+  texWidth: number,
+  texHeight: number,
+  uvSize: Vec3 = size,
+): THREE.BufferGeometry {
   const [width, height, depth] = size;
   const hw = width / 2;
   const hh = height / 2;
   const hd = depth / 2;
-  const rects = faceRects(size, uv);
+  // 原版 CubeDeformation：几何可膨胀，但 UV 面片始终按膨胀前的原始尺寸展开。
+  const rects = faceRects(uvSize, uv);
   // 面序：+X(right), -X(left), +Y(top), -Y(bottom), +Z(back), -Z(front)。
   // 原版 -Z 是脸，+Z 必须用 back，否则看到后脑勺。
   const order: Rect[] = [rects.right, rects.left, rects.top, rects.bottom, rects.back, rects.front];
@@ -172,7 +179,7 @@ export function buildPetRig(species: PetSpecies, texture: THREE.Texture, woolTex
       const basePivot = group.userData.pivot as Vec3;
       bone.cubes.forEach((cube, index) => {
         const mesh = new THREE.Mesh(
-          cubeGeometry(cube.size, cube.uv, data.textureWidth, data.textureHeight),
+          cubeGeometry(cube.size, cube.uv, data.textureWidth, data.textureHeight, cube.uvSize ?? cube.size),
           woolMaterial,
         );
         const center = cubeCenterInBone(cube, basePivot);
