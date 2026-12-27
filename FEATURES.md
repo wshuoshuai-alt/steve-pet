@@ -1,6 +1,6 @@
 # 史蒂夫的小屋 · 完整功能手册
 
-> 版本：**v2.1.26**（2026-12-27 更新，配套手机端 v1.5.0、存档监控模组 v1.1.1）
+> 版本：**v2.1.27**（2026-12-27 更新，配套手机端 v1.5.0、存档监控模组 v1.1.1）
 > 平台：Windows 10 / 11（x64）
 > 仓库：[wshuoshuai-alt/steve-pet](https://github.com/wshuoshuai-alt/steve-pet)
 > 本地发布产物：`release/StevePet-win32-x64-ready-to-run/StevePet.exe`（`release/` 不随仓库提交）
@@ -1140,7 +1140,7 @@
 release\StevePet-win32-x64-ready-to-run\StevePet.exe
 ```
 
-当前 EXE 为未签名构建（`release/StevePet-win32-x64-ready-to-run/StevePet.exe`），Windows SmartScreen 可能提示“未知发布者”，这是未签名的正常现象；需要发布签名时再单独配置证书。安装包可用 `npm run make:win` 生成 `release/StevePet-2.1.26-x64-Setup.exe`（NSIS 安装向导：可选择安装范围、安装目录，以及是否创建桌面/开始菜单快捷方式，安装完成后可选择立即启动；卸载会移除程序与快捷方式，不删除用户数据）。
+当前 EXE 为未签名构建（`release/StevePet-win32-x64-ready-to-run/StevePet.exe`），Windows SmartScreen 可能提示“未知发布者”，这是未签名的正常现象；需要发布签名时再单独配置证书。安装包可用 `npm run make:win` 生成 `release/StevePet-2.1.27-x64-Setup.exe`（NSIS 安装向导：可选择安装范围、安装目录，以及是否创建桌面/开始菜单快捷方式，安装完成后可选择立即启动；卸载会移除程序与快捷方式，不删除用户数据）。
 
 ### 18.2 源码运行
 

@@ -117,7 +117,10 @@ export function followBounds(
   const minX = win.x + EDGE_INSET;
   const maxX = win.x + win.w - size - EDGE_INSET;
   const desired = win.x + session.offsetX;
-  const x = maxX >= minX ? Math.round(Math.min(Math.max(desired, minX), maxX)) : Math.round(win.x + (win.w - size) / 2);
+  const localX = maxX >= minX ? Math.round(Math.min(Math.max(desired, minX), maxX)) : Math.round(win.x + (win.w - size) / 2);
+  // 目标窗口被拖到屏幕外时，史蒂夫也不能跟着整只滑出工作区。
+  const workMaxX = Math.max(workArea.x, workArea.x + workArea.width - size);
+  const x = Math.min(Math.max(localX, workArea.x), workMaxX);
   return { x, y: sitTopY(win.y, size, workArea) };
 }
 

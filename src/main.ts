@@ -55,7 +55,7 @@ import {
   assertInteractionId, assertItemStack, assertProfileInput, assertReminderInput, assertRuntimeFailureReport,
   assertRuntimeReadyReport, assertSettingsPatch, assertSlotRef, assertStringArray,
 } from './shared/contracts';
-import { draggedBounds, snapBounds, type Point, type Rect } from './shared/drag';
+import { clampBoundsToWorkArea, draggedBounds, snapBounds, type Point, type Rect } from './shared/drag';
 import { WindowsBridge } from './main/windows-bridge';
 import { AudioBridge } from './main/audio-bridge';
 import { trayClickAction } from './main/tray-click';
@@ -379,6 +379,15 @@ function scheduleWindowStateSave(): void {
     windowStateTimer = undefined;
     void persistWindowState().catch(() => undefined);
   }, 400);
+}
+
+/** 拖动期间窗口每 10ms 搬一次，不用每个 move 事件都读位置/重置保存定时器；松手后统一记一次。 */
+function trackPetPosition(): void {
+  if (dragSession || !petPositionReady || !petWindow || petWindow.isDestroyed()) return;
+  const bounds = petWindow.getBounds();
+  if (windowState.pet && windowState.pet.x === bounds.x && windowState.pet.y === bounds.y) return;
+  windowState.pet = { x: bounds.x, y: bounds.y };
+  scheduleWindowStateSave();
 }
 const roles = new Map<number, Role>();
 const broadcaster = new BroadcastPipeline(8);
@@ -1738,8 +1747,9 @@ function trySitOnWindow(): boolean {
   const minX = target.left + 6;
   const maxX = target.right - bounds.width - 6;
   const x = maxX >= minX ? Math.min(Math.max(bounds.x, minX), maxX) : bounds.x;
+  const clampedX = clampBoundsToWorkArea({ ...bounds, x: Math.round(x) }, workArea).x;
   const next = {
-    x: Math.round(x),
+    x: clampedX,
     y: sitTopY(target.edgeY, bounds.width, workArea),
     width: bounds.width,
     height: bounds.height,
@@ -1926,9 +1936,15 @@ function createWindows(): void {
   petWindow.once('ready-to-show', () => {
     applyPetSettings();
     const saved = visiblePetPosition();
-    if (saved) petWindow?.setPosition(saved.x, saved.y, false);
-    else petWindow?.center();
+    if (saved && petWindow) {
+      // 旧版本可能留下“只露一点边”的保存坐标，启动恢复时也按整个窗口夹回工作区。
+      const bounds = petWindow.getBounds();
+      const area = screen.getDisplayNearestPoint(saved).workArea;
+      const clamped = clampBoundsToWorkArea({ ...bounds, x: saved.x, y: saved.y }, area);
+      petWindow.setPosition(clamped.x, clamped.y, false);
+    } else petWindow?.center();
     petPositionReady = true;
+    trackPetPosition();
     // 系统级移动（多屏拖动、远程桌面改分辨率）不一定触发 moved，低频兜底读一次坐标即可。
     windowStatePollTimer = setInterval(trackPetPosition, 2000);
     petWindow?.moveTop();
@@ -1938,13 +1954,6 @@ function createWindows(): void {
     runtimeWindowReady = Boolean(petWindow?.isVisible());
     void commitRuntimeReady().catch((error) => fatalExit('runtime-ready-failed', error));
   });
-  const trackPetPosition = (): void => {
-    if (!petPositionReady || !petWindow || petWindow.isDestroyed()) return;
-    const bounds = petWindow.getBounds();
-    if (windowState.pet && windowState.pet.x === bounds.x && windowState.pet.y === bounds.y) return;
-    windowState.pet = { x: bounds.x, y: bounds.y };
-    scheduleWindowStateSave();
-  };
   petWindow.on('moved', trackPetPosition);
   petWindow.on('move', trackPetPosition);
 
@@ -2524,13 +2533,26 @@ function applyDragMove(): void {
   const cursor = screen.getCursorScreenPoint();
   if (dragLastCursor && dragLastCursor.x === cursor.x && dragLastCursor.y === cursor.y) return;
   dragLastCursor = cursor;
-  const next = draggedBounds(dragSession.bounds, dragSession.cursor, cursor);
-  petWindow.setBounds({ ...next, width: dragSession.bounds.width, height: dragSession.bounds.height }, false);
+  const raw = draggedBounds(dragSession.bounds, dragSession.cursor, cursor);
+  const workArea = screen.getDisplayNearestPoint(cursor).workArea;
+  const next = clampBoundsToWorkArea(raw, workArea);
+  // 拖动期间尺寸不变：setPosition 比每 10ms 传宽高做 setBounds 轻，减少多余窗口校验。
+  petWindow.setPosition(next.x, next.y, false);
 }
 
 function startDragFollow(): void {
   stopDragFollow();
+  // 渲染层不再逐帧发 updateDrag；主进程按系统光标 10ms 追一次，单一更新源避免重复 setPosition。
   dragPollTimer = setInterval(applyDragMove, 10);
+}
+
+function clampPetToCursorWorkArea(): void {
+  if (!petWindow || petWindow.isDestroyed()) return;
+  const cursor = screen.getCursorScreenPoint();
+  const workArea = screen.getDisplayNearestPoint(cursor).workArea;
+  const bounds = petWindow.getBounds();
+  const next = clampBoundsToWorkArea(bounds, workArea);
+  if (next.x !== bounds.x || next.y !== bounds.y) petWindow.setPosition(next.x, next.y, false);
 }
 
 function stopDragFollow(): void {
@@ -7033,9 +7055,13 @@ function registerIpc(): void {
     if (!petWindow || !dragSession) return;
     stopDragFollow();
     dragSession = undefined;
+    clampPetToCursorWorkArea();
     applyPetMouseState();
     // 松手先看是不是落在某条窗口上沿上；坐上了就不再做贴边吸附。
-    if (trySitOnWindow()) return;
+    if (trySitOnWindow()) {
+      trackPetPosition();
+      return;
+    }
     // 没坐上时记一条落点带：谁被哪条门槛挡掉，排查"压在沿上却坐不上去"用。
     if (bridgeReady && petWindow && !petWindow.isDestroyed() && windowBridge.list.length) {
       const petRect = petWindow.getBounds();
@@ -7048,6 +7074,7 @@ function registerIpc(): void {
       const state = stateForTrigger('window:edge-snap');
       sendActivity({ kind: 'edge-snap', stateId: state?.id, durationMs: 900 });
     }
+    trackPetPosition();
   });
   rpcHandle('window:dashboard-drag-begin', (event) => {
     assertSender(event, ['dashboard']);

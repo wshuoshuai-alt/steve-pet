@@ -42,6 +42,7 @@ const PROBE_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -250,11 +251,46 @@ public class PetWinProbe {
   [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
 
   public static bool HasWindowAbove(IntPtr h) {
-    return GetWindow(h, 3) != IntPtr.Zero;
+    return HasBlockingWindow(h, 3);
   }
 
   public static bool HasWindowBelow(IntPtr h) {
-    return GetWindow(h, 1) != IntPtr.Zero;
+    return HasBlockingWindow(h, 1);
+  }
+
+  static bool IsShellHelperClass(string cls) {
+    return IsShellClass(cls)
+      || cls == "ThumbnailDeviceHelperWnd"
+      || cls == "Shell_InputSwitchTopLevelWindow"
+      || cls == "EdgeUiInputTopWndClass"
+      || cls == "MultitaskingViewFrame";
+  }
+
+  // Only a real visible window overlapping us counts as blocking. Shell helpers such as
+  // the always-topmost 1x1 ThumbnailDeviceHelperWnd must not make HasWindowAbove always
+  // true, otherwise the pin loop calls SetWindowPos every 1.6s and rebuilds the layered
+  // window composition surface (visible stutter while dragging).
+  static bool HasBlockingWindow(IntPtr h, uint cmd) {
+    RECT self;
+    if (!GetWindowRect(h, out self)) return false;
+    var seen = new HashSet<IntPtr>();
+    IntPtr w = GetWindow(h, cmd);
+    // GHWNDNEXT on some shell windows loops back to itself, so always bound the walk.
+    for (int i = 0; w != IntPtr.Zero && i < 4096; i++) {
+      if (!seen.Add(w)) break;
+      if (IsWindowVisible(w) && !IsIconic(w)) {
+        RECT r;
+        if (GetWindowRect(w, out r)
+            && r.Left < self.Right && r.Right > self.Left
+            && r.Top < self.Bottom && r.Bottom > self.Top) {
+          var cls = new StringBuilder(128);
+          GetClassName(w, cls, 128);
+          if (!IsShellHelperClass(cls.ToString())) return true;
+        }
+      }
+      w = GetWindow(w, cmd);
+    }
+    return false;
   }
 }
 '@ -Language CSharp
@@ -303,6 +339,7 @@ $gameExeCache = Read-GameExeNames
 $reader = New-Object System.IO.StreamReader([Console]::OpenStandardInput())
 $pending = $reader.ReadLineAsync()
 $pins = @{}
+$pinRetryAt = @{}
 $tick = 0
 $sleepMs = 400
 
@@ -321,6 +358,7 @@ while ($true) {
       else { $after = 0 }
       $handle = [IntPtr]([Convert]::ToInt64($hwndText, 16))
       [void][PetWinProbe]::SetZ($handle, $after)
+      $pinRetryAt.Remove($hwndText)
       if ($mode -eq 'normal') { $pins.Remove($hwndText) }
       else { $pins[$hwndText] = $mode }
     } elseif ($parts[0] -eq 'X') {
@@ -343,13 +381,23 @@ while ($true) {
     foreach ($key in @($pins.Keys)) {
       $handle = [IntPtr]([Convert]::ToInt64($key, 16))
       if ($handle -eq [IntPtr]::Zero) { continue }
-      # Only re-assert when the window really got pushed down. If it already sits
-      # at the z-order endpoint, leave it alone: calling SetWindowPos every second
-      # rebuilds the composition surface and shows up as a cursor/window flicker.
+      $retryAt = $pinRetryAt[$key]
+      if ($retryAt -and [DateTime]::UtcNow -lt $retryAt) { continue }
+      # Only re-assert when a real overlapping window was pushed above/below us.
+      # After SetZ, if a higher-privilege window still blocks us, back off for 10s
+      # instead of rebuilding the composition surface every 1.6s.
       if ($pins[$key] -eq 'top') {
-        if ([PetWinProbe]::HasWindowAbove($handle)) { [void][PetWinProbe]::SetZ($handle, -1) }
+        if ([PetWinProbe]::HasWindowAbove($handle)) {
+          [void][PetWinProbe]::SetZ($handle, -1)
+          if ([PetWinProbe]::HasWindowAbove($handle)) { $pinRetryAt[$key] = [DateTime]::UtcNow.AddSeconds(10) }
+          else { $pinRetryAt.Remove($key) }
+        } else { $pinRetryAt.Remove($key) }
       } else {
-        if ([PetWinProbe]::HasWindowBelow($handle)) { [void][PetWinProbe]::SetZ($handle, 1) }
+        if ([PetWinProbe]::HasWindowBelow($handle)) {
+          [void][PetWinProbe]::SetZ($handle, 1)
+          if ([PetWinProbe]::HasWindowBelow($handle)) { $pinRetryAt[$key] = [DateTime]::UtcNow.AddSeconds(10) }
+          else { $pinRetryAt.Remove($key) }
+        } else { $pinRetryAt.Remove($key) }
       }
     }
   }

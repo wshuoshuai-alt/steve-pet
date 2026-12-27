@@ -27,6 +27,18 @@ export function draggedBounds(startBounds: Rect, startCursor: Point, currentCurs
   };
 }
 
+/** 把整个窗口夹进工作区；窗口比工作区还大时优先保证左上角可见。 */
+export function clampBoundsToWorkArea(bounds: Rect, workArea: Rect): Rect {
+  const maxX = Math.max(workArea.x, workArea.x + workArea.width - bounds.width);
+  const maxY = Math.max(workArea.y, workArea.y + workArea.height - bounds.height);
+  return {
+    x: Math.round(Math.min(Math.max(bounds.x, workArea.x), maxX)),
+    y: Math.round(Math.min(Math.max(bounds.y, workArea.y), maxY)),
+    width: bounds.width,
+    height: bounds.height,
+  };
+}
+
 export function snapBounds(bounds: Rect, workArea: Rect): Rect {
   const snapThreshold = 20;
   let { x, y } = bounds;
@@ -48,5 +60,5 @@ export function snapBounds(bounds: Rect, workArea: Rect): Rect {
     y = workArea.y + workArea.height - bounds.height;
   }
 
-  return { x: Math.round(x), y: Math.round(y), width: bounds.width, height: bounds.height };
+  return clampBoundsToWorkArea({ x: Math.round(x), y: Math.round(y), width: bounds.width, height: bounds.height }, workArea);
 }

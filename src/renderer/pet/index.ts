@@ -494,7 +494,6 @@ container.addEventListener('click', () => {
 let isDragging = false;
 let pointerStart = { x: 0, y: 0 };
 let activePointerId: number | undefined;
-let dragUpdatePending = false;
 let suppressNextClick = false;
 let dragBegin: Promise<void> | undefined;
 
@@ -554,15 +553,7 @@ container.addEventListener('pointermove', (event) => {
     beginDragPose();
     dragBegin = window.petAPI?.window.beginDrag() ?? Promise.resolve();
   }
-  if (!isDragging) return;
-  if (dragUpdatePending) return;
-  dragUpdatePending = true;
-  requestAnimationFrame(() => {
-    void (dragBegin ?? Promise.resolve())
-      .then(() => window.petAPI?.window.updateDrag())
-      .catch(() => {})
-      .finally(() => { dragUpdatePending = false; });
-  });
+  // 拖动中的窗口跟随由主进程按系统光标统一驱动，不再每帧发 updateDrag 重复推窗口。
 });
 
 function finishPointer(event: PointerEvent): void {
@@ -571,7 +562,6 @@ function finishPointer(event: PointerEvent): void {
   activePointerId = undefined;
   const dragged = isDragging;
   isDragging = false;
-  dragUpdatePending = false;
   if (dragged) {
     suppressNextClick = true;
     void (dragBegin ?? Promise.resolve())

@@ -78,6 +78,9 @@ test('坐窗口：窗口挪动/缩放时跟着走，但不会滑出窗口', () =
   assert.equal(pickSitTarget(narrowPet, SIZE, WORK, [win({ hwnd: 'N', x: 100, y: 150, w: 120 })]), undefined);
   const narrow = followBounds(session, win({ hwnd: 'A', x: 100, y: 210, w: 120 }), SIZE, WORK);
   assert.equal(narrow.x, 85);
+  // 目标窗口被拖出工作区：史蒂夫横向仍被夹在工作区里，不跟着滑出屏幕
+  assert.equal(followBounds(session, win({ hwnd: 'A', x: 1830, y: 210, w: 900 }), SIZE, WORK).x, WORK.width - SIZE);
+  assert.equal(followBounds(session, win({ hwnd: 'A', x: -800, y: 210, w: 900 }), SIZE, WORK).x, WORK.x);
 });
 
 test('坐窗口：办公模式只剩头，不尝试吸附', () => {
