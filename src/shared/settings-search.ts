@@ -72,6 +72,11 @@ export const SETTINGS_SEARCH_GROUPS: readonly SettingsSearchGroup[] = [
     keywords: 'AI Agent 豆包 Claude Code Codex WorkBuddy DeepSeek Harness dsh 工作 监控 插件 技能 史蒂夫桌宠监控 任务 完成 失败 等待回复 等待授权 信号 进度 提醒 弹窗 状态',
   },
   {
+    id: 'extension',
+    title: '扩展与工具',
+    keywords: '扩展与工具 扩展 工具 AI Agent 技能包 插件包 模组 存档监控 下载 豆包 Claude Codex WorkBuddy DeepSeek Harness dsh Minecraft 我的世界',
+  },
+  {
     id: 'search',
     title: '搜索与拼音',
     keywords: '搜索 拼音 全拼 首字母 输入 关键词 中文 英文 匹配',

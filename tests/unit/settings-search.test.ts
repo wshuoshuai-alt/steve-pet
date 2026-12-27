@@ -9,6 +9,7 @@ test('全局搜索能按名称找到手机同步和存档监控设置分组', ()
   assert.equal(monitor[0]?.id, 'monitor');
   assert.equal(searchSettingsGroups('史蒂夫桌宠监控')[0]?.id, 'doubao');
   assert.equal(searchSettingsGroups('插件')[0]?.id, 'doubao');
+  assert.equal(searchSettingsGroups('扩展与工具')[0]?.id, 'extension');
 });
 
 test('手机同步和存档监控分组支持关键词与全拼检索', () => {
@@ -16,6 +17,7 @@ test('手机同步和存档监控分组支持关键词与全拼检索', () => {
   assert.equal(searchSettingsGroups('精妙背包')[0]?.id, 'monitor');
   assert.equal(searchSettingsGroups('shoujitongbu')[0]?.id, 'sync');
   assert.equal(searchSettingsGroups('cundangjiankong')[0]?.id, 'monitor');
+  assert.equal(searchSettingsGroups('kuozhanyugongju')[0]?.id, 'extension');
 });
 
 test('设置页内搜索关键词可命中手机同步和存档监控', () => {

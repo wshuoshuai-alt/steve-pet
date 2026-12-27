@@ -849,8 +849,8 @@ export function orbDiameter(count: number): number {
 
 /**
  * 悬浮球布局：
- * - 1–2 个：头顶微弧排列，保持轻量；
- * - 3 个及以上：以史蒂夫中心为圆心均匀环绕成圆（办公/游戏头模式以头为中心小圆），
+ * - 1–3 个：头顶紧凑微弧排列，3 个时中间抬高 30px（不绕到史蒂夫两侧挡桌面）；
+ * - 4 个及以上：以史蒂夫中心为圆心均匀环绕成圆（办公/游戏头模式以头为中心小圆），
  *   半径按“不压住史蒂夫 + 相邻球不重叠”自适应，圆环整体平移 clamp 在工作区内。
  */
 export function computeOrbLayout(
@@ -869,16 +869,16 @@ export function computeOrbLayout(
   const clampX = (x: number) => Math.min(workArea.x + workArea.width - margin, Math.max(workArea.x + margin, x));
   const clampY = (y: number) => Math.min(workArea.y + workArea.height - margin, Math.max(workArea.y + margin, y));
 
-  if (count <= 2) {
-    // 1–2 个保持头顶微弧，不打扰史蒂夫身体两侧。
-    const bottomCenterY = anchor === 'head' ? pet.y - size / 2 - 4 : pet.y + 10;
+  const bottomCenterY = anchor === 'head' ? pet.y - size / 2 - 4 : pet.y + 10;
+  if (count <= 3) {
+    // 1–3 个保持头顶微弧，不打扰史蒂夫身体两侧桌面；3 个时中间一颗抬高 30px。
     const gap = 6;
     const pitch = size + gap;
     const rowWidth = count * pitch - gap;
     return functions.slice(0, count).map((action, index) => ({
       action,
       x: Math.round(clampX(centerX - rowWidth / 2 + size / 2 + index * pitch)),
-      y: Math.round(clampY(bottomCenterY)),
+      y: Math.round(clampY(bottomCenterY - (count === 3 && index === 1 ? 30 : 0))),
       size,
     }));
   }

@@ -11,7 +11,7 @@ import { SETTINGS_SEARCH_GROUPS, searchSettingsGroups } from '../../src/shared/s
 
 const EXPECTED_GROUPS = [
   'search', 'window', 'audio', 'office', 'game', 'doubao', 'sync',
-  'monitor', 'pet', 'skin', 'behavior', 'efficiency', 'hotkeys', 'about',
+  'monitor', 'extension', 'pet', 'skin', 'behavior', 'efficiency', 'hotkeys', 'about',
 ];
 
 test('设置页 6 大类覆盖全部分组且不重复', () => {
@@ -32,6 +32,7 @@ test('设置页 6 大类覆盖全部分组且不重复', () => {
   assert.equal(settingsCategoryOfGroup('office')?.id, 'modes');
   assert.equal(settingsCategoryOfGroup('hotkeys')?.id, 'efficiency');
   assert.equal(settingsCategoryOfGroup('sync')?.id, 'extensions');
+  assert.equal(settingsCategoryOfGroup('extension')?.id, 'extensions');
   assert.equal(settingsCategoryOfGroup('about')?.id, 'advanced');
   assert.equal(settingsCategoryOfGroup('not-a-group'), null);
 });

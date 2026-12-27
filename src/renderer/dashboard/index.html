@@ -112,36 +112,6 @@
             </div>
           </div>
 
-          <div class="mc-section extension-hub" id="extension-hub">
-            <div class="mc-section-title">扩展与工具</div>
-            <div class="mc-hint">AI Agent 监控以可下载的 Skill / 插件包提供：下载 zip 后直接交给对应 Agent，让它按包里的 INSTALL.md 自行安装。这里只给通用目录模板，不会自动修改本机任何 Agent 配置，也不会显示带用户名的本机路径。</div>
-            <div class="extension-grid">
-              <div class="extension-card extension-agent-card" id="extension-agent-monitor">
-                <div class="extension-card-head">
-                  <div class="extension-card-title">🤖 AI Agent 监控接入</div>
-                  <span class="extension-badge is-off" id="extension-skill-badge">读取中</span>
-                </div>
-                <div class="mc-hint">豆包、Claude Code、Codex、WorkBuddy、DeepSeek Harness（dsh）和通用 Agent 都走同一套零依赖本地 CLI：只在「需要你回答、需要你确认授权、任务完成」三个节点提醒史蒂夫并同步手机；不读取聊天内容、不联网。</div>
-                <div class="extension-packs" id="extension-packs"></div>
-                <div class="extension-actions">
-                  <button class="mc-button mc-button-quiet" id="extension-copy-prompt" type="button">复制「开启桌宠监控」口令</button>
-                </div>
-                <div class="extension-hint" id="extension-skill-hint">正在读取技能包…</div>
-              </div>
-              <div class="extension-card" id="extension-mod">
-                <div class="extension-card-head">
-                  <div class="extension-card-title">⛏️ 存档监控模组</div>
-                  <span class="extension-badge is-ok" id="extension-mod-version">v1.0.2</span>
-                </div>
-                <div class="mc-hint">Minecraft 1.20.1 Forge 通用模组：监控背包、精妙背包、精致存储、机械动力储罐等容器的物品、流体、能量，达到阈值由史蒂夫提醒。</div>
-                <div class="extension-actions">
-                  <button class="mc-button" id="extension-download-mod" type="button">下载模组 (.jar)</button>
-                </div>
-                <div class="extension-hint" id="extension-mod-hint">正在读取模组文件…</div>
-              </div>
-            </div>
-          </div>
-
         </section>
 
         <section class="mc-tab-page" id="tab-companion" hidden>
@@ -690,7 +660,7 @@
               <div class="mc-row" data-setting-item data-keywords="AI Agent 豆包 工作 监控 状态 任务 进度 来源">
                 <div class="mc-row-text">
                   <div class="mc-row-label">当前任务：<span id="doubao-monitor-status">空闲</span></div>
-                  <div class="mc-row-desc" id="doubao-monitor-detail">还没有收到 AI Agent 上报；到状态页底部「AI Agent 监控接入」下载对应技能包交给该 Agent 安装，关键节点会自动同步到这里</div>
+                  <div class="mc-row-desc" id="doubao-monitor-detail">还没有收到 AI Agent 上报；到「设置 → 连接与扩展 → 扩展与工具」下载对应技能包交给该 Agent 安装，关键节点会自动同步到这里</div>
                 </div>
               </div>
               <div class="mc-hint">游戏模式下是否弹提醒卡仍由「游戏模式 → 提醒弹窗」控制；关闭本开关后所有 Agent 上报的信号都会被忽略。</div>
@@ -721,6 +691,44 @@
               <div class="settings-embed" data-setting-item data-keywords="存档监控 存档 监控 我的世界 minecraft 模组 容器 箱子 背包 精妙背包 精致存储 机械动力 储罐 流体 能量 提醒 阈值 mc monitor">
                 <div id="monitor-root"></div>
               </div>
+              </div>
+            </section>
+
+            <section class="mc-section settings-group settings-embed-group settings-collapsible" id="settings-extension" data-settings-group="extension" data-collapse-key="extension" data-keywords="扩展与工具 扩展 工具 AI Agent 监控 Skill 技能包 插件 模组 存档监控 MC 我的世界 下载 豆包 Claude Codex WorkBuddy DeepSeek Harness dsh">
+              <button class="settings-collapse-toggle" type="button" id="settings-extension-toggle" aria-expanded="false" aria-controls="settings-extension-body">
+                <span class="mc-section-title">扩展与工具</span>
+                <span class="settings-collapse-summary">AI Agent 技能包与存档监控模组下载</span>
+                <span class="settings-collapse-state">展开</span>
+              </button>
+              <div class="settings-collapse-body" id="settings-extension-body" hidden>
+                <div class="extension-hub" id="extension-hub" data-setting-item data-keywords="扩展与工具 扩展 工具 AI Agent 监控 Skill 技能包 插件 模组 存档监控 MC 我的世界 下载 豆包 Claude Codex WorkBuddy DeepSeek Harness dsh">
+                  <div class="mc-hint">AI Agent 监控以可下载的 Skill / 插件包提供：下载 zip 后直接交给对应 Agent，让它按包里的 INSTALL.md 自行安装。这里只给通用目录模板，不会自动修改本机任何 Agent 配置，也不会显示带用户名的本机路径。</div>
+                  <div class="extension-grid">
+                    <div class="extension-card extension-agent-card" id="extension-agent-monitor">
+                      <div class="extension-card-head">
+                        <div class="extension-card-title">🤖 AI Agent 监控接入</div>
+                        <span class="extension-badge is-off" id="extension-skill-badge">读取中</span>
+                      </div>
+                      <div class="mc-hint">豆包、Claude Code、Codex、WorkBuddy、DeepSeek Harness（dsh）和通用 Agent 都走同一套零依赖本地 CLI：只在「需要你回答、需要你确认授权、任务完成」三个节点提醒史蒂夫并同步手机；不读取聊天内容、不联网。</div>
+                      <div class="extension-packs" id="extension-packs"></div>
+                      <div class="extension-actions">
+                        <button class="mc-button mc-button-quiet" id="extension-copy-prompt" type="button">复制「开启桌宠监控」口令</button>
+                      </div>
+                      <div class="extension-hint" id="extension-skill-hint">正在读取技能包…</div>
+                    </div>
+                    <div class="extension-card" id="extension-mod">
+                      <div class="extension-card-head">
+                        <div class="extension-card-title">⛏️ 存档监控模组</div>
+                        <span class="extension-badge is-ok" id="extension-mod-version">v1.0.2</span>
+                      </div>
+                      <div class="mc-hint">Minecraft 1.20.1 Forge 通用模组：监控背包、精妙背包、精致存储、机械动力储罐等容器的物品、流体、能量，达到阈值由史蒂夫提醒。</div>
+                      <div class="extension-actions">
+                        <button class="mc-button" id="extension-download-mod" type="button">下载模组 (.jar)</button>
+                      </div>
+                      <div class="extension-hint" id="extension-mod-hint">正在读取模组文件…</div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </section>
 

@@ -238,7 +238,10 @@ function applyLivestockPose(
   resetRigRest(entry.rig, species);
   const setRot = (name: string, x = 0, y = 0, z = 0): void => {
     const group = entry.rig.bones.get(name);
-    if (group) group.rotation.set(x, y, z);
+    if (!group) return;
+    const rest = (group.userData.restRotation as [number, number, number] | undefined) ?? [0, 0, 0];
+    // 动画旋转叠加在原版 PartPose 静态旋转上，不能覆盖躯干的 90° 基准姿态。
+    group.rotation.set(rest[0] + x, rest[1] + y, rest[2] + z);
   };
   const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));
   const envelope = Math.sin(clamp01(progress) * Math.PI);

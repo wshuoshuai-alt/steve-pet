@@ -104,6 +104,12 @@ function makeMaterial(texture: THREE.Texture): THREE.MeshLambertMaterial {
   });
 }
 
+function restRotation(bone: GeoBone): Vec3 {
+  const r = bone.rotation ?? [0, 0, 0];
+  const k = Math.PI / 180;
+  return [r[0] * k, r[1] * k, r[2] * k];
+}
+
 /** 从原版数据搭骨架。贴图由调用方提供（base64 data URI），离线可用。
  *  sheep 传入 woolTexture 时给羊毛外层单独材质，叠在基础皮肤之上（对应原版 SheepFurModel 两层渲染）。 */
 export function buildPetRig(species: PetSpecies, texture: THREE.Texture, woolTexture?: THREE.Texture): PetRig {
@@ -121,6 +127,11 @@ export function buildPetRig(species: PetSpecies, texture: THREE.Texture, woolTex
     const group = new THREE.Group();
     group.name = bone.name;
     group.userData.pivot = bone.pivot;
+    // 原版 PartPose 的静态旋转（例如牛/羊/猪/鸡的躯干绕 X 轴 90°）必须在 pivot 上，
+    // 这样盒子的 UV 仍按未旋转的 12×18×10 等原始尺寸展开，不会出现贴图错面。
+    const rest = restRotation(bone);
+    group.userData.restRotation = rest;
+    group.rotation.set(rest[0], rest[1], rest[2]);
     groups.set(bone.name, group);
     bones.set(bone.name, group);
     bone.cubes.forEach((cube, index) => {
@@ -182,7 +193,9 @@ export function resetRigRest(rig: PetRig, species: PetSpecies): void {
     const group = rig.bones.get(bone.name);
     if (!group) continue;
     group.position.set(bone.pivot[0], bone.pivot[1], bone.pivot[2]);
-    group.rotation.set(0, 0, 0);
+    const rest = restRotation(bone);
+    group.rotation.set(rest[0], rest[1], rest[2]);
+    group.userData.restRotation = rest;
     group.visible = true;
     for (const child of group.children) {
       const mesh = child as THREE.Mesh;

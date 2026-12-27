@@ -80,10 +80,14 @@ function drawSlab(
   if (!image) return;
   const cell = snapshot.cell;
   const local = rect(object, snapshot);
-  const height = object.block === 'campfire' ? Math.round(cell * 0.55) : cell / 2;
+  const height = cell / 2;
+  const srcW = imageWidth(image);
+  const srcH = imageHeight(image);
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(image, 0, 0, imageWidth(image), imageHeight(image), local.x, local.y + cell - height, cell, height);
+  // 原版 slab 模型 south 面 UV 是 [0,8,16,16]：只取贴图下半张的 16×8 区域，
+  // 保持 1:1 像素比例，而不是把整张 16×16 贴图压扁到半格高。
+  ctx.drawImage(image, 0, srcH / 2, srcW, srcH / 2, local.x, local.y + cell - height, cell, height);
   if (hover) {
     ctx.strokeStyle = 'rgba(255,255,255,0.96)';
     ctx.lineWidth = 2;
@@ -102,37 +106,44 @@ function drawStairs(
   if (!image) return;
   const cell = snapshot.cell;
   const local = rect(object, snapshot);
-  const steps = 3;
-  const stepH = cell / steps;
+  const half = cell / 2;
+  const srcW = imageWidth(image);
+  const srcH = imageHeight(image);
   const ascendLeft = object.facing !== -1;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  // 原版楼梯从侧面看是三级台阶，而不是“下半块 + 上半块”的 L 形木板。
-  // 每级都保留木板的顶面高光和竖向暗面，像素小也能读出阶梯方向。
-  for (let step = 0; step < steps; step += 1) {
-    const stepWidth = cell - (step * cell) / steps;
-    const x = ascendLeft ? local.x : local.x + cell - stepWidth;
-    const y = local.y + cell - stepH * (step + 1);
-    ctx.drawImage(image, 0, 0, imageWidth(image), imageHeight(image), x, y, stepWidth, Math.ceil(stepH));
-    ctx.fillStyle = 'rgba(255, 236, 196, 0.2)';
-    ctx.fillRect(x, y, stepWidth, Math.max(1, Math.round(cell * 0.055)));
-    ctx.fillStyle = 'rgba(20, 12, 6, 0.34)';
-    ctx.fillRect(x, y + stepH - Math.max(1, Math.round(cell * 0.05)), stepWidth, Math.max(1, Math.round(cell * 0.05)));
-  }
-  // 阶梯的竖直截面压暗，三级台阶之间才有前后关系。
-  for (let step = 0; step < steps - 1; step += 1) {
-    const x = ascendLeft
-      ? local.x + ((steps - 1 - step) * cell) / steps
-      : local.x + ((step + 1) * cell) / steps - Math.max(1, Math.round(cell * 0.04));
-    ctx.fillStyle = 'rgba(18, 10, 5, 0.5)';
-    ctx.fillRect(x, local.y + cell - stepH * (step + 2), Math.max(1, Math.round(cell * 0.04)), stepH);
-  }
+  // 原版 stairs 模型从侧面看是 L 形两级结构：
+  //   下层 16×8 通宽底板：south 面 UV [0,8,16,16]（贴图下半张）
+  //   上层 8×8 半宽台阶：靠前一侧 south 面 UV [0/8,0,8/16,8]（贴图上半张对应象限）
+  // 直接画三级缩进台阶是自造形状，和原版模型不一致。
+  ctx.drawImage(image, 0, srcH / 2, srcW, srcH / 2, local.x, local.y + half, cell, half);
+  const stepX = ascendLeft ? local.x : local.x + half;
+  const srcX = ascendLeft ? 0 : srcW / 2;
+  ctx.drawImage(image, srcX, 0, srcW / 2, srcH / 2, stepX, local.y, half, half);
+  // 台阶顶面与立面交界只保留极轻的原版式受光/背光边，不遮住木纹。
+  ctx.fillStyle = 'rgba(255, 244, 214, 0.10)';
+  ctx.fillRect(stepX, local.y, half, Math.max(1, Math.round(cell * 0.03)));
+  ctx.fillStyle = 'rgba(16, 10, 4, 0.20)';
+  ctx.fillRect(stepX, local.y + half - Math.max(1, Math.round(cell * 0.035)), half, Math.max(1, Math.round(cell * 0.035)));
   if (hover) {
     ctx.strokeStyle = 'rgba(255,255,255,0.96)';
     ctx.lineWidth = 2;
     ctx.strokeRect(local.x + 1, local.y + 1, cell - 2, cell - 2);
   }
   ctx.restore();
+}
+
+function fenceConnectsTo(snapshot: WorldSnapshot, object: WorldObject, col: number, cell: number): boolean {
+  const target = snapshot.objects.find((candidate) => candidate.kind === 'block'
+    && candidate.block
+    && candidate.x - snapshot.originX === col * cell
+    && candidate.y - snapshot.originY === object.y - snapshot.originY);
+  if (!target?.block) return false;
+  const def = BLOCK_BY_ID[target.block];
+  if (!def) return false;
+  // 原版规则：栅栏会连接任意材质的栅栏，也会连接完整不透明方块；不连接台阶、楼梯、门。
+  if (def.shape === 'fence') return true;
+  return !def.shape && !def.transparent && !def.portal && !def.farmland;
 }
 
 function drawFence(
@@ -145,31 +156,39 @@ function drawFence(
   if (!image) return;
   const cell = snapshot.cell;
   const local = rect(object, snapshot);
-  const postW = Math.round(cell * 0.22);
+  const srcW = imageWidth(image);
+  const srcH = imageHeight(image);
+  // 原版 fence_post：中心立柱尺寸 4×16×4，贴图取中间 4 列 [6..10]。
+  const postW = Math.round(cell * (4 / 16));
   const postX = local.x + Math.round((cell - postW) / 2);
-  // 栅栏连接只看同一行、同 id 的相邻栅栏；桌面世界没有上下层。
-  const sameFence = (col: number): boolean => {
-    const target = snapshot.objects.find((candidate) => candidate.kind === 'block'
-      && candidate.block === object.block
-      && candidate.x - snapshot.originX === col * cell
-      && candidate.y - snapshot.originY === object.y - snapshot.originY);
-    return Boolean(target);
-  };
-  const leftConnected = sameFence(Math.round((object.x - snapshot.originX) / cell) - 1);
-  const rightConnected = sameFence(Math.round((object.x - snapshot.originX) / cell) + 1);
-  const leftEdge = leftConnected ? local.x : postX;
-  const rightEdge = rightConnected ? local.x + cell : postX + postW;
+  const col = Math.round((object.x - snapshot.originX) / cell);
+  const leftConnected = fenceConnectsTo(snapshot, object, col - 1, cell);
+  const rightConnected = fenceConnectsTo(snapshot, object, col + 1, cell);
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(image, 0, 0, 16, 16, postX, local.y, postW, cell);
-  const railY = [Math.round(local.y + cell * 0.24), Math.round(local.y + cell * 0.58)];
-  for (const y of railY) {
-    ctx.drawImage(image, 0, 0, 16, 16, leftEdge, y, rightEdge - leftEdge, Math.max(4, Math.round(cell * 0.09)));
+  // 原版 fence_side：两条 3 像素高横栏，位于 y=12..15（上栏）与 y=6..9（下栏），
+  // 贴图分别取横向行 [1..4] 和 [7..10]，不把整张贴图压进栏杆。
+  const railH = Math.max(2, Math.round(cell * (3 / 16)));
+  const railRows: Array<[number, number]> = [
+    [Math.round(local.y + cell * (1 / 16)), 1],
+    [Math.round(local.y + cell * (7 / 16)), 7],
+  ];
+  for (const [y, srcY] of railRows) {
+    if (leftConnected) {
+      const width = postX + postW - local.x;
+      ctx.drawImage(image, 0, srcY, srcW, 3, local.x, y, width, railH);
+    }
+    if (rightConnected) {
+      const width = local.x + cell - postX;
+      ctx.drawImage(image, 0, srcY, srcW, 3, postX, y, width, railH);
+    }
   }
+  // 立柱最后画，盖住横栏与立柱重叠的部分，形成原版的前后层次。
+  ctx.drawImage(image, srcW * (6 / 16), 0, srcW * (4 / 16), srcH, postX, local.y, postW, cell);
   if (hover) {
     ctx.strokeStyle = 'rgba(255,255,255,0.96)';
     ctx.lineWidth = 2;
-    ctx.strokeRect(local.x + 4, local.y + 1, cell - 8, cell - 2);
+    ctx.strokeRect(local.x + 2, local.y + 1, cell - 4, cell - 2);
   }
   ctx.restore();
 }

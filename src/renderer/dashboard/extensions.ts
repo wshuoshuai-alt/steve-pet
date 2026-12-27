@@ -1,4 +1,4 @@
-// 「扩展与工具」区（状态页底部）：跨 AI Agent 监控技能包下载（交给对应 Agent 自行安装）+ MC 存档监控模组下载。
+// 「扩展与工具」区（设置 → 连接与扩展）：跨 AI Agent 监控技能包下载（交给对应 Agent 自行安装）+ MC 存档监控模组下载。
 // 这里不显示任何带真实用户名的本机路径，只展示通用安装目录模板。
 import type { ExtensionActionResult, ExtensionsStatus, MonitorPackInfo } from '../../shared/contracts';
 import './extensions.css';

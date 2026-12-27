@@ -37,8 +37,8 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategoryDef[] = [
   {
     id: 'extensions',
     title: '连接与扩展',
-    hint: '手机同步、存档监控与 AI Agent 监控',
-    groups: ['sync', 'monitor', 'doubao'],
+    hint: '手机同步、存档监控、AI Agent 监控与扩展工具',
+    groups: ['sync', 'monitor', 'doubao', 'extension'],
   },
   {
     id: 'advanced',
@@ -49,7 +49,7 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategoryDef[] = [
 ] as const;
 
 /** 默认折叠为摘要行的几块大模块。 */
-export const COLLAPSIBLE_SETTINGS_GROUPS = ['audio', 'sync', 'monitor'] as const;
+export const COLLAPSIBLE_SETTINGS_GROUPS = ['audio', 'sync', 'monitor', 'extension'] as const;
 
 export const DEFAULT_SETTINGS_CATEGORY = 'appearance';
 

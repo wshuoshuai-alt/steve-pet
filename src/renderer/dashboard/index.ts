@@ -33,9 +33,10 @@ import {
   isValidLunarDate, lunarDateLabel, lunarMonthDays, lunarMonthLabel, lunarMonthsOfYear, lunarToSolar, solarToLunar,
 } from '../../shared/lunar';
 import {
-  CAT_VARIANTS, CREATIVE_CATEGORIES, ITEM_CATALOG, catVariantLabel,
+  BLOCK_BY_ID, CAT_VARIANTS, CREATIVE_CATEGORIES, ITEM_CATALOG, catVariantLabel,
   type CatVariant, type CreativeCategory, type ItemDef, type SurvivalEffect,
 } from '../../shared/mc-catalog';
+import { MC_BLOCK_ICON_DATA } from '../../shared/mc-block-icons';
 import { petMaxHealth } from '../../shared/pet-stats';
 import { MC_BLOCK_TEXTURES, MC_GUI_TEXTURES, MC_ITEM_TEXTURES, MC_SKINS } from '../../shared/mc-assets';
 import coreIp from '../../assets/pet/core-ip.png';
@@ -269,6 +270,10 @@ function itemTexture(id: string | null | undefined): string | undefined {
   if (!id) return undefined;
   const def = ITEM_CATALOG[id];
   if (!def) return undefined;
+  // 楼梯、台阶、栅栏使用按原版模型与 UV 生成的等轴测立体图标；
+  // 直接铺 16×16 平面贴图会变成一张木板，认不出形状。
+  const block = BLOCK_BY_ID[id];
+  if (block?.shape && MC_BLOCK_ICON_DATA[id]) return MC_BLOCK_ICON_DATA[id];
   const texture = `${def.texture}.png`;
   return MC_ITEM_TEXTURES[texture] ?? MC_BLOCK_TEXTURES[texture] ?? MC_SKINS[texture];
 }

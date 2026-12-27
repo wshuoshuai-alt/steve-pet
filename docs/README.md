@@ -1,8 +1,10 @@
 # 文档索引
 
-- **面向用户的完整功能说明**：[`../FEATURES.md`](../FEATURES.md)
-- **项目简介与开发命令**：[`../README.md`](../README.md)
+- **项目简介、项目原则与开发命令**：[`../README.md`](../README.md)
+- **完整功能手册**：[`../FEATURES.md`](../FEATURES.md)
+- **手机端说明**：[`../mobile/README.md`](../mobile/README.md)
+- **云端中继复刻指南（仅文档，不含源码）**：[`cloud-relay-guide.md`](cloud-relay-guide.md)
+- **发布前验收清单**：[`manual-checklist.md`](manual-checklist.md)
 - **最终功能截图**：[`features/`](features/)
-- **发布前真人验收清单**：[`manual-checklist.md`](manual-checklist.md)
 
-本目录里的 `batch*-plan-*.md`、`efficiency-*.md`、`optimization-*.md` 等是开发过程记录和设计评审，保留用于追溯决策。部分过程截图在 v1.0.0 仓库精简时移除，最终截图统一放在 `features/`。
+> 项目的 5 条核心原则详见 `README.md` 与 `FEATURES.md`；历史批次计划文档已精简删除，避免与当前实现混淆。

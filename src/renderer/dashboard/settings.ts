@@ -321,6 +321,8 @@ export function initSettingsUi(): void {
           : (pinyinOff ? '拼音已关闭 · 看下方开关' : '没有匹配 · 换关键词'))
         : '';
     }
+    // 嵌套折叠模块（例如手机同步里的二级折叠）按同一搜索词展开命中子块。
+    document.dispatchEvent(new CustomEvent('settings:filter-applied', { detail: { searching, query } }));
   };
   applyFilter = apply;
 
