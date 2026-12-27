@@ -143,29 +143,41 @@ test('screenshot-only actions are dropped when loading old settings', () => {
   assert.deepEqual(normalizeOrbFunctions(['ocr', 'color']), [...DEFAULT_ORB_FUNCTIONS]);
 });
 
-test('3 个悬浮球恢复头顶微弧，4 个及以上均匀环绕且贴边不越界', () => {
+test('悬浮球使用导出的身体正中预设，8 个及以上环绕且贴边不越界', () => {
   const area = { x: 0, y: 0, width: 1920, height: 1080 };
   const pet = { x: 850, y: 400, width: 220, height: 220 };
   const center = petStageCenter(pet);
   assert.deepEqual(center, { x: 960, y: 502 }, '原点取实际渲染舞台中心（扣掉脚底 HUD 留白）');
   assert.deepEqual(ORB_LAYOUT_PRESET.layouts.body['3']?.map(({ offsetX, offsetY }) => ({ offsetX, offsetY })), [
-    { offsetX: -54, offsetY: -92 },
-    { offsetX: 0, offsetY: -122 },
-    { offsetX: 54, offsetY: -92 },
+    { offsetX: -52, offsetY: -27 },
+    { offsetX: 0, offsetY: -63 },
+    { offsetX: 52, offsetY: -27 },
   ]);
+  assert.deepEqual(ORB_LAYOUT_PRESET.layouts.body['4']?.map(({ offsetX, offsetY }) => ({ offsetX, offsetY })), [
+    { offsetX: -53, offsetY: -5 },
+    { offsetX: -25, offsetY: -50 },
+    { offsetX: 25, offsetY: -50 },
+    { offsetX: 53, offsetY: -5 },
+  ]);
+  assert.deepEqual(ORB_LAYOUT_PRESET.symmetry.body['4'], { axis: [], pairs: [[0, 3], [1, 2]] });
+  assert.deepEqual(ORB_LAYOUT_PRESET.symmetry.body['5'], { axis: [2], pairs: [[0, 4], [1, 3]] });
   const three = computeOrbLayout(pet, DEFAULT_ORB_FUNCTIONS, area);
-  assert.deepEqual(three.map((ball) => [ball.x, ball.y]), [[906, 410], [960, 380], [1014, 410]]);
+  assert.deepEqual(three.map((ball) => [ball.x, ball.y]), [[908, 475], [960, 439], [1012, 475]]);
   assert.equal(three.length, 3);
   assert.equal(three[0]?.size, 48);
   assert.ok((three[0]?.x ?? 0) < (three[1]?.x ?? 0) && (three[1]?.x ?? 0) < (three[2]?.x ?? 0), 'three orbs run left to right');
-  assert.equal((three[1]?.y ?? 0) + 30, three[0]?.y, 'middle orb lifts 30px above the side orbs');
+  assert.equal((three[0]?.x ?? 0) + (three[2]?.x ?? 0), center.x * 2, 'side orbs are symmetric around body center');
+  assert.ok((three[1]?.y ?? 0) < (three[0]?.y ?? 0));
   assert.equal(three[0]?.y, three[2]?.y);
-  assert.ok((three[0]?.y ?? 0) < center.y && Math.abs((three[1]?.x ?? 0) - center.x) <= 1, 'middle orb sits above Steve center');
   for (let index = 1; index < three.length; index += 1) {
-    assert.ok((three[index]?.x ?? 0) - (three[index - 1]?.x ?? 0) >= 48 + 6 - 1, 'three orbs stay compact with 6px gap');
+    assert.ok((three[index]?.x ?? 0) - (three[index - 1]?.x ?? 0) >= 48 + 4, 'three orbs stay compact without overlapping');
   }
   const four = computeOrbLayout(pet, EFFICIENCY_ACTIONS.slice(0, 4), area);
-  assert.deepEqual(four.map((ball) => [ball.x, ball.y]), [[883, 429], [938, 395], [1001, 396], [1054, 427]], '全身 4 个球使用已写入的弧形预设');
+  assert.deepEqual(four.map((ball) => [ball.x, ball.y]), [[907, 497], [935, 452], [985, 452], [1013, 497]], '全身 4 个球使用导出的预设');
+  const five = computeOrbLayout(pet, EFFICIENCY_ACTIONS.slice(0, 5), area);
+  assert.deepEqual(five.map((ball) => [ball.x, ball.y]), [[898, 521], [915, 469], [960, 438], [1005, 469], [1022, 521]]);
+  const six = computeOrbLayout(pet, EFFICIENCY_ACTIONS.slice(0, 6), area);
+  assert.deepEqual(six.map((ball) => [ball.x, ball.y]), [[899, 552], [903, 507], [932, 459], [988, 459], [1017, 507], [1021, 552]]);
   const eight = computeOrbLayout(pet, EFFICIENCY_ACTIONS, area);
   assert.equal(eight.length, 8);
   assert.equal(eight[0]?.size, 42);
@@ -205,24 +217,24 @@ test('orb hit area covers the hover-scaled edge and stops outside it', () => {
   assert.equal(hitOrbBall({ x: 133, y: 100 }, [ball]), undefined);
 });
 
-test('1–2 个悬浮球保持头顶紧凑排布', () => {
+test('1–2 个悬浮球按导出预设紧凑排布', () => {
   const area = { x: 0, y: 0, width: 1920, height: 1080 };
   const pet = { x: 850, y: 400, width: 220, height: 220 };
   const two = computeOrbLayout(pet, EFFICIENCY_ACTIONS.slice(0, 2), area);
-  assert.equal(two.length, 2);
-  assert.ok((two[0]?.y ?? 0) < pet.y + pet.height, 'orbs sit above the body center');
+  assert.deepEqual(two.map((ball) => [ball.x, ball.y]), [[930, 461], [990, 461]]);
   assert.ok((two[0]?.x ?? 0) < (two[1]?.x ?? 0), 'orbs run left to right');
 });
 
-test('orb hover zone bridges the gap between Steve and the ring', () => {
+test('orb hover zone covers Steve and the orb cluster, rejects far points', () => {
   const area = { x: 0, y: 0, width: 1920, height: 1080 };
   const pet = { x: 850, y: 400, width: 220, height: 220 };
   const three = computeOrbLayout(pet, DEFAULT_ORB_FUNCTIONS, area);
   const topOrb = three[1]!;
   assert.equal(orbHoverZone({ x: 960, y: 510 }, pet, three), true, 'inside Steve');
-  assert.equal(orbHoverZone({ x: 960, y: 380 }, pet, three), true, 'between Steve top and the top orb');
+  assert.equal(orbHoverZone({ x: 960, y: 420 }, pet, three), true, 'upper area of Steve');
   assert.equal(orbHoverZone({ x: topOrb.x, y: topOrb.y }, pet, three), true, 'on the top orb');
   assert.equal(orbHoverZone({ x: 200, y: 200 }, pet, three), false, 'far away');
+  assert.equal(orbHoverZone({ x: 960, y: 380 }, pet, three), false, 'above the preset cluster');
 });
 
 test('result actions differ by target type', () => {

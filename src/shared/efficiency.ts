@@ -850,9 +850,8 @@ export function orbDiameter(count: number): number {
 
 /**
  * 悬浮球布局：
- * - 1–3 个：头顶紧凑微弧排列，3 个时中间抬高 30px（不绕到史蒂夫两侧挡桌面）；
- * - 4 个及以上：以史蒂夫中心为圆心均匀环绕成圆（办公/游戏头模式以头为中心小圆），
- *   半径按“不压住史蒂夫 + 相邻球不重叠”自适应，圆环整体平移 clamp 在工作区内。
+ * - 1–6 个：使用 ORB_LAYOUT_PRESET 中按身体正中坐标写入的预设（全身/头部分别一套），自动贴边避让；
+ * - 7–8 个（或预设缺失时）：以史蒂夫中心为圆心均匀环绕成圆，半径按“不压住史蒂夫 + 相邻球不重叠”自适应。
  */
 export function computeOrbLayout(
   pet: { x: number; y: number; width: number; height: number },
@@ -880,7 +879,7 @@ export function computeOrbLayout(
 
   const defaultOffset = (index: number): { offsetX: number; offsetY: number } => {
     if (count <= 3) {
-      // 1–3 个保持头顶微弧，不打扰史蒂夫身体两侧桌面；3 个时中间一颗抬高 30px。
+      // 预设兜底：1–3 个头顶微弧，3 个时中间抬高 30px。
       const gap = 6;
       const pitch = size + gap;
       const rowWidth = count * pitch - gap;
@@ -971,9 +970,8 @@ export function orbToastPlacement(
 }
 
 /**
- * 光标是否还在“史蒂夫 + 球簇”这块连续区域里。
- * 球在头顶外侧，光标从史蒂夫身上移向球时中间有一段空隙；把两者并成一个包围盒，
- * 悬浮球才不会在移动途中消失，第一次点击也就不会落空。
+ * 光标是否还在“史蒂夫 + 球簇”的悬停区域内：史蒂夫窗口与球簇包围盒都留安全边，
+ * 避免从史蒂夫移向悬浮球途中悬浮球消失、第一次点击落空。
  */
 export function orbHoverZone(
   point: { x: number; y: number },

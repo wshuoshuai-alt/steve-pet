@@ -18,6 +18,11 @@ export interface OrbLayoutPoint {
   offsetY: number;
 }
 
+export interface OrbLayoutSymmetrySpec {
+  axis: number[];
+  pairs: [number, number][];
+}
+
 export interface OrbLayoutPreset {
   version: 2;
   coordinateSpace: 'offsetFromSteveBodyCenterPx';
@@ -27,6 +32,7 @@ export interface OrbLayoutPreset {
     body: { pet: { x: number; y: number; width: number; height: number }; origin: { x: number; y: number } };
     head: { pet: { x: number; y: number; width: number; height: number }; origin: { x: number; y: number } };
   };
+  symmetry: Record<OrbLayoutAnchor, Record<string, OrbLayoutSymmetrySpec>>;
   layouts: Record<OrbLayoutAnchor, Record<string, OrbLayoutPoint[]>>;
 }
 
@@ -50,38 +56,56 @@ export const ORB_LAYOUT_PRESET: OrbLayoutPreset = {
     body: { pet: { x: 850, y: 400, width: 220, height: 220 }, origin: { x: 960, y: 502 } },
     head: { pet: { x: 938, y: 488, width: 44, height: 44 }, origin: { x: 960, y: 508 } },
   },
+  symmetry: {
+    body: {
+      '1': { axis: [0], pairs: [] },
+      '2': { axis: [], pairs: [[0, 1]] },
+      '3': { axis: [1], pairs: [[0, 2]] },
+      '4': { axis: [], pairs: [[0, 3], [1, 2]] },
+      '5': { axis: [2], pairs: [[0, 4], [1, 3]] },
+      '6': { axis: [], pairs: [[0, 5], [1, 4], [2, 3]] },
+    },
+    head: {
+      '1': { axis: [0], pairs: [] },
+      '2': { axis: [], pairs: [[0, 1]] },
+      '3': { axis: [1], pairs: [[0, 2]] },
+      '4': { axis: [0, 2], pairs: [[1, 3]] },
+      '5': { axis: [0], pairs: [[1, 4], [2, 3]] },
+      '6': { axis: [0, 3], pairs: [[1, 5], [2, 4]] },
+    },
+  },
   layouts: {
     body: {
-      '1': [{ action: 'safe-boost', offsetX: 0, offsetY: -92 }],
+      '1': [{ action: 'safe-boost', offsetX: 0, offsetY: -46 }],
       '2': [
-        { action: 'safe-boost', offsetX: -27, offsetY: -92 },
-        { action: 'system-boost', offsetX: 27, offsetY: -92 },
+        { action: 'safe-boost', offsetX: -30, offsetY: -41 },
+        { action: 'system-boost', offsetX: 30, offsetY: -41 },
       ],
       '3': [
-        { action: 'safe-boost', offsetX: -54, offsetY: -92 },
-        { action: 'system-boost', offsetX: 0, offsetY: -122 },
-        { action: 'search', offsetX: 54, offsetY: -92 },
+        { action: 'safe-boost', offsetX: -52, offsetY: -27 },
+        { action: 'system-boost', offsetX: 0, offsetY: -63 },
+        { action: 'search', offsetX: 52, offsetY: -27 },
       ],
       '4': [
-        { action: 'safe-boost', offsetX: -77, offsetY: -73 },
-        { action: 'system-boost', offsetX: -22, offsetY: -107 },
-        { action: 'search', offsetX: 41, offsetY: -106 },
-        { action: 'screenshot', offsetX: 94, offsetY: -75 },
+        { action: 'safe-boost', offsetX: -53, offsetY: -5 },
+        { action: 'system-boost', offsetX: -25, offsetY: -50 },
+        { action: 'search', offsetX: 25, offsetY: -50 },
+        { action: 'screenshot', offsetX: 53, offsetY: -5 },
       ],
       '5': [
-        { action: 'safe-boost', offsetX: -84, offsetY: -66 },
-        { action: 'system-boost', offsetX: -50, offsetY: -103 },
-        { action: 'search', offsetX: 3, offsetY: -109 },
-        { action: 'screenshot', offsetX: 56, offsetY: -94 },
-        { action: 'clipboard', offsetX: 89, offsetY: -52 },
+        { action: 'safe-boost', offsetX: -62, offsetY: 19 },
+        { action: 'system-boost', offsetX: -45, offsetY: -33 },
+        { action: 'search', offsetX: 0, offsetY: -64 },
+        { action: 'screenshot', offsetX: 45, offsetY: -33 },
+        { action: 'clipboard', offsetX: 62, offsetY: 19 },
       ],
       '6': [
-        { action: 'safe-boost', offsetX: -89, offsetY: -29 },
-        { action: 'system-boost', offsetX: -78, offsetY: -88 },
-        { action: 'search', offsetX: -27, offsetY: -118 },
-        { action: 'screenshot', offsetX: 31, offsetY: -112 },
-        { action: 'clipboard', offsetX: 79, offsetY: -77 },
-        { action: 'dashboard', offsetX: 88, offsetY: -24 },
+        { action: 'safe-boost', offsetX: -61, offsetY: 50 },
+        { action: 'system-boost', offsetX: -57, offsetY: 5 },
+        { action: 'search', offsetX: -28, offsetY: -43 },
+        { action: 'screenshot', offsetX: 28, offsetY: -43 },
+        { action: 'clipboard', offsetX: 57, offsetY: 5 },
+        { action: 'dashboard', offsetX: 61, offsetY: 50 },
       ],
     },
     head: {
