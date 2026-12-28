@@ -3,7 +3,7 @@
 运行在 Windows 桌面上的《我的世界》风格桌宠：Electron + three.js 实时渲染原版比例史蒂夫、猫狗与方块世界，支持跨 AI Agent 监控、Minecraft 存档监控、局域网手机同步与效率工具。
 
 当前版本：**桌面 v3.1.0（修复版）** · **手机 v1.7.0** · **存档监控模组 v1.1.1**  
-完整功能见 [FEATURES.md](FEATURES.md)，更新日志见 [CHANGELOG.md](CHANGELOG.md)，云端中继复刻步骤见 [docs/cloud-relay-guide.md](docs/cloud-relay-guide.md)。
+完整功能见 [FEATURES.md](FEATURES.md)，开发与接手见 [docs/dev-guide.md](docs/dev-guide.md)，更新日志见 [CHANGELOG.md](CHANGELOG.md)，云端中继复刻步骤见 [docs/cloud-relay-guide.md](docs/cloud-relay-guide.md)。
 
 ![3D 史蒂夫](docs/features/desktop-pet.png)
 
@@ -69,6 +69,7 @@ integrations/               监控技能包与存档监控模组
 mobile/                     手机端 Flutter / Android 工程
 tools/orb-layout-editor.html 悬浮球位置临时编辑台
 tests/unit                  单元测试
+docs/dev-guide.md           开发与接手须知（原版对齐、构建验收、踩坑）
 docs/features               真实界面配图
 ```
 
