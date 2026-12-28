@@ -1874,3 +1874,8 @@ html, body {
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+
+/* 3D 方块图标是 128×128 离屏等轴测渲染图，交给浏览器高质量平滑缩放，避免 pixelated 降采样丢失细节。 */
+img.block-3d-icon {
+  image-rendering: auto !important;
+}

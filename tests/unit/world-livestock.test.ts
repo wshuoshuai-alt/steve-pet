@@ -163,7 +163,7 @@ test('框架不完整时无法点燃传送门', async () => {
   }
 });
 
-test('创造背包全部可放置方块统一使用 64×64 原版等轴测 3D 图标', () => {
+test('创造背包全部可放置方块统一使用 128×128 原版等轴测 3D 图标', () => {
   const vanillaSprites = new Set(['brewing_stand', 'campfire']);
   let count = 0;
   for (const block of BLOCK_DEFS) {
@@ -178,8 +178,8 @@ test('创造背包全部可放置方块统一使用 64×64 原版等轴测 3D �
     const base64 = uri.slice('data:image/png;base64,'.length);
     assert.ok(/^[A-Za-z0-9+/]+=*$/.test(base64), `${block.id} 图标数据应为 base64`);
     const png = Buffer.from(base64, 'base64');
-    assert.equal(png.readUInt32BE(16), 64, `${block.id} 图标宽度应为 64`);
-    assert.equal(png.readUInt32BE(20), 64, `${block.id} 图标高度应为 64`);
+    assert.equal(png.readUInt32BE(16), 128, `${block.id} 图标宽度应为 128`);
+    assert.equal(png.readUInt32BE(20), 128, `${block.id} 图标高度应为 128`);
     count += 1;
   }
   assert.equal(count, 202);

@@ -4,7 +4,7 @@
 //   - 楼梯：block/stairs.json、栅栏：block/fence_inventory.json（GUI 展示旋转 [30,135,0]）
 //   - 铁砧：block/template_anvil.json；附魔台：block/enchanting_table.json；TNT：block/tnt.json
 // 面 UV 方向（north 镜像、east 镜像、top 沿 +x/+z）、面旋转与明暗系数均按原版规则，
-// 在 64×64 透明画布上按固定 16×16×16 体素比例做带深度缓冲的光栅化，输出可直接内嵌的 data URI。
+// 在 128×128 透明画布上按固定 16×16×16 体素比例做带深度缓冲的光栅化，输出可直接内嵌的 data URI。
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -34,12 +34,12 @@ interface Model {
 }
 interface RawTex { width: number; height: number; data: Buffer; }
 
-const SIZE = 64;
+const SIZE = 128;
 const TEX = 16;
 const COS30 = Math.cos(Math.PI / 6);
 const SIN30 = 0.5;
-/** 固定比例：16 单位方块（投影后高 32 单位）落在 60px 内，居中于 64×64 画布 */
-const SCALE = 1.875;
+/** 固定比例：16 单位方块（投影后高 32 单位）落在 120px 内，居中于 128×128 画布 */
+const SCALE = 3.75;
 const CENTER = SIZE / 2;
 const FULL_UV: UvRect = [0, 0, 16, 16];
 const CAMERA = { x: 1, y: 1, z: -1 };
@@ -505,7 +505,7 @@ async function main(): Promise<void> {
   const lines = [
     '// 由 tools/generate-block-icons.ts 生成，请勿手改。',
     '// 数据来源：Minecraft 1.20.1 原版方块模型与 GUI 展示旋转（方块/台阶 y=225°，楼梯/栅栏 y=135°），',
-    '// 实体面 UV 贴图 + 深度缓冲等轴测 64×64 光栅化，作为背包/快捷栏/光标物品图标。',
+    '// 实体面 UV 贴图 + 深度缓冲等轴测 128×128 光栅化，作为背包/快捷栏/光标物品图标。',
     'export const MC_BLOCK_ICON_DATA: Record<string, string> = {',
     ...Object.entries(entries).map(([id, uri]) => `  ${JSON.stringify(id)}: ${JSON.stringify(uri)},`),
     '};',
@@ -519,7 +519,8 @@ async function main(): Promise<void> {
   const sheetPath = path.join(process.env.TEMP ?? '.', 'stevepet-block-icons-preview.png');
   await sharp({ create: { width: cols * 72, height: rows * 72, channels: 4, background: { r: 60, g: 52, b: 42, alpha: 1 } } })
     .composite(await Promise.all(previews.map(async ({ png }, index) => ({
-      input: png, left: (index % cols) * 72 + 4, top: Math.floor(index / cols) * 72 + 4,
+      input: await sharp(png).resize(64, 64, { kernel: 'nearest' }).toBuffer(),
+      left: (index % cols) * 72 + 4, top: Math.floor(index / cols) * 72 + 4,
     })))).png().toFile(sheetPath);
 
   const keyIds = [

@@ -285,6 +285,7 @@ function itemName(id: string | null | undefined): string {
 function itemIcon(id: string | null | undefined): HTMLImageElement {
   const image = document.createElement('img');
   image.className = 'inv-item';
+  if (id && MC_BLOCK_ICON_DATA[id]) image.classList.add('block-3d-icon');
   image.alt = itemName(id);
   const source = itemTexture(id);
   if (source) image.src = source;
