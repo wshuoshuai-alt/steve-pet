@@ -7,4 +7,4 @@
 - **发布前验收清单**：[`manual-checklist.md`](manual-checklist.md)
 - **最终功能截图**：[`features/`](features/)
 
-> 项目的 5 条核心原则详见 `README.md` 与 `FEATURES.md`；历史批次计划文档已精简删除，避免与当前实现混淆。
+> 项目的 6 条核心原则详见 `README.md` 与 `FEATURES.md`；历史批次计划文档已精简删除，避免与当前实现混淆。
